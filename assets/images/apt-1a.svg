@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Level 1A Numbers and Ratio Illustration">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#3a237c"/>
+      <stop offset="55%" stop-color="#1b1442"/>
+      <stop offset="100%" stop-color="#0d0b22"/>
+    </radialGradient>
+    <radialGradient id="orbViolet" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#d8ccff"/>
+      <stop offset="45%" stop-color="#8f72ff"/>
+      <stop offset="100%" stop-color="#3c228a"/>
+    </radialGradient>
+    <radialGradient id="orbCyan" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#d8fbff"/>
+      <stop offset="45%" stop-color="#38d9ff"/>
+      <stop offset="100%" stop-color="#0e5b94"/>
+    </radialGradient>
+    <radialGradient id="orbGold" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="45%" stop-color="#f6b93b"/>
+      <stop offset="100%" stop-color="#a86308"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.22)"/>
+      <stop offset="100%" stop-color="rgba(160,140,255,0.06)"/>
+    </linearGradient>
+    <linearGradient id="accentCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ff2ff"/>
+      <stop offset="100%" stop-color="#2a86ff"/>
+    </linearGradient>
+    <linearGradient id="accentViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c3adff"/>
+      <stop offset="100%" stop-color="#6d4aff"/>
+    </linearGradient>
+    <linearGradient id="accentGreen" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1ca96b"/>
+      <stop offset="100%" stop-color="#69f5b2"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#050412" flood-opacity="0.65"/>
+    </filter>
+    
+  </defs>
+  <rect width="1280" height="720" fill="url(#bgGlow)"/>
+  <g opacity="0.16" stroke="#a695ff" stroke-width="1">
+    <path d="M0 144H1280 M0 288H1280 M0 432H1280 M0 576H1280 M213 0V720 M426 0V720 M640 0V720 M853 0V720 M1066 0V720"/>
+  </g>
+  <circle cx="240" cy="140" r="220" fill="#7c5cff" opacity="0.12" filter="url(#glow)"/>
+  <circle cx="1050" cy="560" r="240" fill="#2cc8ff" opacity="0.11" filter="url(#glow)"/>
+  
+    <g filter="url(#shadow)">
+      <path d="M640 165 V485 M470 485 H810" stroke="url(#accentViolet)" stroke-width="14" stroke-linecap="round"/>
+      <line x1="360" y1="245" x2="920" y2="215" stroke="#d9ceff" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="640" cy="230" r="22" fill="url(#orbGold)"/>
+      <path d="M360 245 L300 375 M360 245 L420 375" stroke="#a695ff" stroke-width="4"/>
+      <ellipse cx="360" cy="382" rx="95" ry="20" fill="url(#glass)" stroke="#b5a5ff" stroke-width="3"/>
+      <path d="M920 215 L860 345 M920 215 L980 345" stroke="#66e2ff" stroke-width="4"/>
+      <ellipse cx="920" cy="352" rx="95" ry="20" fill="url(#glass)" stroke="#66e2ff" stroke-width="3"/>
+      <g transform="translate(292 285)">
+        <rect width="62" height="62" rx="14" fill="url(#orbViolet)"/><rect x="72" y="10" width="52" height="52" rx="12" fill="url(#orbCyan)"/>
+      </g>
+      <g transform="translate(868 250)">
+        <circle cx="32" cy="48" r="28" fill="url(#orbGold)"/><circle cx="88" cy="48" r="22" fill="url(#orbViolet)"/>
+      </g>
+      <g transform="translate(215 110)">
+        <rect width="120" height="90" rx="20" fill="url(#glass)" stroke="#9a82ff" stroke-width="2.5"/>
+        <text x="60" y="64" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="800" font-size="52" fill="#e9e2ff">π</text>
+      </g>
+      <g transform="translate(945 435)">
+        <rect width="135" height="95" rx="20" fill="url(#glass)" stroke="#4ad4ff" stroke-width="2.5"/>
+        <text x="67" y="65" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="800" font-size="46" fill="#7be8ff">3 : 5</text>
+      </g>
+      <circle cx="480" cy="575" r="28" fill="url(#orbCyan)"/><circle cx="795" cy="560" r="34" fill="url(#orbViolet)"/>
+    </g>
+  
+</svg>

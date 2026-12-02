@@ -1,12 +1,25 @@
 {
-  "name": "gv-test-portal",
+  "name": "gv-skill-portal",
   "version": "1.0.0",
-  "description": "GV PORTAL - C Assessment & IPR Patent Search Test Portal",
+  "description": "GV Skill Portal - C Assessment & IPR Patent Search Test Portal",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "keywords": ["c-programming", "assessment", "patent-search", "gv-portal"],
+  "keywords": [
+    "c-programming",
+    "assessment",
+    "patent-search",
+    "gv-skill-portal"
+  ],
   "author": "Vivin",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "java-parser": "^3.0.1",
+    "JSCPP": "^2.0.9",
+    "pyodide": "^314.0.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sucrase": "^3.35.1"
+  }
 }

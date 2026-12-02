@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Python Programming Illustration">
+  <defs>
+    <radialGradient id="pyBg" cx="50%" cy="45%" r="68%">
+      <stop offset="0%" stop-color="#352078"/>
+      <stop offset="55%" stop-color="#19133d"/>
+      <stop offset="100%" stop-color="#0b091c"/>
+    </radialGradient>
+    <linearGradient id="pyBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c63ff"/>
+      <stop offset="100%" stop-color="#3c8dff"/>
+    </linearGradient>
+    <linearGradient id="pyGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe57f"/>
+      <stop offset="100%" stop-color="#f5a623"/>
+    </linearGradient>
+    <linearGradient id="pyCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.16)"/>
+      <stop offset="100%" stop-color="rgba(143,114,255,0.05)"/>
+    </linearGradient>
+    <filter id="pyShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#050412" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#pyBg)"/>
+  <g opacity="0.16" stroke="#a695ff" stroke-width="1">
+    <path d="M0 144H1280 M0 288H1280 M0 432H1280 M0 576H1280 M256 0V720 M512 0V720 M768 0V720 M1024 0V720"/>
+  </g>
+  <circle cx="280" cy="180" r="220" fill="#6d4aff" opacity="0.18"/>
+  <circle cx="1010" cy="540" r="240" fill="#38bdf8" opacity="0.12"/>
+  <g filter="url(#pyShadow)">
+    <rect x="210" y="135" width="860" height="450" rx="28" fill="url(#pyCard)" stroke="rgba(198,184,255,0.3)" stroke-width="2"/>
+    <path d="M510 215 C510 185, 535 170, 580 170 L660 170 C705 170, 725 190, 725 235 L725 315 C725 345, 700 365, 665 365 L575 365 C530 365, 510 385, 510 425 L510 435 L465 435 C425 435, 405 405, 405 355 C405 305, 425 275, 470 275 L615 275 L615 250 L510 250 Z" fill="url(#pyBlue)"/>
+    <path d="M770 505 C770 535, 745 550, 700 550 L620 550 C575 550, 555 530, 555 485 L555 405 C555 375, 580 355, 615 355 L705 355 C750 355, 770 335, 770 295 L770 285 L815 285 C855 285, 875 315, 875 365 C875 415, 855 445, 810 445 L665 445 L665 470 L770 470 Z" fill="url(#pyGold)"/>
+    <circle cx="555" cy="212" r="14" fill="#0d0b22"/>
+    <circle cx="725" cy="508" r="14" fill="#0d0b22"/>
+  </g>
+  <rect x="260" y="505" width="230" height="44" rx="12" fill="rgba(16,12,38,0.82)" stroke="#8f72ff" stroke-width="1.5"/>
+  <text x="285" y="534" fill="#dcd4ff" font-family="Consolas, monospace" font-size="22" font-weight="700">for x in list:</text>
+  <rect x="815" y="168" width="215" height="44" rx="12" fill="rgba(16,12,38,0.82)" stroke="#f6b93b" stroke-width="1.5"/>
+  <text x="842" y="197" fill="#ffe7a3" font-family="Consolas, monospace" font-size="22" font-weight="700">if n &gt; 0:</text>
+</svg>
+

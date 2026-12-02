@@ -1,8 +1,17 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const { handleIprRoute } = require('./ipr-backend');
+const { handleAptAiRoute } = require('./apt-gemini-prototype');
+const { handleCodeRoute } = require('./lang-runner');
 
 const PORT = process.env.PORT || 3000;
+const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
+const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000;
+const playlistCache = new Map();
+const videoCache = new Map();
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -14,11 +23,301 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(JSON.stringify(data));
+}
+
+function getYouTubeApiKey() {
+  if (process.env.YOUTUBE_API_KEY && process.env.YOUTUBE_API_KEY.trim()) {
+    return process.env.YOUTUBE_API_KEY.trim();
+  }
+  const envPath = path.join(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    try {
+      const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        const eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        const k = line.slice(0, eq).trim();
+        let v = line.slice(eq + 1).trim();
+        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+          v = v.slice(1, -1);
+        }
+        if (k === 'YOUTUBE_API_KEY' && v) return v;
+      }
+    } catch (_) {
+      return '';
+    }
+  }
+  return '';
+}
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: 10000 }, (apiRes) => {
+      let body = '';
+      apiRes.on('data', (chunk) => { body += chunk; });
+      apiRes.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          if (apiRes.statusCode >= 200 && apiRes.statusCode < 300) {
+            resolve(parsed);
+          } else {
+            const msg = parsed && parsed.error && parsed.error.message
+              ? parsed.error.message
+              : `YouTube API returned HTTP ${apiRes.statusCode}`;
+            const err = new Error(msg);
+            err.statusCode = apiRes.statusCode;
+            reject(err);
+          }
+        } catch (e) {
+          reject(new Error('Invalid JSON received from YouTube API'));
+        }
+      });
+    });
+    req.on('timeout', () => {
+      req.destroy(new Error('YouTube API request timed out'));
+    });
+    req.on('error', (err) => reject(err));
+  });
+}
+
+function formatIsoDuration(iso) {
+  if (!iso || typeof iso !== 'string') return { text: '', seconds: 0 };
+  const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return { text: '', seconds: 0 };
+  const h = parseInt(m[1] || '0', 10);
+  const min = parseInt(m[2] || '0', 10);
+  const s = parseInt(m[3] || '0', 10);
+  const total = h * 3600 + min * 60 + s;
+  const pad = (n) => String(n).padStart(2, '0');
+  const text = h > 0 ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
+  return { text, seconds: total };
+}
+
+async function fetchPlaylistVideos(playlistId, apiKey) {
+  const rawItems = [];
+  let pageToken = '';
+  let pages = 0;
+
+  do {
+    const url =
+      'https://www.googleapis.com/youtube/v3/playlistItems' +
+      `?part=snippet,contentDetails,status&maxResults=50&playlistId=${encodeURIComponent(playlistId)}` +
+      `&key=${encodeURIComponent(apiKey)}` +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+    const data = await fetchJson(url);
+    if (Array.isArray(data.items)) rawItems.push(...data.items);
+    pageToken = data.nextPageToken || '';
+    pages++;
+  } while (pageToken && pages < 10);
+
+  const visibleItems = rawItems.filter((item) => {
+    const sn = item.snippet || {};
+    const vid = (item.contentDetails && item.contentDetails.videoId) || (sn.resourceId && sn.resourceId.videoId);
+    const title = sn.title || '';
+    const priv = item.status && item.status.privacyStatus;
+    if (!vid) return false;
+    if (priv === 'private' || priv === 'privacyStatusUnspecified') return false;
+    if (title === 'Private video' || title === 'Deleted video') return false;
+    return true;
+  });
+
+  const videoMeta = new Map();
+  const ids = visibleItems.map((item) =>
+    (item.contentDetails && item.contentDetails.videoId) || item.snippet.resourceId.videoId
+  );
+
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    const vUrl =
+      'https://www.googleapis.com/youtube/v3/videos' +
+      `?part=contentDetails,status&id=${encodeURIComponent(batch.join(','))}` +
+      `&key=${encodeURIComponent(apiKey)}`;
+    const vData = await fetchJson(vUrl);
+    if (Array.isArray(vData.items)) {
+      for (const v of vData.items) {
+        const dur = formatIsoDuration(v.contentDetails && v.contentDetails.duration);
+        videoMeta.set(v.id, {
+          duration: dur.text,
+          durationSeconds: dur.seconds,
+          embeddable: !(v.status && v.status.embeddable === false)
+        });
+      }
+    }
+  }
+
+  return visibleItems.map((item, idx) => {
+    const sn = item.snippet || {};
+    const videoId = (item.contentDetails && item.contentDetails.videoId) || sn.resourceId.videoId;
+    const thumbs = sn.thumbnails || {};
+    const thumbObj = thumbs.high || thumbs.medium || thumbs.standard || thumbs.default || {};
+    const meta = videoMeta.get(videoId) || { duration: '', durationSeconds: 0, embeddable: true };
+    return {
+      index: idx + 1,
+      position: typeof sn.position === 'number' ? sn.position : idx,
+      videoId,
+      title: sn.title || 'Untitled Video',
+      thumbnail: thumbObj.url || `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`,
+      duration: meta.duration,
+      durationSeconds: meta.durationSeconds,
+      channelTitle: sn.videoOwnerChannelTitle || sn.channelTitle || '',
+      embeddable: meta.embeddable
+    };
+  });
+}
+
+async function handlePlaylistApi(reqUrl, res) {
+  const playlistId = reqUrl.searchParams.get('list') || DEFAULT_APT_PLAYLIST;
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(playlistId)) {
+    sendJson(res, 400, { configured: true, error: true, message: 'Invalid YouTube playlist ID.' });
+    return;
+  }
+
+  const apiKey = getYouTubeApiKey();
+  if (!apiKey) {
+    sendJson(res, 200, {
+      configured: false,
+      playlistId,
+      message: 'YouTube Data API key is not configured on the server. Set YOUTUBE_API_KEY in your environment or .env file and restart with npm start to load the full video grid.'
+    });
+    return;
+  }
+
+  const forceRefresh = reqUrl.searchParams.get('refresh') === '1';
+  const cached = playlistCache.get(playlistId);
+  if (!forceRefresh && cached && Date.now() - cached.at < PLAYLIST_CACHE_TTL_MS) {
+    sendJson(res, 200, { configured: true, playlistId, videos: cached.videos, cached: true });
+    return;
+  }
+
+  try {
+    const videos = await fetchPlaylistVideos(playlistId, apiKey);
+    playlistCache.set(playlistId, { at: Date.now(), videos });
+    sendJson(res, 200, { configured: true, playlistId, videos, cached: false });
+  } catch (err) {
+    const safeMsg = String(err && err.message ? err.message : 'Failed to load YouTube playlist.')
+      .replace(apiKey, '[REDACTED]');
+    sendJson(res, 502, {
+      configured: true,
+      error: true,
+      playlistId,
+      message: safeMsg
+    });
+  }
+}
+
+async function handleVideoApi(reqUrl, res) {
+  const videoId = reqUrl.searchParams.get('id') || '';
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    sendJson(res, 400, { configured: true, error: true, message: 'Invalid YouTube video ID.' });
+    return;
+  }
+
+  const apiKey = getYouTubeApiKey();
+  if (!apiKey) {
+    sendJson(res, 200, {
+      configured: false,
+      videoId,
+      message: 'YouTube Data API key is not configured on the server.'
+    });
+    return;
+  }
+
+  const cached = videoCache.get(videoId);
+  if (cached && Date.now() - cached.at < PLAYLIST_CACHE_TTL_MS) {
+    sendJson(res, 200, { configured: true, video: cached.video, cached: true });
+    return;
+  }
+
+  try {
+    const url =
+      'https://www.googleapis.com/youtube/v3/videos' +
+      `?part=snippet,contentDetails,status&id=${encodeURIComponent(videoId)}` +
+      `&key=${encodeURIComponent(apiKey)}`;
+    const data = await fetchJson(url);
+    const v = Array.isArray(data.items) && data.items[0];
+    if (!v) {
+      sendJson(res, 404, { configured: true, error: true, message: 'Video not found or unavailable.' });
+      return;
+    }
+    const sn = v.snippet || {};
+    const thumbs = sn.thumbnails || {};
+    const thumbObj = thumbs.high || thumbs.medium || thumbs.standard || thumbs.default || {};
+    const dur = formatIsoDuration(v.contentDetails && v.contentDetails.duration);
+    const video = {
+      videoId: v.id,
+      title: sn.title || 'YouTube Video',
+      thumbnail: thumbObj.url || `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg`,
+      duration: dur.text,
+      durationSeconds: dur.seconds,
+      channelTitle: sn.channelTitle || '',
+      embeddable: !(v.status && v.status.embeddable === false)
+    };
+    videoCache.set(videoId, { at: Date.now(), video });
+    sendJson(res, 200, { configured: true, video, cached: false });
+  } catch (err) {
+    const safeMsg = String(err && err.message ? err.message : 'Failed to load YouTube video.')
+      .replace(apiKey, '[REDACTED]');
+    sendJson(res, 502, { configured: true, error: true, videoId, message: safeMsg });
+  }
+}
+
 const server = http.createServer((req, res) => {
-  let reqPath = req.url.split('?')[0];
+  let reqUrl;
+  try {
+    reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  } catch (_) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('400 Bad Request');
+    return;
+  }
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/playlist') {
+    handlePlaylistApi(reqUrl, res);
+    return;
+  }
+  if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/video') {
+    handleVideoApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname.startsWith('/api/code/')) {
+    handleCodeRoute(req, reqUrl, res, sendJson);
+    return;
+  }
+  if (reqUrl.pathname.startsWith('/api/aptitude/ai')) {
+    handleAptAiRoute(req, reqUrl, res, sendJson);
+    return;
+  }
+  if (reqUrl.pathname.startsWith('/api/ipr/')) {
+    handleIprRoute(req, reqUrl, res, sendJson);
+    return;
+  }
+
+  let reqPath = reqUrl.pathname;
   if (reqPath === '/') reqPath = '/index.html';
 
-  const filePath = path.join(__dirname, reqPath);
+  const baseName = path.basename(reqPath);
+  if (baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'apt-gemini-prototype.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('403 Forbidden');
+    return;
+  }
+
+  const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
+  const filePath = path.join(__dirname, safePath);
+  if (!filePath.startsWith(__dirname)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('403 Forbidden');
+    return;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
 
   fs.readFile(filePath, (err, content) => {
