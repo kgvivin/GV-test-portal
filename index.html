@@ -4488,12 +4488,12 @@
         '<div class="sp"></div>' +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
         '<button type="button" class="btn o top-desk-only" id="ipr-hm">← GV Skill Portal Home</button>' +
-        '<button type="button" class="btn o top-desk-only" id="ipr-adm">Admin Access</button></div>' +
+        '<button type="button" class="btn o top-desk-only" id="ipr-adm">Admin Access</button>' +
+        '<button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="split" style="grid-template-columns:minmax(0,1fr)"><div class="pl" style="border-right:0">' +
         '<div class="tabs" style="margin-bottom:12px;flex-wrap:wrap">' +
         ["A", "B", "C", "D", "E"].map(x => '<button type="button" data-s="' + x + '" class="' + (x === sec ? "on" : "") + '">Section ' + x + (x === "A" ? " (Databases)" : "") + "</button>").join("") +
         "</div>" + body +
-        '<div class="ipr-foot-bar"><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         foot + "</div></div></div>";
 
       applyTheme(getTheme());
