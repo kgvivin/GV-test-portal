@@ -560,6 +560,7 @@ module.exports = {
   IPR_MAX,
   IPR_PASS,
   handleIprRoute,
+  checkAdminAuth,
   evaluateAnswers,
   getPublicQuestions,
   loadStore

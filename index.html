@@ -149,13 +149,30 @@
       margin-top: 18px
     }
 
+    .cards.cards-6 {
+      grid-template-columns: repeat(3, minmax(0, 1fr))
+    }
+
+    @media (max-width: 960px) {
+      .cards.cards-6 {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
+    }
+
+    @media (max-width: 620px) {
+      .cards.cards-6 {
+        grid-template-columns: 1fr
+      }
+    }
+
     .card {
       background: var(--c1);
       border: 1px solid var(--bd);
       border-radius: 12px;
       padding: 20px;
       display: flex;
-      flex-direction: column
+      flex-direction: column;
+      height: 100%
     }
 
     .dash-card,
@@ -1165,509 +1182,367 @@
       font-size: 13.5px
     }
 
-    /* ===== TEMPORARY LEVEL 1A GEMINI AI PROTOTYPE (ISOLATED & REVERSIBLE) ===== */
-    .apt-ai-toggle-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid #d4c9ff;
-      background: #ffffff;
-      color: #4c2ed9;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background .15s, border-color .15s, color .15s
-    }
-
-    .apt-ai-toggle-pill.on {
-      background: linear-gradient(135deg, #6d4aff, #5433e6);
-      border-color: #5433e6;
-      color: #ffffff
-    }
-
-    .apt-ai-banner {
+    .ipr-foot-bar {
       display: flex;
+      justify-content: flex-end;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      background: #ffffff;
-      border: 1px solid #dcd3ff;
-      border-left: 4px solid #6d4aff;
-      border-radius: 12px;
-      padding: 12px 16px;
-      margin: 12px 0 16px;
-      color: #1f1b38
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bd)
     }
 
-    .apt-ai-banner-title {
-      font-weight: 700;
-      font-size: 14px;
-      color: #4c2ed9
-    }
-
-    .apt-ai-banner-sub {
-      font-size: 12.5px;
-      color: #5d5778;
-      margin-top: 2px
-    }
-
-    #apt-player-wrap.apt-ai-wide {
-      max-width: min(1360px, 96vw)
-    }
-
-    .apt-ai-stage {
-      display: block
-    }
-
-    .apt-ai-stage.ai-open {
-      display: grid;
-      grid-template-columns: minmax(0, 1.55fr) minmax(330px, 410px);
-      gap: 18px;
-      align-items: start
-    }
-
-    .apt-ai-video-col {
-      min-width: 0
-    }
-
-    .apt-ai-panel {
-      display: none;
-      flex-direction: column;
-      background: #ffffff;
-      color: #1f1b38;
-      border: 1px solid #d8cffd;
+    .apt-calc-pop {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: min(296px, calc(100vw - 24px));
+      background: var(--c1);
+      border: 2px solid var(--ac);
       border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 10px 28px rgba(84, 51, 230, .12);
-      max-height: 680px
+      padding: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+      z-index: 60
     }
 
-    .apt-ai-stage.ai-open .apt-ai-panel {
-      display: flex
-    }
-
-    .apt-ai-head {
-      background: linear-gradient(135deg, #6d4aff, #5433e6);
-      color: #ffffff;
-      padding: 12px 14px;
+    .apt-calc-head {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px
-    }
-
-    .apt-ai-title {
-      font-weight: 700;
-      font-size: 14px;
-      display: flex;
       align-items: center;
-      gap: 7px
-    }
-
-    .apt-ai-badge {
-      font-size: 10.5px;
+      margin-bottom: 8px;
       font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .2);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, .32)
+      color: var(--ac2);
+      font-size: 13.5px
     }
 
-    .apt-ai-hbtns {
-      display: flex;
-      align-items: center;
+    .apt-calc-disp {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--bd);
+      background: var(--c2);
+      color: var(--tx);
+      font: 700 18px/1.3 ui-monospace, Menlo, Consolas, monospace;
+      text-align: right;
+      margin-bottom: 10px;
+      overflow-x: auto
+    }
+
+    .apt-calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px
     }
 
-    .apt-ai-hbtn {
-      background: rgba(255, 255, 255, .18);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, .3);
-      border-radius: 7px;
-      padding: 4px 9px;
-      font-size: 12px;
+    .apt-calc-btn {
+      padding: 11px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--bd);
+      background: var(--c2);
+      color: var(--tx);
+      font-weight: 700;
+      font-size: 14.5px;
+      cursor: pointer
+    }
+
+    .apt-calc-btn:hover {
+      border-color: var(--ac)
+    }
+
+    .apt-calc-btn.op {
+      background: rgba(109, 74, 255, .15);
+      color: var(--ac2)
+    }
+
+    .apt-calc-btn.eq {
+      background: var(--ac);
+      border-color: var(--ac);
+      color: #fff
+    }
+
+    .apt-calc-btn.clr {
+      color: var(--bad)
+    }
+
+    .mcq-sets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0
+    }
+
+    .mcq-set-btn {
+      padding: 8px 14px;
+      border-radius: 99px;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      color: var(--tx);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px
+    }
+
+    .mcq-set-btn.on {
+      background: var(--ac);
+      border-color: var(--ac);
+      color: #fff
+    }
+
+    .mcq-set-btn.done {
+      border-color: var(--ok)
+    }
+
+    .mcq-qcard {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 12px;
+      padding: 18px;
+      margin-top: 12px
+    }
+
+    .mcq-opts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px
+    }
+
+    .mcq-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: var(--c1);
+      cursor: pointer;
+      text-align: left;
+      color: var(--tx);
+      font-size: 14px
+    }
+
+    .mcq-opt.sel {
+      border-color: var(--ac);
+      background: rgba(109, 74, 255, 0.14)
+    }
+
+    .mcq-opt.right {
+      border-color: var(--ok);
+      background: rgba(34, 197, 94, 0.13)
+    }
+
+    .mcq-opt.wrong {
+      border-color: var(--bad);
+      background: rgba(239, 68, 68, 0.13)
+    }
+
+    .mcq-exp {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--ac);
+      background: var(--c1);
+      border-radius: 0 8px 8px 0;
+      font-size: 13.5px;
+      line-height: 1.5
+    }
+
+    .adm-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0 16px
+    }
+
+    .adm-tab {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      color: var(--tx);
       font-weight: 700;
       cursor: pointer
     }
 
-    .apt-ai-hbtn:hover {
-      background: rgba(255, 255, 255, .28)
-    }
-
-    .apt-ai-ctx {
-      background: #f5f2ff;
-      border-bottom: 1px solid #e5ddff;
-      padding: 8px 14px;
-      font-size: 12px;
-      color: #4c2ed9;
-      font-weight: 600
-    }
-
-    .apt-ai-actions {
-      padding: 10px 12px;
-      background: #ffffff;
-      border-bottom: 1px solid #ece7ff;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px
-    }
-
-    .apt-ai-chip {
-      background: #f4f1ff;
-      color: #4c2ed9;
-      border: 1px solid #dcd3ff;
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background .15s, border-color .15s
-    }
-
-    .apt-ai-chip:hover {
-      background: #e8e1ff;
-      border-color: #6d4aff
-    }
-
-    .apt-ai-chip.active {
-      background: #6d4aff;
-      border-color: #6d4aff;
-      color: #ffffff
-    }
-
-    .apt-ai-msgs {
-      flex: 1;
-      min-height: 210px;
-      max-height: 360px;
-      overflow-y: auto;
-      padding: 12px;
-      background: #fcfbff;
-      display: flex;
-      flex-direction: column;
-      gap: 10px
-    }
-
-    .apt-ai-msg {
-      max-width: 92%;
-      padding: 9px 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      word-break: break-word
-    }
-
-    .apt-ai-msg.user {
-      align-self: flex-end;
-      background: #6d4aff;
-      color: #ffffff;
-      border-bottom-right-radius: 4px
-    }
-
-    .apt-ai-msg.ai {
-      align-self: flex-start;
-      background: #ffffff;
-      color: #1f1b38;
-      border: 1px solid #e2daff;
-      border-bottom-left-radius: 4px
-    }
-
-    .apt-ai-msg.err {
-      align-self: stretch;
-      max-width: 100%;
-      background: #fff4f5;
-      color: #9e1c30;
-      border: 1px solid #f4c2c9
-    }
-
-    .apt-ai-foot {
-      padding: 10px 12px;
-      background: #ffffff;
-      border-top: 1px solid #e5ddff;
-      display: flex;
-      gap: 8px;
-      align-items: flex-end
-    }
-
-    .apt-ai-input {
-      flex: 1;
-      min-width: 0;
-      resize: none;
-      min-height: 38px;
-      max-height: 92px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid #d1c6ff;
-      background: #ffffff;
-      color: #1f1b38;
-      font-family: inherit;
-      font-size: 13px;
-      line-height: 1.4
-    }
-
-    .apt-ai-input:focus {
-      outline: 2px solid rgba(109, 74, 255, .25);
-      border-color: #6d4aff
-    }
-
-    .apt-ai-send {
-      background: #6d4aff;
-      color: #ffffff;
-      border: 0;
-      border-radius: 9px;
-      padding: 9px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap
-    }
-
-    .apt-ai-send:disabled {
-      opacity: .6;
-      cursor: not-allowed
-    }
-
-    .apt-ai-note {
-      font-size: 11px;
-      color: #6b6488;
-      padding: 6px 12px;
-      background: #f9f8ff;
-      border-top: 1px solid #efeaff
-    }
-
-    @media(max-width:980px) {
-      .apt-ai-stage.ai-open {
-        grid-template-columns: 1fr
-      }
-
-      .apt-ai-panel {
-        max-height: none
-      }
-    }
-    /* ===== END TEMPORARY LEVEL 1A GEMINI AI PROTOTYPE ===== */
-
-    .web-bar {
-      width: 100%;
-      height: 8px;
-      background: var(--c2);
-      border: 1px solid var(--bd);
-      border-radius: 99px;
-      overflow: hidden;
-      margin: 8px 0 10px
-    }
-
-    .web-bar-fill {
-      height: 100%;
+    .adm-tab.on {
       background: var(--ac);
-      border-radius: 99px;
-      transition: width .2s ease
+      border-color: var(--ac);
+      color: #fff
     }
 
-    .web-hero {
-      display: grid;
-      grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-      gap: 20px;
-      align-items: center;
-      background: var(--c1);
-      border: 1px solid var(--bd);
+    .mob-banner {
+      background: rgba(109, 74, 255, 0.14);
+      border: 1px solid var(--ac);
       border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 18px
+      padding: 12px 14px;
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      line-height: 1.5
     }
 
-    .web-hero .gvp-img-wrap {
-      margin-bottom: 0
-    }
-
-    .web-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px
-    }
-
-    .web-item {
-      background: var(--c1);
-      border: 1px solid var(--bd);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
+    .mob-menu-btn {
+      display: none;
       align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap
-    }
-
-    .web-item.done {
-      border-color: var(--ok)
-    }
-
-    .web-badge {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 9px;
-      border-radius: 99px;
-      border: 1px solid var(--bd);
-      color: var(--mu)
-    }
-
-    .web-badge.ok {
-      color: var(--ok);
-      border-color: var(--ok)
-    }
-
-    @media(max-width:740px) {
-      .web-hero {
-        grid-template-columns: 1fr
-      }
-    }
-
-    .wp-wrap {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px 16px;
-      min-height: 0;
-      overflow: hidden
-    }
-
-    .wp-qpanel {
-      background: var(--c1);
-      border: 1px solid var(--bd);
+      justify-content: center;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
-      padding: 12px 16px;
+      border: 1px solid var(--bd);
+      background: var(--btn-o);
+      color: var(--ac2);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
       flex-shrink: 0
     }
 
-    .wp-qtop {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 6px
-    }
-
-    .wp-qpanel p {
-      margin: 4px 0 0;
-      color: var(--mu);
-      font-size: 13.5px;
-      line-height: 1.45
-    }
-
-    .wp-qgrid {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap
-    }
-
-    .wp-qinfo {
-      flex: 1;
-      min-width: 240px
-    }
-
-    .wp-ref {
-      width: 196px;
-      flex-shrink: 0;
-      background: #ffffff;
-      border: 1px solid var(--bd);
-      border-radius: 8px;
-      overflow: hidden
-    }
-
-    .wp-ref-cap {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .5px;
-      padding: 3px 8px;
-      background: var(--c2);
-      color: var(--mu);
-      border-bottom: 1px solid var(--bd)
-    }
-
-    .wp-ref svg {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 16 / 10;
-      background: #ffffff
-    }
-
-    .wp-editor-solo {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
+    .mob-drawer {
+      display: none;
       background: var(--c1);
-      border: 1px solid var(--bd);
-      border-radius: 10px;
-      overflow: hidden;
-      min-height: 300px
-    }
-
-    .wp-preview-solo {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      background: #ffffff;
-      color-scheme: light;
-      border: 1px solid var(--bd);
-      border-radius: 10px;
-      overflow: hidden;
-      min-height: 340px
-    }
-
-    .wp-preview-solo iframe {
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      border-radius: 0;
-      background: #ffffff;
-      color-scheme: light;
-      min-height: 340px
-    }
-
-    .wp-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      background: var(--c2);
       border-bottom: 1px solid var(--bd);
-      flex-wrap: wrap
+      padding: 12px 16px;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(27, 24, 48, .12)
     }
 
-    .wp-ed {
-      flex: 1;
-      min-height: 220px;
-      border: 0;
-      border-radius: 0
-    }
-
-    .wp-preview-box {
-      flex: 1;
-      position: relative;
-      background: #ffffff;
-      min-height: 220px;
+    .mob-drawer.open {
       display: flex
     }
 
-    .wp-preview-box iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      border-radius: 0;
-      background: #ffffff;
-      min-height: 220px
+    .top-back {
+      padding: 7px 13px;
+      font-size: 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0
+    }
+
+    .prof-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: var(--btn-o);
+      border: 1px solid var(--bd);
+      color: var(--ac2);
+      font-size: 12.5px;
+      font-weight: 600
+    }
+
+    .prof-av {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--ac);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    @media(max-width:767px) {
+      html,
+      body {
+        overflow-x: hidden;
+        max-width: 100%
+      }
+
+      .top {
+        padding: 10px 14px;
+        gap: 10px;
+        flex-wrap: nowrap
+      }
+
+      .logo {
+        font-size: 15px;
+        letter-spacing: 1px;
+        white-space: nowrap
+      }
+
+      .mob-menu-btn {
+        display: inline-flex
+      }
+
+      .top-desk-only {
+        display: none !important
+      }
+
+      .top-back {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13.5px
+      }
+
+      .wrap {
+        padding: 16px 14px
+      }
+
+      .cards {
+        grid-template-columns: 1fr !important;
+        gap: 14px
+      }
+
+      .mob-pcdp-card {
+        background: #ffffff;
+        color: #1b1830;
+        border: 1px solid #e2dcf5;
+        border-top: 4px solid #6d4aff;
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
+        gap: 10px
+      }
+
+      .mob-pcdp-card h2 {
+        color: #1b1830;
+        font-size: 18px;
+        margin: 0
+      }
+
+      .mob-pcdp-card p {
+        color: #5c5678;
+        margin: 2px 0 8px;
+        font-size: 13.5px;
+        line-height: 1.45
+      }
+
+      .mob-pcdp-card .btn {
+        width: 100%;
+        min-height: 44px;
+        border-radius: 10px;
+        font-size: 14.5px
+      }
+
+      .mob-pcdp-card .gvp-img-wrap {
+        border-radius: 12px;
+        margin-bottom: 12px
+      }
+
+      .apt-head,
+      .apt-pnav,
+      .apt-actions {
+        gap: 8px
+      }
+
+      .apt-head .btn,
+      .apt-pnav .btn,
+      .apt-actions .btn {
+        min-height: 42px
+      }
+    }
+
+    @media(max-width:900px) {
+      .wp-main-row {
+        flex-direction: column
+      }
+      .wp-side-pane {
+        max-width: 100%;
+        min-height: 260px
+      }
     }
 
     .wp-empty {
@@ -1689,6 +1564,163 @@
       font-size: 15px
     }
 
+    .mob-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: var(--btn-o);
+      color: var(--ac2);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0
+    }
+
+    .mob-drawer {
+      display: none;
+      background: var(--c1);
+      border-bottom: 1px solid var(--bd);
+      padding: 12px 16px;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(27, 24, 48, .12)
+    }
+
+    .mob-drawer.open {
+      display: flex
+    }
+
+    .top-back {
+      padding: 7px 13px;
+      font-size: 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0
+    }
+
+    .prof-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: var(--btn-o);
+      border: 1px solid var(--bd);
+      color: var(--ac2);
+      font-size: 12.5px;
+      font-weight: 600
+    }
+
+    .prof-av {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--ac);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    @media(max-width:767px) {
+      html,
+      body {
+        overflow-x: hidden;
+        max-width: 100%
+      }
+
+      .top {
+        padding: 10px 14px;
+        gap: 10px;
+        flex-wrap: nowrap
+      }
+
+      .logo {
+        font-size: 15px;
+        letter-spacing: 1px;
+        white-space: nowrap
+      }
+
+      .mob-menu-btn {
+        display: inline-flex
+      }
+
+      .top-desk-only {
+        display: none !important
+      }
+
+      .top-back {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13.5px
+      }
+
+      .wrap {
+        padding: 16px 14px
+      }
+
+      .cards {
+        grid-template-columns: 1fr !important;
+        gap: 14px
+      }
+
+      .mob-pcdp-card {
+        background: #ffffff;
+        color: #1b1830;
+        border: 1px solid #e2dcf5;
+        border-top: 4px solid #6d4aff;
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
+        gap: 10px
+      }
+
+      .mob-pcdp-card h2 {
+        color: #1b1830;
+        font-size: 18px;
+        margin: 0
+      }
+
+      .mob-pcdp-card p {
+        color: #5c5678;
+        margin: 2px 0 8px;
+        font-size: 13.5px;
+        line-height: 1.45
+      }
+
+      .mob-pcdp-card .btn {
+        width: 100%;
+        min-height: 44px;
+        border-radius: 10px;
+        font-size: 14.5px
+      }
+
+      .mob-pcdp-card .gvp-img-wrap {
+        border-radius: 12px;
+        margin-bottom: 12px
+      }
+
+      .apt-head,
+      .apt-pnav,
+      .apt-actions {
+        gap: 8px
+      }
+
+      .apt-head .btn,
+      .apt-pnav .btn,
+      .apt-actions .btn {
+        min-height: 42px
+      }
+    }
+
     @media(max-width:900px) {
       .wp-wrap {
         overflow: auto
@@ -1701,6 +1733,163 @@
       .wp-editor-solo,
       .wp-preview-solo {
         min-height: 340px
+      }
+    }
+
+    .mob-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--bd);
+      background: var(--btn-o);
+      color: var(--ac2);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0
+    }
+
+    .mob-drawer {
+      display: none;
+      background: var(--c1);
+      border-bottom: 1px solid var(--bd);
+      padding: 12px 16px;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(27, 24, 48, .12)
+    }
+
+    .mob-drawer.open {
+      display: flex
+    }
+
+    .top-back {
+      padding: 7px 13px;
+      font-size: 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0
+    }
+
+    .prof-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: var(--btn-o);
+      border: 1px solid var(--bd);
+      color: var(--ac2);
+      font-size: 12.5px;
+      font-weight: 600
+    }
+
+    .prof-av {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--ac);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    @media(max-width:767px) {
+      html,
+      body {
+        overflow-x: hidden;
+        max-width: 100%
+      }
+
+      .top {
+        padding: 10px 14px;
+        gap: 10px;
+        flex-wrap: nowrap
+      }
+
+      .logo {
+        font-size: 15px;
+        letter-spacing: 1px;
+        white-space: nowrap
+      }
+
+      .mob-menu-btn {
+        display: inline-flex
+      }
+
+      .top-desk-only {
+        display: none !important
+      }
+
+      .top-back {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13.5px
+      }
+
+      .wrap {
+        padding: 16px 14px
+      }
+
+      .cards {
+        grid-template-columns: 1fr !important;
+        gap: 14px
+      }
+
+      .mob-pcdp-card {
+        background: #ffffff;
+        color: #1b1830;
+        border: 1px solid #e2dcf5;
+        border-top: 4px solid #6d4aff;
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
+        gap: 10px
+      }
+
+      .mob-pcdp-card h2 {
+        color: #1b1830;
+        font-size: 18px;
+        margin: 0
+      }
+
+      .mob-pcdp-card p {
+        color: #5c5678;
+        margin: 2px 0 8px;
+        font-size: 13.5px;
+        line-height: 1.45
+      }
+
+      .mob-pcdp-card .btn {
+        width: 100%;
+        min-height: 44px;
+        border-radius: 10px;
+        font-size: 14.5px
+      }
+
+      .mob-pcdp-card .gvp-img-wrap {
+        border-radius: 12px;
+        margin-bottom: 12px
+      }
+
+      .apt-head,
+      .apt-pnav,
+      .apt-actions {
+        gap: 8px
+      }
+
+      .apt-head .btn,
+      .apt-pnav .btn,
+      .apt-actions .btn {
+        min-height: 42px
       }
     }
 
@@ -2986,9 +3175,9 @@
         img: "assets/images/cat-python.svg",
         tpl: "n = int(input())\nprint(n)\n",
         levels: [
-          { cat: "py1", title: "Python Level 1 – If / Else", desc: "Conditionals, nested if, even/odd, largest number & grades", qs: PY_L1 },
-          { cat: "py2", title: "Python Level 2 – Loops", desc: "for/while loops, sums, tables, factorial & nested number patterns", qs: PY_L2 },
-          { cat: "py3", title: "Python Level 3 – Lists and Arrays", desc: "List creation, traversal, sum/average, min/max, search, count & reverse", qs: PY_L3 }
+          { cat: "py1", topic: "If / Else", title: "Python – If / Else", desc: "Conditionals, nested if, even/odd, largest number & grades", qs: PY_L1 },
+          { cat: "py2", topic: "Loops", title: "Python – Loops", desc: "for/while loops, sums, tables, factorial & nested number patterns", qs: PY_L2 },
+          { cat: "py3", topic: "Lists and Arrays", title: "Python – Lists and Arrays", desc: "List creation, traversal, sum/average, min/max, search, count & reverse", qs: PY_L3 }
         ]
       },
       {
@@ -2999,9 +3188,9 @@
         img: "assets/images/cat-java.svg",
         tpl: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        \n    }\n}\n",
         levels: [
-          { cat: "jv1", title: "Java Level 1 – If / Else", desc: "Scanner I/O, if-else, nested conditions, grading & divisibility", qs: JAVA_L1 },
-          { cat: "jv2", title: "Java Level 2 – Loops", desc: "for/while loops, tables, factorial, digit loops & nested patterns", qs: JAVA_L2 },
-          { cat: "jv3", title: "Java Level 3 – Arrays", desc: "int[] arrays, traversal, sum/average, search, counting & reversing", qs: JAVA_L3 }
+          { cat: "jv1", topic: "If / Else", title: "Java – If / Else", desc: "Scanner I/O, if-else, nested conditions, grading & divisibility", qs: JAVA_L1 },
+          { cat: "jv2", topic: "Loops", title: "Java – Loops", desc: "for/while loops, tables, factorial, digit loops & nested patterns", qs: JAVA_L2 },
+          { cat: "jv3", topic: "Arrays", title: "Java – Arrays", desc: "int[] arrays, traversal, sum/average, search, counting & reversing", qs: JAVA_L3 }
         ]
       },
       {
@@ -3012,9 +3201,9 @@
         img: "assets/images/cat-cpp.svg",
         tpl: "#include <iostream>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    \n    return 0;\n}\n",
         levels: [
-          { cat: "cpp1", title: "C++ Level 1 – If / Else", desc: "cin/cout conditionals, nested if, multiple conditions & grading", qs: CPP_L1 },
-          { cat: "cpp2", title: "C++ Level 2 – Loops", desc: "for/while/nested loops, sums, tables, factorial & number patterns", qs: CPP_L2 },
-          { cat: "cpp3", title: "C++ Level 3 – Arrays", desc: "Arrays & vectors, traversal, sum/average, min/max, search & reversing", qs: CPP_L3 }
+          { cat: "cpp1", topic: "If / Else", title: "C++ – If / Else", desc: "cin/cout conditionals, nested if, multiple conditions & grading", qs: CPP_L1 },
+          { cat: "cpp2", topic: "Loops", title: "C++ – Loops", desc: "for/while/nested loops, sums, tables, factorial & number patterns", qs: CPP_L2 },
+          { cat: "cpp3", topic: "Arrays", title: "C++ – Arrays", desc: "Arrays & vectors, traversal, sum/average, min/max, search & reversing", qs: CPP_L3 }
         ]
       }
     ];
@@ -3061,15 +3250,16 @@
         CATS[lv.cat] = {
           name: lv.title.toUpperCase(),
           title: lv.title,
+          topic: lv.topic,
           desc: lv.desc,
           qs: lv.qs,
           lang: lg.lang,
           langKey: lg.key,
           langTitle: lg.title,
           levelNum: idx + 1,
+          req: idx === 0 ? null : lg.levels[idx - 1].cat,
           tpl: lg.tpl,
-          unit: "Set",
-          unlockAll: true
+          unit: "Set"
         };
       });
     });
@@ -3142,7 +3332,113 @@
     let U = null, P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     async function sha(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("") }
     const key = () => "gvp_" + U;
-    function load() { try { P = JSON.parse(localStorage.getItem(key()) || "null") } catch (e) { P = null } P = P || {}; ALL_ASSESS_KEYS.forEach(c => { const unl = (CATS[c] && CATS[c].unlockAll) ? nLv(c) : 1; P[c] = P[c] || { unlocked: unl, done: {}, att: null, hist: [] }; if (CATS[c] && CATS[c].unlockAll && P[c].unlocked < unl) P[c].unlocked = unl; }); P.ipr = P.ipr || { ver: 5, sec: "A", ans: {}, practice: {}, done: false, result: null, hist: [] }; if (!Array.isArray(P.ipr.hist)) P.ipr.hist = []; if (!P.ipr.ans || typeof P.ipr.ans !== "object") P.ipr.ans = {}; if (!P.ipr.practice || typeof P.ipr.practice !== "object") P.ipr.practice = {}; if (P.ipr.ver === 4) { const migrated = {}; Object.keys(P.ipr.ans).forEach(k => { const m = /^q(\d+)_(\d+)$/.exec(k); if (!m) return; const n = +m[1]; if (n >= 1 && n <= 3) migrated[k] = P.ipr.ans[k]; else if (n >= 5 && n <= 13) migrated["q" + (n - 1) + "_" + m[2]] = P.ipr.ans[k]; }); P.ipr.ans = migrated; P.ipr.ver = 5; save(); } P.apt = P.apt || { topics: {}, overrides: {} }; if (!P.apt.topics || typeof P.apt.topics !== "object") P.apt.topics = {}; if (!P.apt.overrides || typeof P.apt.overrides !== "object") P.apt.overrides = {}; P.web = P.web || { done: {}, prac: {} }; if (!P.web.done || typeof P.web.done !== "object") P.web.done = {}; if (!P.web.prac || typeof P.web.prac !== "object") P.web.prac = {}; P.last = P.last || null }
+    let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null;
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq"]);
+    function isMobileRestricted() {
+      if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
+      if (typeof window === "undefined") return false;
+      const w = Number(window.innerWidth || 0);
+      if (w > 0 && w <= 767) return true;
+      const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+      if (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) && !(w >= 768)) return true;
+      return false;
+    }
+    function applyBackendLockMap(locks) {
+      if (!locks || typeof locks !== "object") return;
+      BACKEND_LOCKS = locks;
+      if (!P) return;
+      ALL_ASSESS_KEYS.forEach(c => {
+        const srv = locks[c];
+        if (!srv || !P[c]) return;
+        P[c].unlocked = Math.max(1, Number(srv.unlocked || 1));
+        if (srv.done && typeof srv.done === "object") {
+          Object.keys(srv.done).forEach(k => {
+            if (P[c].done[k] == null || srv.done[k] > P[c].done[k]) P[c].done[k] = srv.done[k];
+          });
+        }
+      });
+      save();
+    }
+    async function syncProgressWithBackend(forceSyncC = false) {
+      if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return null;
+      if (!forceSyncC && backendSyncPromise) return backendSyncPromise;
+      backendSyncPromise = (async () => {
+        try {
+          const url = forceSyncC ? "/api/progress/sync" : ("/api/progress?user=" + encodeURIComponent(U));
+          const res = await fetch(url, forceSyncC
+            ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: U, cProg: { c2: P.c2, c3: P.c3 } }) }
+            : { method: "GET" });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            applyBackendLockMap(data.locks);
+            if (data.aptMcq && typeof data.aptMcq === "object" && P && P.apt) {
+              P.apt.mcq = P.apt.mcq || {};
+              Object.keys(data.aptMcq).forEach(vid => {
+                P.apt.mcq[vid] = Object.assign({}, P.apt.mcq[vid] || {}, data.aptMcq[vid]);
+              });
+              save();
+            }
+            if (V === "home" || V === "lang" || V === "levels" || V === "cprog") render();
+            return data;
+          }
+        } catch (_) { } finally {
+          backendSyncPromise = null;
+        }
+        return null;
+      })();
+      return backendSyncPromise;
+    }
+    function isTrackUnlocked(c) {
+      const cat = CATS[c];
+      if (!cat) return false;
+      if (BACKEND_LOCKS && BACKEND_LOCKS[c] && typeof BACKEND_LOCKS[c].levelUnlocked === "boolean") {
+        return BACKEND_LOCKS[c].levelUnlocked;
+      }
+      if (!cat.req) return true;
+      const reqCat = cat.req;
+      const totalSets = nLv(reqCat);
+      const doneMap = (P && P[reqCat] && P[reqCat].done) || {};
+      for (let s = 1; s <= totalSets; s++) {
+        if (doneMap[s] == null) return false;
+      }
+      return true;
+    }
+    function trackLockMsg(c, l) {
+      const cat = CATS[c] || {};
+      if (!isTrackUnlocked(c)) {
+        if (BACKEND_LOCKS && BACKEND_LOCKS[c] && BACKEND_LOCKS[c].lockReason) return BACKEND_LOCKS[c].lockReason;
+        const reqName = (CATS[cat.req] && CATS[cat.req].topic) || (CATS[cat.req] && CATS[cat.req].title) || "the previous topic";
+        return (cat.topic || cat.title || cat.name || "This topic") + " is locked. Complete all sets of " + reqName + " first.";
+      }
+      const unit = cat.unit || "Level";
+      const unl = (P && P[c] && P[c].unlocked) || 1;
+      return unit + " " + l + " is locked. Complete " + unit + " " + unl + " first.";
+    }
+    function load() {
+      try { P = JSON.parse(localStorage.getItem(key()) || "null") } catch (e) { P = null }
+      P = P || {};
+      ALL_ASSESS_KEYS.forEach(c => {
+        P[c] = P[c] || { unlocked: 1, done: {}, att: null, hist: [] };
+        if (!P[c].done || typeof P[c].done !== "object") P[c].done = {};
+        if (!Array.isArray(P[c].hist)) P[c].hist = [];
+        if (!Number.isFinite(P[c].unlocked) || P[c].unlocked < 1) P[c].unlocked = 1;
+        let seq = 1;
+        while (seq < nLv(c) && P[c].done[seq] != null) seq++;
+        P[c].unlocked = Math.max(P[c].unlocked, seq);
+      });
+      P.ipr = P.ipr || { ver: 5, sec: "A", ans: {}, practice: {}, done: false, result: null, hist: [] };
+      if (!Array.isArray(P.ipr.hist)) P.ipr.hist = [];
+      if (!P.ipr.ans || typeof P.ipr.ans !== "object") P.ipr.ans = {};
+      if (!P.ipr.practice || typeof P.ipr.practice !== "object") P.ipr.practice = {};
+      if (P.ipr.ver === 4) { const migrated = {}; Object.keys(P.ipr.ans).forEach(k => { const m = /^q(\d+)_(\d+)$/.exec(k); if (!m) return; const n = +m[1]; if (n >= 1 && n <= 3) migrated[k] = P.ipr.ans[k]; else if (n >= 5 && n <= 13) migrated["q" + (n - 1) + "_" + m[2]] = P.ipr.ans[k]; }); P.ipr.ans = migrated; P.ipr.ver = 5; save(); }
+      P.apt = P.apt || { topics: {}, overrides: {}, mcq: {} };
+      if (!P.apt.topics || typeof P.apt.topics !== "object") P.apt.topics = {};
+      if (!P.apt.overrides || typeof P.apt.overrides !== "object") P.apt.overrides = {};
+      if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
+      if (P.ipr && P.ipr.done && !P.ipr.result) P.ipr.done = false;
+      P.last = P.last || null;
+      syncProgressWithBackend(true);
+    }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
     const foot = '<div class="ft">Developed by Vivin🖤</div>';
@@ -3157,11 +3453,136 @@
       if (b) b.textContent = mode === "dark" ? "☀ Light Theme" : "🌙 Dark Theme";
     }
     function toggleTheme() { applyTheme(document.body.classList.contains("dark") ? "light" : "dark") }
-    function go(v, c) { V = v; if (c) CUR = c; clearInterval(tick); if (v !== "aptplayer" && v !== "webplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer(); if (v !== "webpreview" && typeof cleanupWebPreviewSync === "function") cleanupWebPreviewSync(); document.body.classList.toggle("ex", v === "exam" || v === "ipr" || v === "webpractice" || v === "webpreview"); window.onbeforeunload = (v === "exam" || v === "ipr") ? e => { e.preventDefault(); e.returnValue = "" } : null; render() }
-    function topbar(extraHtml) { return '<div class="top"><span class="logo">GV Skill Portal</span>' + (extraHtml || "") + '<div class="sp"></div><button type="button" class="btn o" id="themeToggle"></button><span style="color:var(--mu);font-size:13px">' + esc(U || "") + '</span><button type="button" class="btn o" id="lo">Logout</button></div>' }
-    function wireTop() { applyTheme(getTheme()); const t = $("themeToggle"); if (t) t.onclick = toggleTheme; const b = $("lo"); if (b) b.onclick = () => { try { localStorage.removeItem("gvp_session") } catch (e) { } if (typeof iprAdminToken !== "undefined") iprAdminToken = ""; U = null; P = null; go("login") } }
+    const NAV_STACK = [];
+    function getNavSnapshot() {
+      return {
+        v: V,
+        cur: CUR,
+        lvc: LVC,
+        langCur: LANG_CUR,
+        aptLv: APT_STATE.levelCode,
+        plId: APT_STATE.plId,
+        selId: APT_STATE.selectedId
+      };
+    }
+    function applyNavSnapshot(s) {
+      if (!s) return;
+      if (s.cur) CUR = s.cur;
+      if (s.lvc) LVC = s.lvc;
+      if (s.langCur) LANG_CUR = s.langCur;
+      if (s.aptLv) APT_STATE.levelCode = s.aptLv;
+      if (s.plId) APT_STATE.plId = s.plId;
+      if (s.selId !== undefined) APT_STATE.selectedId = s.selId;
+    }
+    function syncBrowserHistory(v, snap, replaceMode = false) {
+      if (typeof history === "undefined" || typeof location === "undefined" || location.protocol === "file:") return;
+      const slug = v === "home" ? "#/dashboard" : v === "login" ? "#/" : ("#/" + v);
+      try {
+        if (replaceMode && typeof history.replaceState === "function") history.replaceState({ gvp: true, snap }, "", slug);
+        else if (typeof history.pushState === "function") history.pushState({ gvp: true, snap }, "", slug);
+      } catch (_) { }
+    }
+    function goBack(fromPop = false) {
+      if (!U) { go("login"); return; }
+      while (NAV_STACK.length) {
+        const prev = NAV_STACK.pop();
+        if (prev && prev.v && prev.v !== "login" && prev.v !== V) {
+          if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(prev.v)) continue;
+          applyNavSnapshot(prev);
+          go(prev.v, prev.cur, { fromBack: true, fromPop });
+          return;
+        }
+      }
+      if (V !== "home") go("home", null, { fromBack: true, fromPop });
+    }
+    function go(v, c, navOpts) {
+      const opts = navOpts || {};
+      if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(v)) {
+        V = "home";
+        NAV_STACK.length = 0;
+        clearInterval(tick);
+        render();
+        modal("On mobile screens, only Aptitude videos and Aptitude tests are available. Please switch to a desktop/laptop browser (≥768px) for IPR and Programming assessments.", [["Open Aptitude", () => go("aptitude")], ["OK", null, "o"]]);
+        return;
+      }
+      if (!opts.fromBack && v !== "login") {
+        if (v === "home") {
+          NAV_STACK.length = 0;
+        } else if (V && V !== "login" && V !== v) {
+          const snap = getNavSnapshot();
+          const last = NAV_STACK[NAV_STACK.length - 1];
+          if (!last || last.v !== snap.v || last.lvc !== snap.lvc || last.aptLv !== snap.aptLv) {
+            NAV_STACK.push(snap);
+            if (NAV_STACK.length > 30) NAV_STACK.shift();
+          }
+        }
+      }
+      V = v; if (c) CUR = c;
+      clearInterval(tick);
+      if (v !== "aptplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer();
+      document.body.classList.toggle("ex", v === "exam" || v === "ipr");
+      window.onbeforeunload = (v === "exam" || v === "ipr") ? e => { e.preventDefault(); e.returnValue = "" } : null;
+      if (!opts.fromPop) syncBrowserHistory(V, getNavSnapshot(), V === "home" || V === "login");
+      render();
+    }
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("popstate", ev => {
+        if (!U) return;
+        const st = ev && ev.state;
+        if (st && st.gvp && st.snap && st.snap.v && st.snap.v !== "login") {
+          if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(st.snap.v)) {
+            go("home", null, { fromBack: true, fromPop: true });
+            return;
+          }
+          applyNavSnapshot(st.snap);
+          go(st.snap.v, st.snap.cur, { fromBack: true, fromPop: true });
+        } else {
+          goBack(true);
+        }
+      });
+    }
+    function topbar(extraHtml) {
+      const showBack = U && V !== "login" && V !== "home";
+      const initials = U ? String(U).trim()[0].toUpperCase() : "G";
+      return '<div class="top">' +
+        (U ? '<button type="button" class="mob-menu-btn" id="mob-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>' : '') +
+        (showBack ? '<button type="button" class="btn o top-back" id="gvp-back">← Back</button>' : '') +
+        '<span class="logo">GV Skill Portal</span>' +
+        (extraHtml ? '<span class="top-desk-only">' + extraHtml + '</span>' : '') +
+        '<div class="sp"></div>' +
+        '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        (U ? '<span class="prof-pill" title="' + esc(U) + '"><span class="prof-av">' + esc(initials) + '</span><span class="top-desk-only">' + esc(U) + '</span></span><button type="button" class="btn o top-desk-only" id="lo">Logout</button>' : '') +
+        '</div>' +
+        (U ? '<div class="mob-drawer" id="mob-drawer">' +
+          '<button type="button" class="btn o" id="mob-nav-home" style="text-align:left">Dashboard</button>' +
+          '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude Portal</button>' +
+          '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
+          '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(U) + ')</button>' +
+          '</div>' : '');
+    }
+    function wireTop() {
+      applyTheme(getTheme());
+      const t = $("themeToggle"); if (t) t.onclick = toggleTheme;
+      const bk = $("gvp-back"); if (bk) bk.onclick = () => goBack();
+      const doLogout = () => { try { localStorage.removeItem("gvp_session") } catch (e) { } if (typeof iprAdminToken !== "undefined") iprAdminToken = ""; U = null; P = null; BACKEND_LOCKS = {}; NAV_STACK.length = 0; go("login") };
+      const b = $("lo"); if (b) b.onclick = doLogout;
+      const mb = $("mob-menu-btn"), md = $("mob-drawer");
+      if (mb && md) {
+        mb.onclick = () => {
+          const open = md.classList.toggle("open");
+          mb.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+      }
+      if ($("mob-nav-home")) $("mob-nav-home").onclick = () => { if (md) md.classList.remove("open"); go("home"); };
+      if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
+      if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
+      if ($("mob-lo")) $("mob-lo").onclick = doLogout;
+    }
     // ===== render =====
-    function render() { ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, webdev: rWebDev, webcourse: rWebCourse, webplayer: rWebPlayer, webpractice: rWebPractice, webpreview: rWebPreview })[V]() }
+    function render() {
+      if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = "home";
+      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq })[V]();
+    }
     function rLogin() {
       app.innerHTML = '<div class="card login"><h1 style="letter-spacing:3px">GV Skill Portal</h1><p>Welcome Back</p><label for="em">Email Address</label><input id="em" type="email" autocomplete="username"><label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div><div class="err" id="er"></div><button class="btn" id="si" style="width:100%;margin-top:6px">Sign In</button></div>' + foot;
       $("tg").onclick = () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("tg").textContent = p.type === "password" ? "Show" : "Hide" };
@@ -3188,68 +3609,90 @@
       return doneSets + " / " + totalSets + " Sets completed · 3 Levels · 30 Questions";
     }
     function rHome() {
-      const ia = P.ipr && P.ipr.ans ? Object.keys(P.ipr.ans).filter(k => P.ipr.ans[k] != null && String(P.ipr.ans[k]).trim() !== "").length : 0;
-      const iprDone = P.ipr && P.ipr.ver >= 4 && P.ipr.done && P.ipr.result;
-      const wp = typeof webSummary === "function" ? webSummary() : { done: 0, total: 77 };
+      const mobile = isMobileRestricted();
+      const iprDone = !!(P.ipr && P.ipr.ver >= 4 && P.ipr.done && P.ipr.result);
       const icons = {
         ipr: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
         apt: '<svg viewBox="0 0 24 24"><path d="M9 3h6l3 7-6 11-6-11z"/><path d="M6 10h12"/></svg>',
         cprog: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-        webdev: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>',
         lang: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
       };
-      app.innerHTML = topbar('<span style="color:var(--mu);font-size:13px">Progress: C2 ' + Object.keys(P.c2.done).length + '/' + nLv("c2") + ' · C3 ' + Object.keys(P.c3.done).length + '/' + nLv("c3") + '</span>') +
-        '<div class="wrap"><h2 style="margin-bottom:4px">Learning &amp; Assessment Sections</h2><p style="color:var(--mu);margin:0 0 4px;font-size:14px">Choose one of the four core portals below to continue learning or take assessments.</p><div class="cards">' +
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-ipr.jpg" alt="IPR"></div><div class="dash-head"><span class="dash-ico">' + icons.ipr + '</span><h2>IPR</h2></div><p>Intellectual Property Rights &amp; Patent Search Assessment (WIPO, Espacenet, Google Patents)</p><div class="prog">' + (iprDone ? "Completed · Score: " + P.ipr.result.total + " / " + P.ipr.result.max + " (" + P.ipr.result.status + ")" : (P.ipr.ver >= 4 && ia) ? "In Progress (" + ia + " fields filled)" : "42 Questions · 84 Marks · Pass: 50 / 84") + '</div><button type="button" class="btn" id="ipr">' + (iprDone ? "View Result" : (P.ipr.ver >= 4 && ia) ? "Continue Test" : "Start Test") + '</button></div>' +
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Personal Aptitude Learning Portal · 14 Quantitative Levels (1A – 1N)</p><div class="prog">14 Levels (1A – 1N) · Feel Free to Learn &amp; CareerRide</div><button type="button" class="btn" id="apt">Explore Aptitude</button></div>' +
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-cprog.jpg" alt="C Programming"></div><div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>C PROGRAMMING</h2></div><p>Interactive C Coding Assessments · Level 2 Loops &amp; Level 3 Arrays</p><div class="prog">C2 Loops: ' + Object.keys(P.c2.done).length + '/' + nLv("c2") + ' · C3 Arrays: ' + Object.keys(P.c3.done).length + '/' + nLv("c3") + '</div><button type="button" class="btn" id="cprog">Explore C Programming</button></div>' +
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-webdev.jpg" alt="Web Development"></div><div class="dash-head"><span class="dash-ico">' + icons.webdev + '</span><h2>WEB DEVELOPMENT</h2></div><p>HTML, CSS, JavaScript, Node.js &amp; React.js Courses with HTML/CSS Practice Lab</p><div class="prog">' + wp.done + ' / ' + wp.total + ' videos completed · 5 Courses</div><button type="button" class="btn" id="webdev">Explore Web Development</button></div>' +
-        '</div>' +
-        '<div class="cards" style="margin-top:18px;grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        LANG_DEFS.map(lg =>
-          '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '"></div>' +
+      const aptCardHtml = '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
+      if (mobile) {
+        app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Aptitude Learning Portal</span>') +
+          '<div class="wrap"><div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div></div>' + foot;
+        wireTop();
+        $("apt").onclick = () => go("aptitude");
+        return;
+      }
+      const makeLangCard = (k) => {
+        const lg = LANG_BY_KEY[k];
+        const niceLabel = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
+        return '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(lg.title) + '</h2></div>' +
-          '<p>' + lg.levels.map((lv, idx) => '<b>Level ' + (idx + 1) + ':</b> ' + esc(lv.title.split("–")[1].trim())).join('<br>') + '</p>' +
-          '<div class="prog">' + langProgSummary(lg) + '</div>' +
-          '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Explore ' + esc(lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase()) + '</button></div>'
-        ).join("") +
-        '</div></div>' + foot;
+          '<p>' + esc(lg.desc) + '</p>' +
+          '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Explore ' + esc(niceLabel) + '</button></div>';
+      };
+      const deskCourses = [
+        aptCardHtml,
+        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-cprog.jpg" alt="C Programming"></div><div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>C PROGRAMMING</h2></div><p>Interactive C Coding Assessments · Loops &amp; Arrays</p><button type="button" class="btn" id="cprog">Explore C Programming</button></div>',
+        makeLangCard("cpp"),
+        makeLangCard("py"),
+        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-ipr.jpg" alt="IPR"></div><div class="dash-head"><span class="dash-ico">' + icons.ipr + '</span><h2>IPR</h2></div><p>Intellectual Property Rights &amp; Patent Search Assessment (WIPO, Espacenet, Google Patents)</p><button type="button" class="btn" id="ipr">' + (iprDone ? "View Result" : "Start Test") + '</button></div>',
+        makeLangCard("java")
+      ];
+      app.innerHTML = topbar('') +
+        '<div class="wrap"><h2 style="margin-bottom:4px">Courses &amp; Assessments</h2><p style="color:var(--mu);margin:0 0 4px;font-size:14px">Select any course below to begin learning or practicing.</p>' +
+        '<div class="cards cards-6">' + deskCourses.join("") + '</div></div>' + foot;
       wireTop();
-      $("ipr").onclick = () => { if (!P.ipr || P.ipr.ver < 4) newIprSet(); go(P.ipr.done ? "iprresult" : "ipr") };
+      $("ipr").onclick = () => {
+        if (!P.ipr || P.ipr.ver < 4) newIprSet();
+        if (P.ipr.done && !P.ipr.result) P.ipr.done = false;
+        const doneOk = !!(P.ipr.ver >= 4 && P.ipr.done && P.ipr.result);
+        go(doneOk ? "iprresult" : "ipr");
+      };
       $("apt").onclick = () => go("aptitude");
       $("cprog").onclick = () => go("cprog");
-      $("webdev").onclick = () => go("webdev");
       app.querySelectorAll("[data-lang-card]").forEach(b => b.onclick = () => { LANG_CUR = b.dataset.langCard; go("lang"); });
     }
     function rLang() {
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
       LANG_CUR = lg.key;
       const niceName = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
-      app.innerHTML = topbar('<span>' + esc(lg.title) + '</span><span style="color:var(--mu);font-size:13px">Level 1 · Level 2 · Level 3</span>') +
+      app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>' + esc(niceName) + ' Programming</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Choose a level below. Each level includes 5 sets with 2 coding questions per set (10 questions per level).</p>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">Select a topic to practice and submit ' + esc(niceName) + ' programming assessments.</p>' +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        lg.levels.map((lv, idx) =>
-          '<div class="card lang-card">' +
-          '<div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lv.title) + '"></div>' +
-          '<span class="tag Unlocked" style="align-self:flex-start;margin:0 0 8px">Level ' + (idx + 1) + ' of 3 · 5 Sets · 10 Questions</span>' +
-          '<h2>' + esc(lv.title) + '</h2>' +
-          '<p>' + esc(lv.desc) + '</p>' +
-          '<div class="prog">' + cprog(lv.cat) + '</div>' +
-          '<button type="button" class="btn" data-lv-cat="' + esc(lv.cat) + '">View Sets (1 – 5)</button></div>'
-        ).join("") +
+        lg.levels.map((lv, idx) => {
+          const unlocked = isTrackUnlocked(lv.cat);
+          const status = !unlocked ? "Locked" : "Unlocked";
+          const topicName = lv.topic || lv.title;
+          const prevTopic = idx > 0 ? (lg.levels[idx - 1].topic || "previous topic") : "";
+          return '<div class="card lang-card">' +
+            '<div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(topicName) + '"></div>' +
+            '<span class="tag ' + status + '" style="align-self:flex-start;margin:0 0 8px">' + status + '</span>' +
+            '<h2>' + esc(topicName) + '</h2>' +
+            '<p>' + esc(lv.desc) + (!unlocked ? '<br><small style="color:var(--mu)">Complete ' + esc(prevTopic) + ' to unlock.</small>' : '') + '</p>' +
+            (unlocked
+              ? '<button type="button" class="btn" data-lv-cat="' + esc(lv.cat) + '">View Sets</button>'
+              : '<button type="button" class="btn" disabled>Locked · Complete ' + esc(prevTopic) + '</button>') +
+            '</div>';
+        }).join("") +
         '</div></div>' + foot;
       wireTop();
       $("bk").onclick = () => go("home");
-      app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => { LVC = b.dataset.lvCat; go("levels", LVC); });
+      app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => {
+        if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
+        LVC = b.dataset.lvCat; go("levels", LVC);
+      });
     }
     function rCProg() {
       const cCards = [
         { k: "c2", title: "C Level 2 – Loops", img: "assets/images/c-level-2.jpg", desc: "C Programming Level 2 Assessment · Loop Constructs, Series & Pattern Programs" },
         { k: "c3", title: "C Level 3 – Arrays", img: "assets/images/c-level-3.jpg", desc: "C Programming Level 3 Assessment · Array Manipulation & Problem Solving" }
       ];
-      app.innerHTML = topbar('<span>C PROGRAMMING</span><span style="color:var(--mu);font-size:13px">Level 2 &amp; Level 3</span>') +
+      app.innerHTML = topbar('<span>C PROGRAMMING</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>C Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level category to practice and submit C programming assessments.</p>' +
@@ -3257,7 +3700,6 @@
         cCards.map(x =>
           '<div class="card"><div class="gvp-img-wrap"><img src="' + esc(x.img) + '" alt="' + esc(x.title) + '"></div>' +
           '<h2>' + esc(x.title) + '</h2><p>' + esc(x.desc) + '</p>' +
-          '<div class="prog">' + cprog(x.k) + '</div>' +
           '<button type="button" class="btn" data-c="' + x.k + '">View Levels</button></div>'
         ).join("") +
         '</div></div>' + foot;
@@ -3265,22 +3707,29 @@
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { LVC = b.dataset.c; go("levels", LVC) });
     }
-    function lvStatus(c, l) { const p = P[c]; if (p.done[l] != null) return "Completed"; if (p.att && p.att.l === l) return "In Progress"; return (CATS[c] && CATS[c].unlockAll) || l <= p.unlocked ? "Unlocked" : "Locked" }
+    function lvStatus(c, l) {
+      if (!isTrackUnlocked(c)) return "Locked";
+      const p = P[c];
+      if (p.done[l] != null) return "Completed";
+      if (p.att && p.att.l === l) return "In Progress";
+      return l <= p.unlocked ? "Unlocked" : "Locked";
+    }
     function rLevels() {
-      const c = LVC, cat = CATS[c], n = nLv(c), pend = cat.qs.filter(q => q.pending).length;
+      const c = LVC, cat = CATS[c], n = nLv(c);
       const unit = cat.unit || "Level";
+      const trackOk = isTrackUnlocked(c);
       const backLabel = cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming";
-      let h = topbar('<span>' + esc(cat.name) + '</span><span style="color:var(--mu);font-size:13px">' + cprog(c) + '</span>') + '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
+      let h = topbar('<span>' + esc(cat.topic || cat.name) + '</span>') + '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
       if (cat.langKey) {
-        h += '<h2 style="margin-bottom:4px">' + esc(cat.title) + '</h2><p style="color:var(--mu);margin:0 0 12px">' + esc(cat.desc) + ' · Select a Set (2 Coding Questions each)</p>';
+        h += '<h2 style="margin-bottom:4px">' + esc(cat.title) + '</h2><p style="color:var(--mu);margin:0 0 12px">' + esc(cat.desc) + ' · Select a Set</p>';
       }
-      if (c === "c3" && pend > 0) h += '<div class="warn">' + pend + ' of 52 questions still have no content, so only levels with both questions available can start.</div>';
+      if (!trackOk) h += '<div class="warn">' + esc(trackLockMsg(c, 1)) + '</div>';
       h += '<div class="lv">';
       for (let l = 1; l <= n; l++) {
-        const s = lvStatus(c, l), ok = ready(c, l), tag = s.replace(" ", "");
-        h += '<div class="lc"><b>' + unit + ' ' + l + '</b><br><span class="tag ' + tag + '">' + s + '</span>' + (P[c].done[l] != null ? ' <small>Score ' + P[c].done[l] + '</small>' : "") + '<br>';
-        if (!ok) h += '<button class="btn" disabled>Content pending</button>';
-        else if (s === "Locked") h += '<button class="btn" disabled>Locked</button>';
+        if (!ready(c, l)) continue;
+        const s = lvStatus(c, l), tag = s.replace(" ", "");
+        h += '<div class="lc"><b>' + unit + ' ' + l + '</b><br><span class="tag ' + tag + '">' + s + '</span><br>';
+        if (s === "Locked") h += '<button class="btn" disabled>Locked</button>';
         else h += '<button class="btn" data-l="' + l + '">' + (s === "In Progress" ? "Continue Test" : s === "Completed" ? ("Retry " + unit) : "Start Test") + '</button>';
         h += '</div>'
       }
@@ -3289,9 +3738,41 @@
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const l = +b.dataset.l; if (lvStatus(c, l) === "In Progress") resume(c); else startAtt(c, l) })
     }
-    function startAtt(c, l) { const q = [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]); P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: 0, end: Date.now() + 30 * 60000 }; save(); go("exam", c) }
+    function startAtt(c, l) {
+      if (isMobileRestricted()) {
+        modal("Programming assessments are disabled on mobile screens. On mobile, only Aptitude videos and Aptitude tests are available.", [["Open Aptitude", () => go("aptitude")]]);
+        return;
+      }
+      if (!isTrackUnlocked(c) || (l > (P[c] ? P[c].unlocked : 1) && !(P[c] && P[c].done && P[c].done[l] != null))) {
+        modal(trackLockMsg(c, l), [["OK"]]);
+        return;
+      }
+      const q = [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
+      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: 0, end: Date.now() + 30 * 60000 };
+      save();
+      go("exam", c);
+      if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
+        fetch("/api/assess/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user: U, cat: c, setNum: l })
+        }).then(async res => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (data.locks) applyBackendLockMap(data.locks);
+            if (P && P[c]) { P[c].att = null; save(); }
+            if (V === "exam" && CUR === c) { LVC = c; go("levels", c); modal(data.err || "Level locked by server.", [["OK"]]); }
+          } else if (data.locks) {
+            applyBackendLockMap(data.locks);
+          }
+        }).catch(() => { });
+      }
+    }
     function resume(c) {
       if (!P[c] || !P[c].att) return;
+      if (!isTrackUnlocked(c) || (P[c].att.l > P[c].unlocked && P[c].done[P[c].att.l] == null)) {
+        P[c].att = null; save(); LVC = c; go("levels", c); modal(trackLockMsg(c, 1), [["OK"]]); return;
+      }
       delete P[c].att._finishing;
       if (!Number.isFinite(P[c].att.end) || P[c].att.end - Date.now() <= 2000) {
         P[c].att.end = Date.now() + 30 * 60000;
@@ -3692,7 +4173,12 @@
         (r ? '<div class="tc">Score: <b>' + r.score + " / 100</b>" + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
     }
     function rExam() {
-      const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att; if (!att) { go("levels"); return }
+      const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att;
+      if (!att || !isTrackUnlocked(c) || (att.l > P[c].unlocked && P[c].done[att.l] == null)) {
+        if (att && P[c]) { P[c].att = null; save(); }
+        go("levels");
+        return;
+      }
       const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), rs = att.res[qi];
       att.ui = att.ui || {};
       const ui = att.ui[qi] || (att.ui[qi] = { cin: q.s, out: "", diag: "", errLine: 0 });
@@ -3703,7 +4189,8 @@
       };
       if (!Number.isFinite(att.end)) { att.end = Date.now() + 30 * 60000; save(); }
       const open = '<div class="given">Input:<pre>' + esc(T.op[0]) + '</pre>Expected Output:<pre>' + esc(ex(q, T.op[0])) + "</pre></div>";
-      app.innerHTML = '<div class="exam"><div class="top"><span class="logo">GV Skill Portal</span><span>' + esc(cat.name) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+      const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
+      app.innerHTML = '<div class="exam"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="logo">GV Skill Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + "</span></div><h2>" + esc(q.t) + "</h2>" + (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p><h3>Open Test Case</h3>" + open + '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + "</div>" + foot + "</div>" +
         '<div class="pr"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn" id="sub">Submit</button></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
@@ -3765,6 +4252,7 @@
       if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { att.cur++; save(); render() } };
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("gvp-back")) $("gvp-back").onclick = () => goBack();
       $("fin").onclick = () => modal("Are you sure you want to finish this test?", [["Continue Test", null, "o"], ["Finish Test", () => finish(c), "r"]]);
       const openedAt = Date.now();
       clearInterval(tick);
@@ -3802,6 +4290,13 @@
       const hp = hd.filter(Boolean).length, score = (opOk ? 10 : 0) + hp * 18, pr = att.res[qi], best = !pr || score >= pr.score;
       att.res[qi] = { score: best ? score : pr.score, completed: !!(pr && pr.completed) || hp === T.hd.length, op: [opOk], hd, hp, cerr, openFail: best ? openFail : pr.openFail };
       save();
+      if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
+        fetch("/api/assess/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user: U, cat: c, setNum: att.l, qIdx: qi, score: att.res[qi].score, completed: att.res[qi].completed })
+        }).catch(() => { });
+      }
       $("rs").innerHTML = resBox(att.res[qi]);
       b.disabled = false;
       b.textContent = "Submitted ✓";
@@ -3815,7 +4310,17 @@
       const comp = att.qs.every(i => R0(i).completed), elig = comp && score >= 90;
       const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: CATS[c].qs[i].t, score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
       if (elig) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
-      P[c].hist.push(R); P[c].att = null; P.last = R; save(); go("result", c);
+      P[c].hist.push(R); P[c].att = null; P.last = R; save();
+      if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
+        fetch("/api/assess/finish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs })
+        }).then(r => r.json().catch(() => null)).then(data => {
+          if (data && data.locks) applyBackendLockMap(data.locks);
+        }).catch(() => { });
+      }
+      go("result", c);
     }
     function rResult() {
       const R = P.last, c = R.c, cat = CATS[c] || {}, unit = cat.unit || "Level";
@@ -3840,7 +4345,9 @@
         if (location.protocol === "file:") throw new Error("FILE_PROTOCOL");
         const res = await fetch("/api/ipr/questions");
         if (!res.ok) throw new Error("HTTP " + res.status);
-        iprMetaCache = await res.json();
+        const parsed = await res.json();
+        if (!parsed || !parsed.sections || !parsed.sections.B || !parsed.databases) throw new Error("BAD_IPR_META");
+        iprMetaCache = parsed;
       } catch (_) {
         // Fallback student-facing structure ONLY (no answer keys stored on frontend)
         const secMap = {};
@@ -3977,21 +4484,24 @@
         : "<h2>" + secMeta[sec] + "</h2>" + M.sections[sec].map(q => renderTask(q)).join("");
 
       app.innerHTML =
-        '<div class="exam"><div class="top"><span class="logo">GV Skill Portal</span><span>IPR PATENT SEARCH</span>' +
-        '<span id="cnt" style="color:var(--mu);font-size:13px"></span>' +
-        '<span id="sv" style="color:var(--ok);font-size:13px"></span>' +
+        '<div class="exam"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="logo">GV Skill Portal</span><span>IPR PATENT SEARCH</span>' +
         '<div class="sp"></div>' +
-        '<button type="button" class="btn o" id="themeToggle"></button>' +
-        '<button type="button" class="btn o" id="ipr-hm">← GV Skill Portal Home</button>' +
-        '<button type="button" class="btn o" id="ipr-adm">Admin Access</button>' +
-        '<button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+        '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        '<button type="button" class="btn o top-desk-only" id="ipr-hm">← GV Skill Portal Home</button>' +
+        '<button type="button" class="btn o top-desk-only" id="ipr-adm">Admin Access</button></div>' +
         '<div class="split" style="grid-template-columns:minmax(0,1fr)"><div class="pl" style="border-right:0">' +
         '<div class="tabs" style="margin-bottom:12px;flex-wrap:wrap">' +
         ["A", "B", "C", "D", "E"].map(x => '<button type="button" data-s="' + x + '" class="' + (x === sec ? "on" : "") + '">Section ' + x + (x === "A" ? " (Databases)" : "") + "</button>").join("") +
-        "</div>" + body + foot + "</div></div></div>";
+        "</div>" + body +
+        '<div class="ipr-foot-bar"><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+        foot + "</div></div></div>";
 
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("gvp-back")) $("gvp-back").onclick = () => {
+        if (P.ipr && P.ipr.sec && P.ipr.sec !== "A") { P.ipr.sec = "A"; save(); rIpr(); }
+        else goBack();
+      };
       const updateCnt = () => {
         if ($("cnt")) $("cnt").textContent = allTasks.filter(taskDone).length + " / " + allTasks.length + " scenarios answered";
       };
@@ -4086,94 +4596,232 @@
       }
     }
 
+    let ADM_STATE = { tab: "ipr", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "" };
+
+    async function loadAdminMcqVideos(force = false) {
+      if (!iprAdminToken || (ADM_STATE.mcqVideos && !force)) return;
+      ADM_STATE.mcqLoading = true;
+      try {
+        const r = await fetch("/api/admin/aptitude/mcq/videos", { headers: { Authorization: "Bearer " + iprAdminToken } });
+        const d = await r.json().catch(() => ({}));
+        ADM_STATE.mcqVideos = (r.ok && Array.isArray(d.videos)) ? d.videos : [];
+        if (!ADM_STATE.mcqSelVid && ADM_STATE.mcqVideos.length) ADM_STATE.mcqSelVid = ADM_STATE.mcqVideos[0].videoId;
+      } catch (_) { ADM_STATE.mcqVideos = []; }
+      ADM_STATE.mcqLoading = false;
+      if (V === "ipradmin" && ADM_STATE.tab === "aptmcq") rIprAdmin();
+    }
+
+    async function loadAdminMcqDetail(vid) {
+      if (!iprAdminToken || !vid) return;
+      try {
+        const r = await fetch("/api/admin/aptitude/mcq/video?videoId=" + encodeURIComponent(vid), { headers: { Authorization: "Bearer " + iprAdminToken } });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.record) ADM_STATE.mcqDetail = d.record;
+      } catch (_) { }
+      if (V === "ipradmin" && ADM_STATE.tab === "aptmcq") rIprAdmin();
+    }
+
     function rIprAdmin() {
       if (!iprAdminToken) { openIprAdminModal(); return }
       if (!iprAdminData) {
         loadIprAdminOverview();
-        app.innerHTML = topbar('<span>IPR ADMIN</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading IPR Admin Overview...</p></div></div>' + foot;
+        app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading Admin Overview...</p></div></div>' + foot;
         wireTop();
         return;
       }
       if (iprAdminData.error) {
-        app.innerHTML = topbar('<span>IPR ADMIN</span>') + '<div class="wrap"><div class="warn">' + esc(iprAdminData.error) + '</div><button class="btn o" id="adm-bk" style="margin-top:12px">← Back</button></div>' + foot;
+        app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="warn">' + esc(iprAdminData.error) + '</div><button class="btn o" id="adm-bk" style="margin-top:12px">← Back</button></div>' + foot;
         wireTop();
         $("adm-bk").onclick = () => go("home");
         return;
       }
-      const D_ADM = iprAdminData;
-      const unvHtml = D_ADM.unverified.length
-        ? D_ADM.unverified.map(u =>
-            '<div class="given" style="margin-top:10px">' +
-            "<b>Q" + u.questionNumber + " (Section " + esc(u.section) + " · " + esc(u.db) + ") — " + esc(u.label) + "</b><br>" +
-            '<div style="font-size:12.5px;color:var(--mu);margin:4px 0">' + u.given.map(esc).join(" · ") + "<br>" + esc(u.source) + "</div>" +
-            '<div class="fld"><label>Verified Answer</label><input data-ver-ans="' + esc(u.fieldKey) + '" placeholder="' + (u.type === "d" ? "DD.MM.YYYY" : "Verified answer") + '"></div>' +
-            '<div class="fld"><label>Accepted Variations</label><input data-ver-acc="' + esc(u.fieldKey) + '" placeholder="Optional variations separated by |"></div>' +
-            '<button type="button" class="btn" style="margin-top:6px;padding:6px 14px" data-ver-save="' + esc(u.fieldKey) + '">Verify &amp; Save</button>' +
-            "</div>"
-          ).join("")
-        : '<p style="color:var(--ok);margin:8px 0 0">All answer key fields are verified.</p>';
 
-      const attHtml = D_ADM.attempts.length
-        ? D_ADM.attempts.map((a, idx) =>
-            '<details class="given" style="margin-top:10px">' +
-            '<summary style="cursor:pointer;font-weight:600">' + esc(a.user) + " — " + esc(a.total) + " / " + esc(a.max) + " (" + esc(a.status) + ") · " + new Date(a.at).toLocaleString() + (a.pendingReviewCount ? " · " + a.pendingReviewCount + " unverified field(s)" : "") + "</summary>" +
-            '<div style="margin-top:10px;font-size:13px">' +
-            (a.questionDetails || []).map(qd =>
-              '<div class="tc"><b>Q' + qd.n + " (Sec " + esc(qd.sec) + "): " + esc(qd.got) + " / " + esc(qd.max) + "</b>" +
-              qd.fields.map(fl =>
-                '<div style="margin-top:4px;color:var(--mu)">' + esc(fl.label) + ": Student=" + esc(fl.given || "(blank)") +
-                (fl.pendingReview ? ' · <span style="color:#ffd97d">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
+      const tabBar =
+        '<div class="adm-tabs">' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "ipr" ? " on" : "") + '" data-adm-tab="ipr">IPR Review</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "aptmcq" ? " on" : "") + '" data-adm-tab="aptmcq">Aptitude Video MCQs</button>' +
+        '</div>';
+
+      let tabBody = "";
+
+      if (ADM_STATE.tab === "aptmcq") {
+        if (!ADM_STATE.mcqVideos && !ADM_STATE.mcqLoading) loadAdminMcqVideos(true);
+        const list = ADM_STATE.mcqVideos || [];
+        if (ADM_STATE.mcqSelVid && (!ADM_STATE.mcqDetail || ADM_STATE.mcqDetail.videoId !== ADM_STATE.mcqSelVid)) {
+          loadAdminMcqDetail(ADM_STATE.mcqSelVid);
+        }
+        const rec = ADM_STATE.mcqDetail;
+        tabBody =
+          '<div class="card"><h2>Aptitude Video MCQ Verification &amp; Review</h2>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:4px 0 10px">Verify video transcripts/notes before publishing. Videos without verified captions or timestamps stay unpublished until verified notes are supplied.</p>' +
+          (ADM_STATE.mcqMsg ? '<div class="mob-banner">' + esc(ADM_STATE.mcqMsg) + '</div>' : '') +
+          (ADM_STATE.mcqLoading ? '<p>Loading Aptitude MCQ catalog...</p>' :
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">' +
+            '<select id="adm-mcq-sel" style="flex:1;min-width:260px;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)">' +
+            list.map(v => '<option value="' + esc(v.videoId) + '"' + (v.videoId === ADM_STATE.mcqSelVid ? " selected" : "") + '>[' + esc(v.level) + ' · ' + esc(v.verificationStatus) + (v.approved ? ' · Published ✓' : ' · Unpublished') + '] ' + esc(v.topicName) + ' — ' + esc(v.videoTitle) + ' (' + v.questionCount + ' Qs)</option>').join("") +
+            '</select>' +
+            '<button type="button" class="btn o" id="adm-mcq-audit">Audit YouTube Meta</button>' +
+            '<button type="button" class="btn" id="adm-mcq-gen">Generate 30 Qs</button>' +
+            (rec ? '<button type="button" class="btn ' + (rec.approved ? 'r' : '') + '" id="adm-mcq-app">' + (rec.approved ? 'Unpublish' : 'Approve &amp; Publish') + '</button>' : '') +
+            '</div>') +
+          (rec ?
+            '<div class="given">' +
+            '<b>' + esc(rec.topicName) + ' — ' + esc(rec.videoTitle) + '</b> (' + esc(rec.videoId) + ')<br>' +
+            'Status: <span class="tag ' + (rec.verificationStatus === "Verified" ? "Completed" : rec.verificationStatus === "Partially Verified" ? "InProgress" : "Locked") + '" style="margin:4px 4px 4px 0">' + esc(rec.verificationStatus) + '</span>' +
+            ' · Published: <b>' + (rec.approved ? "Yes ✓" : "No") + '</b> · Questions: <b>' + (rec.questions ? rec.questions.length : 0) + '</b><br>' +
+            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(rec.verificationNotes || "") + '</div>' +
+            (rec.transcriptWarnings && rec.transcriptWarnings.length ? '<div style="color:var(--bad);font-size:12.5px;margin-top:4px">' + rec.transcriptWarnings.map(esc).join("<br>") + '</div>' : '') +
+            '<div class="fld" style="margin-top:10px"><label>Paste Verified Video Transcript / Lecture Notes / Concepts (triggers relevance audit):</label>' +
+            '<textarea id="adm-mcq-src" rows="3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)" placeholder="Paste verified transcript or lecture concepts for this video topic...">' + esc(rec.manualTranscript || "") + '</textarea>' +
+            '<button type="button" class="btn o" id="adm-mcq-save-src" style="margin-top:6px">Verify &amp; Save Transcript Source</button></div>' +
+            '</div>' +
+            '<div style="margin-top:14px">' +
+            (rec.questions && rec.questions.length
+              ? rec.questions.map((q, idx) =>
+                '<div class="tc" style="margin-top:10px">' +
+                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
+                '<b>Set ' + q.set + ' · Q' + (idx + 1) + ' (' + esc(q.difficulty) + ')</b>' +
+                '<div style="display:flex;gap:6px">' +
+                '<button type="button" class="btn o" style="padding:3px 9px;font-size:12px" data-mcq-regen="' + esc(q.id) + '">Regenerate</button>' +
+                '<button type="button" class="btn r" style="padding:3px 9px;font-size:12px" data-mcq-del="' + esc(q.id) + '">Delete</button>' +
+                '</div></div>' +
+                '<input id="mq-q-' + esc(q.id) + '" style="width:100%;margin-top:6px;padding:7px;border-radius:6px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)" value="' + esc(q.question) + '">' +
+                '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">Options: ' + q.options.map((o, oi) => (oi === q.correctIndex ? '<b>[' + String.fromCharCode(65 + oi) + '✓]</b> ' : '[' + String.fromCharCode(65 + oi) + '] ') + esc(o)).join(' · ') + '</div>' +
+                '<input id="mq-exp-' + esc(q.id) + '" style="width:100%;margin-top:6px;padding:6px;border-radius:6px;border:1px solid var(--bd);background:var(--c1);color:var(--tx);font-size:12.5px" value="' + esc(q.explanation || "") + '">' +
+                '<button type="button" class="btn" style="margin-top:6px;padding:4px 12px;font-size:12px" data-mcq-save="' + esc(q.id) + '">Save Edit</button>' +
+                '</div>'
+              ).join("")
+              : '<div class="warn" style="margin-top:12px">0 questions stored for this video while verification status is <b>' + esc(rec.verificationStatus) + '</b>. Upload verified notes/transcript above first.</div>') +
+            '</div>'
+            : '') +
+          '</div>';
+      } else {
+        const D_ADM = iprAdminData;
+        const unvHtml = D_ADM.unverified.length
+          ? D_ADM.unverified.map(u =>
+              '<div class="given" style="margin-top:10px">' +
+              "<b>Q" + u.questionNumber + " (Section " + esc(u.section) + " · " + esc(u.db) + ") — " + esc(u.label) + "</b><br>" +
+              '<div style="font-size:12.5px;color:var(--mu);margin:4px 0">' + u.given.map(esc).join(" · ") + "<br>" + esc(u.source) + "</div>" +
+              '<div class="fld"><label>Verified Answer</label><input data-ver-ans="' + esc(u.fieldKey) + '" placeholder="' + (u.type === "d" ? "DD.MM.YYYY" : "Verified answer") + '"></div>' +
+              '<div class="fld"><label>Accepted Variations</label><input data-ver-acc="' + esc(u.fieldKey) + '" placeholder="Optional variations separated by |"></div>' +
+              '<button type="button" class="btn" style="margin-top:6px;padding:6px 14px" data-ver-save="' + esc(u.fieldKey) + '">Verify &amp; Save</button>' +
+              "</div>"
+            ).join("")
+          : '<p style="color:var(--ok);margin:8px 0 0">All answer key fields are verified.</p>';
+
+        const attHtml = D_ADM.attempts.length
+          ? D_ADM.attempts.map((a, idx) =>
+              '<details class="given" style="margin-top:10px">' +
+              '<summary style="cursor:pointer;font-weight:600">' + esc(a.user) + " — " + esc(a.total) + " / " + esc(a.max) + " (" + esc(a.status) + ") · " + new Date(a.at).toLocaleString() + (a.pendingReviewCount ? " · " + a.pendingReviewCount + " unverified field(s)" : "") + "</summary>" +
+              '<div style="margin-top:10px;font-size:13px">' +
+              (a.questionDetails || []).map(qd =>
+                '<div class="tc"><b>Q' + qd.n + " (Sec " + esc(qd.sec) + "): " + esc(qd.got) + " / " + esc(qd.max) + "</b>" +
+                qd.fields.map(fl =>
+                  '<div style="margin-top:4px;color:var(--mu)">' + esc(fl.label) + ": Student=" + esc(fl.given || "(blank)") +
+                  (fl.pendingReview ? ' · <span style="color:#ffd97d">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
+                  "</div>"
+                ).join("") +
                 "</div>"
               ).join("") +
-              "</div>"
-            ).join("") +
-            "</div></details>"
-          ).join("")
-        : '<p style="color:var(--mu);margin:8px 0 0">No student attempts recorded yet.</p>';
+              "</div></details>"
+            ).join("")
+          : '<p style="color:var(--mu);margin:8px 0 0">No student attempts recorded yet.</p>';
 
-      const keyHtml = D_ADM.answerKeys.map(q =>
-        '<div class="tc"><b>Q' + q.n + " (Section " + esc(q.sec) + " · " + esc(q.db) + " · " + q.marks + " marks)</b><br>" +
-        '<span style="font-size:12.5px;color:var(--mu)">' + q.given.map(esc).join(" | ") + "</span>" +
-        q.fields.map(f =>
-          '<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);font-size:13px">' +
-          "<b>" + esc(f.label) + "</b> (" + f.maxMark + "m): " +
-          (f.verified ? '<span class="p">' + esc(f.answer) + "</span>" : '<span style="color:#ffd97d">Verification pending</span>') +
-          (f.accepted && f.accepted.length > 1 ? '<div style="font-size:12px;color:var(--mu)">Accepted: ' + f.accepted.map(esc).join(" | ") + "</div>" : "") +
-          (f.source ? '<div style="font-size:12px;color:var(--mu)">Source: ' + esc(f.source) + "</div>" : "") +
+        const keyHtml = D_ADM.answerKeys.map(q =>
+          '<div class="tc"><b>Q' + q.n + " (Section " + esc(q.sec) + " · " + esc(q.db) + " · " + q.marks + " marks)</b><br>" +
+          '<span style="font-size:12.5px;color:var(--mu)">' + q.given.map(esc).join(" | ") + "</span>" +
+          q.fields.map(f =>
+            '<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);font-size:13px">' +
+            "<b>" + esc(f.label) + "</b> (" + f.maxMark + "m): " +
+            (f.verified ? '<span class="p">' + esc(f.answer) + "</span>" : '<span style="color:#ffd97d">Verification pending</span>') +
+            (f.accepted && f.accepted.length > 1 ? '<div style="font-size:12px;color:var(--mu)">Accepted: ' + f.accepted.map(esc).join(" | ") + "</div>" : "") +
+            (f.source ? '<div style="font-size:12px;color:var(--mu)">Source: ' + esc(f.source) + "</div>" : "") +
+            "</div>"
+          ).join("") +
           "</div>"
-        ).join("") +
-        "</div>"
-      ).join("");
+        ).join("");
+
+        tabBody =
+          '<div class="card"><h2>Unverified Answers Requiring Review (' + D_ADM.unverified.length + ")</h2>" + unvHtml + "</div>" +
+          '<div class="card" style="margin-top:16px"><h2>Student Assessment Scores &amp; Attempt History (' + D_ADM.attempts.length + ")</h2>" + attHtml + "</div>" +
+          '<div class="card" style="margin-top:16px"><h2>Stored Answer Keys (13 Questions · " + D_ADM.maxMarks + " Marks)</h2>' + keyHtml + "</div>";
+      }
 
       app.innerHTML =
-        topbar('<span>IPR ADMIN REVIEW</span>') +
+        topbar('<span>PORTAL ADMIN REVIEW</span>') +
         '<div class="wrap">' +
         '<div class="apt-head"><button type="button" class="btn o" id="adm-bk">← Back to IPR</button>' +
         '<div style="display:flex;gap:8px"><button type="button" class="btn o" id="adm-ref">Refresh</button><button type="button" class="btn r" id="adm-out">Lock Admin</button></div></div>' +
-        '<div class="card"><h2>Unverified Answers Requiring Review (' + D_ADM.unverified.length + ")</h2>" + unvHtml + "</div>" +
-        '<div class="card" style="margin-top:16px"><h2>Student Assessment Scores &amp; Attempt History (' + D_ADM.attempts.length + ")</h2>" + attHtml + "</div>" +
-        '<div class="card" style="margin-top:16px"><h2>Stored Answer Keys (13 Questions · " + D_ADM.maxMarks + " Marks)</h2>' + keyHtml + "</div>" +
+        tabBar + tabBody +
         "</div>" + foot;
 
       wireTop();
+      app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = () => { ADM_STATE.tab = b.dataset.admTab; rIprAdmin(); });
       $("adm-bk").onclick = () => go(P.ipr && P.ipr.done ? "iprresult" : "ipr");
-      $("adm-ref").onclick = () => { iprAdminData = null; rIprAdmin() };
+      $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; rIprAdmin(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/ipr/admin/logout", { method: "POST", headers: { Authorization: "Bearer " + iprAdminToken } }) } catch (_) { }
-        iprAdminToken = ""; iprAdminData = null; go("home");
+        iprAdminToken = ""; iprAdminData = null; ADM_STATE.tab = "ipr"; go("home");
       };
-      app.querySelectorAll("[data-ver-save]").forEach(btn => btn.onclick = async () => {
-        const fk = btn.dataset.verSave;
-        const ansVal = (app.querySelector('[data-ver-ans="' + fk + '"]') || {}).value || "";
-        const accVal = (app.querySelector('[data-ver-acc="' + fk + '"]') || {}).value || "";
-        if (!ansVal.trim()) return;
-        const r = await fetch("/api/ipr/admin/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken },
-          body: JSON.stringify({ fieldKey: fk, answer: ansVal.trim(), accepted: accVal })
+
+      if (ADM_STATE.tab === "ipr") {
+        app.querySelectorAll("[data-ver-save]").forEach(btn => btn.onclick = async () => {
+          const fk = btn.dataset.verSave;
+          const ansVal = (app.querySelector('[data-ver-ans="' + fk + '"]') || {}).value || "";
+          const accVal = (app.querySelector('[data-ver-acc="' + fk + '"]') || {}).value || "";
+          if (!ansVal.trim()) return;
+          const r = await fetch("/api/ipr/admin/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken },
+            body: JSON.stringify({ fieldKey: fk, answer: ansVal.trim(), accepted: accVal })
+          });
+          if (r.ok) { iprAdminData = null; rIprAdmin() }
         });
-        if (r.ok) { iprAdminData = null; rIprAdmin() }
-      });
+      } else if (ADM_STATE.tab === "aptmcq") {
+        if ($("adm-mcq-sel")) $("adm-mcq-sel").onchange = e => { ADM_STATE.mcqSelVid = e.target.value; ADM_STATE.mcqDetail = null; ADM_STATE.mcqMsg = ""; rIprAdmin(); };
+        if ($("adm-mcq-audit")) $("adm-mcq-audit").onclick = async () => {
+          const r = await fetch("/api/admin/aptitude/mcq/audit", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "YouTube metadata refreshed."; rIprAdmin(); }
+        };
+        if ($("adm-mcq-save-src")) $("adm-mcq-save-src").onclick = async () => {
+          const txt = ($("adm-mcq-src") || {}).value || "";
+          const r = await fetch("/api/admin/aptitude/mcq/source", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, transcriptText: txt }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Source check: " + d.record.verificationStatus; rIprAdmin(); }
+        };
+        if ($("adm-mcq-gen")) $("adm-mcq-gen").onclick = async () => {
+          const r = await fetch("/api/admin/aptitude/mcq/generate", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { ADM_STATE.mcqMsg = d.err || "Generation blocked"; rIprAdmin(); return; }
+          ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Generated 30 verified MCQs (5 sets x 6)."; rIprAdmin();
+        };
+        if ($("adm-mcq-app")) $("adm-mcq-app").onclick = async () => {
+          const nextApp = !(ADM_STATE.mcqDetail && ADM_STATE.mcqDetail.approved);
+          const r = await fetch("/api/admin/aptitude/mcq/approve", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, approved: nextApp }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { ADM_STATE.mcqMsg = d.err || "Approval blocked"; rIprAdmin(); return; }
+          ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; aptMcqCatalogLoaded = false; ADM_STATE.mcqMsg = nextApp ? "Published to students ✓" : "Unpublished from students."; rIprAdmin();
+        };
+        app.querySelectorAll("[data-mcq-save]").forEach(b => b.onclick = async () => {
+          const qid = b.dataset.mcqSave;
+          const qt = ($("mq-q-" + qid) || {}).value || "";
+          const exp = ($("mq-exp-" + qid) || {}).value || "";
+          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: qid, action: "edit", question: qt, explanation: exp }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqMsg = "Question edit saved ✓"; rIprAdmin(); }
+        });
+        app.querySelectorAll("[data-mcq-regen]").forEach(b => b.onclick = async () => {
+          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: b.dataset.mcqRegen, action: "regenerate" }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqMsg = "Question regenerated ✓"; rIprAdmin(); }
+        });
+        app.querySelectorAll("[data-mcq-del]").forEach(b => b.onclick = async () => {
+          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + iprAdminToken }, body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: b.dataset.mcqDel, action: "delete" }) });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Question deleted."; rIprAdmin(); }
+        });
+      }
     }
     // ===== Aptitude (14 Levels: 1A - 1N) =====
     const APT_LEVELS = [
@@ -4418,96 +5066,57 @@
       playerItems: [],
       selectedId: null,
       playerBack: "aptlevel",
-      // Temporary Level 1A Gemini AI prototype state
       plLevelCode: "",
-      playerLevelCode: "",
-      aiServerEnabled: null,
-      aiServerConfigured: null,
-      aiModel: "gemini-2.5-flash",
-      aiHistory: [],
-      aiSelectedMode: "doubt",
-      aiOpen: true,
-      aiBusy: false
+      playerLevelCode: ""
     };
-    let ytPlayer = null, ytMountToken = 0, ytApiLoading = false, ytWaiters = [];
+    let aptMcqCatalogMap = {}, aptMcqCatalogLoaded = false;
+    const APT_MCQ_STATE = { videoId: "", title: "", topicName: "", backView: "aptlevel", levelCode: "1A", data: null, loading: false, err: "", curSet: 1 };
 
-    // Temporary experimental feature toggle (set false to disable Level 1A Gemini AI prototype)
-    const APT_L1_AI_PROTOTYPE = true;
-    const APT_AI_MODES = [
-      { id: "doubt", label: "Ask a Doubt", promptHint: "Ask any doubt from this Level 1 lesson or paste a question..." },
-      { id: "steps", label: "Step-by-Step Explanation", autoPrompt: "Give a clear step-by-step explanation of the core concepts and solving method for this Aptitude Level 1 topic." },
-      { id: "hint", label: "Give Hint", autoPrompt: "Give a short hint (without giving away the full solution) on how to approach problems in this Aptitude Level 1 topic." },
-      { id: "shortcuts", label: "Shortcut Methods", autoPrompt: "Share fast exam shortcut methods and mental math tricks for this Aptitude Level 1 topic." },
-      { id: "examples", label: "More Examples", autoPrompt: "Provide 2 solved Aptitude Level 1 examples from easy to moderate difficulty for this topic." },
-      { id: "practice", label: "Generate Practice Questions", autoPrompt: "Generate 3 Aptitude Level 1 practice MCQs for this topic with options and brief answer keys at the end." }
-    ];
+    function fetchAptMcqCatalog(force = false) {
+      if ((aptMcqCatalogLoaded && !force) || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      aptMcqCatalogLoaded = true;
+      fetch("/api/aptitude/mcq/catalog").then(r => r.json()).then(d => {
+        if (d && Array.isArray(d.videos)) {
+          aptMcqCatalogMap = {};
+          d.videos.forEach(v => { aptMcqCatalogMap[v.videoId] = v; });
+          if (V === "aptlevel" || V === "aptplayer") render();
+        }
+      }).catch(() => { aptMcqCatalogLoaded = false; });
+    }
 
-    function aptIsAiUserEnabled() {
-      if (!APT_L1_AI_PROTOTYPE) return false;
-      try {
-        return localStorage.getItem("gvp_apt_l1_ai") !== "0";
-      } catch (e) {
-        return true;
-      }
-    }
-    function aptSetAiUserEnabled(flag) {
-      try {
-        localStorage.setItem("gvp_apt_l1_ai", flag ? "1" : "0");
-      } catch (e) { }
-    }
-    function aptIsAiFeatureAvailable() {
-      return APT_L1_AI_PROTOTYPE && APT_STATE.aiServerEnabled !== false;
-    }
-    function aptCurrentPlayerLevel() {
-      if (APT_STATE.playerMode === "video") {
-        const list = APT_STATE.playerItems || [];
-        const v = list.find(x => x.videoId === APT_STATE.selectedId);
-        if (v && v.levelCode) return v.levelCode;
-      }
-      return APT_STATE.playerLevelCode || "";
-    }
-    function aptIsLevel1Player() {
-      return aptCurrentPlayerLevel() === "1A";
-    }
-    let aptAiStatusPromise = null;
-    function fetchAptAiStatus(force) {
-      if (!APT_L1_AI_PROTOTYPE) return Promise.resolve({ enabled: false, configured: false });
+    async function openAptMcq(videoId, title, topicName, backView, levelCode) {
+      APT_MCQ_STATE.videoId = String(videoId || "").trim();
+      APT_MCQ_STATE.title = title || "Aptitude Video";
+      APT_MCQ_STATE.topicName = topicName || "";
+      APT_MCQ_STATE.backView = backView || "aptlevel";
+      APT_MCQ_STATE.levelCode = levelCode || APT_STATE.levelCode || "1A";
+      APT_MCQ_STATE.curSet = 1;
+      APT_MCQ_STATE.data = null;
+      APT_MCQ_STATE.err = "";
+      APT_MCQ_STATE.loading = true;
+      go("aptmcq");
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) {
-        return Promise.resolve({ enabled: true, configured: false, model: APT_STATE.aiModel });
+        APT_MCQ_STATE.loading = false;
+        APT_MCQ_STATE.err = "Start the GV Skill Portal server (npm start) to load verified video-based MCQ practice sets.";
+        if (V === "aptmcq") rAptMcq();
+        return;
       }
-      if (aptAiStatusPromise && !force) return aptAiStatusPromise;
-      aptAiStatusPromise = fetch("/api/aptitude/ai/status")
-        .then(r => r.ok ? r.json() : { enabled: false, configured: false })
-        .then(d => {
-          APT_STATE.aiServerEnabled = !!d.enabled;
-          APT_STATE.aiServerConfigured = !!d.configured;
-          APT_STATE.aiModel = d.model || "gemini-2.5-flash";
-          const noteEl = $("apt-ai-status-note");
-          if (noteEl) {
-            if (!d.enabled) {
-              const stage = $("apt-ai-stage");
-              const wrap = $("apt-player-wrap");
-              const toggleBtn = $("apt-l1-ai-toggle");
-              const openBtn = $("apt-ai-open-btn");
-              if (stage) stage.classList.remove("ai-open");
-              if (wrap) wrap.classList.remove("apt-ai-wide");
-              if (toggleBtn) toggleBtn.style.display = "none";
-              if (openBtn) openBtn.style.display = "none";
-            } else {
-              noteEl.textContent = d.configured
-                ? ("Free tier · " + APT_STATE.aiModel + " · Level 1 only")
-                : ("Add GEMINI_API_KEY in .env to activate replies · Free tier only (" + APT_STATE.aiModel + ")");
-            }
-          }
-          const lvBanner = $("apt-ai-lv-banner");
-          if (lvBanner && !d.enabled) lvBanner.style.display = "none";
-          const lvToggle = $("apt-l1-ai-toggle");
-          if (lvToggle && !d.enabled) lvToggle.style.display = "none";
-          return d;
-        })
-        .catch(() => ({ enabled: APT_STATE.aiServerEnabled !== false, configured: false }));
-      return aptAiStatusPromise;
+      try {
+        const res = await fetch("/api/aptitude/mcq/video?videoId=" + encodeURIComponent(APT_MCQ_STATE.videoId));
+        const d = await res.json().catch(() => ({}));
+        APT_MCQ_STATE.loading = false;
+        if (!res.ok && res.status !== 404) {
+          APT_MCQ_STATE.err = d.err || ("Unable to load video MCQs (HTTP " + res.status + ").");
+        } else {
+          APT_MCQ_STATE.data = d;
+        }
+      } catch (e) {
+        APT_MCQ_STATE.loading = false;
+        APT_MCQ_STATE.err = "Network error reaching Aptitude MCQ service.";
+      }
+      if (V === "aptmcq") rAptMcq();
     }
+    let ytPlayer = null, ytMountToken = 0, ytApiLoading = false, ytWaiters = [];
 
     function aptFindTopic(topicId) {
       for (const lv of APT_LEVELS) {
@@ -4664,7 +5273,6 @@
     }
 
     function rAptitude() {
-      fetchAptAiStatus();
       app.innerHTML = topbar('<span>APTITUDE</span><span style="color:var(--mu);font-size:13px">14 Levels (1A – 1N)</span>') +
         '<div class="wrap">' +
         '<div class="apt-head"><button class="btn o" id="bk">← Home</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
@@ -4679,7 +5287,7 @@
             (lv.img ? '<div class="gvp-img-wrap"><img src="' + esc(lv.img) + '" alt="' + esc(lv.name) + '" loading="lazy"></div>' : '') +
             '<b>' + esc(lv.name) + '</b>' +
             '<ul>' + lv.topics.map(t => '<li>' + esc(t.name) + '</li>').join("") + '</ul></div>' +
-            '<div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">FFTL Tamil: ' + fftlCount + '/' + lv.topics.length + ' · CareerRide: ' + crCount + '/' + lv.topics.length + '</div>' +
+            '<div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">Feel Free to Learn &amp; CareerRide</div>' +
             '<button type="button" class="btn" style="width:100%" data-lv="' + esc(lv.code) + '">Open ' + esc(lv.name) + '</button></div>' +
             '</div>';
         }).join("") +
@@ -4709,11 +5317,15 @@
             '<div class="apt-actions"><button type="button" class="btn o" data-watch-pl="' + esc(extra.id) + '" data-pl-title="' + esc(extra.title) + '" data-tp-name="' + esc(topic.name) + '">Watch Discount</button>' +
             '<button type="button" class="btn o" data-browse-pl="' + esc(extra.id) + '" data-pl-title="' + esc(extra.title) + '" data-tp-name="' + esc(topic.name) + '">Browse</button></div></div>' : '');
       } else if (res.kind === "video") {
+        const catInfo = aptMcqCatalogMap[res.id];
+        const canMcq = !catInfo || catInfo.approved;
+        const mcqLbl = catInfo && catInfo.approved ? ("Practice Video MCQs (" + catInfo.questionCount + " Qs · 5 Sets)") : "Practice Video MCQs (30 Qs)";
         content =
           '<div class="apt-prov-name">' + esc(res.title) + '</div>' +
           '<div class="apt-prov-meta">YouTube Video' + (res.duration ? ' · ' + esc(res.duration) : '') + '</div>' +
           '<div class="apt-actions">' +
           '<button type="button" class="btn" data-watch-vid="' + esc(res.id) + '" data-tp-id="' + esc(topic.id) + '" data-prov="' + provKey + '">Watch Video</button>' +
+          (canMcq ? '<button type="button" class="btn o" data-open-mcq="' + esc(res.id) + '" data-mcq-title="' + esc(res.title) + '" data-mcq-tp="' + esc(topic.name) + '">' + mcqLbl + '</button>' : '') +
           (res.noteUrl ? '<a class="btn o" href="' + esc(res.noteUrl) + '" target="_blank" rel="noopener" style="text-decoration:none">Topic Notes ↗</a>' : '') +
           '</div>';
       } else if (res.kind === "link") {
@@ -4756,20 +5368,14 @@
       const lv = APT_LEVELS.find(l => l.code === APT_STATE.levelCode) || APT_LEVELS[0];
       APT_STATE.levelCode = lv.code;
       const levelVideos = aptLevelPlayableVideos(lv);
-      const isL1 = lv.code === "1A" && aptIsAiFeatureAvailable();
-      const aiOn = isL1 && aptIsAiUserEnabled();
-      if (isL1) fetchAptAiStatus();
+      fetchAptMcqCatalog();
 
       app.innerHTML = topbar('<span>APTITUDE · ' + esc(lv.name) + '</span><span style="color:var(--mu);font-size:13px">' + lv.topics.length + ' Topics</span>') +
         '<div class="wrap">' +
         '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="bk">← All Levels</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
-        (isL1 ? '<button type="button" id="apt-l1-ai-toggle" class="apt-ai-toggle-pill ' + (aiOn ? 'on' : '') + '">' + (aiOn ? '✦ Gemini AI Assistant: ON' : '✦ Gemini AI Assistant: OFF') + '</button>' : '') +
         '</div>' +
         '<div class="apt-pills">' + APT_LEVELS.map(x => '<button type="button" data-sw-lv="' + esc(x.code) + '" class="' + (x.code === lv.code ? "on" : "") + '">' + esc(x.code) + '</button>').join("") + '</div>' +
         '<h2>Aptitude ' + esc(lv.name) + '</h2>' +
-        (aiOn
-          ? '<div id="apt-ai-lv-banner" class="apt-ai-banner"><div><div class="apt-ai-banner-title">✦ Gemini AI Tutor Prototype (Level 1A Only)</div><div class="apt-ai-banner-sub">Open any Level 1A video to use side-by-side step-by-step explanations, hints, shortcuts, examples, and practice MCQs without obstructing playback.</div></div><button type="button" class="btn o" id="apt-ai-banner-off" style="padding:6px 12px;font-size:12.5px">Disable Prototype</button></div>'
-          : '') +
         lv.topics.map((tp, idx) =>
           '<div class="apt-tcard">' +
           '<h3 style="margin:0;font-size:16px;color:var(--tx)">' + (idx + 1) + '. ' + esc(tp.name) + '</h3>' +
@@ -4783,18 +5389,6 @@
       wireTop();
       $("bk").onclick = () => go("aptitude");
       $("apt-all-btn").onclick = () => go("aptall");
-      if ($("apt-l1-ai-toggle")) {
-        $("apt-l1-ai-toggle").onclick = () => {
-          aptSetAiUserEnabled(!aptIsAiUserEnabled());
-          rAptLevel();
-        };
-      }
-      if ($("apt-ai-banner-off")) {
-        $("apt-ai-banner-off").onclick = () => {
-          aptSetAiUserEnabled(false);
-          rAptLevel();
-        };
-      }
       app.querySelectorAll("[data-sw-lv]").forEach(b => b.onclick = () => { APT_STATE.levelCode = b.dataset.swLv; rAptLevel() });
       app.querySelectorAll("[data-watch-pl]").forEach(b => b.onclick = () => aptWatchPlaylist(b.dataset.watchPl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", null, lv.code));
       app.querySelectorAll("[data-browse-pl]").forEach(b => b.onclick = () => aptBrowsePlaylist(b.dataset.browsePl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", lv.code));
@@ -4802,6 +5396,9 @@
         const vid = b.dataset.watchVid;
         const found = levelVideos.find(x => x.videoId === vid) || { videoId: vid, title: "Aptitude Video", provider: b.dataset.prov === "fftl" ? "Feel Free to Learn" : "CareerRide", topicName: "", levelCode: lv.code };
         aptWatchVideo(found, levelVideos, "aptlevel", lv.code);
+      });
+      app.querySelectorAll("[data-open-mcq]").forEach(b => b.onclick = () => {
+        openAptMcq(b.dataset.openMcq, b.dataset.mcqTitle, b.dataset.mcqTp, "aptlevel", lv.code);
       });
       app.querySelectorAll("[data-edit-tp]").forEach(b => b.onclick = () => aptOpenEditModal(b.dataset.editTp, b.dataset.editProv, rAptLevel));
     }
@@ -5075,217 +5672,9 @@
       });
     }
 
-    function aptRenderAiMessagesHtml() {
-      if (!APT_STATE.aiHistory.length) {
-        return '<div class="apt-ai-msg ai"><b>Hi! I am your Aptitude Level 1 AI Tutor.</b>\nAsk any doubt about <i>' + esc(APT_STATE.playerTopicName || "Aptitude Level 1") + '</i>, or tap one of the quick options above for step-by-step explanations, hints, shortcuts, examples, or practice MCQs.</div>';
-      }
-      return APT_STATE.aiHistory.map(m => {
-        const cls = m.role === "user" ? "user" : (m.error ? "ai err" : "ai");
-        return '<div class="apt-ai-msg ' + cls + '">' + esc(m.text) + '</div>';
-      }).join("");
-    }
-
-    function aptSyncAiPanelState() {
-      const featureAvail = aptIsAiFeatureAvailable();
-      const userOn = featureAvail && aptIsAiUserEnabled();
-      const panelOpen = userOn && APT_STATE.aiOpen;
-      const wrap = $("apt-player-wrap");
-      const stage = $("apt-ai-stage");
-      const toggleBtn = $("apt-l1-ai-toggle");
-      const openBtn = $("apt-ai-open-btn");
-      if (wrap) wrap.classList.toggle("apt-ai-wide", panelOpen);
-      if (stage) stage.classList.toggle("ai-open", panelOpen);
-      if (toggleBtn) {
-        toggleBtn.style.display = featureAvail ? "" : "none";
-        toggleBtn.classList.toggle("on", userOn);
-        toggleBtn.textContent = userOn ? "✦ Gemini AI: ON" : "✦ Gemini AI: OFF";
-      }
-      if (openBtn) {
-        openBtn.style.display = (userOn && !panelOpen) ? "" : "none";
-      }
-    }
-
-    function aptRenderAiPanelHtml(topicName, lessonTitle) {
-      return '<aside id="apt-ai-panel" class="apt-ai-panel" aria-label="Gemini AI Assistant">' +
-        '<div class="apt-ai-head">' +
-        '<div class="apt-ai-title"><span>✦ Gemini AI Tutor</span><span class="apt-ai-badge">Level 1 Only</span></div>' +
-        '<div class="apt-ai-hbtns">' +
-        '<button type="button" class="apt-ai-hbtn" id="apt-ai-min" title="Minimize AI Assistant">—</button>' +
-        '<button type="button" class="apt-ai-hbtn" id="apt-ai-close" title="Close AI Assistant">✕</button>' +
-        '</div></div>' +
-        '<div class="apt-ai-ctx">Level 1A' + (topicName ? ' · ' + esc(topicName) : '') + (lessonTitle ? ' · ' + esc(lessonTitle) : '') + '</div>' +
-        '<div class="apt-ai-actions" id="apt-ai-actions">' +
-        APT_AI_MODES.map(m => '<button type="button" class="apt-ai-chip' + (APT_STATE.aiSelectedMode === m.id ? ' active' : '') + '" data-ai-mode="' + esc(m.id) + '">' + esc(m.label) + '</button>').join("") +
-        '</div>' +
-        '<div class="apt-ai-msgs" id="apt-ai-msgs">' + aptRenderAiMessagesHtml() + '</div>' +
-        '<div class="apt-ai-foot">' +
-        '<textarea id="apt-ai-input" class="apt-ai-input" rows="2" placeholder="Ask a doubt about this Level 1 lesson..."></textarea>' +
-        '<button type="button" id="apt-ai-send" class="apt-ai-send">Send</button>' +
-        '</div>' +
-        '<div class="apt-ai-note" id="apt-ai-status-note">' +
-        (APT_STATE.aiServerConfigured === false
-          ? ('Add GEMINI_API_KEY in .env to activate replies · Free tier only (' + esc(APT_STATE.aiModel) + ')')
-          : ('Free tier · ' + esc(APT_STATE.aiModel) + ' · Never overlaps video')) +
-        '</div></aside>';
-    }
-
-    function aptWireAiPanel(ctx) {
-      aptSyncAiPanelState();
-      fetchAptAiStatus();
-
-      const toggleBtn = $("apt-l1-ai-toggle");
-      const openBtn = $("apt-ai-open-btn");
-      const minBtn = $("apt-ai-min");
-      const closeBtn = $("apt-ai-close");
-      const inputEl = $("apt-ai-input");
-      const sendBtn = $("apt-ai-send");
-      const msgsEl = $("apt-ai-msgs");
-      const actionsEl = $("apt-ai-actions");
-
-      if (toggleBtn) {
-        toggleBtn.onclick = () => {
-          const next = !aptIsAiUserEnabled();
-          aptSetAiUserEnabled(next);
-          if (next) APT_STATE.aiOpen = true;
-          aptSyncAiPanelState();
-        };
-      }
-      if (openBtn) {
-        openBtn.onclick = () => {
-          aptSetAiUserEnabled(true);
-          APT_STATE.aiOpen = true;
-          aptSyncAiPanelState();
-          if (inputEl) inputEl.focus();
-        };
-      }
-      if (minBtn) {
-        minBtn.onclick = () => {
-          APT_STATE.aiOpen = false;
-          aptSyncAiPanelState();
-        };
-      }
-      if (closeBtn) {
-        closeBtn.onclick = () => {
-          APT_STATE.aiOpen = false;
-          aptSyncAiPanelState();
-        };
-      }
-
-      const repaintMsgs = () => {
-        if (!msgsEl) return;
-        msgsEl.innerHTML = aptRenderAiMessagesHtml();
-        msgsEl.scrollTop = msgsEl.scrollHeight;
-      };
-
-      const sendQuery = async (modeId, overridePrompt) => {
-        if (APT_STATE.aiBusy) return;
-        const modeObj = APT_AI_MODES.find(m => m.id === modeId) || APT_AI_MODES[0];
-        const typed = inputEl ? inputEl.value.trim() : "";
-        const question = (overridePrompt !== undefined ? overridePrompt : (typed || modeObj.autoPrompt || "")).trim();
-        if (!question) {
-          if (inputEl) {
-            inputEl.placeholder = modeObj.promptHint || "Type your question here...";
-            inputEl.focus();
-          }
-          return;
-        }
-
-        APT_STATE.aiSelectedMode = modeObj.id;
-        if (actionsEl) {
-          actionsEl.querySelectorAll("[data-ai-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.aiMode === modeObj.id));
-        }
-
-        const displayQuestion = typed ? typed : modeObj.label;
-        const priorHistory = APT_STATE.aiHistory.filter(h => !h.error).slice(-8).map(h => ({ role: h.role, text: h.text }));
-        APT_STATE.aiHistory.push({ role: "user", text: displayQuestion });
-        if (typed && inputEl) inputEl.value = "";
-        APT_STATE.aiBusy = true;
-        if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Thinking..."; }
-        if (msgsEl) {
-          msgsEl.innerHTML = aptRenderAiMessagesHtml() + '<div class="apt-ai-msg ai">Thinking with Gemini (' + esc(APT_STATE.aiModel) + ')...</div>';
-          msgsEl.scrollTop = msgsEl.scrollHeight;
-        }
-
-        try {
-          const resp = await fetch("/api/aptitude/ai/ask", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              levelCode: "1A",
-              topicName: ctx.topicName || "",
-              videoTitle: ctx.lessonTitle || "",
-              lessonTitle: ctx.lessonTitle || "",
-              providerName: ctx.providerName || "",
-              mode: modeObj.id,
-              question: question,
-              history: priorHistory
-            })
-          });
-          const data = await resp.json().catch(() => ({}));
-          if (!resp.ok || data.error) {
-            const errMsg = (typeof data.message === "string" && data.message) || (typeof data.error === "string" && data.error) || ("AI request failed (" + resp.status + ").");
-            APT_STATE.aiHistory.push({ role: "ai", error: true, text: errMsg });
-          } else {
-            APT_STATE.aiHistory.push({ role: "ai", text: data.reply || data.answer || "No response generated." });
-            if (data.model) APT_STATE.aiModel = data.model;
-          }
-        } catch (err) {
-          APT_STATE.aiHistory.push({ role: "ai", error: true, text: "Network error reaching backend Gemini AI service. Make sure the portal server is running." });
-        } finally {
-          APT_STATE.aiBusy = false;
-          if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send"; }
-          repaintMsgs();
-        }
-      };
-
-      if (actionsEl) {
-        actionsEl.querySelectorAll("[data-ai-mode]").forEach(btn => {
-          btn.onclick = () => {
-            const modeId = btn.dataset.aiMode;
-            APT_STATE.aiSelectedMode = modeId;
-            actionsEl.querySelectorAll("[data-ai-mode]").forEach(b => b.classList.toggle("active", b.dataset.aiMode === modeId));
-            const modeObj = APT_AI_MODES.find(m => m.id === modeId) || APT_AI_MODES[0];
-            if (modeId === "doubt" && (!inputEl || !inputEl.value.trim())) {
-              if (inputEl) {
-                inputEl.placeholder = modeObj.promptHint || "Ask any doubt from this Level 1 lesson...";
-                inputEl.focus();
-              }
-              return;
-            }
-            sendQuery(modeId);
-          };
-        });
-      }
-
-      if (sendBtn) sendBtn.onclick = () => sendQuery(APT_STATE.aiSelectedMode || "doubt");
-      if (inputEl) {
-        inputEl.addEventListener("keydown", e => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            sendQuery(APT_STATE.aiSelectedMode || "doubt");
-          }
-        });
-      }
-      repaintMsgs();
-    }
-
-    function aptRenderPlayerShell(opts) {
-      const isL1 = aptIsLevel1Player() && aptIsAiFeatureAvailable();
-      const headControls = '<div class="apt-head">' +
-        '<div class="apt-actions">' + opts.leftHead + '</div>' +
-        (isL1
-          ? '<div class="apt-actions"><button type="button" id="apt-ai-open-btn" class="btn o" style="padding:6px 12px;font-size:12.5px">✦ Open AI Assistant</button><button type="button" id="apt-l1-ai-toggle" class="apt-ai-toggle-pill">✦ Gemini AI: ON</button></div>'
-          : (opts.rightHead || '')) +
-        '</div>';
-      const body = isL1
-        ? '<div id="apt-ai-stage" class="apt-ai-stage"><div class="apt-ai-video-col">' + opts.playerAndCardHtml + '</div>' + aptRenderAiPanelHtml(opts.topicName, opts.lessonTitle) + '</div>'
-        : opts.playerAndCardHtml;
-      return topbar(opts.topHtml) + '<div id="apt-player-wrap" class="wrap">' + headControls + body + '</div>' + foot;
-    }
-
     function rAptPlayer() {
       const backTarget = APT_STATE.playerBack || "aptlevel";
-      const isL1 = aptIsLevel1Player() && aptIsAiFeatureAvailable();
+      fetchAptMcqCatalog();
       if (APT_STATE.playerMode === "playlist") {
         const pid = APT_STATE.playerPlaylistId;
         const loading = !!APT_STATE.plLoading[pid];
@@ -5299,19 +5688,15 @@
           return;
         }
         if (!list.length) {
-          app.innerHTML = aptRenderPlayerShell({
-            topHtml: '<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span>',
-            leftHead: '<button class="btn o" id="apt-back">← Back</button>',
-            topicName: APT_STATE.playerTopicName,
-            lessonTitle: APT_STATE.playerTitle,
-            playerAndCardHtml:
-              '<div class="warn">Playlist details could not be loaded from the API (' + esc(APT_STATE.plError[pid] || APT_STATE.plMsg[pid] || "using embedded playlist fallback") + ').</div>' +
-              '<div class="yt-wrap" style="margin-top:12px"><iframe src="https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(pid) + '&rel=0" title="' + esc(APT_STATE.playerTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
-              '<div class="card" style="margin-top:16px"><h2>' + esc(APT_STATE.playerTitle) + '</h2><p style="margin:6px 0 0">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + '</p></div>'
-          });
+          app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span>') +
+            '<div id="apt-player-wrap" class="wrap">' +
+            '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button></div></div>' +
+            '<div class="warn">Playlist details could not be loaded from the API (' + esc(APT_STATE.plError[pid] || APT_STATE.plMsg[pid] || "using embedded playlist fallback") + ').</div>' +
+            '<div class="yt-wrap" style="margin-top:12px"><iframe src="https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(pid) + '&rel=0" title="' + esc(APT_STATE.playerTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+            '<div class="card" style="margin-top:16px"><h2>' + esc(APT_STATE.playerTitle) + '</h2><p style="margin:6px 0 0">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + '</p></div>' +
+            '</div>' + foot;
           wireTop();
           $("apt-back").onclick = () => go(backTarget);
-          if (isL1) aptWireAiPanel({ topicName: APT_STATE.playerTopicName, lessonTitle: APT_STATE.playerTitle, providerName: APT_STATE.playerProvider });
           return;
         }
         if (!APT_STATE.selectedId || !list.some(v => v.videoId === APT_STATE.selectedId)) {
@@ -5321,34 +5706,33 @@
         const video = list[idx];
         const prevVideo = idx > 0 ? list[idx - 1] : null;
         const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
+        const plCat = aptMcqCatalogMap[video.videoId];
+        const plCanMcq = !plCat || plCat.approved;
 
-        app.innerHTML = aptRenderPlayerShell({
-          topHtml: '<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + list.length + '</span>',
-          leftHead: '<button class="btn o" id="apt-back">← Back</button><button class="btn o" id="apt-all-lessons">Browse All Lessons (' + list.length + ')</button>',
-          topicName: APT_STATE.playerTopicName,
-          lessonTitle: video.title,
-          playerAndCardHtml:
-            '<div class="yt-wrap">' +
-            (video.embeddable === false
-              ? '<div class="apt-embed-err"><b>Embedding Restricted</b><p style="margin:0;max-width:520px;color:#d7d9eb;font-size:14px">This video cannot be played inside GV Skill Portal because the uploader disabled embedding on external websites.</p></div>'
-              : '<div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div>') +
-            '</div>' +
-            '<div class="card" style="margin-top:16px">' +
-            '<h2>' + esc(video.title) + '</h2>' +
-            '<p style="margin:6px 0 10px">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-            '<div class="apt-pnav">' +
-            '<button class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-            '<button class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button>' +
-            '</div></div>'
-        });
+        app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + list.length + '</span>') +
+          '<div id="apt-player-wrap" class="wrap">' +
+          '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button><button class="btn o" id="apt-all-lessons">Browse All Lessons (' + list.length + ')</button></div></div>' +
+          '<div class="yt-wrap">' +
+          (video.embeddable === false
+            ? '<div class="apt-embed-err"><b>Embedding Restricted</b><p style="margin:0;max-width:520px;color:#d7d9eb;font-size:14px">This video cannot be played inside GV Skill Portal because the uploader disabled embedding on external websites.</p></div>'
+            : '<div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div>') +
+          '</div>' +
+          '<div class="card" style="margin-top:16px">' +
+          '<h2>' + esc(video.title) + '</h2>' +
+          '<p style="margin:6px 0 10px">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
+          '<div class="apt-pnav">' +
+          '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
+          '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
+          (plCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
+          '</div></div></div>' + foot;
 
         wireTop();
         $("apt-back").onclick = () => go(backTarget);
         $("apt-all-lessons").onclick = () => aptBrowsePlaylist(pid, APT_STATE.playerTitle, APT_STATE.playerTopicName, backTarget, APT_STATE.playerLevelCode);
         if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
         if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
+        if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, APT_STATE.playerTopicName, "aptplayer", APT_STATE.playerLevelCode);
         if (video.embeddable !== false) mountYtPlayer(video.videoId);
-        if (isL1) aptWireAiPanel({ topicName: APT_STATE.playerTopicName, lessonTitle: video.title, providerName: APT_STATE.playerProvider });
         return;
       }
 
@@ -5358,659 +5742,333 @@
       const video = list[idx];
       const prevVideo = idx > 0 ? list[idx - 1] : null;
       const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
+      const vidCat = aptMcqCatalogMap[video.videoId];
+      const vidCanMcq = !vidCat || vidCat.approved;
 
-      app.innerHTML = aptRenderPlayerShell({
-        topHtml: '<span>APTITUDE · ' + esc(video.provider || APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Video ' + (idx + 1) + ' of ' + list.length + '</span>',
-        leftHead: '<button class="btn o" id="apt-back">← Back</button>',
-        rightHead: (video.topicName ? '<span style="color:var(--mu);font-size:13px">Topic: ' + esc(video.topicName) + (video.duration ? ' · ' + esc(video.duration) : '') + '</span>' : ''),
-        topicName: video.topicName || APT_STATE.playerTopicName,
-        lessonTitle: video.title,
-        playerAndCardHtml:
-          '<div class="yt-wrap"><div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div></div>' +
-          '<div class="card" style="margin-top:16px">' +
-          '<h2>' + esc(video.title) + '</h2>' +
-          '<p style="margin:6px 0 10px">' + esc(video.provider || APT_STATE.playerProvider) + (video.topicName ? ' · ' + esc(video.topicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-          '<div class="apt-pnav">' +
-          '<button class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-          '<button class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button>' +
-          '</div></div>'
-      });
+      app.innerHTML = topbar('<span>APTITUDE · ' + esc(video.provider || APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Video ' + (idx + 1) + ' of ' + list.length + '</span>') +
+        '<div id="apt-player-wrap" class="wrap">' +
+        '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button></div>' +
+        (video.topicName ? '<span style="color:var(--mu);font-size:13px">Topic: ' + esc(video.topicName) + (video.duration ? ' · ' + esc(video.duration) : '') + '</span>' : '') +
+        '</div>' +
+        '<div class="yt-wrap"><div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div></div>' +
+        '<div class="card" style="margin-top:16px">' +
+        '<h2>' + esc(video.title) + '</h2>' +
+        '<p style="margin:6px 0 10px">' + esc(video.provider || APT_STATE.playerProvider) + (video.topicName ? ' · ' + esc(video.topicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
+        '<div class="apt-pnav">' +
+        '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
+        '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
+        (vidCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
+        '</div></div></div>' + foot;
 
       wireTop();
       $("apt-back").onclick = () => go(backTarget);
       if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
       if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
+      if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, video.topicName || APT_STATE.playerTopicName, "aptplayer", video.levelCode || APT_STATE.playerLevelCode);
       mountYtPlayer(video.videoId);
-      if (isL1) aptWireAiPanel({ topicName: video.topicName || APT_STATE.playerTopicName, lessonTitle: video.title, providerName: video.provider || APT_STATE.playerProvider });
     }
-    // ===== Web Development Learning Courses =====
-    const WEB_COURSES = [
-      {
-        id: "html",
-        title: "HTML",
-        channel: "Tutor Joe's Stanley",
-        img: "assets/images/web-html.jpg",
-        desc: "Complete HTML tutorials covering page structure, tags, lists, tables, frames, anchors, and forms.",
-        videos: [
-          { id: "Oes56FoYABc", title: "Learn Complete HTML Tutorial In Tamil | தமிழ்", duration: "59:24" },
-          { id: "WucKbK10B6A", title: "Html Basic in Tamil-class-1", duration: "6:29" },
-          { id: "t58rRxSN3yc", title: "formatting Tags in Html Tamil class-2", duration: "10:10" },
-          { id: "t61D5zb3mXQ", title: "list Tag in HTML tamil class-3", duration: "7:44" },
-          { id: "12HY_hAWPEo", title: "image Tag in HTML tamil class-4", duration: "5:29" },
-          { id: "j6hfwo_UkEo", title: "Paragraph Tag in HTML Tamil class-5", duration: "8:24" },
-          { id: "gmXq0BDkWUU", title: "Tables Tags in HTML tamil class-6", duration: "13:30" },
-          { id: "OKuuDgiMQPM", title: "Frameset In HTML Tamil", duration: "8:51" },
-          { id: "xjA8XtB2P98", title: "marquee tag in html tamil", duration: "12:04" },
-          { id: "QKOj52ujpq8", title: "anchor tag in html tamil", duration: "7:51" },
-          { id: "EPu2HOvG--s", title: "Table Tags in HTML tamil", duration: "14:59" },
-          { id: "ELj0iMhCDNg", title: "order and unorder list in html tamil", duration: "12:35" },
-          { id: "JwBe50mjGG4", title: "Form in HTML tamil", duration: "16:33" }
-        ]
-      },
-      {
-        id: "css",
-        title: "CSS",
-        channel: "Tutor Joe's Stanley",
-        img: "assets/images/web-css.jpg",
-        desc: "Complete 10+ hour CSS masterclass covering styling, positioning, Flexbox, Grid, and responsive web design.",
-        videos: [
-          { id: "8xpEuu0s1A4", title: "CSS Complete Tutorial in Tamil | CSS in Tamil | தமிழ் | Tutor Joes", duration: "10:31:46" },
-          { id: "auO7S_SKIfY", title: "CSS Grid in Tamil | CSS Flex Box in Tamil | Advance CSS Properties in CSS | Tutor Joes", duration: "2:01:13" },
-          { id: "Z4yBSzpAkk0", title: "A Complete Guide to Flexbox in Tamil | Advance CSS Tutorial", duration: "38:13" },
-          { id: "i8-wbmPqdWs", title: "CSS Positioning for Beginners | Absolute | Relative | Static | Sticky | Fixed in Tamil", duration: "37:01" },
-          { id: "WYlcdqUiCOE", title: "Complete Responsive Website Using HTML CSS | Responsive web design | Full Project", duration: "2:09:47" }
-        ]
-      },
-      {
-        id: "js",
-        title: "JavaScript",
-        channel: "Tutor Joe's Stanley",
-        img: "assets/images/web-js.jpg",
-        desc: "Complete 9h 58m JavaScript Basic-to-Advance tutorial covering DOM, async Fetch API, and JSON.",
-        videos: [
-          { id: "MIA05uGvAq4", title: "JavaScript Complete Tutorial in Tamil | Basic to Advance | Tutor Joes", duration: "9:58:44" },
-          { id: "dBUBYz75gdk", title: "JavaScript Complete Tutorial in Tamil | Tutor Joes | Full Stack Web Development", duration: "6:39:03" },
-          { id: "TRNi8rGiZ1c", title: "Understanding and Using Fetch in JavaScript: A Comprehensive Guide | Tutor Joes | Fetch in Tamil", duration: "12:07" },
-          { id: "SAtbhfnBzks", title: "Learn Complete JSON Tutorial In Tamil | JSON in Tamil |தமிழ்", duration: "1:01:54" }
-        ]
-      },
-      {
-        id: "node",
-        title: "Node.js",
-        channel: "code io - Tamil",
-        img: "assets/images/web-node.jpg",
-        desc: "Longest 8h 16m Node.js & Express.js full masterclass plus all 25 backend API & auth episodes.",
-        videos: [
-          { id: "J4aMJ53PQsk", title: "Node.js & Express.js Full Course in Tamil | 8 Hours Masterclass | code io - Tamil", duration: "8:16:10" },
-          { id: "ZUG9eLMajms", title: "What is Node.js ? | Node.js Ep - 1 | code io - Tamil", duration: "20:28" },
-          { id: "06Eo0qBTK0Q", title: "Setup and Global Object | Node.js Ep - 2 | code io - Tamil", duration: "19:05" },
-          { id: "od6ZQ7YnWv0", title: "Modules and Require in Node.js | Node.js Ep - 3 | code io - Tamil", duration: "21:17" },
-          { id: "2ZnlOagVbPg", title: "File System in Node.js | Node.js Ep - 4 | code io - Tamil", duration: "26:43" },
-          { id: "PuVQJbGJre0", title: "Streams and Buffers in Node.js | Node.js Ep - 5 | code io - Tamil", duration: "20:07" },
-          { id: "krm6dPvIsLw", title: "Client & Server in Node.js | Node.js Ep - 6 | code io - Tamil", duration: "17:58" },
-          { id: "Viqf8CpTvt0", title: "Request & Response in Node.js | Node.js Ep - 7 | code io - Tamil", duration: "14:02" },
-          { id: "W9OME6cRIlY", title: "HTML Response & Status Code in Node.js | Node.js Ep - 8 | code io - Tamil", duration: "27:47" },
-          { id: "OYUy8Qnn-ZI", title: "NPM & Dependencies | Node.js Ep - 9 | code io - Tamil", duration: "19:01" },
-          { id: "kZA3ajMtgt0", title: "Express JS App | Node.js Ep - 10 | code io - Tamil", duration: "18:44" },
-          { id: "JsihWn9yQi8", title: "Middleware in Express JS App | Node.js Ep - 11 | code io - Tamil", duration: "20:11" },
-          { id: "-nhW5_o_RxI", title: "Route Params in Express JS App | Node.js Ep - 12 | code io - Tamil", duration: "25:11" },
-          { id: "f2TQ-4uC6Ik", title: "Query Params in Express JS App | Node.js Ep - 13 | code io - Tamil", duration: "17:42" },
-          { id: "vKBOK0GFQC4", title: "Post Request in Express JS App | Node.js Ep - 14 | code io - Tamil", duration: "16:18" },
-          { id: "MWcPM10wzks", title: "Put Request in Express JS App | Node.js Ep - 15 | code io - Tamil", duration: "14:14" },
-          { id: "ZLslqOzk4cQ", title: "Patch & Delete Request in Express JS App | Node.js Ep - 16 | code io - Tamil", duration: "11:24" },
-          { id: "oyfr22IeYgc", title: "getById (middleware ) in Express JS App | Node.js Ep - 17 | code io - Tamil", duration: "16:14" },
-          { id: "ZTi1QRjToxg", title: "Validations in Express JS App | Node.js Ep - 18 | code io - Tamil", duration: "21:20" },
-          { id: "LSv0oNEQ6VY", title: "Routes in Express JS App | Node.js Ep - 19 | code io - Tamil", duration: "26:52" },
-          { id: "lu6yxVvPdFs", title: "Cookies in Express JS App | Node.js Ep - 20 | code io - Tamil", duration: "18:59" },
-          { id: "UmolxhEAufw", title: "Sessions in Express JS App | Node.js Ep - 21 | code io - Tamil", duration: "20:30" },
-          { id: "Y5nNSYBGmrE", title: "Passport.js Authentication in Express JS App | Node.js Ep - 22 | code io - Tamil", duration: "19:53" },
-          { id: "Zb-3Z4qg4bQ", title: "Mongoose ORM in Express JS App | Node.js Ep - 23 | code io - Tamil", duration: "31:27" },
-          { id: "AhTNmOyW_3g", title: "Password Encryption in Express JS App | Node.js Ep - 24 | code io - Tamil", duration: "14:37" },
-          { id: "qb0OTP_CpCE", title: "Google Login (OAuth 2.0) in Express JS App | Node.js Ep - 25 | code io - Tamil", duration: "25:04" }
-        ]
-      },
-      {
-        id: "react",
-        title: "React.js",
-        channel: "code io - Tamil",
-        img: "assets/images/web-react.svg",
-        desc: "Longest 10h 45m React beginner-to-projects masterclass plus all 27 React episodes & Instagram Clone.",
-        videos: [
-          { id: "01bEb7R-F4s", title: "React for Beginners Full Course with Projects - Instagram Clone | 11 Hours | code io - Tamil", duration: "10:45:39" },
-          { id: "UYFtY7Acngw", title: "What is React ? | Virtual DOM | React Ep-1 | code io - Tamil", duration: "16:02" },
-          { id: "SAUBFF4e50k", title: "Project Structure & Environment setup | React Ep-2 | code io - Tamil", duration: "18:36" },
-          { id: "-kGdnjwTQww", title: "React components | React Ep-3 | code io - Tamil", duration: "21:35" },
-          { id: "c1KKItIY8tg", title: "Styles in React | React Ep-4 | code io - Tamil", duration: "14:11" },
-          { id: "ODcSDqr9nDM", title: "Props in React | React Ep-5 | code io - Tamil", duration: "22:24" },
-          { id: "8Viv14aUQfY", title: "Conditional Rendering in React | React Ep-6 | code io - Tamil", duration: "17:00" },
-          { id: "_0b9h0IKnA0", title: "Dynamic content loading in React | React Ep-7 | code io - Tamil", duration: "20:05" },
-          { id: "d4hjjP6Hbqg", title: "Filters and Sorting in React | React Ep-8 | code io - Tamil", duration: "17:59" },
-          { id: "R0chQjbH6vw", title: "Click events in React | React Ep-9 | code io - Tamil", duration: "18:23" },
-          { id: "oSmvHbnPCHA", title: "Use State Hook in React | React Ep- 10 | code io - Tamil", duration: "25:44" },
-          { id: "z3pxOkL0b04", title: "Method As Props in React | React Ep- 11 | code io - Tamil", duration: "20:55" },
-          { id: "gxhDDT9zC0w", title: "Use effect in React | React Ep- 12 | code io - Tamil", duration: "26:03" },
-          { id: "H8M9K-UVfsU", title: "Fetch API data in React | React Ep- 13 | code io - Tamil", duration: "30:58" },
-          { id: "V8JYYvF7EcI", title: "Error handling in React | React Ep- 14 | code io - Tamil", duration: "24:12" },
-          { id: "tA6Qkh8lSbg", title: "Custom hooks in React | React Ep- 15 | code io - Tamil", duration: "15:14" },
-          { id: "zSGbY6yxxqA", title: "Onchange event in React | React Ep- 16 | code io - Tamil", duration: "37:20" },
-          { id: "SgmX0arGOfc", title: "React Router and Link Component | React Ep- 17 | code io - Tamil", duration: "23:11" },
-          { id: "3nrHzlf9lWo", title: "Cleanup and Updater function in React | React Ep- 18 | code io - Tamil", duration: "28:49" },
-          { id: "zHqjYRtN0OA", title: "Use context in React | React Ep- 19 | code io - Tamil", duration: "17:42" },
-          { id: "VGktiiypju4", title: "Use Ref in React | React Ep- 20 | code io - Tamil", duration: "15:51" },
-          { id: "5naFowP8LXM", title: "Dynamic path in React | React Ep- 21 | code io - Tamil", duration: "21:57" },
-          { id: "KBeFeGg3PEo", title: "React component life cycle | React Ep- 22 | code io - Tamil", duration: "18:56" },
-          { id: "nJgJ1-kwBcE", title: "Instagram Clone using React | NavBar and Project Setup | React Ep- 23 | code io - Tamil", duration: "31:02" },
-          { id: "zxZiZfb8GWo", title: "Instagram Clone using React | Feed and Posts | React Ep- 24 | code io - Tamil", duration: "33:04" },
-          { id: "rfSNiDErYyY", title: "Instagram Clone using React | Follow Suggestions | React Ep- 25 | code io - Tamil", duration: "22:59" },
-          { id: "ez6dGvx4tBU", title: "Instagram Clone using React | Stories | React Ep- 26 | code io - Tamil", duration: "48:23" },
-          { id: "QkJThGZcNkM", title: "Instagram Clone using React | Profile | React Ep- 27 | code io - Tamil", duration: "45:15" },
-          { id: "TIFYZxwHeeM", title: "Simple Instagram Clone using React | 3 Hours | code io - Tamil", duration: "2:59:31" }
-        ]
+
+    const APT_CALC_STATE = { open: false, expr: "0", err: false };
+
+    function aptCalcEval(raw) {
+      const s = String(raw || "").replace(/\s+/g, "");
+      if (!s || !/^[0-9+\-*/.()]+$/.test(s)) return null;
+      const tokens = [];
+      let i = 0;
+      while (i < s.length) {
+        const ch = s[i];
+        const prev = tokens.length ? tokens[tokens.length - 1] : null;
+        const unary = (ch === "+" || ch === "-") && (prev === null || prev === "(" || prev === "+" || prev === "-" || prev === "*" || prev === "/");
+        if ((ch >= "0" && ch <= "9") || ch === "." || unary) {
+          let num = unary ? ch : "";
+          if (unary) i++;
+          let dots = 0;
+          let digits = 0;
+          while (i < s.length && ((s[i] >= "0" && s[i] <= "9") || s[i] === ".")) {
+            if (s[i] === ".") dots++;
+            else digits++;
+            num += s[i++];
+          }
+          if (digits === 0 || dots > 1) return null;
+          const v = Number(num);
+          if (!Number.isFinite(v)) return null;
+          tokens.push(v);
+        } else if ("+-*/()".includes(ch)) {
+          tokens.push(ch);
+          i++;
+        } else {
+          return null;
+        }
       }
-    ];
-
-    const WEB_STATE = { courseId: "html", videoIdx: 0 };
-
-    function webKey(cid, vid) { return cid + ":" + vid }
-    function webIsDone(cid, vid) { return !!(P && P.web && P.web.done && P.web.done[webKey(cid, vid)]) }
-    function webSetDone(cid, vid, val) {
-      if (!P.web) P.web = { done: {} };
-      if (!P.web.done) P.web.done = {};
-      if (val) P.web.done[webKey(cid, vid)] = true;
-      else delete P.web.done[webKey(cid, vid)];
-      save();
+      let p = 0;
+      const parseExpr = () => {
+        let val = parseTerm();
+        if (val === null) return null;
+        while (p < tokens.length && (tokens[p] === "+" || tokens[p] === "-")) {
+          const op = tokens[p++];
+          const rhs = parseTerm();
+          if (rhs === null) return null;
+          val = op === "+" ? val + rhs : val - rhs;
+        }
+        return val;
+      };
+      const parseTerm = () => {
+        let val = parseFactor();
+        if (val === null) return null;
+        while (p < tokens.length && (tokens[p] === "*" || tokens[p] === "/")) {
+          const op = tokens[p++];
+          const rhs = parseFactor();
+          if (rhs === null) return null;
+          if (op === "/" && rhs === 0) return null;
+          val = op === "*" ? val * rhs : val / rhs;
+        }
+        return val;
+      };
+      const parseFactor = () => {
+        if (tokens[p] === "(") {
+          p++;
+          const val = parseExpr();
+          if (tokens[p] !== ")") return null;
+          p++;
+          return val;
+        }
+        if (typeof tokens[p] === "number") return tokens[p++];
+        return null;
+      };
+      const out = parseExpr();
+      if (out === null || p !== tokens.length || !Number.isFinite(out)) return null;
+      return String(parseFloat(out.toPrecision(12)));
     }
-    function webCourseStats(course) {
-      const total = course.videos.length;
-      const done = course.videos.filter(v => webIsDone(course.id, v.id)).length;
-      const pct = total ? Math.round((done / total) * 100) : 0;
-      return { done, total, pct };
-    }
-    function webSummary() {
-      let done = 0, total = 0;
-      WEB_COURSES.forEach(c => { const st = webCourseStats(c); done += st.done; total += st.total; });
-      return { done, total };
-    }
 
-    function rWebDev() {
-      const ws = webSummary();
-      app.innerHTML = topbar('<span>WEB DEVELOPMENT</span><span style="color:var(--mu);font-size:13px">' + ws.done + ' / ' + ws.total + ' videos completed</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
-        '<h2>Web Development Courses</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Structured full-stack video learning paths powered by Tutor Joe\'s Stanley and code io - Tamil.</p>' +
-        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' +
-        WEB_COURSES.map(c => {
-          const st = webCourseStats(c);
-          return '<div class="card">' +
-            '<div class="gvp-img-wrap"><img src="' + esc(c.img) + '" alt="' + esc(c.title) + '"></div>' +
-            '<h2>' + esc(c.title) + '</h2>' +
-            '<div style="color:var(--ac2);font-size:12.5px;font-weight:600;margin-top:2px">' + esc(c.channel) + '</div>' +
-            '<p>' + esc(c.desc) + '</p>' +
-            '<div class="web-bar"><div class="web-bar-fill" style="width:' + st.pct + '%"></div></div>' +
-            '<div class="prog" style="margin-bottom:12px">' + st.done + ' / ' + st.total + ' lessons · ' + st.pct + '% complete</div>' +
-            '<div class="apt-actions">' +
-            '<button type="button" class="btn" data-web-c="' + esc(c.id) + '">Open Course</button>' +
-            ((c.id === "html" || c.id === "css") ? '<button type="button" class="btn o" data-web-prac="' + esc(c.id) + '">Practice Editor</button>' : '') +
+    function rAptMcq() {
+      const vid = APT_MCQ_STATE.videoId;
+      const backTarget = APT_MCQ_STATE.backView || "aptlevel";
+      if (!P.apt) P.apt = { topics: {}, overrides: {}, mcq: {} };
+      if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
+      const storeVid = P.apt.mcq[vid] || (P.apt.mcq[vid] = { draft: {}, results: {} });
+      if (!storeVid.draft || typeof storeVid.draft !== "object") storeVid.draft = {};
+      if (!storeVid.results || typeof storeVid.results !== "object") storeVid.results = {};
+
+      let body = "";
+      if (APT_MCQ_STATE.loading) {
+        body = '<div class="card"><p style="margin:0">Loading MCQ practice sets...</p></div>';
+      } else if (APT_MCQ_STATE.err) {
+        body = '<div class="warn">' + esc(APT_MCQ_STATE.err) + '</div>';
+      } else if (APT_MCQ_STATE.data && !APT_MCQ_STATE.data.available) {
+        const d = APT_MCQ_STATE.data;
+        body = '<div class="card"><h2>' + esc(d.topicName || APT_MCQ_STATE.topicName || "Aptitude Video") + '</h2>' +
+          '<p style="color:var(--mu);margin:4px 0 12px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</p>' +
+          '<div class="warn">Practice MCQs are not available for this video yet. Please select another Aptitude lesson to practice.</div></div>';
+      } else if (APT_MCQ_STATE.data && APT_MCQ_STATE.data.available) {
+        const d = APT_MCQ_STATE.data;
+        const curSet = Math.max(1, Math.min(5, APT_MCQ_STATE.curSet || 1));
+        APT_MCQ_STATE.curSet = curSet;
+        const setObj = (d.sets || []).find(s => s.set === curSet) || { set: curSet, questions: [] };
+        const draftSet = storeVid.draft[curSet] || (storeVid.draft[curSet] = {});
+        const resultSet = storeVid.results[curSet] || null;
+        const revMap = {};
+        if (resultSet && Array.isArray(resultSet.review)) {
+          resultSet.review.forEach(rv => { revMap[rv.id] = rv; });
+        }
+
+        const conceptHtml = d.conceptSummary
+          ? '<details class="given" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Concept &amp; Formula Summary (' + esc(d.topicName) + ')</summary>' +
+            '<div style="margin-top:8px;font-size:13px;line-height:1.55">' +
+            (d.conceptSummary.formulas && d.conceptSummary.formulas.length ? '<b>Key Formulas:</b> ' + d.conceptSummary.formulas.map(esc).join(' · ') + '<br>' : '') +
+            (d.conceptSummary.rules && d.conceptSummary.rules.length ? '<b>Shortcut Rules:</b> ' + d.conceptSummary.rules.map(esc).join(' · ') : '') +
+            '</div></details>'
+          : '';
+
+        const setPills = '<div class="mcq-sets">' + [1, 2, 3, 4, 5].map(sn => {
+          const rs = storeVid.results[sn];
+          return '<button type="button" class="mcq-set-btn' + (sn === curSet ? ' on' : '') + (rs ? ' done' : '') + '" data-mcq-set="' + sn + '">Set ' + sn + ' (6 Qs)' + (rs ? ' · ' + rs.score + '/' + rs.max + ' ✓' : '') + '</button>';
+        }).join("") + '</div>';
+
+        const qCards = setObj.questions.map((q, qi) => {
+          const rv = revMap[q.id];
+          const chosen = Object.prototype.hasOwnProperty.call(draftSet, q.id) ? Number(draftSet[q.id]) : null;
+          return '<div class="mcq-qcard">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<b>Q' + q.number + ' (Set ' + curSet + ' · ' + (qi + 1) + '/6)</b>' +
+            '<span class="tag Unlocked" style="margin:0">' + esc(q.difficulty || "Moderate") + '</span>' +
             '</div>' +
+            '<p style="margin:10px 0 0;font-size:15px;line-height:1.5">' + esc(q.question) + '</p>' +
+            '<div class="mcq-opts">' +
+            q.options.map((opt, oi) => {
+              let cls = "mcq-opt";
+              if (rv) {
+                if (oi === rv.correctIndex) cls += " right";
+                else if (oi === chosen && oi !== rv.correctIndex) cls += " wrong";
+              } else if (chosen === oi) {
+                cls += " sel";
+              }
+              return '<button type="button" class="' + cls + '" data-mcq-opt="' + esc(q.id) + '" data-opt-idx="' + oi + '"' + (rv ? ' disabled' : '') + '>' +
+                '<b>' + String.fromCharCode(65 + oi) + '.</b> <span>' + esc(opt) + '</span></button>';
+            }).join("") +
+            '</div>' +
+            (rv ? '<div class="mcq-exp"><b>' + (rv.isCorrect ? '<span class="p">Correct ✓</span>' : '<span class="f">Incorrect ✗</span>') + ' · Answer: Option ' + String.fromCharCode(65 + rv.correctIndex) + '</b><br>' + esc(rv.explanation) + '</div>' : '') +
             '</div>';
-        }).join("") +
-        '</div></div>' + foot;
-      wireTop();
-      $("bk").onclick = () => go("home");
-      app.querySelectorAll("[data-web-c]").forEach(b => b.onclick = () => { WEB_STATE.courseId = b.dataset.webC; WEB_STATE.videoIdx = 0; go("webcourse"); });
-      app.querySelectorAll("[data-web-prac]").forEach(b => b.onclick = () => { openWebPractice(b.dataset.webPrac); });
-    }
+        }).join("");
 
-    function rWebCourse() {
-      const course = WEB_COURSES.find(c => c.id === WEB_STATE.courseId) || WEB_COURSES[0];
-      WEB_STATE.courseId = course.id;
-      const st = webCourseStats(course);
-      const firstPendingIdx = Math.max(0, course.videos.findIndex(v => !webIsDone(course.id, v.id)));
-      app.innerHTML = topbar('<span>WEB DEV · ' + esc(course.title) + '</span><span style="color:var(--mu);font-size:13px">' + st.done + ' / ' + st.total + ' Completed</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="bk-web">← All Courses</button><button type="button" class="btn o" id="bk-hm">← Home</button></div>' +
-        '<div class="web-hero">' +
-        '<div class="gvp-img-wrap"><img src="' + esc(course.img) + '" alt="' + esc(course.title) + '"></div>' +
-        '<div><h2 style="margin:0 0 6px">' + esc(course.title) + '</h2>' +
-        '<div style="color:var(--ac2);font-size:13px;font-weight:600;margin-bottom:6px">Channel: ' + esc(course.channel) + ' · ' + st.total + ' Verified Lessons</div>' +
-        '<p style="color:var(--mu);margin:0 0 10px">' + esc(course.desc) + '</p>' +
-        '<div class="web-bar"><div class="web-bar-fill" style="width:' + st.pct + '%"></div></div>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-        '<span class="prog" style="margin:0">' + st.done + ' of ' + st.total + ' lessons completed (' + st.pct + '%)</span>' +
-        '<div class="apt-actions">' +
-        ((course.id === "html" || course.id === "css") ? '<button type="button" class="btn o" id="web-prac-btn">HTML &amp; CSS Practice Lab</button>' : '') +
-        '<button type="button" class="btn" id="web-resume">Watch Lesson #' + (firstPendingIdx + 1) + '</button>' +
-        '</div>' +
-        '</div></div></div>' +
-        '<div class="web-list">' +
-        course.videos.map((v, i) => {
-          const done = webIsDone(course.id, v.id);
-          return '<div class="web-item' + (done ? ' done' : '') + '">' +
-            '<div style="min-width:220px;flex:1">' +
-            '<div style="font-weight:600;margin-bottom:4px">' + (i + 1) + '. ' + esc(v.title) + '</div>' +
-            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mu)">' +
-            '<span>Duration: <b>' + esc(v.duration) + '</b></span>' +
-            '<span class="web-badge' + (done ? ' ok' : '') + '">' + (done ? 'Completed ✓' : 'Not Completed') + '</span>' +
-            '</div></div>' +
-            '<div class="apt-actions">' +
-            '<button type="button" class="btn" data-wv="' + i + '">Watch Video</button>' +
-            '<button type="button" class="btn o" data-wd="' + i + '">' + (done ? 'Completed ✓' : 'Watch Completed') + '</button>' +
-            '</div></div>';
-        }).join("") +
-        '</div></div>' + foot;
-      wireTop();
-      $("bk-web").onclick = () => go("webdev");
-      $("bk-hm").onclick = () => go("home");
-      if ($("web-prac-btn")) $("web-prac-btn").onclick = () => openWebPractice(course.id);
-      $("web-resume").onclick = () => { WEB_STATE.videoIdx = firstPendingIdx; go("webplayer"); };
-      app.querySelectorAll("[data-wv]").forEach(b => b.onclick = () => { WEB_STATE.videoIdx = +b.dataset.wv; go("webplayer"); });
-      app.querySelectorAll("[data-wd]").forEach(b => b.onclick = () => {
-        const v = course.videos[+b.dataset.wd];
-        webSetDone(course.id, v.id, !webIsDone(course.id, v.id));
-        rWebCourse();
-      });
-    }
+        const summaryBanner = resultSet
+          ? '<div class="mob-banner" style="margin-top:12px"><b>Set ' + curSet + ' Result:</b> Score <b>' + resultSet.score + ' / ' + resultSet.max + '</b> (' + resultSet.pct + '%) · Explanations revealed below.' +
+            ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Retry Set ' + curSet + '</button></div>'
+          : '';
 
-    function rWebPlayer() {
-      const course = WEB_COURSES.find(c => c.id === WEB_STATE.courseId) || WEB_COURSES[0];
-      WEB_STATE.courseId = course.id;
-      const idx = Math.max(0, Math.min(course.videos.length - 1, WEB_STATE.videoIdx || 0));
-      WEB_STATE.videoIdx = idx;
-      const video = course.videos[idx];
-      const prevIdx = idx > 0 ? idx - 1 : -1;
-      const nextIdx = idx < course.videos.length - 1 ? idx + 1 : -1;
-      const done = webIsDone(course.id, video.id);
-      const st = webCourseStats(course);
-
-      app.innerHTML = topbar('<span>WEB DEV · ' + esc(course.title) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + course.videos.length + ' · ' + st.done + '/' + st.total + ' completed</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="web-back">← Back to ' + esc(course.title) + '</button>' +
-        '<span class="web-badge' + (done ? ' ok' : '') + '">' + (done ? 'Completed ✓' : 'In Progress') + '</span></div>' +
-        '<div class="yt-wrap"><div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div></div>' +
-        '<div class="card" style="margin-top:16px">' +
-        '<h2>' + esc(video.title) + '</h2>' +
-        '<p style="margin:6px 0 10px;flex:0">' + esc(course.channel) + ' · ' + esc(course.title) + ' · Duration: <b>' + esc(video.duration) + '</b></p>' +
-        '<div class="apt-pnav">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="web-prev"' + (prevIdx < 0 ? ' disabled' : '') + '>← Previous</button>' +
-        '<button type="button" class="btn" id="web-next"' + (nextIdx < 0 ? ' disabled' : '') + '>Next →</button></div>' +
-        '<button type="button" class="btn ' + (done ? 'o' : '') + '" id="web-done">' + (done ? 'Completed ✓' : 'Watch Completed') + '</button>' +
-        '</div></div></div>' + foot;
-
-      wireTop();
-      $("web-back").onclick = () => go("webcourse");
-      if (prevIdx >= 0) $("web-prev").onclick = () => { WEB_STATE.videoIdx = prevIdx; rWebPlayer(); };
-      if (nextIdx >= 0) $("web-next").onclick = () => { WEB_STATE.videoIdx = nextIdx; rWebPlayer(); };
-      $("web-done").onclick = () => { webSetDone(course.id, video.id, !webIsDone(course.id, video.id)); rWebPlayer(); };
-      mountYtPlayer(video.id, "webplayer", () => {
-        if (!webIsDone(course.id, video.id)) { webSetDone(course.id, video.id, true); rWebPlayer(); }
-      });
-    }
-
-    // ===== HTML & CSS Practical Code Editor =====
-    const WEB_PRAC_QS = [
-      {
-        id: "h1",
-        topic: "HTML",
-        title: "Student Profile Card",
-        task: "Create a semantic student profile card with a main heading, a role subtitle, and a bulleted list of 3 skills inside a card container.",
-        starterHtml: "<div class=\"profile-card\">\n  <h1>Aarav Kumar</h1>\n  <p class=\"role\">Web Development Learner</p>\n  <ul>\n    <li>Semantic HTML5</li>\n    <li>Responsive CSS Layouts</li>\n    <li>Clean UI Structure</li>\n  </ul>\n</div>",
-        starterCss: "body {\n  font-family: Segoe UI, sans-serif;\n  padding: 24px;\n  background: #f5f3ff;\n  color: #1f1b38;\n}\n.profile-card {\n  background: #ffffff;\n  border: 2px solid #d7cff8;\n  border-radius: 12px;\n  padding: 20px;\n  max-width: 360px;\n}\n.role {\n  color: #6d4aff;\n  font-weight: 600;\n}"
-      },
-      {
-        id: "h2",
-        topic: "HTML",
-        title: "Structured Course Table",
-        task: "Build an HTML table with column headers (Course, Module, Duration) and at least 3 rows showing HTML, CSS, and Layout topics.",
-        starterHtml: "<h2>Course Schedule</h2>\n<table class=\"schedule\">\n  <thead>\n    <tr><th>Course</th><th>Module</th><th>Duration</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>HTML5</td><td>Semantic Tags</td><td>1 hr</td></tr>\n    <tr><td>CSS3</td><td>Flexbox &amp; Grid</td><td>2 hrs</td></tr>\n    <tr><td>UI Lab</td><td>Responsive Page</td><td>1.5 hrs</td></tr>\n  </tbody>\n</table>",
-        starterCss: "body {\n  font-family: Segoe UI, sans-serif;\n  padding: 20px;\n  color: #1b1830;\n}\n.schedule {\n  width: 100%;\n  border-collapse: collapse;\n}\n.schedule th, .schedule td {\n  border: 1px solid #d5cff0;\n  padding: 10px;\n  text-align: left;\n}\n.schedule th {\n  background: #6d4aff;\n  color: #ffffff;\n}"
-      },
-      {
-        id: "h3",
-        topic: "HTML",
-        title: "Accessible Feedback Form",
-        task: "Design a feedback form containing labeled Full Name, Email, Topic dropdown, and a Submit button using proper label-for pairing.",
-        starterHtml: "<form class=\"fb-form\">\n  <h2>Portal Feedback</h2>\n  <label for=\"fn\">Full Name</label>\n  <input id=\"fn\" type=\"text\" placeholder=\"Enter your name\">\n  <label for=\"em\">Email</label>\n  <input id=\"em\" type=\"email\" placeholder=\"student@example.com\">\n  <button type=\"submit\">Send Feedback</button>\n</form>",
-        starterCss: "body {\n  font-family: Segoe UI, sans-serif;\n  padding: 20px;\n  background: #faf9ff;\n}\n.fb-form {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  max-width: 340px;\n  background: #fff;\n  padding: 18px;\n  border-radius: 10px;\n  border: 1px solid #d5cff0;\n}\n.fb-form input {\n  padding: 8px;\n  border: 1px solid #c9c0ec;\n  border-radius: 6px;\n}\n.fb-form button {\n  margin-top: 6px;\n  padding: 10px;\n  border: 0;\n  border-radius: 6px;\n  background: #6d4aff;\n  color: #fff;\n  font-weight: 600;\n}"
-      },
-      {
-        id: "c1",
-        topic: "CSS",
-        title: "Centered Flexbox Feature Card",
-        task: "Use CSS Flexbox on the wrapper to center the feature card horizontally and vertically, with rounded corners and a subtle purple shadow.",
-        starterHtml: "<div class=\"stage\">\n  <div class=\"feature-box\">\n    <span class=\"pill\">CSS3 Practice</span>\n    <h2>Flexbox Centering</h2>\n    <p>Update colors, spacing, and alignment in the CSS tab.</p>\n  </div>\n</div>",
-        starterCss: "body {\n  margin: 0;\n  font-family: Segoe UI, sans-serif;\n  background: #f3f0ff;\n}\n.stage {\n  min-height: 280px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n}\n.feature-box {\n  background: #ffffff;\n  border: 1px solid #d8cff7;\n  border-radius: 14px;\n  padding: 22px;\n  max-width: 320px;\n  box-shadow: 0 12px 24px rgba(109, 74, 255, 0.14);\n}\n.pill {\n  display: inline-block;\n  background: #efeafd;\n  color: #6d4aff;\n  font-size: 12px;\n  font-weight: 700;\n  padding: 4px 10px;\n  border-radius: 99px;\n}"
-      },
-      {
-        id: "c2",
-        topic: "CSS",
-        title: "Two-Column CSS Grid Cards",
-        task: "Arrange three pricing/plan cards into a responsive CSS Grid with equal column spacing, highlight border on the featured card, and styled badges.",
-        starterHtml: "<div class=\"grid\">\n  <div class=\"plan\"><h3>Starter</h3><p>HTML Basics</p></div>\n  <div class=\"plan featured\"><h3>Pro Track</h3><p>HTML + CSS Mastery</p></div>\n  <div class=\"plan\"><h3>Studio</h3><p>Layout Projects</p></div>\n</div>",
-        starterCss: "body {\n  font-family: Segoe UI, sans-serif;\n  padding: 22px;\n  background: #f7f5ff;\n}\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));\n  gap: 14px;\n}\n.plan {\n  background: #fff;\n  border: 1px solid #d5cff0;\n  border-radius: 10px;\n  padding: 16px;\n}\n.plan.featured {\n  border: 2px solid #6d4aff;\n  background: #efeafd;\n}"
-      },
-      {
-        id: "c3",
-        topic: "CSS",
-        title: "Styled Navigation Bar & Badge",
-        task: "Style a horizontal navigation bar using Flexbox (`justify-content: space-between`) with a brand title on the left and styled link pills on the right.",
-        starterHtml: "<nav class=\"navbar\">\n  <div class=\"brand\">GV Studio</div>\n  <div class=\"links\">\n    <a href=\"#home\">Home</a>\n    <a href=\"#tracks\" class=\"active\">Tracks</a>\n    <a href=\"#about\">About</a>\n  </div>\n</nav>",
-        starterCss: "body {\n  margin: 0;\n  font-family: Segoe UI, sans-serif;\n  padding: 18px;\n  background: #f4f2fc;\n}\n.navbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  background: #1b1636;\n  color: #ffffff;\n  padding: 12px 18px;\n  border-radius: 10px;\n}\n.brand {\n  font-weight: 800;\n  color: #b49eff;\n}\n.links a {\n  color: #eceef6;\n  text-decoration: none;\n  margin-left: 12px;\n  font-size: 14px;\n}\n.links a.active {\n  background: #6d4aff;\n  padding: 5px 10px;\n  border-radius: 6px;\n}"
+        body =
+          '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><b>' + esc(d.topicName) + '</b> · ' + d.totalQuestions + ' IndiaBix-Style Video MCQs (5 Sets × 6)</div>' +
+          '</div>' +
+          '<h2 style="margin:6px 0 2px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</h2>' +
+          conceptHtml +
+          setPills +
+          summaryBanner +
+          '</div>' +
+          qCards +
+          '<div class="apt-pnav" style="margin-top:16px">' +
+          '<div class="apt-actions"><button type="button" class="btn o" id="mcq-prev-set"' + (curSet <= 1 ? ' disabled' : '') + '>← Previous Set</button>' +
+          '<button type="button" class="btn o" id="mcq-next-set"' + (curSet >= 5 ? ' disabled' : '') + '>Next Set →</button></div>' +
+          (!resultSet ? '<button type="button" class="btn" id="mcq-sub-set">Submit Set ' + curSet + ' (6 Questions)</button>' : '<span style="color:var(--ok);font-weight:700">Set ' + curSet + ' Submitted ✓</span>') +
+          '</div>';
       }
-    ];
 
-    const WEB_PRAC_STATE = { qIdx: 0, tab: "html", backCourse: "html" };
-    let wpDebounce = null, wpBroadcast = null, wpPreviewStorageHandler = null;
-
-    function openWebPractice(courseId) {
-      WEB_PRAC_STATE.backCourse = courseId === "css" ? "css" : "html";
-      WEB_PRAC_STATE.qIdx = courseId === "css" ? 3 : 0;
-      WEB_PRAC_STATE.tab = courseId === "css" ? "css" : "html";
-      go("webpractice");
-    }
-
-    function getWebPracDraft(q) {
-      if (!P.web) P.web = { done: {}, prac: {} };
-      if (!P.web.prac || typeof P.web.prac !== "object") P.web.prac = {};
-      if (!P.web.prac[q.id]) {
-        P.web.prac[q.id] = { html: q.starterHtml, css: q.starterCss };
-      }
-      return P.web.prac[q.id];
-    }
-
-    function webRefSvg(qid) {
-      const m = {
-        h1: '<rect x="10" y="10" width="140" height="80" rx="8" fill="#ffffff" stroke="#d7cff8" stroke-width="2"/><rect x="20" y="20" width="75" height="9" rx="4" fill="#1f1b38"/><rect x="20" y="34" width="55" height="6" rx="3" fill="#6d4aff"/><circle cx="24" cy="50" r="2.5" fill="#1f1b38"/><rect x="31" y="48" width="60" height="4" rx="2" fill="#8b85a8"/><circle cx="24" cy="60" r="2.5" fill="#1f1b38"/><rect x="31" y="58" width="72" height="4" rx="2" fill="#8b85a8"/><circle cx="24" cy="70" r="2.5" fill="#1f1b38"/><rect x="31" y="68" width="50" height="4" rx="2" fill="#8b85a8"/>',
-        h2: '<rect x="10" y="14" width="140" height="16" rx="3" fill="#6d4aff"/><rect x="18" y="20" width="28" height="4" rx="2" fill="#fff"/><rect x="64" y="20" width="28" height="4" rx="2" fill="#fff"/><rect x="110" y="20" width="28" height="4" rx="2" fill="#fff"/><rect x="10" y="30" width="140" height="18" fill="#fff" stroke="#d5cff0"/><rect x="10" y="48" width="140" height="18" fill="#faf9ff" stroke="#d5cff0"/><rect x="10" y="66" width="140" height="18" fill="#fff" stroke="#d5cff0"/><line x1="56" y1="30" x2="56" y2="84" stroke="#d5cff0"/><line x1="104" y1="30" x2="104" y2="84" stroke="#d5cff0"/>',
-        h3: '<rect x="18" y="8" width="124" height="84" rx="8" fill="#fff" stroke="#d5cff0"/><rect x="28" y="16" width="56" height="6" rx="3" fill="#1f1b38"/><rect x="28" y="29" width="104" height="12" rx="4" fill="#f7f5ff" stroke="#c9c0ec"/><rect x="28" y="47" width="104" height="12" rx="4" fill="#f7f5ff" stroke="#c9c0ec"/><rect x="28" y="67" width="104" height="16" rx="5" fill="#6d4aff"/>',
-        c1: '<rect x="0" y="0" width="160" height="100" fill="#f3f0ff"/><rect x="30" y="18" width="100" height="64" rx="10" fill="#ffffff" stroke="#d8cff7"/><rect x="42" y="27" width="38" height="9" rx="4.5" fill="#efeafd"/><rect x="42" y="42" width="64" height="7" rx="3" fill="#1f1b38"/><rect x="42" y="55" width="76" height="4" rx="2" fill="#8b85a8"/><rect x="42" y="63" width="60" height="4" rx="2" fill="#8b85a8"/>',
-        c2: '<rect x="0" y="0" width="160" height="100" fill="#f7f5ff"/><rect x="10" y="20" width="42" height="60" rx="6" fill="#fff" stroke="#d5cff0"/><rect x="59" y="16" width="42" height="68" rx="6" fill="#efeafd" stroke="#6d4aff" stroke-width="2"/><rect x="108" y="20" width="42" height="60" rx="6" fill="#fff" stroke="#d5cff0"/>',
-        c3: '<rect x="0" y="0" width="160" height="100" fill="#f4f2fc"/><rect x="10" y="34" width="140" height="30" rx="7" fill="#1b1636"/><rect x="18" y="45" width="34" height="8" rx="4" fill="#b49eff"/><rect x="82" y="46" width="16" height="5" rx="2" fill="#eceef6"/><rect x="104" y="43" width="22" height="12" rx="4" fill="#6d4aff"/><rect x="131" y="46" width="14" height="5" rx="2" fill="#eceef6"/>'
-      };
-      return '<svg viewBox="0 0 160 100" role="img" aria-label="Expected layout reference"><rect width="160" height="100" fill="#f6f4ff"/>' + (m[qid] || m.h1) + '</svg>';
-    }
-
-    function htmlSyntaxHTML(src) {
-      const re = /(<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<\/?[A-Za-z][A-Za-z0-9-]*|\/?>|\b[A-Za-z_:][A-Za-z0-9_.:-]*(?=\s*=)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|&[A-Za-z0-9#]+;)/g;
-      let m, last = 0, out = "";
-      while ((m = re.exec(src))) {
-        out += esc(src.slice(last, m.index));
-        const t = m[0];
-        let cls = "id";
-        if (t.startsWith("<!--")) cls = "comment";
-        else if (t.startsWith("<!")) cls = "head";
-        else if (t.startsWith("<") || t === ">" || t === "/>") cls = "kw";
-        else if (t[0] === '"' || t[0] === "'") cls = "str";
-        else if (t.startsWith("&")) cls = "num";
-        else cls = "fn";
-        out += '<span class="' + cls + '">' + esc(t) + "</span>";
-        last = m.index + t.length;
-      }
-      return out + esc(src.slice(last)) + "\n";
-    }
-
-    function cssSyntaxHTML(src) {
-      const re = /(\/\*[\s\S]*?\*\/|@[A-Za-z-]+|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#[0-9A-Fa-f]{3,8}\b|[A-Za-z-]+(?=\s*:)|\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|s|ms|deg)?\b|[.#]?[A-Za-z_-][A-Za-z0-9_-]*|[{}():;,])/g;
-      let m, last = 0, out = "";
-      while ((m = re.exec(src))) {
-        out += esc(src.slice(last, m.index));
-        const t = m[0];
-        let cls = "id";
-        if (t.startsWith("/*")) cls = "comment";
-        else if (t.startsWith("@")) cls = "kw";
-        else if (t[0] === '"' || t[0] === "'") cls = "str";
-        else if (/^#[0-9A-Fa-f]{3,8}$/.test(t) || /^\d/.test(t)) cls = "num";
-        else if (/^[{}():;,]$/.test(t)) cls = "punct";
-        else if (/^[.#]/.test(t)) cls = "fn";
-        else cls = src.slice(m.index + t.length).match(/^\s*:/) ? "type" : "fn";
-        out += '<span class="' + cls + '">' + esc(t) + "</span>";
-        last = m.index + t.length;
-      }
-      return out + esc(src.slice(last)) + "\n";
-    }
-
-    function sanitizeWebHtml(rawHtml) {
-      return String(rawHtml || "")
-        .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
-        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-    }
-
-    function buildWebPreviewDoc(htmlCode, cssCode) {
-      const safeHtml = sanitizeWebHtml(htmlCode);
-      const safeCss = String(cssCode || "").replace(/<\/style>/gi, "<\\/style>");
-      return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>:root{color-scheme:light;}html,body{background:#ffffff;color:#1b1830;margin:0;}" + safeCss + "</style></head><body>" + safeHtml + "</body></html>";
-    }
-
-    function publishWebPreview(q, draft) {
-      const payload = { qIdx: WEB_PRAC_STATE.qIdx, id: q.id, html: draft.html, css: draft.css, ts: Date.now() };
-      try { localStorage.setItem("gvp_web_live_state", JSON.stringify(payload)); } catch (_) { }
-      try {
-        if (typeof BroadcastChannel === "function") {
-          const ch = new BroadcastChannel("gvp_web_preview");
-          ch.postMessage(payload);
-          ch.close();
-        }
-      } catch (_) { }
-    }
-
-    function cleanupWebPreviewSync() {
-      if (wpBroadcast) { try { wpBroadcast.close(); } catch (_) { } wpBroadcast = null; }
-      if (wpPreviewStorageHandler && typeof window !== "undefined" && window.removeEventListener) {
-        try { window.removeEventListener("storage", wpPreviewStorageHandler); } catch (_) { }
-      }
-      wpPreviewStorageHandler = null;
-    }
-
-    function rWebPractice() {
-      const q = WEB_PRAC_QS[WEB_PRAC_STATE.qIdx] || WEB_PRAC_QS[0];
-      WEB_PRAC_STATE.qIdx = WEB_PRAC_QS.indexOf(q);
-      const draft = getWebPracDraft(q);
-      const tab = WEB_PRAC_STATE.tab === "css" ? "css" : "html";
-      WEB_PRAC_STATE.tab = tab;
+      const calcKeys = [
+        ["C", "clr", "clear"], ["⌫", "op", "back"], ["/", "op", "key:/"], ["*", "op", "key:*"],
+        ["7", "", "key:7"], ["8", "", "key:8"], ["9", "", "key:9"], ["-", "op", "key:-"],
+        ["4", "", "key:4"], ["5", "", "key:5"], ["6", "", "key:6"], ["+", "op", "key:+"],
+        ["1", "", "key:1"], ["2", "", "key:2"], ["3", "", "key:3"], ["=", "eq", "eval"],
+        ["0", "", "key:0"], [".", "", "key:."]
+      ];
 
       app.innerHTML =
-        '<div class="exam"><div class="top"><span class="logo">GV Skill Portal</span><span>HTML &amp; CSS PRACTICAL LAB</span>' +
-        '<div class="sp"></div>' +
-        '<button type="button" class="btn o" id="themeToggle"></button>' +
-        '<button type="button" class="btn o" id="wp-course">← Course</button>' +
-        '<button type="button" class="btn o" id="wp-home">← Home</button></div>' +
-        '<div class="wp-wrap">' +
-        '<div class="wp-qpanel">' +
-        '<div class="wp-qtop">' +
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<span class="tag Unlocked" style="margin:0">' + esc(q.topic) + ' Practice</span>' +
-        '<b style="font-size:15.5px">Question ' + (WEB_PRAC_STATE.qIdx + 1) + ' of ' + WEB_PRAC_QS.length + ': ' + esc(q.title) + '</b>' +
+        topbar('<span>APTITUDE · VIDEO MCQ PRACTICE</span><span style="color:var(--mu);font-size:13px">5 Sets × 6 Questions = 30 MCQs</span>') +
+        '<div class="wrap">' +
+        '<div class="apt-head">' +
+        '<div class="apt-actions"><button type="button" class="btn o" id="mcq-back">← Back</button><button type="button" class="btn o" id="mcq-home">← Home</button></div>' +
+        '<button type="button" class="btn o" id="apt-calc-btn" aria-expanded="' + (APT_CALC_STATE.open ? 'true' : 'false') + '">Calculator</button>' +
         '</div>' +
-        '<div class="tabs" style="flex-wrap:wrap">' +
-        WEB_PRAC_QS.map((item, i) => '<button type="button" data-wp-q="' + i + '" class="' + (i === WEB_PRAC_STATE.qIdx ? "on" : "") + '">Q' + (i + 1) + ' · ' + esc(item.topic) + '</button>').join("") +
+        body +
+        '<div id="apt-calc-pop" class="apt-calc-pop" role="dialog" aria-label="Aptitude Calculator" style="display:' + (APT_CALC_STATE.open ? 'block' : 'none') + '">' +
+        '<div class="apt-calc-head"><span>Aptitude Calculator</span><button type="button" class="btn o" id="apt-calc-close" aria-label="Close calculator" style="padding:2px 8px;font-size:12px">✕</button></div>' +
+        '<div class="apt-calc-disp" id="apt-calc-disp">' + esc(APT_CALC_STATE.expr || "0") + '</div>' +
+        '<div class="apt-calc-grid">' +
+        calcKeys.map(([lbl, cls, act]) => '<button type="button" class="apt-calc-btn' + (cls ? ' ' + cls : '') + '" data-calc-act="' + act + '"' + (lbl === "0" ? ' style="grid-column:span 2"' : '') + '>' + esc(lbl) + '</button>').join("") +
         '</div></div>' +
-        '<div class="wp-qgrid">' +
-        '<div class="wp-qinfo"><p style="margin:0">' + esc(q.task) + '</p></div>' +
-        '<div class="wp-ref"><div class="wp-ref-cap">Expected Reference</div>' + webRefSvg(q.id) + '</div>' +
-        '</div></div>' +
-        '<div class="wp-editor-solo">' +
-        '<div class="wp-bar">' +
-        '<div class="tabs">' +
-        '<button type="button" data-wtab="html" class="' + (tab === "html" ? "on" : "") + '">HTML</button>' +
-        '<button type="button" data-wtab="css" class="' + (tab === "css" ? "on" : "") + '">CSS</button>' +
-        '</div>' +
-        '<span id="wp-live-stat" style="color:var(--ok);font-size:12.5px;font-weight:600">Live Preview synced ✓</span>' +
-        '<div class="apt-actions">' +
-        '<button type="button" class="btn o" id="wp-reset" style="padding:6px 14px">Reset</button>' +
-        '<button type="button" class="btn o" id="wp-pop-preview" style="padding:6px 14px">Live Tab ↗</button>' +
-        '<button type="button" class="btn" id="wp-open-preview" style="padding:6px 16px">Open Preview</button>' +
-        '</div></div>' +
-        '<div class="ed wp-ed"><pre class="gutter" id="wp-gut"></pre><div class="codewrap"><pre class="syntax" id="wp-syn" aria-hidden="true"></pre><textarea id="wp-ta" spellcheck="false" wrap="off" aria-label="HTML and CSS code editor"></textarea></div></div>' +
-        '</div></div></div>';
+        '</div>' + foot;
 
-      applyTheme(getTheme());
-      if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      $("wp-course").onclick = () => { WEB_STATE.courseId = WEB_PRAC_STATE.backCourse; go("webcourse"); };
-      $("wp-home").onclick = () => go("home");
-
-      const ta = $("wp-ta"), gut = $("wp-gut"), syn = $("wp-syn"), statEl = $("wp-live-stat");
-
-      const syncOverlay = () => {
-        const lines = ta.value.split("\n").length;
-        let g = "";
-        for (let i = 1; i <= lines; i++) g += '<div class="gl">' + i + "</div>";
-        gut.innerHTML = g;
-        syn.innerHTML = WEB_PRAC_STATE.tab === "css" ? cssSyntaxHTML(ta.value) : htmlSyntaxHTML(ta.value);
-        gut.scrollTop = ta.scrollTop;
-        syn.scrollTop = ta.scrollTop;
-        syn.scrollLeft = ta.scrollLeft;
+      wireTop();
+      $("mcq-back").onclick = () => go(backTarget === "aptplayer" ? "aptplayer" : "aptlevel");
+      $("mcq-home").onclick = () => go("home");
+      const syncCalcUI = () => {
+        const pop = $("apt-calc-pop"), btn = $("apt-calc-btn"), disp = $("apt-calc-disp");
+        if (pop) pop.style.display = APT_CALC_STATE.open ? "block" : "none";
+        if (btn) btn.setAttribute("aria-expanded", APT_CALC_STATE.open ? "true" : "false");
+        if (disp) disp.textContent = APT_CALC_STATE.expr || "0";
       };
-
-      const loadTab = () => {
-        ta.value = WEB_PRAC_STATE.tab === "css" ? draft.css : draft.html;
-        app.querySelectorAll("[data-wtab]").forEach(b => b.classList.toggle("on", b.dataset.wtab === WEB_PRAC_STATE.tab));
-        syncOverlay();
-      };
-
-      const scheduleLiveSync = (immediate = false) => {
-        draft[WEB_PRAC_STATE.tab] = ta.value;
-        save();
-        if (wpDebounce) clearTimeout(wpDebounce);
-        if (immediate) {
-          publishWebPreview(q, draft);
-          if (statEl) { statEl.textContent = "Live Preview synced ✓"; statEl.style.color = "var(--ok)"; }
-          return;
-        }
-        if (statEl) { statEl.textContent = "Syncing preview..."; statEl.style.color = "var(--mu)"; }
-        wpDebounce = setTimeout(() => {
-          publishWebPreview(q, draft);
-          if ($("wp-live-stat")) {
-            $("wp-live-stat").textContent = "Live Preview synced ✓";
-            $("wp-live-stat").style.color = "var(--ok)";
+      if ($("apt-calc-btn")) $("apt-calc-btn").onclick = () => { APT_CALC_STATE.open = !APT_CALC_STATE.open; syncCalcUI(); };
+      if ($("apt-calc-close")) $("apt-calc-close").onclick = () => { APT_CALC_STATE.open = false; syncCalcUI(); };
+      app.querySelectorAll("[data-calc-act]").forEach(b => b.onclick = () => {
+        const act = b.dataset.calcAct || "";
+        if (act === "clear") {
+          APT_CALC_STATE.expr = "0";
+          APT_CALC_STATE.err = false;
+        } else if (act === "back") {
+          if (APT_CALC_STATE.err || APT_CALC_STATE.expr.length <= 1) {
+            APT_CALC_STATE.expr = "0";
+            APT_CALC_STATE.err = false;
+          } else {
+            APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1);
           }
-        }, 180);
-      };
-
-      loadTab();
-      publishWebPreview(q, draft);
-
-      ta.addEventListener("input", () => {
-        syncOverlay();
-        scheduleLiveSync(false);
-      });
-      ta.addEventListener("scroll", () => {
-        gut.scrollTop = ta.scrollTop;
-        syn.scrollTop = ta.scrollTop;
-        syn.scrollLeft = ta.scrollLeft;
-      });
-      ta.addEventListener("keydown", e => {
-        const s = ta.selectionStart, en = ta.selectionEnd;
-        if (e.key === "Tab") {
-          e.preventDefault();
-          ta.setRangeText("  ", s, en, "end");
-          syncOverlay();
-          scheduleLiveSync(false);
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          const ls = ta.value.lastIndexOf("\n", s - 1) + 1;
-          const ind = (ta.value.slice(ls, s).match(/^ */) || [""])[0];
-          ta.setRangeText("\n" + ind, s, en, "end");
-          syncOverlay();
-          scheduleLiveSync(false);
-        }
-      });
-
-      app.querySelectorAll("[data-wtab]").forEach(b => b.onclick = () => {
-        draft[WEB_PRAC_STATE.tab] = ta.value;
-        save();
-        publishWebPreview(q, draft);
-        WEB_PRAC_STATE.tab = b.dataset.wtab;
-        loadTab();
-        ta.focus();
-      });
-      app.querySelectorAll("[data-wp-q]").forEach(b => b.onclick = () => {
-        WEB_PRAC_STATE.qIdx = +b.dataset.wpQ;
-        rWebPractice();
-      });
-      $("wp-open-preview").onclick = () => {
-        scheduleLiveSync(true);
-        go("webpreview");
-      };
-      $("wp-pop-preview").onclick = () => {
-        scheduleLiveSync(true);
-        try { window.open("#/webpreview", "gvp_web_live_preview"); } catch (_) { go("webpreview"); }
-      };
-      $("wp-reset").onclick = () => {
-        draft.html = q.starterHtml;
-        draft.css = q.starterCss;
-        save();
-        loadTab();
-        publishWebPreview(q, draft);
-        if (statEl) { statEl.textContent = "Starter code restored · Preview updated ✓"; statEl.style.color = "var(--ok)"; }
-      };
-    }
-
-    function rWebPreview() {
-      cleanupWebPreviewSync();
-      let q = WEB_PRAC_QS[WEB_PRAC_STATE.qIdx] || WEB_PRAC_QS[0];
-      let draft = getWebPracDraft(q);
-      try {
-        const synced = JSON.parse(localStorage.getItem("gvp_web_live_state") || "null");
-        if (synced && typeof synced.html === "string" && typeof synced.css === "string") {
-          const foundIdx = WEB_PRAC_QS.findIndex(x => x.id === synced.id);
-          if (foundIdx >= 0) {
-            WEB_PRAC_STATE.qIdx = foundIdx;
-            q = WEB_PRAC_QS[foundIdx];
-            draft = { html: synced.html, css: synced.css };
-            P.web.prac[q.id] = draft;
+        } else if (act === "eval") {
+          const out = aptCalcEval(APT_CALC_STATE.expr);
+          if (out === null) {
+            APT_CALC_STATE.expr = "Error";
+            APT_CALC_STATE.err = true;
+          } else {
+            APT_CALC_STATE.expr = out;
+            APT_CALC_STATE.err = false;
+          }
+        } else if (act.startsWith("key:")) {
+          const ch = act.slice(4);
+          const isOp = "+-*/".includes(ch);
+          if (APT_CALC_STATE.err) {
+            APT_CALC_STATE.expr = isOp ? "0" : ch;
+            APT_CALC_STATE.err = false;
+          } else if (APT_CALC_STATE.expr === "0" && !isOp && ch !== ".") {
+            APT_CALC_STATE.expr = ch;
+          } else {
+            const last = APT_CALC_STATE.expr.slice(-1);
+            if (isOp && "+-*/".includes(last)) {
+              APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1) + ch;
+            } else {
+              APT_CALC_STATE.expr += ch;
+            }
           }
         }
-      } catch (_) { }
-
-      app.innerHTML =
-        '<div class="exam"><div class="top"><span class="logo">GV Skill Portal</span><span>LIVE PREVIEW · ' + esc(q.title) + '</span>' +
-        '<span id="wp-prev-sync" style="color:var(--ok);font-size:12.5px;font-weight:600">Auto-synced ✓</span>' +
-        '<div class="sp"></div>' +
-        '<button type="button" class="btn o" id="themeToggle"></button>' +
-        '<button type="button" class="btn" id="wp-back-ed">← Back to Editor</button>' +
-        '<button type="button" class="btn o" id="wp-prev-course">← Course</button>' +
-        '<button type="button" class="btn o" id="wp-prev-home">← Home</button></div>' +
-        '<div class="wp-wrap">' +
-        '<div class="wp-preview-solo">' +
-        '<div class="wp-bar"><b>Isolated Live Preview (' + esc(q.topic) + ' · Q' + (WEB_PRAC_STATE.qIdx + 1) + ')</b><span style="font-size:12px;color:var(--mu)">Updates automatically as you type · Scripts disabled</span></div>' +
-        '<iframe id="wp-frame" title="HTML and CSS live preview" sandbox=""></iframe>' +
-        '</div></div></div>';
-
-      applyTheme(getTheme());
-      if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      $("wp-back-ed").onclick = () => go("webpractice");
-      $("wp-prev-course").onclick = () => { WEB_STATE.courseId = WEB_PRAC_STATE.backCourse; go("webcourse"); };
-      $("wp-prev-home").onclick = () => go("home");
-
-      const frame = $("wp-frame"), syncEl = $("wp-prev-sync");
-      const applyPreviewPayload = (p) => {
-        if (!p || typeof p.html !== "string" || typeof p.css !== "string") return;
-        if (typeof p.qIdx === "number" && WEB_PRAC_QS[p.qIdx]) WEB_PRAC_STATE.qIdx = p.qIdx;
-        frame.srcdoc = buildWebPreviewDoc(p.html, p.css);
-        if (syncEl) syncEl.textContent = "Updated live ✓";
+        syncCalcUI();
+      });
+      app.querySelectorAll("[data-mcq-set]").forEach(b => b.onclick = () => {
+        APT_MCQ_STATE.curSet = +b.dataset.mcqSet;
+        rAptMcq();
+      });
+      if ($("mcq-prev-set")) $("mcq-prev-set").onclick = () => { if (APT_MCQ_STATE.curSet > 1) { APT_MCQ_STATE.curSet--; rAptMcq(); } };
+      if ($("mcq-next-set")) $("mcq-next-set").onclick = () => { if (APT_MCQ_STATE.curSet < 5) { APT_MCQ_STATE.curSet++; rAptMcq(); } };
+      app.querySelectorAll("[data-mcq-opt]").forEach(b => b.onclick = () => {
+        const cur = APT_MCQ_STATE.curSet || 1;
+        storeVid.draft[cur] = storeVid.draft[cur] || {};
+        storeVid.draft[cur][b.dataset.mcqOpt] = +b.dataset.optIdx;
+        save();
+        rAptMcq();
+      });
+      if ($("mcq-retry-set")) $("mcq-retry-set").onclick = () => {
+        const cur = APT_MCQ_STATE.curSet || 1;
+        delete storeVid.results[cur];
+        storeVid.draft[cur] = {};
+        save();
+        rAptMcq();
       };
-
-      frame.srcdoc = buildWebPreviewDoc(draft.html, draft.css);
-
-      try {
-        if (typeof BroadcastChannel === "function") {
-          wpBroadcast = new BroadcastChannel("gvp_web_preview");
-          wpBroadcast.onmessage = ev => { if (V === "webpreview") applyPreviewPayload(ev.data); };
-        }
-      } catch (_) { }
-
-      wpPreviewStorageHandler = ev => {
-        if (V === "webpreview" && ev && ev.key === "gvp_web_live_state" && ev.newValue) {
-          try { applyPreviewPayload(JSON.parse(ev.newValue)); } catch (_) { }
+      if ($("mcq-sub-set")) $("mcq-sub-set").onclick = async () => {
+        const cur = APT_MCQ_STATE.curSet || 1;
+        const ansObj = storeVid.draft[cur] || {};
+        $("mcq-sub-set").disabled = true;
+        try {
+          const res = await fetch("/api/aptitude/mcq/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user: U || "student", videoId: vid, set: cur, answers: ansObj })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            modal(esc(data.err || "Could not submit set."), [["OK"]]);
+            rAptMcq();
+            return;
+          }
+          storeVid.results[cur] = { score: data.score, max: data.max, pct: data.pct, review: data.review, at: Date.now() };
+          save();
+          rAptMcq();
+        } catch (_) {
+          modal("Network error submitting MCQ set.", [["OK"]]);
+          rAptMcq();
         }
       };
-      if (typeof window !== "undefined" && window.addEventListener) {
-        window.addEventListener("storage", wpPreviewStorageHandler);
-      }
     }
     // ===== start =====
     applyTheme(getTheme());
-    try { const s = localStorage.getItem("gvp_session"); if (s === USER) { U = s; load(); V = String(location.hash || "").startsWith("#/webpreview") ? "webpreview" : "home" } } catch (e) { }
+    if (typeof window !== "undefined" && window.addEventListener) {
+      let mobT = null, wasMob = isMobileRestricted();
+      window.addEventListener("resize", () => {
+        clearTimeout(mobT);
+        mobT = setTimeout(() => {
+          const nowMob = isMobileRestricted();
+          if (nowMob !== wasMob) {
+            wasMob = nowMob;
+            if (U && V !== "login") render();
+          }
+        }, 120);
+      });
+    }
+    try { const s = localStorage.getItem("gvp_session"); if (s === USER) { U = s; load(); V = "home" } } catch (e) { }
     render();
 
   </script>

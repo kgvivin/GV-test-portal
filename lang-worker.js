@@ -1,18 +1,14 @@
 const { parentPort } = require('worker_threads');
-const vm = require('vm');
-const urlMod = require('url');
-const pathMod = require('path');
-const { EventEmitter } = require('events');
-const JSCPP = require('JSCPP');
-const { loadPyodide } = require('pyodide');
-const { compileJavaToJs, runJavaProgram } = require('./lang-java');
 
 const MAX_OUT = 64 * 1024;
 let pyodideReady = null;
+let cachedJSCPP = null;
+let cachedJava = null;
 
 async function ensurePyodide() {
   if (!pyodideReady) {
     pyodideReady = (async () => {
+      const { loadPyodide } = require('pyodide');
       const py = await loadPyodide();
       py.runPython(`
 import sys, io, builtins, ast
@@ -168,6 +164,7 @@ function prepCpp(rawCode) {
 }
 
 function runCppSingle(code, input) {
+  if (!cachedJSCPP) cachedJSCPP = require('JSCPP');
   for (const rule of CPP_FORBIDDEN) {
     if (rule.re.test(code)) {
       return { ok: false, out: '', err: 'SecurityError: ' + rule.msg, line: 0, compile: true };
@@ -178,7 +175,7 @@ function runCppSingle(code, input) {
   let truncated = false;
   let dbg;
   try {
-    dbg = JSCPP.run(prepped, String(input == null ? '' : input), {
+    dbg = cachedJSCPP.run(prepped, String(input == null ? '' : input), {
       debug: true,
       stdio: {
         write: (t) => {
@@ -218,126 +215,12 @@ function runCppSingle(code, input) {
   }
 }
 
-function runJsOrNodeSingle(mode, code, inputStr) {
-  const blocked = /\b(?:child_process|cluster|dgram|dns|net|tls|worker_threads|vm|v8|inspector|process\s*\.\s*(?:exit|kill|binding|dlopen))\b/;
-  if (blocked.test(code)) {
-    return { ok: false, out: '', err: 'SecurityError: System, network, and process internals are restricted in sandbox.', line: 0, compile: true };
-  }
-  const chunks = [];
-  let total = 0;
-  let truncated = false;
-  const writeLine = (...args) => {
-    const line = args.map(a => typeof a === 'object' && a !== null ? (() => { try { return JSON.stringify(a); } catch (_) { return String(a); } })() : String(a)).join(' ') + '\n';
-    if (total >= MAX_OUT) { truncated = true; throw new Error('Output limit exceeded (64 KB).'); }
-    total += line.length;
-    if (total > MAX_OUT) {
-      chunks.push(line.slice(0, Math.max(0, MAX_OUT - (total - line.length))));
-      truncated = true;
-      throw new Error('Output limit exceeded (64 KB).');
-    }
-    chunks.push(line);
-  };
-
-  let parsedInput = null;
-  try { parsedInput = inputStr && inputStr.trim().startsWith('{') ? JSON.parse(inputStr) : null; } catch (_) { }
-
-  // Virtual in-memory FS & safe Node modules for beginner Node.js labs
-  const memFiles = new Map([
-    ['notes.txt', 'GV Skill Portal Node.js Lab'],
-    ['users.json', JSON.stringify([{ id: 1, name: 'Aarav' }, { id: 2, name: 'Diya' }])]
-  ]);
-  const safeFs = {
-    readFileSync: (f) => {
-      const k = pathMod.basename(String(f || ''));
-      if (!memFiles.has(k)) throw new Error("ENOENT: no such virtual file '" + k + "'");
-      return memFiles.get(k);
-    },
-    writeFileSync: (f, data) => { memFiles.set(pathMod.basename(String(f || '')), String(data)); },
-    existsSync: (f) => memFiles.has(pathMod.basename(String(f || '')))
-  };
-  const safeModules = {
-    path: { join: pathMod.join, basename: pathMod.basename, extname: pathMod.extname, resolve: (...a) => '/' + a.filter(Boolean).join('/') },
-    url: { URL: urlMod.URL, URLSearchParams: urlMod.URLSearchParams, parse: urlMod.parse },
-    events: { EventEmitter },
-    fs: safeFs,
-    http: {
-      createServer: (handler) => ({
-        _handler: handler,
-        listen: (_p, cb) => { if (typeof cb === 'function') cb(); },
-        simulate: (method, reqUrl, body) => {
-          let status = 200;
-          const headers = {};
-          let bodyOut = '';
-          const req = { method: method || 'GET', url: reqUrl || '/', headers: {}, body };
-          const res = {
-            writeHead: (s, h) => { status = s; if (h) Object.assign(headers, h); },
-            setHeader: (k, v) => { headers[k] = v; },
-            end: (d = '') => { bodyOut += String(d); }
-          };
-          if (typeof handler === 'function') handler(req, res);
-          return { status, headers, body: bodyOut };
-        }
-      })
-    }
-  };
-
-  const modObj = { exports: {} };
-  const tokens = String(inputStr || '').trim().split(/\s+/).filter(Boolean);
-  let tokIdx = 0;
-
-  const sandbox = {
-    console: { log: writeLine, info: writeLine, warn: writeLine, error: writeLine },
-    JSON, Math, Date, Number, String, Boolean, Array, Object, RegExp, Map, Set, Error, Promise, parseInt, parseFloat, isNaN, isFinite,
-    __input: String(inputStr || ''),
-    __inputObj: parsedInput,
-    readInput: () => String(inputStr || ''),
-    nextToken: () => tokIdx < tokens.length ? tokens[tokIdx++] : '',
-    Buffer: mode === 'node' ? Buffer : undefined,
-    URL: urlMod.URL,
-    URLSearchParams: urlMod.URLSearchParams,
-    module: modObj,
-    exports: modObj.exports,
-    process: mode === 'node' ? { argv: ['node', 'lab.js'], env: { PORT: '3001', NODE_ENV: 'sandbox' }, version: process.version } : undefined,
-    require: mode === 'node' ? ((name) => {
-      if (Object.prototype.hasOwnProperty.call(safeModules, name)) return safeModules[name];
-      throw new Error("SecurityError: require('" + name + "') is restricted in sandbox. Available: path, url, events, fs (virtual), http (simulated).");
-    }) : undefined
-  };
-
-  try {
-    const wrapped = mode === 'node' ? `(function(exports, require, module, process, Buffer){\n${code}\n})(exports, require, module, process, Buffer);` : code;
-    const script = new vm.Script(wrapped, { filename: mode === 'node' ? 'student_node.js' : 'student_browser.js' });
-    const ctx = vm.createContext(sandbox);
-    script.runInContext(ctx, { timeout: 2200 });
-    return {
-      ok: true,
-      out: chunks.join(''),
-      compile: false,
-      line: 0,
-      truncated,
-      exportsType: typeof modObj.exports
-    };
-  } catch (err) {
-    const raw = String(err && err.stack ? err.stack : err);
-    const lm = raw.match(/(?:student_node\.js|student_browser\.js):(\d+)/);
-    const line = lm ? Math.max(1, Number(lm[1]) - (mode === 'node' ? 1 : 0)) : 0;
-    const isSyntax = err instanceof SyntaxError || /SyntaxError/.test(String(err && err.name));
-    return { ok: false, out: chunks.join(''), err: String(err && err.message ? err.message : err), line, compile: isSyntax, truncated };
-  }
-}
-
 parentPort.on('message', async (job) => {
   const { id, lang, code, inputs } = job;
   try {
     const list = Array.isArray(inputs) ? inputs : [''];
     const results = [];
-    if (lang === 'js' || lang === 'node') {
-      for (const inp of list) {
-        const r = runJsOrNodeSingle(lang, String(code || ''), String(inp == null ? '' : inp));
-        results.push(r);
-        if (!r.ok && r.compile) break;
-      }
-    } else if (lang === 'python') {
+    if (lang === 'python') {
       const py = await ensurePyodide();
       parentPort.postMessage({ id, phase: 'exec_start' });
       const execFn = py.globals.get('_gv_exec_python');
@@ -356,12 +239,13 @@ parentPort.on('message', async (job) => {
         if (!res.ok && res.compile) break;
       }
     } else if (lang === 'java') {
-      const compCheck = compileJavaToJs(String(code || ''));
+      if (!cachedJava) cachedJava = require('./lang-java');
+      const compCheck = cachedJava.compileJavaToJs(String(code || ''));
       if (!compCheck.ok) {
         results.push({ ok: false, out: '', err: compCheck.err, line: compCheck.line || 0, compile: true });
       } else {
         for (const inp of list) {
-          const r = runJavaProgram(String(code || ''), String(inp == null ? '' : inp));
+          const r = cachedJava.runJavaProgram(String(code || ''), String(inp == null ? '' : inp));
           results.push(r);
           if (!r.ok && r.compile) break;
         }

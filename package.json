@@ -17,9 +17,6 @@
   "dependencies": {
     "java-parser": "^3.0.1",
     "JSCPP": "^2.0.9",
-    "pyodide": "^314.0.8",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "sucrase": "^3.35.1"
+    "pyodide": "^314.0.8"
   }
 }

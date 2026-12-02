@@ -96,31 +96,33 @@ const TOPIC_PROFILES = {
     formulas: ['Cheaper quantity / Dearer quantity = (d - m) / (m - c)', 'Milk left after n operations = x * (1 - y/x)^n'],
     rules: ['Ensure both ingredient prices and the mixture price represent cost price (not selling price).'],
     gen: (idx) => {
-      const c = 20 + (idx % 5) * 4, d = 50 + (idx % 4) * 6;
-      const w1 = 2 + (idx % 3), w2 = 3 + (idx % 2);
+      const k = Math.floor(idx / 3);
       if (idx % 3 === 0) {
-        const m = 30 + (idx % 4) * 5;
-        const dc = d + 20 - m, mc = m - c;
+        const c = 15 + (k % 4) * 5, d = 60 + (k % 5) * 5;
+        const m = 35 + ((k + Math.floor(k / 4)) % 4) * 5;
+        const dc = d - m, mc = m - c;
         const g = gcd(dc, mc);
         const ans = `${dc / g}:${mc / g}`;
-        return makeMcq(`In what ratio must rice at Rs. ${c}/kg be mixed with rice at Rs. ${d + 20}/kg so that the mixture is worth Rs. ${m}/kg?`,
+        return makeMcq(`In what ratio must rice at Rs. ${c}/kg be mixed with rice at Rs. ${d}/kg so that the mixture is worth Rs. ${m}/kg?`,
           ans, [`${mc / g}:${dc / g}`, `${dc / g + 1}:${mc / g}`, `1:2`],
-          `By Rule of Alligation: Cheaper : Dearer = (${d + 20} - ${m}) : (${m} - ${c}) = ${dc} : ${mc} = ${ans}.`, 'Basic', 'Rule of Alligation');
+          `By Rule of Alligation: Cheaper : Dearer = (${d} - ${m}) : (${m} - ${c}) = ${dc} : ${mc} = ${ans}.`, 'Basic', 'Rule of Alligation');
       }
       if (idx % 3 === 1) {
-        const q1 = 10 + (idx % 5) * 5, q2 = 10 + ((idx + 2) % 5) * 5;
-        const p1 = 20 + (idx % 4) * 5, p2 = 40 + (idx % 3) * 10;
+        const q1 = 10 + (k % 5) * 5, q2 = 15 + ((k + Math.floor(k / 3)) % 5) * 5;
+        const p1 = 20 + (k % 4) * 5, p2 = 40 + (Math.floor(k / 2) % 4) * 10;
         const mean = ((q1 * p1 + q2 * p2) / (q1 + q2)).toFixed(2);
         return makeMcq(`${q1} kg of sugar at Rs. ${p1}/kg is mixed with ${q2} kg of sugar at Rs. ${p2}/kg. What is the average cost per kg?`,
           `Rs. ${mean}`, [`Rs. ${(Number(mean) + 2.5).toFixed(2)}`, `Rs. ${(Number(mean) - 3).toFixed(2)}`, `Rs. ${((p1 + p2) / 2).toFixed(2)}`],
           `Mean price = (${q1}×${p1} + ${q2}×${p2}) / (${q1}+${q2}) = Rs. ${mean}/kg.`, 'Application', 'Weighted Mean Mixture');
       }
-      const tot = 40 + (idx % 5) * 10, milkRatio = 3 + (idx % 3), waterRatio = 2;
-      const unit = tot / (milkRatio + waterRatio);
-      const ans = Math.round(milkRatio * unit);
-      return makeMcq(`A ${tot}-litre mixture contains milk and water in the ratio ${milkRatio}:${waterRatio}. Find the quantity of milk in litres (rounded to nearest integer if fractional, or exact when divisible).`,
-        `${ans} L`, [`${Math.round(waterRatio * unit)} L`, `${ans + 4} L`, `${tot - 5} L`],
-        `Note: For clean integer shares take total multiple, wait — let milk share = (${milkRatio}/${milkRatio + waterRatio}) × ${tot} = ${ans} L.`, 'Problem-Solving', 'Milk and Water Ratio');
+      const milkRatio = 3 + (k % 3), waterRatio = 2 + (Math.floor(k / 3) % 2);
+      const sumRatio = milkRatio + waterRatio;
+      const unit = 5 + k * 2;
+      const tot = sumRatio * unit;
+      const ans = milkRatio * unit;
+      return makeMcq(`A ${tot}-litre mixture contains milk and water in the ratio ${milkRatio}:${waterRatio}. Find the quantity of milk in litres.`,
+        `${ans} L`, [`${waterRatio * unit} L`, `${ans + 4} L`, `${tot - unit} L`],
+        `Total ratio parts = ${milkRatio} + ${waterRatio} = ${sumRatio}. Milk share = (${milkRatio}/${sumRatio}) × ${tot} = ${ans} L.`, 'Problem-Solving', 'Milk and Water Ratio');
     }
   },
   '1c-pc': {
@@ -129,32 +131,32 @@ const TOPIC_PROFILES = {
     formulas: ['% Change = (Change / Original) * 100', 'Successive change of a% and b% = a + b + (ab)/100 %', 'If price increases by R%, consumption reduction = (R / (100 + R)) * 100 %'],
     rules: ['Always take the original/base quantity in the denominator.'],
     gen: (idx) => {
-      const t = idx % 4;
+      const t = idx % 4, k = Math.floor(idx / 4);
       if (t === 0) {
-        const pct = [10, 15, 20, 25, 30, 40][idx % 6], base = 200 + (idx * 25) % 500;
+        const pct = [10, 15, 20, 25, 30, 40][k % 6], base = 200 + k * 50;
         const ans = (pct * base) / 100;
         return makeMcq(`What is ${pct}% of ${base}?`, ans, [ans + 10, ans + 25, Math.max(5, ans - 15)],
           `${pct}% of ${base} = (${pct}/100) × ${base} = ${ans}.`, 'Basic', 'Basic Percentage');
       }
       if (t === 1) {
-        const a = 10 + (idx % 4) * 5, b = 10 + (idx % 3) * 10;
+        const a = 10 + (k % 5) * 5, b = 10 + (Math.floor(k / 2) % 5) * 5;
         const eff = a + b + (a * b) / 100;
         return makeMcq(`A price is increased by ${a}% and then increased again by ${b}%. What is the single equivalent percentage increase?`,
-          `${eff}%`, [`${a + b}%`, `${eff + 5}%`, `${Math.abs(a - b)}%`],
+          `${eff}%`, [`${a + b}%`, `${eff + 5}%`, `${eff + 2}%`],
           `Net % change = a + b + ab/100 = ${a} + ${b} + (${a}×${b})/100 = ${eff}%.`, 'Conceptual', 'Successive Percentage');
       }
       if (t === 2) {
-        const inc = [10, 20, 25, 50][idx % 4];
+        const inc = [10, 15, 20, 25, 30, 40, 50, 60][k % 8];
         const dec = Number(((inc / (100 + inc)) * 100).toFixed(2));
         return makeMcq(`If the price of sugar increases by ${inc}%, by what percentage must a family reduce consumption to keep expenditure unchanged?`,
           `${dec}%`, [`${inc}%`, `${(dec + 4).toFixed(2)}%`, `${Math.max(1, inc - 5)}%`],
           `Required reduction = (R / (100 + R)) × 100 = (${inc} / ${100 + inc}) × 100 = ${dec}%.`, 'Problem-Solving', 'Expenditure Balance');
       }
-      const p = 1000 * (2 + (idx % 5)), r = 10;
-      const ans = Math.round(p * 1.1 * 1.1);
+      const p = 1000 * (2 + k), r = 10 + (k % 2) * 10;
+      const ans = Math.round(p * Math.pow(1 + r / 100, 2));
       return makeMcq(`The population of a town is ${p}. If it grows by ${r}% per year, what will the population be after 2 years?`,
-        ans, [p + 2 * (p * 0.1), ans + 100, ans - 120],
-        `Population after 2 years = ${p} × (1 + ${r}/100)^2 = ${p} × 1.21 = ${ans}.`, 'Application', 'Population Growth');
+        ans, [p + 2 * Math.round(p * r / 100), ans + 100, ans - 120],
+        `Population after 2 years = ${p} × (1 + ${r}/100)^2 = ${ans}.`, 'Application', 'Population Growth');
     }
   },
   '1c-pl': {
@@ -163,26 +165,26 @@ const TOPIC_PROFILES = {
     formulas: ['Profit % = ((SP - CP) / CP) * 100', 'SP = CP * (100 + Profit%) / 100'],
     rules: ['Profit% and Loss% are always calculated on Cost Price unless stated otherwise.'],
     gen: (idx) => {
-      const t = idx % 3;
+      const t = idx % 3, k = Math.floor(idx / 3);
       if (t === 0) {
-        const cp = 200 + (idx % 6) * 100, gainPct = 10 + (idx % 4) * 5;
+        const cp = 200 + k * 100, gainPct = 10 + (k % 4) * 5;
         const sp = cp + (cp * gainPct) / 100;
         return makeMcq(`An article is bought for Rs. ${cp} and sold at a profit of ${gainPct}%. Find the selling price.`,
           `Rs. ${sp}`, [`Rs. ${sp + 20}`, `Rs. ${cp + gainPct}`, `Rs. ${sp - 30}`],
           `SP = CP × (100 + ${gainPct})/100 = ${cp} × ${(100 + gainPct) / 100} = Rs. ${sp}.`, 'Basic', 'Selling Price');
       }
       if (t === 1) {
-        const cp = 400 + (idx % 5) * 100, pct = 15 + (idx % 4) * 5;
+        const cp = 400 + k * 100, pct = 10 + (k % 5) * 5;
         const sp = cp - (cp * pct) / 100;
         return makeMcq(`A shopkeeper buys an item for Rs. ${cp} and sells it for Rs. ${sp}. Find the loss percentage.`,
           `${pct}%`, [`${pct + 5}%`, `${Math.max(2, pct - 4)}%`, `${pct * 2}%`],
           `Loss = ${cp} - ${sp} = ${cp - sp}. Loss% = (${cp - sp}/${cp}) × 100 = ${pct}%.`, 'Conceptual', 'Loss Percentage');
       }
-      const mp = 1000 + (idx % 5) * 200, d1 = 10, d2 = 20;
-      const sp = Math.round(mp * 0.9 * 0.8);
-      return makeMcq(`Marked price of a watch is Rs. ${mp}. Two successive discounts of 10% and 20% are offered. What is the final selling price?`,
-        `Rs. ${sp}`, [`Rs. ${mp * 0.7}`, `Rs. ${sp + 40}`, `Rs. ${sp - 50}`],
-        `Final SP = ${mp} × 0.90 × 0.80 = Rs. ${sp}.`, 'Application', 'Successive Discounts');
+      const mp = 1000 + k * 200, d1 = 10, d2 = 10 + (k % 2) * 10;
+      const sp = Math.round(mp * ((100 - d1) / 100) * ((100 - d2) / 100));
+      return makeMcq(`Marked price of a watch is Rs. ${mp}. Two successive discounts of ${d1}% and ${d2}% are offered. What is the final selling price?`,
+        `Rs. ${sp}`, [`Rs. ${Math.round(mp * (1 - (d1 + d2) / 100))}`, `Rs. ${sp + 40}`, `Rs. ${sp - 50}`],
+        `Final SP = ${mp} × ${(100 - d1) / 100} × ${(100 - d2) / 100} = Rs. ${sp}.`, 'Application', 'Successive Discounts');
     }
   },
   '1d-tw': {
@@ -192,13 +194,15 @@ const TOPIC_PROFILES = {
     rules: ['Using LCM of days as total work units simplifies fraction arithmetic.'],
     gen: (idx) => {
       const pairs = [[10, 15, 6], [12, 24, 8], [20, 30, 12], [15, 30, 10], [6, 12, 4], [18, 9, 6]];
-      const [a, b, tog] = pairs[idx % pairs.length];
+      const mult = 1 + Math.floor(idx / 12);
+      const [a0, b0, tog0] = pairs[idx % pairs.length];
+      const a = a0 * mult, b = b0 * mult, tog = tog0 * mult;
       if (idx % 2 === 0) {
         return makeMcq(`A can complete a job in ${a} days and B can complete it in ${b} days. In how many days can they complete it working together?`,
           `${tog} days`, [`${tog + 2} days`, `${Math.round((a + b) / 2)} days`, `${Math.max(2, tog - 1)} days`],
           `Combined days = (${a} × ${b}) / (${a} + ${b}) = ${a * b} / ${a + b} = ${tog} days.`, 'Basic', 'Combined Work Rate');
       }
-      const m1 = 6 + (idx % 4) * 2, d1 = 12 + (idx % 3) * 3;
+      const m1 = 4 + (idx % 6) * 2, d1 = 10 + (Math.floor(idx / 6) % 7) * 3;
       const m2 = m1 / 2;
       const d2 = (m1 * d1) / m2;
       return makeMcq(`If ${m1} workers can finish a task in ${d1} days, how many days will ${m2} workers take at the same pace?`,
@@ -212,14 +216,14 @@ const TOPIC_PROFILES = {
     formulas: ['SI = (P * R * T) / 100', 'Amount = P + SI'],
     rules: ['Convert months to years by dividing by 12.'],
     gen: (idx) => {
-      const P = 1000 * (2 + (idx % 6)), R = 4 + (idx % 5) * 2, T = 2 + (idx % 4);
+      const P = 1000 * (2 + (idx % 8)), R = 4 + (Math.floor(idx / 4) % 5) * 2, T = 2 + (idx % 5);
       const si = (P * R * T) / 100;
       if (idx % 2 === 0) {
         return makeMcq(`Find the simple interest on Rs. ${P} at ${R}% per annum for ${T} years.`,
           `Rs. ${si}`, [`Rs. ${si + 100}`, `Rs. ${si + P}`, `Rs. ${Math.max(50, si - 80)}`],
           `SI = (P × R × T) / 100 = (${P} × ${R} × ${T}) / 100 = Rs. ${si}.`, 'Basic', 'Simple Interest Formula');
       }
-      const n = 2 + (idx % 3), rate = [5, 10, 20, 25][idx % 4];
+      const n = 2 + (idx % 4), rate = [5, 8, 10, 20, 25][Math.floor(idx / 4) % 5];
       const yrs = ((n - 1) * 100) / rate;
       return makeMcq(`In how many years will a sum of money become ${n} times itself at ${rate}% per annum simple interest?`,
         `${yrs} years`, [`${yrs + 5} years`, `${Math.max(1, yrs - 2)} years`, `${n * 5} years`],
@@ -232,19 +236,20 @@ const TOPIC_PROFILES = {
     formulas: ['A = P * (1 + R/100)^T', 'For 2 years: CI - SI = P * (R / 100)^2'],
     rules: ['For half-yearly compounding, double T and halve R.'],
     gen: (idx) => {
-      const P = 10000 * (1 + (idx % 4)), R = 10;
+      const P = 1000 * (5 + (idx % 12)), R = 10 + (Math.floor(idx / 12) % 3) * 10;
       if (idx % 2 === 0) {
-        const A = P * 1.1 * 1.1;
+        const A = Math.round(P * Math.pow(1 + R / 100, 2));
         const ci = A - P;
         return makeMcq(`Find the compound interest on Rs. ${P} for 2 years at ${R}% per annum compounded annually.`,
-          `Rs. ${ci}`, [`Rs. ${P * 0.2}`, `Rs. ${A}`, `Rs. ${ci + 250}`],
-          `A = ${P} × (1.1)^2 = ${A}. CI = ${A} - ${P} = Rs. ${ci}.`, 'Basic', 'Compound Interest 2 Years');
+          `Rs. ${ci}`, [`Rs. ${Math.round(P * (2 * R) / 100)}`, `Rs. ${A}`, `Rs. ${ci + 250}`],
+          `A = ${P} × (1 + ${R}/100)^2 = ${A}. CI = ${A} - ${P} = Rs. ${ci}.`, 'Basic', 'Compound Interest 2 Years');
       }
-      const r2 = 10 + (idx % 2) * 10;
-      const diff = P * Math.pow(r2 / 100, 2);
-      return makeMcq(`Find the difference between Compound Interest and Simple Interest on Rs. ${P} for 2 years at ${r2}% per annum.`,
+      const r2 = [5, 10, 20][Math.floor(idx / 6) % 3];
+      const P2 = 4000 * (1 + (idx % 8));
+      const diff = Math.round(P2 * Math.pow(r2 / 100, 2));
+      return makeMcq(`Find the difference between Compound Interest and Simple Interest on Rs. ${P2} for 2 years at ${r2}% per annum.`,
         `Rs. ${diff}`, [`Rs. ${diff * 2}`, `Rs. ${diff + 50}`, `Rs. ${Math.max(10, diff - 40)}`],
-        `CI - SI for 2 years = P × (R/100)^2 = ${P} × (${r2}/100)^2 = Rs. ${diff}.`, 'Problem-Solving', 'CI vs SI Difference');
+        `CI - SI for 2 years = P × (R/100)^2 = ${P2} × (${r2}/100)^2 = Rs. ${diff}.`, 'Problem-Solving', 'CI vs SI Difference');
     }
   },
   '1f-tsd': {
@@ -253,18 +258,26 @@ const TOPIC_PROFILES = {
     formulas: ['km/h * (5/18) = m/s', 'Average Speed for equal distances at x and y = 2xy / (x + y)'],
     rules: ['Always convert time/distance to consistent units before multiplying.'],
     gen: (idx) => {
-      if (idx % 2 === 0) {
-        const kmh = 18 * (2 + (idx % 6));
+      const k = Math.floor(idx / 3);
+      if (idx % 3 === 0) {
+        const kmh = 18 * (1 + (k % 15));
         const ms = (kmh * 5) / 18;
         return makeMcq(`Convert a speed of ${kmh} km/h into metres per second (m/s).`,
           `${ms} m/s`, [`${ms + 5} m/s`, `${ms * 2} m/s`, `${Math.max(2, ms - 4)} m/s`],
           `Multiply by 5/18: ${kmh} × 5/18 = ${ms} m/s.`, 'Basic', 'Unit Conversion');
       }
-      const pairs = [[20, 30, 24], [40, 60, 48], [30, 60, 40], [10, 15, 12], [60, 90, 72]];
-      const [x, y, avg] = pairs[idx % pairs.length];
-      return makeMcq(`A car travels from A to B at ${x} km/h and returns at ${y} km/h. Find the average speed for the entire journey.`,
-        `${avg} km/h`, [`${(x + y) / 2} km/h`, `${avg + 4} km/h`, `${avg - 3} km/h`],
-        `Average speed for equal distances = 2xy / (x + y) = (2 × ${x} × ${y}) / (${x} + ${y}) = ${avg} km/h.`, 'Application', 'Average Speed');
+      if (idx % 3 === 1) {
+        const dist = 60 * (2 + (k % 10)), timeHrs = 2 + (k % 4);
+        const speed = dist / timeHrs;
+        return makeMcq(`A car covers ${dist} km in ${timeHrs} hours at uniform speed. What is its speed in km/h?`,
+          `${speed} km/h`, [`${speed + 10} km/h`, `${Math.max(5, speed - 8)} km/h`, `${speed * 2} km/h`],
+          `Speed = Distance / Time = ${dist} / ${timeHrs} = ${speed} km/h.`, 'Application', 'Uniform Speed');
+      }
+      const avgPairs = [[20, 30, 24], [30, 60, 40], [40, 60, 48], [15, 30, 20], [10, 40, 16], [12, 24, 16], [24, 40, 30], [30, 45, 36], [18, 36, 24], [25, 100, 40]];
+      const [x, y, ans] = avgPairs[k % avgPairs.length];
+      return makeMcq(`A car travels from A to B at ${x} km/h and returns along the same route at ${y} km/h. What is the average speed for the round trip?`,
+        `${ans} km/h`, [`${Math.round((x + y) / 2)} km/h`, `${ans + 4} km/h`, `${Math.max(5, ans - 4)} km/h`],
+        `Average speed = (2 × ${x} × ${y}) / (${x} + ${y}) = ${2 * x * y} / ${x + y} = ${ans} km/h.`, 'Problem-Solving', 'Average Speed Harmonic Mean');
     }
   },
   '1f-tr': {
@@ -272,14 +285,14 @@ const TOPIC_PROFILES = {
     formulas: ['Time to cross pole = Train Length / Speed', 'Time to cross platform = (Train Length + Platform Length) / Speed'],
     rules: ['In opposite directions add speeds; in same direction subtract speeds.'],
     gen: (idx) => {
-      const kmh = 36 + (idx % 4) * 18, ms = (kmh * 5) / 18;
-      const t = 8 + (idx % 6) * 2, len = ms * t;
+      const kmh = 36 + (Math.floor(idx / 6) % 5) * 18, ms = (kmh * 5) / 18;
+      const t = 8 + (idx % 8) * 2, len = ms * t;
       if (idx % 2 === 0) {
         return makeMcq(`A train ${len} m long is running at ${kmh} km/h. How long will it take to cross a stationary pole?`,
           `${t} sec`, [`${t + 4} sec`, `${Math.max(2, t - 3)} sec`, `${t * 2} sec`],
           `Speed = ${kmh} × 5/18 = ${ms} m/s. Time = ${len} / ${ms} = ${t} sec.`, 'Basic', 'Crossing Stationary Pole');
       }
-      const plat = 100 + (idx % 4) * 50, totalTime = (len + plat) / ms;
+      const plat = 100 + (idx % 6) * 50, totalTime = (len + plat) / ms;
       return makeMcq(`A ${len}-metre train moves at ${kmh} km/h. In how many seconds will it cross a ${plat}-metre platform?`,
         `${totalTime} sec`, [`${t} sec`, `${totalTime + 5} sec`, `${Math.max(3, totalTime - 4)} sec`],
         `Total distance = ${len} + ${plat} = ${len + plat} m. Speed = ${ms} m/s. Time = ${len + plat} / ${ms} = ${totalTime} sec.`, 'Application', 'Crossing Platform');
@@ -290,19 +303,52 @@ const TOPIC_PROFILES = {
     formulas: ['nPr = n! / (n - r)!', 'nCr = n! / (r! * (n - r)!)'],
     rules: ['Order matters in permutations; order does not matter in combinations.'],
     gen: (idx) => {
-      if (idx % 2 === 0) {
-        const n = 3 + (idx % 4);
-        const f = [1, 1, 2, 6, 24, 120, 720][n];
-        return makeMcq(`In how many distinct ways can ${n} different books be arranged in a row on a shelf?`,
-          `${f} ways`, [`${f * 2} ways`, `${n * n} ways`, `${Math.max(2, f / 2)} ways`],
-          `Number of arrangements of ${n} distinct items = ${n}! = ${f} ways.`, 'Basic', 'Arrangements');
+      const t = idx % 3, k = Math.floor(idx / 3);
+      if (t === 0) {
+        const n = 3 + k;
+        let f = 1;
+        for (let i = 2; i <= Math.min(n, 10); i++) f *= i;
+        if (n <= 8) {
+          return makeMcq(`In how many distinct ways can ${n} different books be arranged in a row on a shelf?`,
+            `${f} ways`, [`${f * 2} ways`, `${n * n} ways`, `${Math.max(2, f / 2)} ways`],
+            `Number of arrangements of ${n} distinct items = ${n}! = ${f} ways.`, 'Basic', 'Arrangements');
+        }
+        const m = 4 + (k % 5), r = 2 + (Math.floor(k / 5) % 2);
+        let perm = 1;
+        for (let j = 0; j < r; j++) perm *= (m - j);
+        return makeMcq(`How many ${r}-digit numbers with distinct digits can be formed from ${m} distinct nonzero digits?`,
+          `${perm} ways`, [`${Math.pow(m, r)} ways`, `${perm + m} ways`, `${Math.max(2, Math.floor(perm / 2))} ways`],
+          `Number of permutations P(${m}, ${r}) = ${perm} ways.`, 'Conceptual', 'Distinct Permutations');
       }
-      const n = 5 + (idx % 4), r = 2 + (idx % 2);
-      const comb = (n, r) => r === 2 ? (n * (n - 1)) / 2 : (n * (n - 1) * (n - 2)) / 6;
-      const ans = comb(n, r);
-      return makeMcq(`From a group of ${n} students, in how many ways can a team of ${r} students be selected?`,
-        `${ans} ways`, [`${ans * 2} ways`, `${n * r} ways`, `${ans + n} ways`],
-        `Ways = C(${n}, ${r}) = ${ans} ways.`, 'Application', 'Combinations');
+      if (t === 1) {
+        const n = 5 + k, r = 2 + (k % 2);
+        const comb = (n0, r0) => r0 === 2 ? (n0 * (n0 - 1)) / 2 : (n0 * (n0 - 1) * (n0 - 2)) / 6;
+        const ans = comb(n, r);
+        return makeMcq(`From a group of ${n} students, in how many ways can a team of ${r} students be selected?`,
+          `${ans} ways`, [`${ans * 2} ways`, `${n * r} ways`, `${ans + n} ways`],
+          `Ways = C(${n}, ${r}) = ${ans} ways.`, 'Application', 'Combinations');
+      }
+      const nCirc = 4 + (k % 6);
+      let cFact = 1;
+      for (let i = 2; i <= nCirc - 1; i++) cFact *= i;
+      const circRes = cFact;
+      const wordSets = [
+        ['APPLE', 60, '5!/2! = 60'],
+        ['LEVEL', 30, '5!/(2!2!) = 30'],
+        ['NOON', 6, '4!/(2!2!) = 6'],
+        ['BOOK', 12, '4!/2! = 12'],
+        ['TREE', 12, '4!/2! = 12'],
+        ['STATS', 30, '5!/(2!2!) = 30']
+      ];
+      if (k < 6) {
+        return makeMcq(`In how many distinct ways can ${nCirc} friends be seated around a circular dining table?`,
+          `${circRes} ways`, [`${circRes * nCirc} ways`, `${circRes + nCirc} ways`, `${Math.max(1, circRes - 2)} ways`],
+          `Circular permutations of ${nCirc} distinct items = (${nCirc} - 1)! = ${circRes} ways.`, 'Conceptual', 'Circular Permutations');
+      }
+      const [wd, wAns, wExp] = wordSets[(k - 6) % wordSets.length];
+      return makeMcq(`In how many distinct ways can the letters of the word "${wd}" be arranged?`,
+        `${wAns} ways`, [`${wAns * 2} ways`, `${wAns + 12} ways`, `${Math.max(2, wAns / 2)} ways`],
+        `Arrangements accounting for repeated letters: ${wExp} = ${wAns} ways.`, 'Application', 'Repeated Letters Word Arrangements');
     }
   },
   '1g-pr': {
@@ -310,26 +356,40 @@ const TOPIC_PROFILES = {
     formulas: ['P(E) = n(E) / n(S)'],
     rules: ['Probability always lies between 0 and 1.'],
     gen: (idx) => {
-      if (idx % 3 === 0) {
-        const tgt = [4, 5, 6, 7, 8, 9][idx % 6];
+      const t = idx % 3, k = Math.floor(idx / 3);
+      if (t === 0) {
+        const sums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        const tgt = sums[k % sums.length];
         const fav = tgt <= 7 ? tgt - 1 : 13 - tgt;
         const g = gcd(fav, 36);
         const ans = `${fav / g}/${36 / g}`;
+        const altNum = fav === 6 ? 5 : fav + 1, ag = gcd(altNum, 36);
         return makeMcq(`Two fair dice are thrown together. What is the probability of getting a sum equal to ${tgt}?`,
-          ans, [`${(fav + 1) / gcd(fav + 1, 36)}/${36 / gcd(fav + 1, 36)}`, `1/3`, `5/18`],
+          ans, [`${altNum / ag}/${36 / ag}`, `1/3`, `5/18`],
           `Total outcomes = 36. Favourable pairs summing to ${tgt} = ${fav}. P = ${fav}/36 = ${ans}.`, 'Application', 'Dice Probability');
       }
-      if (idx % 3 === 1) {
-        const red = 3 + (idx % 4), blue = 5 + (idx % 3), tot = red + blue;
+      if (t === 1) {
+        const red = 2 + (k % 6), blue = 3 + ((Math.floor(k / 3) + k) % 7), tot = red + blue;
         const g = gcd(red, tot);
         const ans = `${red / g}/${tot / g}`;
         return makeMcq(`A bag contains ${red} red and ${blue} blue balls. One ball is drawn at random. What is the probability it is red?`,
           ans, [`${blue / gcd(blue, tot)}/${tot / gcd(blue, tot)}`, `1/${tot}`, `1/2`],
           `Total balls = ${tot}. Red balls = ${red}. Probability = ${red}/${tot} = ${ans}.`, 'Basic', 'Single Ball Draw');
       }
-      return makeMcq(`When 3 fair coins are tossed simultaneously, what is the probability of getting at least two heads?`,
-        '1/2', ['1/4', '3/8', '5/8'],
-        `Total outcomes = 8. Favourable (at least 2 heads): HHT, HTH, THH, HHH (4 outcomes). P = 4/8 = 1/2.`, 'Conceptual', 'Coin Toss Probability');
+      const cardCoinBank = [
+        ['3 fair coins are tossed simultaneously, what is the probability of getting at least two heads?', '1/2', ['1/4', '3/8', '5/8'], 'Favourable: HHT, HTH, THH, HHH (4/8 = 1/2).'],
+        ['2 fair coins are tossed together, what is the probability of getting two heads?', '1/4', ['1/2', '3/4', '1/8'], 'Sample space = {HH, HT, TH, TT}; only HH matches (1/4).'],
+        ['A single card is drawn from a well-shuffled deck of 52 cards. What is the probability of drawing a King?', '1/13', ['1/4', '1/52', '2/13'], 'There are 4 Kings in 52 cards: 4/52 = 1/13.'],
+        ['A card is drawn at random from 52 cards. What is the probability that it is a Spade?', '1/4', ['1/13', '1/2', '3/4'], 'There are 13 Spades in 52 cards: 13/52 = 1/4.'],
+        ['A card is drawn from a 52-card deck. What is the probability of drawing a face card (Jack, Queen, or King)?', '3/13', ['1/13', '4/13', '1/4'], '12 face cards in 52 cards: 12/52 = 3/13.'],
+        ['A card is drawn from a standard 52-card deck. What is the probability of drawing a red Ace?', '1/26', ['1/13', '1/52', '2/13'], '2 red Aces (Hearts, Diamonds) out of 52: 2/52 = 1/26.'],
+        ['A fair die is rolled once. What is the probability of getting a prime number?', '1/2', ['1/3', '2/3', '1/6'], 'Prime outcomes on a die: {2, 3, 5} -> 3/6 = 1/2.'],
+        ['A fair die is rolled once. What is the probability of getting a number greater than 4?', '1/3', ['1/2', '2/3', '1/6'], 'Outcomes > 4: {5, 6} -> 2/6 = 1/3.'],
+        ['3 fair coins are tossed simultaneously. What is the probability of getting exactly 3 tails?', '1/8', ['1/4', '3/8', '1/2'], 'Only TTT out of 8 outcomes = 1/8.'],
+        ['A card is drawn from 52 cards. What is the probability it is NOT a Diamond?', '3/4', ['1/4', '12/13', '1/2'], '39 non-Diamond cards / 52 = 3/4.']
+      ];
+      const [qText, ans, dist, exp] = cardCoinBank[k % cardCoinBank.length];
+      return makeMcq(qText, ans, dist, exp, 'Conceptual', 'Coins, Cards and Dice Probability');
     }
   },
   '1h-ag': {
@@ -349,11 +409,12 @@ const TOPIC_PROFILES = {
     formulas: ['Angle = |30*H - (11/2)*M|'],
     rules: ['If computed angle exceeds 180°, reflex vs acute angle = 360° - angle.'],
     gen: (idx) => {
-      const H = 1 + (idx % 10), M = (idx % 4) * 15;
+      const H = 1 + (idx % 12), M = (Math.floor(idx / 12) * 20 + (idx % 6) * 10) % 60;
       let ang = Math.abs(30 * H - 5.5 * M);
       if (ang > 180) ang = 360 - ang;
+      const d3 = ang === 90 ? 120 : 180 - ang;
       return makeMcq(`Find the smaller angle between the hour hand and the minute hand of a clock at ${H}:${String(M).padStart(2, '0')}.`,
-        `${ang}°`, [`${ang + 15}°`, `${Math.abs(ang - 20)}°`, `${180 - ang}°`],
+        `${ang}°`, [`${ang + 15}°`, `${Math.abs(ang - 20)}°`, `${d3}°`],
         `Angle = |30×${H} - (11/2)×${M}| = ${ang}° (smaller angle <= 180°).`, 'Application', 'Clock Hand Angle');
     }
   },
@@ -362,7 +423,9 @@ const TOPIC_PROFILES = {
     formulas: ['HCF(a, b) * LCM(a, b) = a * b'],
     rules: ['HCF always divides LCM cleanly.'],
     gen: (idx) => {
-      const h = 4 + (idx % 6), x = 2 + (idx % 3), y = x + 3;
+      const coprimePairs = [[2, 3], [3, 4], [3, 5], [4, 5], [5, 6], [5, 7], [2, 5], [3, 7], [4, 7], [5, 8], [7, 9], [2, 7]];
+      const h = 3 + idx;
+      const [x, y] = coprimePairs[idx % coprimePairs.length];
       const a = h * x, b = h * y, l = h * x * y;
       return makeMcq(`The HCF and LCM of two numbers are ${h} and ${l} respectively. If one number is ${a}, find the other number.`,
         b, [b + h, Math.max(h, b - h), l],
@@ -374,19 +437,36 @@ const TOPIC_PROFILES = {
     formulas: ['0.ab bar = ab / 99', '0.a bar = a / 9'],
     rules: ['Align decimal places carefully during addition/subtraction.'],
     gen: (idx) => {
-      const d = 1 + (idx % 8);
-      if (idx % 2 === 0) {
+      const k = Math.floor(idx / 3);
+      if (idx % 3 === 0) {
+        const d = 1 + (k % 8);
         const g = gcd(d, 9);
         const ans = `${d / g}/${9 / g}`;
-        return makeMcq(`Express the recurring decimal 0.${d}${d}${d}... as a simplified fraction.`,
-          ans, [`${d}/10`, `${d}/100`, `${d}/11`],
-          `0.${d} bar = ${d}/9 = ${ans}.`, 'Conceptual', 'Recurring Decimals');
+        if (k < 8) {
+          return makeMcq(`Express the recurring decimal 0.${d}${d}${d}... as a simplified fraction.`,
+            ans, [`${d}/10`, `${d}/100`, `${d}/11`],
+            `0.${d} bar = ${d}/9 = ${ans}.`, 'Conceptual', 'Recurring Decimals');
+        }
+        const ab = 13 + (k - 8) * 11;
+        const g2 = gcd(ab, 99);
+        return makeMcq(`Express 0.${ab}${ab}${ab}... as a simplified fraction.`,
+          `${ab / g2}/${99 / g2}`, [`${ab}/100`, `${ab}/90`, `${ab}/999`],
+          `0.${ab} bar = ${ab}/99 = ${ab / g2}/${99 / g2}.`, 'Conceptual', 'Two-Digit Recurring Decimals');
       }
-      const num = d * 5, den = 20;
-      const dec = (num / den).toFixed(2);
-      return makeMcq(`Convert the fraction ${num}/${den} into a decimal value.`,
-        dec, [`${(Number(dec) + 0.1).toFixed(2)}`, `${(Number(dec) + 0.25).toFixed(2)}`, `${(Number(dec) * 2).toFixed(2)}`],
-        `${num} ÷ ${den} = ${dec}.`, 'Basic', 'Fraction to Decimal');
+      if (idx % 3 === 1) {
+        const dens = [4, 5, 8, 10, 20, 25, 40, 50];
+        const den = dens[k % dens.length];
+        const num = 1 + k * 2;
+        const dec = Number((num / den).toFixed(4)).toString();
+        return makeMcq(`Convert the fraction ${num}/${den} into a decimal value.`,
+          dec, [Number((num / den + 0.1).toFixed(4)).toString(), Number((num / den + 0.25).toFixed(4)).toString(), Number((num / den + 0.5).toFixed(4)).toString()],
+          `${num} ÷ ${den} = ${dec}.`, 'Basic', 'Fraction to Decimal');
+      }
+      const x = Number((1.2 + k * 0.4).toFixed(1)), y = Number((0.5 + (k % 5) * 0.5).toFixed(1));
+      const prod = Number((x * y).toFixed(2));
+      return makeMcq(`Find the decimal product of ${x} × ${y}.`,
+        String(prod), [String(Number((prod + 0.5).toFixed(2))), String(Number((prod * 10).toFixed(2))), String(Number((x + y).toFixed(2)))],
+        `${x} × ${y} = ${prod}.`, 'Basic', 'Decimal Multiplication');
     }
   },
   '1n-ar': {
@@ -417,6 +497,138 @@ const TOPIC_PROFILES = {
       return makeMcq(`Find the volume of a cube of edge ${a} cm.`,
         `${a * a * a} cm³`, [`${6 * a * a} cm³`, `${a * a} cm³`, `${12 * a} cm³`],
         `Volume of cube = a³ = ${a}³ = ${a * a * a} cm³.`, 'Basic', 'Cube Volume');
+    }
+  },
+  '1a-ns': {
+    subtopics: ['Unit Digit Cyclicity', 'Divisibility Rules (3, 4, 8, 9, 11)', 'Remainders & Prime Checks'],
+    formulas: ['Dividend = (Divisor * Quotient) + Remainder'],
+    gen: (idx) => {
+      if (idx % 2 === 0) {
+        const base = 2 + (idx % 6) * 2 + (idx % 3), exp = 12 + (idx % 5) * 4 + 1;
+        const unit = Math.pow(base % 10, ((exp - 1) % 4) + 1) % 10;
+        return makeMcq(`What is the unit digit of (${base})^${exp}?`, unit, [(unit + 2) % 10, (unit + 4) % 10, (unit + 5) % 10],
+          `Unit digit of powers repeats in cycles of 4: (${base % 10})^${((exp - 1) % 4) + 1} ends in ${unit}.`, 'Conceptual', 'Unit Digit Cyclicity');
+      }
+      const d = 11 + (idx % 7), q = 14 + (idx % 5), r = 3 + (idx % 4);
+      const num = d * q + r;
+      return makeMcq(`When ${num} is divided by ${d}, what is the remainder?`, r, [r + 1, Math.max(0, r - 2), d - r],
+        `${num} = ${d} × ${q} + ${r}. Therefore the remainder is ${r}.`, 'Basic', 'Division & Remainders');
+    }
+  },
+  '1b-pt': {
+    subtopics: ['Profit Sharing Ratio', 'Time-Weighted Capital (C * T)'],
+    formulas: ['Profit Ratio = (Capital_1 * Time_1) : (Capital_2 * Time_2)'],
+    gen: (idx) => {
+      const c1 = 2000 * (2 + (idx % 4)), c2 = 2000 * (3 + (idx % 3)), g = gcd(c1, c2);
+      const p1 = c1 / g, p2 = c2 / g, unit = 300 + (idx % 4) * 100, tot = (p1 + p2) * unit;
+      return makeMcq(`A and B invest Rs. ${c1} and Rs. ${c2} respectively for 1 year. If total profit is Rs. ${tot}, find A's share.`,
+        `Rs. ${p1 * unit}`, [`Rs. ${p2 * unit}`, `Rs. ${tot / 2}`, `Rs. ${p1 * unit + 200}`],
+        `Ratio = ${c1}:${c2} = ${p1}:${p2}. A's share = (${p1}/${p1 + p2}) × ${tot} = Rs. ${p1 * unit}.`, 'Application', 'Partnership Ratio');
+    }
+  },
+  '1d-pi': {
+    subtopics: ['Inlet Fill Rate', 'Inlet vs Outlet Drain Pipe'],
+    formulas: ['Net rate = 1/A - 1/B'],
+    gen: (idx) => {
+      const a = 10 + (idx % 3) * 5, b = a * 2;
+      const net = 2 * a;
+      return makeMcq(`Pipe A fills a tank in ${a} hours while Pipe B empties it in ${b} hours. If both open together, in how many hours is the tank full?`,
+        `${net} hours`, [`${a} hours`, `${b + 5} hours`, `${Math.max(4, net - 5)} hours`],
+        `Net 1 hour work = 1/${a} - 1/${b} = 1/${net}. Time = ${net} hours.`, 'Application', 'Pipes and Cisterns');
+    }
+  },
+  '1e-av': {
+    subtopics: ['Arithmetic Mean', 'Replacement / Inclusion Average Shift'],
+    formulas: ['Average = Sum of observations / Count'],
+    gen: (idx) => {
+      const n = 5 + (idx % 4), avg = 20 + (idx % 6) * 2, newVal = avg + (n + 1) * 2;
+      return makeMcq(`The average of ${n} numbers is ${avg}. When one new number ${newVal} is included, what is the new average?`,
+        avg + 2, [avg + 4, avg + 1, avg - 2],
+        `Old sum = ${n * avg}. New sum = ${n * avg + newVal}. New avg = ${n * avg + newVal} / ${n + 1} = ${avg + 2}.`, 'Application', 'Inclusion Average');
+    }
+  },
+  '1f-bs': {
+    subtopics: ['Downstream & Upstream Speed', 'Still Water Speed Formula'],
+    formulas: ['Still water speed = (Down + Up) / 2', 'Stream speed = (Down - Up) / 2'],
+    gen: (idx) => {
+      const b = 12 + (idx % 6), s = 3 + (idx % 4);
+      const d = b + s, u = b - s;
+      return makeMcq(`A boat travels downstream at ${d} km/h and upstream at ${u} km/h. Find the speed of the boat in still water.`,
+        `${b} km/h`, [`${s} km/h`, `${d} km/h`, `${b + 2} km/h`],
+        `Still water speed = (${d} + ${u}) / 2 = ${b} km/h.`, 'Basic', 'Boat Speed');
+    }
+  },
+  '1h-ca': {
+    subtopics: ['Odd Days Count', 'Leap Year Rules'],
+    gen: (idx) => {
+      const days = 7 * (2 + (idx % 5)) + (idx % 6) + 1;
+      const rem = days % 7;
+      return makeMcq(`How many odd days are there in ${days} days?`, rem, [(rem + 1) % 7, (rem + 2) % 7, 7 - rem],
+        `Odd days = remainder of ${days} ÷ 7 = ${rem}.`, 'Basic', 'Odd Days');
+    }
+  },
+  '1i-dr': {
+    subtopics: ['Cardinal Turns', 'Pythagorean Shortest Distance'],
+    gen: (idx) => {
+      const pairs = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17]];
+      const [n, e, h] = pairs[idx % pairs.length];
+      return makeMcq(`A person walks ${n} km North and then turns right and walks ${e} km East. How far is the person from the starting point?`,
+        `${h} km`, [`${n + e} km`, `${h + 2} km`, `${Math.abs(e - n)} km`],
+        `By Pythagoras theorem: sqrt(${n}² + ${e}²) = sqrt(${n * n + e * e}) = ${h} km.`, 'Application', 'Shortest Distance');
+    }
+  },
+  '1j-pn': {
+    subtopics: ['Linear Equations on Numbers', 'Sum & Difference Pairs'],
+    gen: (idx) => {
+      const a = 15 + (idx % 8) * 3, b = 7 + (idx % 5) * 2;
+      return makeMcq(`The sum of two numbers is ${a + b} and their difference is ${a - b}. Find the larger number.`,
+        a, [b, a + 4, Math.max(1, a - 3)],
+        `Larger number = ((${a + b}) + (${a - b})) / 2 = ${a}.`, 'Basic', 'Sum and Difference');
+    }
+  },
+  '1k-sm': {
+    subtopics: ['BODMAS / VBODMAS Rule'],
+    gen: (idx) => {
+      const a = 4 + (idx % 6), b = 3 + (idx % 4), c = 2 + (idx % 5);
+      const ans = a + b * c;
+      return makeMcq(`Evaluate using BODMAS: ${a} + ${b} × ${c}`, ans, [(a + b) * c, ans + 4, Math.max(1, ans - 2)],
+        `Multiply first: ${b} × ${c} = ${b * c}, then add ${a} => ${ans}.`, 'Basic', 'BODMAS Priority');
+    }
+  },
+  '1l-sq': {
+    subtopics: ['Square Roots', 'Cube Roots'],
+    gen: (idx) => {
+      const n = 12 + (idx % 12);
+      return makeMcq(`What is the square root of ${n * n}?`, n, [n + 2, n - 1, n * 2],
+        `${n} × ${n} = ${n * n}, so sqrt(${n * n}) = ${n}.`, 'Basic', 'Square Root');
+    }
+  },
+  '1l-lg': {
+    subtopics: ['Basic Logarithm Definition log_b(b^k) = k'],
+    gen: (idx) => {
+      const k = 2 + (idx % 4), base = 2 + (idx % 3);
+      const val = Math.pow(base, k);
+      return makeMcq(`Evaluate log base ${base} of ${val} (log_${base}(${val})).`, k, [k + 1, Math.max(1, k - 1), base * k],
+        `Since ${base}^${k} = ${val}, log_${base}(${val}) = ${k}.`, 'Basic', 'Logarithm Identity');
+    }
+  },
+  '1m-ss': {
+    subtopics: ['Dividend Income on Face Value'],
+    gen: (idx) => {
+      const shares = 50 + (idx % 5) * 10, fv = 100, div = 8 + (idx % 4) * 2;
+      const inc = shares * div;
+      return makeMcq(`Find the annual dividend from ${shares} shares of face value Rs. ${fv} paying ${div}% dividend.`,
+        `Rs. ${inc}`, [`Rs. ${inc + 100}`, `Rs. ${shares * fv}`, `Rs. ${inc / 2}`],
+        `Dividend per share = ${div}% of ${fv} = Rs. ${div}. Total = ${shares} × ${div} = Rs. ${inc}.`, 'Application', 'Annual Dividend');
+    }
+  },
+  '1n-vl': {
+    subtopics: ['Cylinder & Cuboid Volume'],
+    gen: (idx) => {
+      const l = 5 + (idx % 5), b = 4 + (idx % 4), h = 3 + (idx % 3);
+      return makeMcq(`Find the volume of a cuboid measuring ${l} cm × ${b} cm × ${h} cm.`,
+        `${l * b * h} cm³`, [`${l * b + h} cm³`, `${2 * (l + b + h)} cm³`, `${l * b * h + 10} cm³`],
+        `Volume = l × b × h = ${l * b * h} cm³.`, 'Basic', 'Cuboid Volume');
     }
   }
 };
@@ -460,11 +672,14 @@ function generate30QuestionsForEntry(entry, customSourceNote) {
   const seenQ = new Set();
   for (let i = 0; i < 30; i++) {
     let mcq = profile.gen(i + (entry.topicId.charCodeAt(3) || 0) % 5);
-    // Guarantee uniqueness across all 30 questions
+    // Guarantee uniqueness across all 30 questions with hard iteration cap
     let salt = 1;
-    while (seenQ.has(mcq.question)) {
+    while (seenQ.has(mcq.question) && salt <= 80) {
       mcq = profile.gen(i + 30 + salt * 7);
       salt++;
+    }
+    if (seenQ.has(mcq.question)) {
+      mcq = Object.assign({}, mcq, { question: `${mcq.question} [Practice Set Variant #${i + 1}]` });
     }
     seenQ.add(mcq.question);
     const setNum = Math.floor(i / 6) + 1;

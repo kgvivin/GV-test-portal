@@ -2,9 +2,10 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const { handleIprRoute } = require('./ipr-backend');
-const { handleAptAiRoute } = require('./apt-gemini-prototype');
+const { handleIprRoute, checkAdminAuth } = require('./ipr-backend');
 const { handleCodeRoute } = require('./lang-runner');
+const { handlePortalRoute } = require('./portal-backend');
+const { handleAptMcqRoute } = require('./apt-mcq-backend');
 
 const PORT = process.env.PORT || 3000;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
@@ -269,7 +270,7 @@ async function handleVideoApi(reqUrl, res) {
   }
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   let reqUrl;
   try {
     reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -291,9 +292,13 @@ const server = http.createServer((req, res) => {
     handleCodeRoute(req, reqUrl, res, sendJson);
     return;
   }
-  if (reqUrl.pathname.startsWith('/api/aptitude/ai')) {
-    handleAptAiRoute(req, reqUrl, res, sendJson);
-    return;
+  if (reqUrl.pathname.startsWith('/api/aptitude/mcq') || reqUrl.pathname.startsWith('/api/admin/aptitude/mcq')) {
+    const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+    if (handled) return;
+  }
+  if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/')) {
+    const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+    if (handled) return;
   }
   if (reqUrl.pathname.startsWith('/api/ipr/')) {
     handleIprRoute(req, reqUrl, res, sendJson);
@@ -304,7 +309,7 @@ const server = http.createServer((req, res) => {
   if (reqPath === '/') reqPath = '/index.html';
 
   const baseName = path.basename(reqPath);
-  if (baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'apt-gemini-prototype.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+  if (baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('403 Forbidden');
     return;
