@@ -7,7 +7,7 @@ const { handleCodeRoute } = require('./lang-runner');
 const { handlePortalRoute, readStore: readPortalStore } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
 const { handleAuthRoute, handleAdminActivityRoute, initAuthStore } = require('./auth-backend');
-const { handlePlannerRoute, handleAdminScheduleRoute } = require('./planner-backend');
+const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 
 const PORT = process.env.PORT || 3000;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
@@ -295,12 +295,8 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAuthRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/planner')) {
-      const handled = await handlePlannerRoute(req, reqUrl, res, sendJson);
-      if (handled) return;
-    }
-    if (reqUrl.pathname === '/api/admin/schedule') {
-      const handled = await handleAdminScheduleRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+    if (reqUrl.pathname === '/api/placement' || reqUrl.pathname === '/api/linux' || reqUrl.pathname === '/api/linux/watch') {
+      const handled = await handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
     if (reqUrl.pathname === '/api/admin/activity') {

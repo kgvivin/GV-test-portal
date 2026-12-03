@@ -45,7 +45,7 @@ const PROG_TRACKS = {
 function readStore() {
   let base = {
     users: {},
-    settings: { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true },
+    settings: { unlockPython: false, unlockJava: false, unlockCpp: false },
     managedContent: {
       videos: [],
       resources: [],
@@ -63,7 +63,7 @@ function readStore() {
   if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
   if (typeof base.settings.unlockJava !== 'boolean') base.settings.unlockJava = false;
   if (typeof base.settings.unlockCpp !== 'boolean') base.settings.unlockCpp = false;
-  if (typeof base.settings.showSchedule !== 'boolean') base.settings.showSchedule = true;
+  delete base.settings.showSchedule;
   if (!base.managedContent || typeof base.managedContent !== 'object') base.managedContent = {};
   if (!Array.isArray(base.managedContent.videos)) base.managedContent.videos = [];
   if (!Array.isArray(base.managedContent.resources)) base.managedContent.resources = [];
@@ -273,8 +273,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp,
-          showSchedule: store.settings.showSchedule !== false
+          unlockCpp: !!store.settings.unlockCpp
         }
       });
       return true;
@@ -284,7 +283,6 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockPython === 'boolean') store.settings.unlockPython = body.unlockPython;
       if (typeof body.unlockJava === 'boolean') store.settings.unlockJava = body.unlockJava;
       if (typeof body.unlockCpp === 'boolean') store.settings.unlockCpp = body.unlockCpp;
-      if (typeof body.showSchedule === 'boolean') store.settings.showSchedule = body.showSchedule;
       writeStore(store);
       const sessOpt = getAuthSession(req);
       let locks = null;
@@ -297,8 +295,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp,
-          showSchedule: store.settings.showSchedule !== false
+          unlockCpp: !!store.settings.unlockCpp
         },
         locks
       });
@@ -550,8 +547,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp,
-        showSchedule: store.settings.showSchedule !== false
+        unlockCpp: !!store.settings.unlockCpp
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
@@ -594,8 +590,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp,
-        showSchedule: store.settings.showSchedule !== false
+        unlockCpp: !!store.settings.unlockCpp
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),

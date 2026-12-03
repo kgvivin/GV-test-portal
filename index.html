@@ -10,20 +10,24 @@
   <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
   <style>
     :root {
-      --bg: #f8f9fb;
+      --bg: #ffffff;
       --c1: #ffffff;
-      --c2: #f1f3f7;
-      --bd: #e1e4ec;
+      --c2: #f6f4fc;
+      --bd: #e3def4;
       --tx: #111318;
-      --mu: #525866;
+      --mu: #4c4f5c;
       --ac: #111318;
-      --ac2: #111318;
+      --ac2: #5b3fd9;
       --btn-o: #ffffff;
-      --warn-bg: rgba(217, 148, 0, .12);
-      --warn-bd: rgba(217, 148, 0, .42);
-      --warn-tx: #7a5200;
-      --ok: #138a4b;
-      --bad: #d93848;
+      --lav: #8f72ff;
+      --lav-bg: rgba(143, 114, 255, .12);
+      --lav-bd: rgba(143, 114, 255, .42);
+      --lav-tx: #5b3fd9;
+      --warn-bg: rgba(143, 114, 255, .12);
+      --warn-bd: rgba(143, 114, 255, .42);
+      --warn-tx: #5b3fd9;
+      --ok: #5b3fd9;
+      --bad: #111318;
       box-sizing: border-box;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px)
@@ -31,19 +35,23 @@
 
     body.dark {
       --bg: #0e1017;
-      --c1: #181b25;
-      --c2: #11141d;
-      --bd: #2b3042;
-      --tx: #eceef6;
-      --mu: #9ba3bc;
+      --c1: #161822;
+      --c2: #11131c;
+      --bd: #2e2a44;
+      --tx: #ffffff;
+      --mu: #c0bbd8;
       --ac: #8f72ff;
       --ac2: #b49eff;
-      --btn-o: #212534;
-      --warn-bg: rgba(240, 193, 75, .1);
-      --warn-bd: rgba(240, 193, 75, .42);
-      --warn-tx: #ffd97d;
-      --ok: #3cd07d;
-      --bad: #ff6b6b;
+      --btn-o: #161822;
+      --lav: #8f72ff;
+      --lav-bg: rgba(143, 114, 255, .16);
+      --lav-bd: rgba(143, 114, 255, .46);
+      --lav-tx: #b49eff;
+      --warn-bg: rgba(143, 114, 255, .16);
+      --warn-bd: rgba(143, 114, 255, .46);
+      --warn-tx: #b49eff;
+      --ok: #b49eff;
+      --bad: #ffffff;
     }
 
     html {
@@ -109,8 +117,9 @@
     }
 
     .btn.r {
-      background: var(--bad);
-      color: #fff
+      background: var(--c2);
+      color: var(--tx);
+      border: 1px solid var(--lav-bd)
     }
 
     .btn:disabled {
@@ -286,18 +295,21 @@
     }
 
     .tag.Completed {
-      color: var(--ok);
-      border-color: var(--ok)
+      color: var(--lav-tx);
+      border-color: var(--lav);
+      background: var(--lav-bg);
+      font-weight: 700
     }
 
     .tag.Unlocked {
-      color: var(--ac2);
-      border-color: var(--ac)
+      color: var(--lav-tx);
+      border-color: var(--lav-bd)
     }
 
     .tag.InProgress {
-      color: #f5b841;
-      border-color: #f5b841
+      color: var(--lav-tx);
+      border-color: var(--lav-bd);
+      background: var(--lav-bg)
     }
 
     .tag.Locked {
@@ -1403,8 +1415,8 @@
     }
 
     .mob-banner {
-      background: rgba(109, 74, 255, 0.14);
-      border: 1px solid var(--ac);
+      background: var(--lav-bg);
+      border: 1px solid var(--lav-bd);
       border-radius: 12px;
       padding: 12px 14px;
       margin: 0 0 14px;
@@ -2144,17 +2156,17 @@
       align-items: center;
       justify-content: center;
       padding: 28px 16px;
-      background: radial-gradient(circle at top, #13223f 0%, #070d1b 55%, #04070f 100%);
-      color: #f3f6fc
+      background: radial-gradient(circle at top, #1d1836 0%, #0e1017 55%, #07080d 100%);
+      color: #ffffff
     }
 
     .adm-lock-card {
       width: min(440px, 100%);
-      background: #0b1426;
-      border: 2px solid #f59e0b;
+      background: #161822;
+      border: 2px solid #8f72ff;
       border-radius: 18px;
       padding: 28px 24px;
-      box-shadow: 0 22px 54px rgba(0, 0, 0, .55), 0 0 0 1px rgba(245, 158, 11, .16)
+      box-shadow: 0 22px 54px rgba(0, 0, 0, .55), 0 0 0 1px rgba(143, 114, 255, .22)
     }
 
     .adm-lock-eyebrow {
@@ -2165,7 +2177,7 @@
       font-weight: 800;
       letter-spacing: 1.4px;
       text-transform: uppercase;
-      color: #fbbf24;
+      color: #b49eff;
       margin-bottom: 6px
     }
 
@@ -2179,7 +2191,7 @@
     .adm-lock-sub {
       margin: 0 0 18px;
       font-size: 13.5px;
-      color: #9fb0cc;
+      color: #c8c4dc;
       line-height: 1.5
     }
 
@@ -2187,7 +2199,7 @@
       display: block;
       font-size: 12.5px;
       font-weight: 700;
-      color: #fcd34d;
+      color: #b49eff;
       margin-bottom: 6px
     }
 
@@ -2200,8 +2212,8 @@
     .adm-lock-pw input {
       width: 100%;
       padding: 11px 44px 11px 12px;
-      background: #060b16;
-      border: 1.5px solid #283a5e;
+      background: #0e1017;
+      border: 1.5px solid #2e2a44;
       border-radius: 10px;
       color: #ffffff;
       font-size: 14.5px;
@@ -2209,7 +2221,7 @@
     }
 
     .adm-lock-pw input:focus {
-      border-color: #f59e0b
+      border-color: #8f72ff
     }
 
     .adm-lock-eye {
@@ -2217,7 +2229,7 @@
       right: 8px;
       background: none;
       border: 0;
-      color: #fbbf24;
+      color: #b49eff;
       cursor: pointer;
       padding: 4px 6px;
       display: inline-flex;
@@ -2231,15 +2243,15 @@
       padding: 11px 18px;
       border: 0;
       border-radius: 10px;
-      background: linear-gradient(135deg, #f59e0b, #ea580c);
-      color: #111318;
+      background: #8f72ff;
+      color: #ffffff;
       font-weight: 800;
       font-size: 14.5px;
       cursor: pointer
     }
 
     .adm-lock-btn:hover {
-      filter: brightness(1.06)
+      filter: brightness(1.08)
     }
 
     .adm-lock-btn:disabled {
@@ -2251,7 +2263,7 @@
       margin-top: 10px;
       min-height: 18px;
       font-size: 13px;
-      color: #fda4af;
+      color: #e4dcff;
       font-weight: 600
     }
   </style>
@@ -4430,21 +4442,29 @@
     // ===== users / storage =====
     let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     let HOME_CLOCK_TIMER = null;
-    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true };
+    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     const LINUX_COURSE_VIDEOS = [
-      { order: 1, videoId: "YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
-      { order: 2, videoId: "rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
-      { order: 3, videoId: "xWF38MY3y6o", title: "PART1 - Linux Interview Questions For Beginners for Job and Exam", channel: "MPrashant Academy", lang: "English", duration: "36:38" },
-      { order: 4, videoId: "t9Mw-zrXSao", title: "Working with Files in Linux (Basics in Ubuntu)", channel: "Caleb Curry", lang: "English", duration: "11:38" },
-      { order: 5, videoId: "19WOD84JFxA", title: "Linux Crash Course - Managing Users", channel: "Learn Linux TV", lang: "English", duration: "32:59" }
+      { order: 1, videoId: "YHFzr-akOas", url: "https://youtu.be/YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
+      { order: 2, videoId: "rFwdniyo0CM", url: "https://youtu.be/rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
+      { order: 3, videoId: "xWF38MY3y6o", url: "https://youtu.be/xWF38MY3y6o", title: "PART1 - Linux Interview Questions For Beginners for Job and Exam", channel: "MPrashant Academy", lang: "English", duration: "36:38" },
+      { order: 4, videoId: "t9Mw-zrXSao", url: "https://youtu.be/t9Mw-zrXSao", title: "Working with Files in Linux (Basics in Ubuntu)", channel: "Caleb Curry", lang: "English", duration: "11:38" },
+      { order: 5, videoId: "19WOD84JFxA", url: "https://youtu.be/19WOD84JFxA", title: "Linux Crash Course - Managing Users", channel: "Learn Linux TV", lang: "English", duration: "32:59" }
     ];
+    const DEFAULT_PLACEMENT_CHOICES = [
+      "Regular Placement Package – 5 to 7 LPA",
+      "Dream Placement",
+      "Super Dream / Product Tier (12+ LPA)",
+      "Core Engineering / Specialized Tech Track",
+      "Higher Studies / Research Track"
+    ];
+    let GOAL_STATE = { loaded: false, targetPackage: DEFAULT_PLACEMENT_CHOICES[0], customGoalNote: "", packageChoices: DEFAULT_PLACEMENT_CHOICES, saving: false, msg: "" };
+    let LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
     let TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-    let PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, publishedSchedule: null, showSchedule: true, msg: "", err: "" };
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "planner", "adminlock"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "adminlock"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -4485,7 +4505,6 @@
               PORTAL_SETTINGS.unlockPython = !!data.settings.unlockPython;
               PORTAL_SETTINGS.unlockJava = !!data.settings.unlockJava;
               PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
-              PORTAL_SETTINGS.showSchedule = data.settings.showSchedule !== false;
             }
             if (data.trialChallenge && typeof data.trialChallenge === "object") {
               TRIAL_STATE.qIdx = Number.isInteger(data.trialChallenge.qIdx) ? data.trialChallenge.qIdx : null;
@@ -4606,6 +4625,7 @@
       P.last = P.last || null;
       syncProgressWithBackend(true);
       loadPortalContent(false);
+      loadGoalAndLinuxData(false);
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
@@ -4654,6 +4674,33 @@
       return { hour, greeting, formattedDate, formattedTime };
     }
     if (typeof window !== "undefined") window.getKolkataGreetingData = getKolkataGreetingData;
+    async function loadGoalAndLinuxData(force = false) {
+      if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      if (GOAL_STATE.loaded && LINUX_STATE.loaded && !force) return;
+      try {
+        const [rp, rl] = await Promise.all([
+          fetch("/api/placement", { credentials: "same-origin" }),
+          fetch("/api/linux", { credentials: "same-origin" })
+        ]);
+        const dp = await rp.json().catch(() => ({}));
+        if (rp.ok && dp.ok) {
+          GOAL_STATE.loaded = true;
+          GOAL_STATE.targetPackage = dp.targetPackage || DEFAULT_PLACEMENT_CHOICES[0];
+          GOAL_STATE.customGoalNote = dp.customGoalNote || "";
+          if (Array.isArray(dp.packageChoices) && dp.packageChoices.length) GOAL_STATE.packageChoices = dp.packageChoices;
+        }
+        const dl = await rl.json().catch(() => ({}));
+        if (rl.ok && dl.ok) {
+          LINUX_STATE.loaded = true;
+          LINUX_STATE.linuxWatched = dl.linuxWatched || {};
+          if (P) {
+            P.linuxWatched = Object.assign({}, P.linuxWatched || {}, LINUX_STATE.linuxWatched);
+            save();
+          }
+        }
+        if (V === "home" || V === "linux") render();
+      } catch (_) { }
+    }
     async function loadPortalContent(force = false) {
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return null;
       if (PORTAL_CONTENT.loaded && !force) return PORTAL_CONTENT;
@@ -4819,14 +4866,13 @@
         '<span class="logo">GV Skill Portal</span>' +
         (extraHtml ? '<span class="top-desk-only">' + extraHtml + '</span>' : '') +
         '<div class="sp"></div>' +
-        (U ? '<button type="button" class="btn o top-desk-only" id="top-planner">Study Planner</button>' : '') +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
         (U ? '<span class="prof-pill" title="' + esc(U) + '"><span class="prof-av">' + esc(initials) + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span><button type="button" class="btn o top-desk-only" id="lo">Logout</button>' : '') +
         '</div>' +
         (U ? '<div class="mob-drawer" id="mob-drawer">' +
           '<button type="button" class="btn o" id="mob-nav-home" style="text-align:left">Dashboard</button>' +
           '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude Portal</button>' +
-          '<button type="button" class="btn o" id="mob-nav-planner" style="text-align:left">Study Planner</button>' +
+          '<button type="button" class="btn o" id="mob-nav-linux" style="text-align:left">Linux Videos</button>' +
           '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
@@ -4842,15 +4888,15 @@
         iprAdminData = null;
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
         if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
-        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true };
+        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+        GOAL_STATE = { loaded: false, targetPackage: DEFAULT_PLACEMENT_CHOICES[0], customGoalNote: "", packageChoices: DEFAULT_PLACEMENT_CHOICES, saving: false, msg: "" };
+        LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
-        PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, publishedSchedule: null, showSchedule: true, msg: "", err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         NAV_STACK.length = 0;
         go("login");
       };
       const b = $("lo"); if (b) b.onclick = doLogout;
-      if ($("top-planner")) $("top-planner").onclick = () => go("planner");
       const mb = $("mob-menu-btn"), md = $("mob-drawer");
       if (mb && md) {
         mb.onclick = () => {
@@ -4860,7 +4906,7 @@
       }
       if ($("mob-nav-home")) $("mob-nav-home").onclick = () => { if (md) md.classList.remove("open"); go("home"); };
       if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
-      if ($("mob-nav-planner")) $("mob-nav-planner").onclick = () => { if (md) md.classList.remove("open"); go("planner"); };
+      if ($("mob-nav-linux")) $("mob-nav-linux").onclick = () => { if (md) md.classList.remove("open"); go("linux"); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
       if ($("mob-lo")) $("mob-lo").onclick = doLogout;
     }
@@ -4868,7 +4914,7 @@
     function render() {
       if (!U && V !== "login" && V !== "adminlock" && !(V === "ipradmin" && iprAdminToken)) V = "login";
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
-      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, planner: rPlanner })[V]();
+      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, linux: rLinux })[V]();
     }
     function rLogin() {
       const mode = LOGIN_STATE.mode || "login";
@@ -4879,7 +4925,7 @@
         ? "Create your student account"
         : isForgot
           ? "Reset your student password"
-          : "Login to access your courses & planner";
+          : "Login to access your courses & placement goals";
 
       const backRow = (isReg || isForgot)
         ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Login</button>'
@@ -4893,7 +4939,7 @@
         '<p class="gvp-tagline" style="text-align:center;margin:6px 0 4px">Learn. Practice. Improve. Achieve.</p>' +
         '<p style="margin:6px 0 0;color:var(--mu);text-align:center">' + subtitle + '</p>' +
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
-        (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
+        (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<div class="auth-tabs">' +
         '<button type="button" class="auth-tab' + (mode === "login" ? ' on' : '') + '" id="auth-tab-login">Login</button>' +
         '<button type="button" class="auth-tab' + (isReg ? ' on' : '') + '" id="auth-tab-reg">Create Account</button>' +
@@ -5085,33 +5131,39 @@
       const installBtn = (typeof deferredInstallPrompt !== "undefined" && deferredInstallPrompt)
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
-      const linuxWatchedMap = (P && P.linuxWatched) || (PLANNER_STATE && PLANNER_STATE.planner && PLANNER_STATE.planner.linuxWatched) || {};
+      const linuxWatchedMap = (P && P.linuxWatched) || (LINUX_STATE && LINUX_STATE.linuxWatched) || {};
       const linuxDoneCount = LINUX_COURSE_VIDEOS.filter(v => !!linuxWatchedMap[v.videoId]).length;
-      const renderHomeLinuxSection = () =>
-        '<section id="home-linux-section" style="margin-top:24px">' +
-        '<div class="apt-head" style="margin-bottom:10px">' +
-        '<div><h2 style="margin:0 0 4px">Linux Videos</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Linux Command Line &amp; Administration · 5 Verified Video Lessons (' + linuxDoneCount + '/5 Watched)</p></div>' +
-        (!mobile ? '<button type="button" class="btn o" id="home-linux-all">Open Full Linux Track</button>' : '') +
+      const renderHomeLinuxCard = () =>
+        '<div class="card dash-card" id="home-linux-card" role="button" tabindex="0" style="margin-top:18px;cursor:pointer" aria-label="Open Linux Videos page">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">' +
+        '<div style="flex:1;min-width:220px">' +
+        '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>LINUX VIDEOS</h2></div>' +
+        '<p style="margin:6px 0 8px">Linux Command Line, File Systems &amp; User Administration · 5 Ordered Video Lessons (' + linuxDoneCount + '/5 Watched)</p>' +
+        '<span class="tag Unlocked" style="margin:0">5 Verified Videos · Click to Watch &amp; Practice</span>' +
         '</div>' +
-        '<div class="cards">' +
-        LINUX_COURSE_VIDEOS.map(v => {
-          const isWatched = !!linuxWatchedMap[v.videoId];
-          return '<div class="card dash-card">' +
-            '<div class="gvp-img-wrap" style="background:#0f172a"><img src="https://i.ytimg.com/vi/' + esc(v.videoId) + '/hqdefault.jpg" alt="' + esc(v.title) + '" loading="lazy"></div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">' +
-            '<span class="tag Unlocked" style="margin:0">Lesson ' + v.order + ' · ' + esc(v.duration) + '</span>' +
-            '<span class="tag ' + (isWatched ? 'Completed' : 'InProgress') + '" style="margin:0">' + (isWatched ? 'Watched ✓' : 'Unwatched') + '</span>' +
-            '</div>' +
-            '<h2 style="font-size:16px;margin:6px 0 4px">' + esc(v.title) + '</h2>' +
-            '<p style="font-size:13px;margin:0 0 10px">Channel: ' + esc(v.channel) + ' · ' + esc(v.lang) + '</p>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" class="btn" data-home-lin-play="' + esc(v.videoId) + '">Watch Lesson ▶</button>' +
-            '<button type="button" class="btn o" data-home-lin-watch="' + esc(v.videoId) + '">' + (isWatched ? 'Watched ✓' : 'Mark Watched') + '</button>' +
-            '</div>' +
-            '<div id="home-lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:10px"></div>' +
-            '</div>';
-        }).join("") +
-        '</div></section>';
+        '<div><button type="button" class="btn" id="home-linux-open">Explore Linux Videos →</button></div>' +
+        '</div></div>';
+
+      const curPkg = GOAL_STATE.targetPackage || DEFAULT_PLACEMENT_CHOICES[0];
+      const pkgOpts = Array.isArray(GOAL_STATE.packageChoices) && GOAL_STATE.packageChoices.length ? GOAL_STATE.packageChoices : DEFAULT_PLACEMENT_CHOICES;
+      const isPreset = pkgOpts.includes(curPkg);
+      const renderPlacementGoalCard = () =>
+        '<div class="card" id="gvp-placement-card" style="margin-top:18px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+        '<div><div class="gvp-brand-eyebrow" style="margin-bottom:2px">Placement Package Goal</div>' +
+        '<h3 style="margin:0 0 4px;color:var(--tx)">Choose Your Preferred Placement Track</h3>' +
+        '<p style="margin:0;color:var(--mu);font-size:13px">Select the placement package target aligned with your own career goals.</p></div>' +
+        '<span class="tag Unlocked" style="margin:0">' + esc(curPkg) + '</span>' +
+        '</div>' +
+        (GOAL_STATE.msg ? '<div class="mob-banner" id="gvp-pkg-msg" style="margin:10px 0 0">' + esc(GOAL_STATE.msg) + '</div>' : '') +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">' +
+        '<select id="gvp-pkg-select" style="flex:1;min-width:220px;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+        pkgOpts.map(opt => '<option value="' + esc(opt) + '"' + (curPkg === opt ? ' selected' : '') + '>' + esc(opt) + '</option>').join("") +
+        '<option value="__custom__"' + (!isPreset ? ' selected' : '') + '>Custom Placement Target</option>' +
+        '</select>' +
+        '<input id="gvp-pkg-custom" type="text" placeholder="Enter custom target (optional)" value="' + esc(isPreset ? (GOAL_STATE.customGoalNote || '') : curPkg) + '" style="flex:1;min-width:200px;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+        '<button type="button" class="btn" id="gvp-pkg-save"' + (GOAL_STATE.saving ? ' disabled' : '') + '>' + (GOAL_STATE.saving ? 'Saving...' : 'Save Goal') + '</button>' +
+        '</div></div>';
 
       const extraAdminVideos = (PORTAL_CONTENT.videos || []).length
         ? '<section id="home-extra-videos" style="margin-top:20px"><h2 style="margin:0 0 8px">Additional Course Videos</h2><div class="cards">' +
@@ -5143,43 +5195,35 @@
           if (cEl) cEl.innerHTML = '<span>' + esc(cur.formattedDate) + '</span><span>·</span><span>' + esc(cur.formattedTime) + ' IST</span>';
         }, 1000);
       };
-      const wireHomeLinuxSection = () => {
-        if ($("home-linux-all")) $("home-linux-all").onclick = () => { PLANNER_STATE.tab = "linux"; go("planner"); };
-        app.querySelectorAll("[data-home-lin-play]").forEach(b => b.onclick = () => {
-          const vid = b.dataset.homeLinPlay;
-          const host = $("home-lin-emb-" + vid);
-          if (!host) return;
-          const isOpen = host.style.display === "block";
-          if (isOpen) {
-            host.style.display = "none";
-            host.innerHTML = "";
-            b.textContent = "Watch Lesson ▶";
-          } else {
-            host.style.display = "block";
-            host.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
-            b.textContent = "Hide Player";
-          }
-        });
-        app.querySelectorAll("[data-home-lin-watch]").forEach(b => b.onclick = async () => {
-          const vid = b.dataset.homeLinWatch;
-          if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
-          const nextWatched = !P.linuxWatched[vid];
-          P.linuxWatched[vid] = nextWatched;
-          save();
-          if (U && typeof fetch === "function" && location.protocol !== "file:") {
-            try {
-              const r = await fetch("/api/planner/linux/watch", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ videoId: vid, watched: nextWatched })
-              });
-              const d = await r.json().catch(() => ({}));
-              if (r.ok && d.planner && PLANNER_STATE) PLANNER_STATE.planner = d.planner;
-            } catch (_) { }
-          }
+      const wireHomeExtras = () => {
+        const openLinux = (e) => { if (e && e.stopPropagation) e.stopPropagation(); go("linux"); };
+        if ($("home-linux-card")) {
+          $("home-linux-card").onclick = openLinux;
+          $("home-linux-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLinux(); } };
+        }
+        if ($("home-linux-open")) $("home-linux-open").onclick = openLinux;
+        if ($("gvp-pkg-save")) $("gvp-pkg-save").onclick = async () => {
+          const sel = ($("gvp-pkg-select") || {}).value || DEFAULT_PLACEMENT_CHOICES[0];
+          const cust = (($("gvp-pkg-custom") || {}).value || "").trim();
+          const chosen = sel === "__custom__" ? (cust || DEFAULT_PLACEMENT_CHOICES[0]) : sel;
+          GOAL_STATE.saving = true; GOAL_STATE.msg = ""; rHome();
+          try {
+            const r = await fetch("/api/placement", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ targetPackage: chosen, customGoalNote: sel === "__custom__" ? "" : cust })
+            });
+            const d = await r.json().catch(() => ({}));
+            GOAL_STATE.saving = false;
+            if (r.ok && d.ok) {
+              GOAL_STATE.targetPackage = d.targetPackage;
+              GOAL_STATE.customGoalNote = d.customGoalNote || "";
+              GOAL_STATE.msg = "Placement target saved: " + d.targetPackage;
+            }
+          } catch (_) { GOAL_STATE.saving = false; }
           rHome();
-        });
+        };
         wireCourseVideoBoxes();
       };
 
@@ -5187,18 +5231,15 @@
         app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Growth Vision</span>') +
           '<div class="wrap"><div style="margin-bottom:10px">' + clockBadgeHtml + '</div>' +
           '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
-          '<button type="button" class="btn o" id="home-planner-mob" style="width:100%">Study Planner &amp; Linux Course →</button>' +
-          installBtn +
-          '</div>' +
-          renderHomeLinuxSection() +
+          renderHomeLinuxCard() +
+          renderPlacementGoalCard() +
+          (installBtn ? '<div style="margin-top:12px">' + installBtn + '</div>' : '') +
           extraAdminResources +
           '</div>' + foot;
         wireTop();
         startHomeClock();
-        wireHomeLinuxSection();
+        wireHomeExtras();
         $("apt").onclick = () => go("aptitude");
-        if ($("home-planner-mob")) $("home-planner-mob").onclick = () => go("planner");
         if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
         return;
       }
@@ -5211,11 +5252,11 @@
         const manualOn = isLangKeyManuallyUnlocked(k);
         const lockNote = fullOk
           ? (manualOn
-            ? '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Full Access · Unlocked by Admin ✓</div>'
-            : '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Full Access · C Level 2 &amp; 3 Completed ✓</div>')
+            ? '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Full Access · Unlocked by Admin ✓</div>'
+            : '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Full Access · C Level 2 &amp; 3 Completed ✓</div>')
           : trialOk
-            ? '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Trial Access · Level 1 · Set 1 · Q1 Unlocked</div>'
-            : '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Locked · Pass C L3 Trial (Q1) or C L2 + L3 (Full)</div>';
+            ? '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Trial Access · Level 1 · Set 1 · Q1 Unlocked</div>'
+            : '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Locked · Pass C L3 Trial (Q1) or C L2 + L3 (Full)</div>';
         return '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(lg.title) + '</h2></div>' +
           '<p>' + esc(lg.desc) + '</p>' +
@@ -5232,17 +5273,17 @@
       ];
       app.innerHTML = topbar('') +
         '<div class="wrap"><div class="apt-head" style="align-items:flex-start"><div>' + clockBadgeHtml + '<p style="color:var(--mu);margin:8px 0 0;font-size:14px">Courses &amp; Assessments · Select any course below to begin learning or practicing.</p></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '<button type="button" class="btn o" id="home-linux">Linux Videos</button><button type="button" class="btn o" id="home-planner">Study Planner →</button></div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '<button type="button" class="btn o" id="home-linux">Linux Videos</button></div></div>' +
         '<div class="cards cards-6">' + deskCourses.join("") + '</div>' +
-        renderHomeLinuxSection() +
+        renderHomeLinuxCard() +
+        renderPlacementGoalCard() +
         extraAdminVideos +
         extraAdminResources +
         '</div>' + foot;
       wireTop();
       startHomeClock();
-      wireHomeLinuxSection();
-      if ($("home-planner")) $("home-planner").onclick = () => go("planner");
-      if ($("home-linux")) $("home-linux").onclick = () => { const el = $("home-linux-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
+      wireHomeExtras();
+      if ($("home-linux")) $("home-linux").onclick = () => go("linux");
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
       $("ipr").onclick = () => {
         if (!P.ipr || P.ipr.ver < 4) newIprSet();
@@ -5335,8 +5376,8 @@
         '</div>' +
         '<div class="split"><div class="pl">' +
         (TRIAL_STATE.passed
-          ? '<div class="mob-banner" style="color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)"><b>Trial Challenge Passed ✓</b><br>Level 1 – Set 1 – Question 1 is now unlocked in Python, Java, and C++! <button type="button" class="btn o" id="tr-go-lang" style="margin-top:8px">Open Course →</button></div>'
-          : '<div class="warn" style="margin-top:0">Pass ALL test cases for this C Level 3 question to unlock <b>Python, Java &amp; C++ Level 1 – Set 1 – Question 1</b> (Trial Access). Complete all C Level 2 &amp; Level 3 programs for full course unlock.</div>') +
+          ? '<div class="mob-banner" style="color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)"><b>Trial Challenge Passed ✓</b><br>Level 1 – Set 1 – Question 1 is now unlocked in Python, Java, and C++! <button type="button" class="btn o" id="tr-go-lang" style="margin-top:8px">Open Course →</button></div>'
+          : '<div class="mob-banner" style="margin-top:0">Pass ALL test cases for this C Level 3 question to unlock <b>Python, Java &amp; C++ Level 1 – Set 1 – Question 1</b> (Trial Access). Complete all C Level 2 &amp; Level 3 programs for full course unlock.</div>') +
         '<h2>' + esc(q.t) + '</h2>' +
         '<h3>Problem</h3><p>' + esc(q.sc) + '</p><p>' + esc(q.task) + '</p>' + conHtml +
         '<h3>Sample Test Case</h3>' + open +
@@ -5449,8 +5490,8 @@
       const gateHtml = !fullOk
         ? (trialOk
           ? '<div class="mob-banner" style="margin:10px 0 14px"><b>Stage 1 Trial Access Active ✓</b> — <b>Level 1 · Set 1 · Question 1</b> is unlocked for Python, Java &amp; C++. Complete all required C Programming Level 2 &amp; Level 3 programs to unlock full course access.</div>'
-          : '<div class="warn" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>' + esc(niceName) + ' Course Locked (Two-Stage Unlock)</b><br><span style="font-size:13px"><b>Stage 1 Trial:</b> Pass 1 random C Level 3 question to unlock Level 1 – Set 1 – Question 1.<br><b>Stage 2 Full Unlock:</b> Complete all C Programming Level 2 &amp; Level 3 programs.</span></div><button type="button" class="btn" id="start-trial-btn">Start Random C Level 3 Trial Challenge</button></div></div>')
-        : (manualOn ? '<div class="mob-banner" style="margin:10px 0 14px;color:var(--ok);border-color:var(--ok)"><b>Full Course Access Unlocked by Admin ✓</b></div>' : '');
+          : '<div class="mob-banner" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>' + esc(niceName) + ' Course Locked (Two-Stage Unlock)</b><br><span style="font-size:13px"><b>Stage 1 Trial:</b> Pass 1 random C Level 3 question to unlock Level 1 – Set 1 – Question 1.<br><b>Stage 2 Full Unlock:</b> Complete all C Programming Level 2 &amp; Level 3 programs.</span></div><button type="button" class="btn" id="start-trial-btn">Start Random C Level 3 Trial Challenge</button></div></div>')
+        : (manualOn ? '<div class="mob-banner" style="margin:10px 0 14px;color:var(--lav-tx);border-color:var(--lav-bd)"><b>Full Course Access Unlocked by Admin ✓</b></div>' : '');
 
       app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
@@ -6215,7 +6256,7 @@
         '</div>' +
         '<div class="adm-lock-err" id="admlock-err"></div>' +
         '<button type="button" class="adm-lock-btn" id="admlock-go">Unlock Admin Settings</button>' +
-        '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#111c33;color:#e2e8f0;border-color:#2c3e66">← Back</button>' +
+        '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#1c1d28;color:#ffffff;border-color:#2e2a44">← Back</button>' +
         '</div>' +
         '<div class="ft" style="color:#94a3b8;margin-top:18px"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin" style="color:#e2e8f0">Developed by Vivin</button></div></div>' +
         '</div>';
@@ -6445,7 +6486,6 @@
             PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
-            PORTAL_SETTINGS.showSchedule = ds.settings.showSchedule !== false;
           }
         } catch (_) { }
         if (V === "ipradmin") rIprAdmin();
@@ -6455,7 +6495,7 @@
       }
     }
 
-    let ADM_STATE = { tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", setMsg: "", actData: null, actLoading: false, actMsg: "", schedData: null, schedLoading: false, schedMsg: "", contentData: null, contentLoading: false, contentMsg: "" };
+    let ADM_STATE = { tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", setMsg: "", actData: null, actLoading: false, actMsg: "", contentData: null, contentLoading: false, contentMsg: "" };
 
     async function loadAdminActivity(force = false) {
       if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.actLoading || (ADM_STATE.actData && !force)) return;
@@ -6467,17 +6507,6 @@
       } catch (_) { }
       ADM_STATE.actLoading = false;
       if (V === "ipradmin" && ADM_STATE.tab === "activity") rIprAdmin();
-    }
-    async function loadAdminSchedule(force = false) {
-      if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.schedLoading || (ADM_STATE.schedData && !force)) return;
-      ADM_STATE.schedLoading = true;
-      try {
-        const r = await fetch("/api/admin/schedule", { credentials: "same-origin", headers: admHeaders() });
-        const d = await r.json().catch(() => ({}));
-        if (r.ok && d.ok && d.schedule) ADM_STATE.schedData = d.schedule;
-      } catch (_) { }
-      ADM_STATE.schedLoading = false;
-      if (V === "ipradmin" && ADM_STATE.tab === "schedule") rIprAdmin();
     }
     async function loadAdminContent(force = false) {
       if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.contentLoading || (ADM_STATE.contentData && !force)) return;
@@ -6532,7 +6561,6 @@
       const tabBar =
         '<div class="adm-tabs">' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "settings" ? " on" : "") + '" data-adm-tab="settings">Admin Settings</button>' +
-        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "schedule" ? " on" : "") + '" data-adm-tab="schedule">Schedule Editor</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "content" ? " on" : "") + '" data-adm-tab="content">Videos &amp; Resources</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "activity" ? " on" : "") + '" data-adm-tab="activity">Students &amp; Activity</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "ipr" ? " on" : "") + '" data-adm-tab="ipr">IPR Review</button>' +
@@ -6552,70 +6580,14 @@
           '<button type="button" class="btn ' + (val ? 'r' : '') + '" data-adm-set="' + key + '">' + (val ? 'Turn OFF Manual Unlock' : 'Turn ON Manual Unlock') + '</button>' +
           '</div>';
 
-        const schedOn = PORTAL_SETTINGS.showSchedule !== false;
         tabBody =
-          '<div class="card"><h2>Admin Settings – Course Unlock &amp; Schedule Controls</h2>' +
-          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++, plus global Study Schedule display toggle. Turning Show Schedule OFF hides the schedule from student pages while preserving all saved schedule data.</p>' +
+          '<div class="card"><h2>Admin Settings – Course Unlock Controls</h2>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++. Manual unlocks apply independently alongside automatic C Level 2 + Level 3 completion without resetting any student progress.</p>' +
           (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
           makeSwitch("adm-py", "Unlock Python Course", "unlockPython", !!PORTAL_SETTINGS.unlockPython) +
           makeSwitch("adm-java", "Unlock Java Course", "unlockJava", !!PORTAL_SETTINGS.unlockJava) +
           makeSwitch("adm-cpp", "Unlock C++ Course", "unlockCpp", !!PORTAL_SETTINGS.unlockCpp) +
-          '<div class="adm-switch">' +
-          '<div style="flex:1;min-width:220px">' +
-          '<b>Show Schedule on Student Pages</b>' +
-          '<div style="font-size:13px;color:var(--mu);margin-top:3px">When OFF, Study Schedules are hidden on student Study Planner views while preserving all saved timetables, targets, and tasks.</div>' +
-          '<div style="margin-top:6px"><span class="tag ' + (schedOn ? 'Completed' : 'Locked') + '" id="adm-sched-status">' + (schedOn ? 'Show Schedule: ON' : 'Show Schedule: OFF (Saved Data Preserved)') + '</span></div>' +
-          '</div>' +
-          '<button type="button" class="btn ' + (schedOn ? 'r' : '') + '" data-adm-set="showSchedule" id="adm-sched-toggle">' + (schedOn ? 'Turn Schedule OFF' : 'Turn Schedule ON') + '</button>' +
-          '</div>' +
           '</div>';
-      } else if (ADM_STATE.tab === "schedule") {
-        if (!ADM_STATE.schedData && !ADM_STATE.schedLoading) loadAdminSchedule(true);
-        const sc = ADM_STATE.schedData;
-        if (!sc) {
-          tabBody = '<div class="card"><p style="margin:0">Loading Admin Schedule Editor...</p></div>';
-        } else {
-          const thirdOpts = ["Revision", "Python (after C L3)", "Java (rotating)", "C++ (rotating)", "Database Programming", "Linux"];
-          const slotRows = (sc.collegeTimetable && Array.isArray(sc.collegeTimetable.slots) ? sc.collegeTimetable.slots : []).map((sl, i) =>
-            '<div class="pln-row">' +
-            '<div><label style="font-size:11px;color:var(--mu)">Start</label><input data-adm-cs-start="' + i + '" value="' + esc(sl.start) + '"></div>' +
-            '<div><label style="font-size:11px;color:var(--mu)">End</label><input data-adm-cs-end="' + i + '" value="' + esc(sl.end) + '"></div>' +
-            '<div><label style="font-size:11px;color:var(--mu)">Slot Label</label><input data-adm-cs-lbl="' + i + '" value="' + esc(sl.label) + '"></div>' +
-            '<div><label style="font-size:11px;color:var(--mu)">Course / Activity</label><input data-adm-cs-crs="' + i + '" value="' + esc(sl.course) + '"' + (sl.id === 'slot1' ? ' readonly' : '') + '></div>' +
-            '<div><label style="font-size:11px;color:var(--mu)">Type</label><select data-adm-cs-type="' + i + '"><option value="study"' + (sl.type !== 'break' ? ' selected' : '') + '>Study</option><option value="break"' + (sl.type === 'break' ? ' selected' : '') + '>Break</option></select></div>' +
-            '</div>'
-          ).join("");
-          const taskRows = (Array.isArray(sc.tasks) ? sc.tasks : []).map((t, i) =>
-            '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<div><b>' + esc(t.title) + '</b> <span class="tag Unlocked" style="margin-left:6px">' + esc(t.course || 'Revision') + ' · ' + esc(t.targetDate || '') + '</span></div>' +
-            '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-sc-deltask="' + i + '">Remove</button>' +
-            '</div>'
-          ).join("");
-          tabBody =
-            '<div class="card"><h2>Study Schedule Editor</h2>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 12px">Edit target dates, daily priorities, study time slots, and subject tasks. Click <b>Save Changes</b> to save draft changes or <b>Publish Schedule</b> to update Student Study Planner views immediately.</p>' +
-            (ADM_STATE.schedMsg ? '<div class="mob-banner" id="adm-sched-msg">' + esc(ADM_STATE.schedMsg) + '</div>' : '') +
-            '<div class="pln-row">' +
-            '<div><label style="font-size:12px;color:var(--mu)">Start Date</label><input type="date" id="adm-sc-start" value="' + esc(sc.startDate || '') + '"></div>' +
-            '<div><label style="font-size:12px;color:var(--mu)">Final Target Date</label><input type="date" id="adm-sc-end" value="' + esc(sc.finalTargetDate || '') + '"></div>' +
-            '<div><label style="font-size:12px;color:var(--mu)">Aptitude Initial Target Levels</label><input type="number" min="1" max="14" id="adm-sc-apt" value="' + Number((sc.priorities && sc.priorities.aptitudeInitialTarget) || 4) + '"></div>' +
-            '<div><label style="font-size:12px;color:var(--mu)">Slot 3 Subject</label><select id="adm-sc-slot3">' +
-            thirdOpts.map(o => '<option' + (sc.priorities && sc.priorities.thirdSlotSubject === o ? ' selected' : '') + '>' + esc(o) + '</option>').join("") +
-            '</select></div></div>' +
-            '<h3 style="margin:14px 0 6px">Time Slots</h3>' + slotRows +
-            '<h3 style="margin:14px 0 6px">Subject Tasks</h3>' +
-            '<div class="pln-row">' +
-            '<input id="adm-sc-nt-title" placeholder="New subject task title">' +
-            '<select id="adm-sc-nt-course"><option>Aptitude</option><option>C Programming</option><option>Python</option><option>Java</option><option>C++</option><option>Linux</option><option>Revision</option></select>' +
-            '<input type="date" id="adm-sc-nt-date" value="' + esc(sc.startDate || '2026-12-03') + '">' +
-            '<button type="button" class="btn o" id="adm-sc-addtask">+ Add Subject Task</button>' +
-            '</div>' + (taskRows || '<p style="color:var(--mu);font-size:13px">No published admin subject tasks added yet.</p>') +
-            '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
-            '<button type="button" class="btn o" id="adm-sc-save">Save Changes</button>' +
-            '<button type="button" class="btn" id="adm-sc-publish">Publish Schedule</button>' +
-            (sc.publishedAt ? '<span style="font-size:12.5px;color:var(--mu);align-self:center">Last Published: ' + esc(sc.publishedAt) + '</span>' : '') +
-            '</div></div>';
-        }
       } else if (ADM_STATE.tab === "content") {
         if (!ADM_STATE.contentData && !ADM_STATE.contentLoading) loadAdminContent(true);
         const cd = ADM_STATE.contentData || PORTAL_CONTENT;
@@ -6767,7 +6739,7 @@
                 '<div class="tc"><b>Q' + qd.n + " (Sec " + esc(qd.sec) + "): " + esc(qd.got) + " / " + esc(qd.max) + "</b>" +
                 qd.fields.map(fl =>
                   '<div style="margin-top:4px;color:var(--mu)">' + esc(fl.label) + ": Student=" + esc(fl.given || "(blank)") +
-                  (fl.pendingReview ? ' · <span style="color:#ffd97d">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
+                  (fl.pendingReview ? ' · <span style="color:var(--lav-tx)">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
                   "</div>"
                 ).join("") +
                 "</div>"
@@ -6782,7 +6754,7 @@
           q.fields.map(f =>
             '<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);font-size:13px">' +
             "<b>" + esc(f.label) + "</b> (" + f.maxMark + "m): " +
-            (f.verified ? '<span class="p">' + esc(f.answer) + "</span>" : '<span style="color:#ffd97d">Verification pending</span>') +
+            (f.verified ? '<span class="p">' + esc(f.answer) + "</span>" : '<span style="color:var(--lav-tx)">Verification pending</span>') +
             (f.accepted && f.accepted.length > 1 ? '<div style="font-size:12px;color:var(--mu)">Accepted: ' + f.accepted.map(esc).join(" | ") + "</div>" : "") +
             (f.source ? '<div style="font-size:12px;color:var(--mu)">Source: ' + esc(f.source) + "</div>" : "") +
             "</div>"
@@ -6807,7 +6779,7 @@
       wireTop();
       app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = () => { ADM_STATE.tab = b.dataset.admTab; rIprAdmin(); });
       $("adm-bk").onclick = () => go(U ? "home" : "login");
-      $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.schedData = null; ADM_STATE.contentData = null; ADM_STATE.setMsg = ""; rIprAdmin(); };
+      $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.contentData = null; ADM_STATE.setMsg = ""; rIprAdmin(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/ipr/admin/logout", { method: "POST", credentials: "same-origin", headers: admHeaders() }) } catch (_) { }
         iprAdminToken = ""; iprAdminData = null; ADM_STATE.tab = "settings"; go(U ? "home" : "login");
@@ -6816,8 +6788,7 @@
       if (ADM_STATE.tab === "settings") {
         app.querySelectorAll("[data-adm-set]").forEach(btn => btn.onclick = async () => {
           const key = btn.dataset.admSet;
-          const currentVal = key === "showSchedule" ? (PORTAL_SETTINGS.showSchedule !== false) : !!PORTAL_SETTINGS[key];
-          const nextVal = !currentVal;
+          const nextVal = !PORTAL_SETTINGS[key];
           const r = await fetch("/api/admin/settings", {
             method: "POST",
             credentials: "same-origin",
@@ -6829,80 +6800,15 @@
             PORTAL_SETTINGS.unlockPython = !!d.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
-            PORTAL_SETTINGS.showSchedule = d.settings.showSchedule !== false;
-            PLANNER_STATE.showSchedule = PORTAL_SETTINGS.showSchedule;
-            PLANNER_STATE.loaded = false;
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            if (key === "showSchedule") {
-              ADM_STATE.setMsg = nextVal
-                ? "Show Schedule turned ON. Student schedules are visible."
-                : "Show Schedule turned OFF. Student schedules are hidden while saved data remains preserved.";
-            } else {
-              const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
-              ADM_STATE.setMsg = nextVal
-                ? `${nice} manual unlock turned ON.`
-                : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;
-            }
+            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
+            ADM_STATE.setMsg = nextVal
+              ? `${nice} manual unlock turned ON.`
+              : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;
             rIprAdmin();
           }
         });
-      } else if (ADM_STATE.tab === "schedule" && ADM_STATE.schedData) {
-        const readAdminScheduleFromDom = () => {
-          const sc = ADM_STATE.schedData;
-          const slots = ((sc.collegeTimetable && sc.collegeTimetable.slots) || []).map((sl, i) => ({
-            id: sl.id,
-            start: (app.querySelector('[data-adm-cs-start="' + i + '"]') || {}).value || sl.start,
-            end: (app.querySelector('[data-adm-cs-end="' + i + '"]') || {}).value || sl.end,
-            label: (app.querySelector('[data-adm-cs-lbl="' + i + '"]') || {}).value || sl.label,
-            course: sl.id === "slot1" ? "Aptitude" : ((app.querySelector('[data-adm-cs-crs="' + i + '"]') || {}).value || sl.course),
-            type: (app.querySelector('[data-adm-cs-type="' + i + '"]') || {}).value || sl.type,
-            lockedSeparate: sl.id === "slot1" || !!sl.lockedSeparate
-          }));
-          return {
-            startDate: ($("adm-sc-start") && $("adm-sc-start").value) || sc.startDate,
-            finalTargetDate: ($("adm-sc-end") && $("adm-sc-end").value) || sc.finalTargetDate,
-            priorities: {
-              aptitudeInitialTarget: Number(($("adm-sc-apt") && $("adm-sc-apt").value) || 4),
-              thirdSlotSubject: ($("adm-sc-slot3") && $("adm-sc-slot3").value) || "Revision"
-            },
-            collegeTimetable: Object.assign({}, sc.collegeTimetable || {}, { slots }),
-            tasks: Array.isArray(sc.tasks) ? sc.tasks : []
-          };
-        };
-        if ($("adm-sc-addtask")) $("adm-sc-addtask").onclick = () => {
-          const title = ($("adm-sc-nt-title") && $("adm-sc-nt-title").value.trim()) || "";
-          if (!title) return;
-          const course = ($("adm-sc-nt-course") && $("adm-sc-nt-course").value) || "Revision";
-          const targetDate = ($("adm-sc-nt-date") && $("adm-sc-nt-date").value) || "2026-12-03";
-          ADM_STATE.schedData.tasks = Array.isArray(ADM_STATE.schedData.tasks) ? ADM_STATE.schedData.tasks : [];
-          ADM_STATE.schedData.tasks.push({ id: "adm-t-" + Date.now(), title, course, targetDate });
-          rIprAdmin();
-        };
-        app.querySelectorAll("[data-adm-sc-deltask]").forEach(b => b.onclick = () => {
-          const idx = Number(b.dataset.admScDeltask);
-          if (Array.isArray(ADM_STATE.schedData.tasks)) ADM_STATE.schedData.tasks.splice(idx, 1);
-          rIprAdmin();
-        });
-        const saveOrPublishSchedule = async (publishFlag) => {
-          const payload = readAdminScheduleFromDom();
-          payload.publish = !!publishFlag;
-          const r = await fetch("/api/admin/schedule", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify(payload)
-          });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.schedule) {
-            ADM_STATE.schedData = d.schedule;
-            PLANNER_STATE.loaded = false;
-            ADM_STATE.schedMsg = publishFlag ? "Schedule changes saved & published to student portal ✓" : "Schedule changes saved ✓";
-            rIprAdmin();
-          }
-        };
-        if ($("adm-sc-save")) $("adm-sc-save").onclick = () => saveOrPublishSchedule(false);
-        if ($("adm-sc-publish")) $("adm-sc-publish").onclick = () => saveOrPublishSchedule(true);
       } else if (ADM_STATE.tab === "content") {
         const postContent = async (payload, okMsg) => {
           const r = await fetch("/api/admin/content", {
@@ -7021,471 +6927,108 @@
       }
     }
 
-    async function loadPlannerData(force = false) {
-      if (PLANNER_STATE.loading || (!force && PLANNER_STATE.loaded)) return;
-      PLANNER_STATE.loading = true;
-      PLANNER_STATE.err = "";
-      try {
-        const res = await fetch("/api/planner", { credentials: "same-origin" });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          PLANNER_STATE.planner = data.planner;
-          PLANNER_STATE.summary = data.summary;
-          PLANNER_STATE.showSchedule = data.showSchedule !== false;
-          PLANNER_STATE.publishedSchedule = data.publishedSchedule || null;
-          PORTAL_SETTINGS.showSchedule = PLANNER_STATE.showSchedule;
-          if (P && data.planner && data.planner.linuxWatched) {
-            P.linuxWatched = Object.assign({}, P.linuxWatched || {}, data.planner.linuxWatched);
+    async function toggleLinuxWatch(videoId) {
+      if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
+      const next = !P.linuxWatched[videoId];
+      if (next) P.linuxWatched[videoId] = Date.now();
+      else delete P.linuxWatched[videoId];
+      if (!LINUX_STATE.linuxWatched) LINUX_STATE.linuxWatched = {};
+      if (next) LINUX_STATE.linuxWatched[videoId] = P.linuxWatched[videoId];
+      else delete LINUX_STATE.linuxWatched[videoId];
+      save();
+      if (U && typeof fetch === "function" && location.protocol !== "file:") {
+        try {
+          const r = await fetch("/api/linux/watch", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ videoId, watched: next })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok && d.linuxWatched) {
+            LINUX_STATE.linuxWatched = d.linuxWatched;
+            P.linuxWatched = Object.assign({}, d.linuxWatched);
             save();
           }
-          PLANNER_STATE.loaded = true;
-        } else {
-          PLANNER_STATE.err = data.err || "Could not load study planner.";
-        }
-      } catch (_) {
-        PLANNER_STATE.err = "Unable to connect to planner backend.";
+        } catch (_) { }
       }
-      PLANNER_STATE.loading = false;
-      if (V === "planner") rPlanner();
+      if (V === "linux") rLinux();
+      else if (V === "home") rHome();
     }
 
-    async function postPlanner(path, payload, msgText) {
-      PLANNER_STATE.err = "";
-      PLANNER_STATE.msg = "";
-      try {
-        const res = await fetch(path, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload || {})
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          PLANNER_STATE.err = data.err || "Update failed.";
-          if (V === "planner") rPlanner();
-          return false;
-        }
-        if (data.planner) PLANNER_STATE.planner = data.planner;
-        if (data.summary) PLANNER_STATE.summary = data.summary;
-        if (data.linuxResources && PLANNER_STATE.planner) PLANNER_STATE.planner.linuxResources = data.linuxResources;
-        if (msgText) PLANNER_STATE.msg = msgText;
-        if (V === "planner") rPlanner();
-        return true;
-      } catch (_) {
-        PLANNER_STATE.err = "Network error updating study planner.";
-        if (V === "planner") rPlanner();
-        return false;
-      }
-    }
-
-    function rPlanner() {
+    function rLinux() {
       if (!U) { go("login"); return; }
-      if (!PLANNER_STATE.loaded && !PLANNER_STATE.loading) {
-        loadPlannerData(true);
+      if (!LINUX_STATE.loaded && !LINUX_STATE.loading) {
+        loadGoalAndLinuxData(true);
       }
-      if (PLANNER_STATE.loading && !PLANNER_STATE.planner) {
-        app.innerHTML = topbar('<span>STUDY PLANNER</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading Personal Study Planner...</p></div></div>' + foot;
-        wireTop();
-        return;
-      }
-      const pl = PLANNER_STATE.planner;
-      const sm = PLANNER_STATE.summary;
-      if (!pl || !sm) {
-        app.innerHTML = topbar('<span>STUDY PLANNER</span>') + '<div class="wrap"><div class="warn">' + esc(PLANNER_STATE.err || "Study planner unavailable.") + '</div><button type="button" class="btn o" id="pln-bk" style="margin-top:12px">← Home</button></div>' + foot;
-        wireTop();
-        if ($("pln-bk")) $("pln-bk").onclick = () => go("home");
-        return;
-      }
+      const watchedMap = (P && P.linuxWatched) || LINUX_STATE.linuxWatched || {};
+      const videos = Array.isArray(LINUX_STATE.videos) && LINUX_STATE.videos.length ? LINUX_STATE.videos : LINUX_COURSE_VIDEOS;
+      const doneCount = videos.filter(v => !!watchedMap[v.videoId]).length;
+      const customLinVids = (PORTAL_CONTENT.videos || []).filter(v => v.course === "linux");
+      const customLinRes = (PORTAL_CONTENT.resources || []).filter(r => r.course === "linux");
 
-      const stCls = sm.status === "On Track" ? "ok" : sm.status === "Needs Attention" ? "warn" : "bad";
-      const showScheduleFlag = PORTAL_SETTINGS.showSchedule !== false && PLANNER_STATE.showSchedule !== false;
-      if (!showScheduleFlag && PLANNER_STATE.tab === "schedule") PLANNER_STATE.tab = "overview";
-      const tabs = [
-        ["overview", "Overview & Progress"],
-        ...(showScheduleFlag ? [["schedule", "Timetables & Holidays"]] : []),
-        ["tasks", "Tasks & Revisions"],
-        ["linux", "Linux Videos"]
-      ];
-      const tabBar = '<div class="adm-tabs">' + tabs.map(([k, lbl]) =>
-        '<button type="button" class="adm-tab' + (PLANNER_STATE.tab === k ? ' on' : '') + '" data-pln-tab="' + k + '">' + lbl + '</button>'
-      ).join("") + '</div>';
-      const scheduleHiddenNotice = !showScheduleFlag
-        ? '<div class="warn" style="margin-bottom:10px" id="pln-sched-hidden-msg">Study Schedule display is currently turned OFF by the administrator. Your saved schedule, timetable, and targets remain preserved.</div>'
+      const cardsHtml = videos.map(v => {
+        const isWatched = !!watchedMap[v.videoId];
+        const vidUrl = v.url || ("https://youtu.be/" + v.videoId);
+        return '<div class="card dash-card">' +
+          '<div class="gvp-img-wrap"><img src="https://i.ytimg.com/vi/' + esc(v.videoId) + '/hqdefault.jpg" alt="' + esc(v.title) + '" loading="lazy"></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">' +
+          '<span class="tag Unlocked" style="margin:0">Lesson ' + v.order + ' · ' + esc(v.duration || '') + '</span>' +
+          '<span class="tag ' + (isWatched ? 'Completed' : 'InProgress') + '" style="margin:0">' + (isWatched ? 'Watched ✓' : 'Unwatched') + '</span>' +
+          '</div>' +
+          '<h2 style="font-size:16px;margin:6px 0 4px">' + esc(v.title) + '</h2>' +
+          '<p style="font-size:13px;margin:0 0 8px">Channel: ' + esc(v.channel || v.channelTitle || '') + '</p>' +
+          '<div style="font-size:12px;color:var(--mu);margin-bottom:10px;word-break:break-all">Video URL: <a href="' + esc(vidUrl) + '" target="_blank" rel="noopener" style="color:var(--lav-tx)">' + esc(vidUrl) + '</a></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="btn" data-lin-play="' + esc(v.videoId) + '">Watch Lesson ▶</button>' +
+          '<button type="button" class="btn o" data-lin-watch="' + esc(v.videoId) + '">' + (isWatched ? 'Watched ✓' : 'Mark Watched') + '</button>' +
+          '</div>' +
+          '<div id="lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:12px"></div>' +
+          '</div>';
+      }).join("");
+
+      const extraLinHtml = (customLinVids.length || customLinRes.length)
+        ? '<div class="card" style="margin-top:18px"><h2>Additional Linux Resources</h2><div class="cards">' +
+          customLinVids.map(v => {
+            const vidId = extractYtId(v.url);
+            return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(v.url) + '</div>' +
+              (vidId ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>' : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
+              '</div>';
+          }).join("") +
+          customLinRes.map(rs => '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(rs.url) + '</div><a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>').join("") +
+          '</div></div>'
         : '';
 
-      let bodyHtml = "";
-
-      if (PLANNER_STATE.tab === "overview") {
-        const iprDone = !!(P && P.ipr && P.ipr.done && P.ipr.result);
-        const coursesHtml = sm.courses.map(c => {
-          const doneVal = c.id === "ipr" && iprDone ? 1 : c.done;
-          const pct = c.target > 0 ? Math.min(100, Math.round((doneVal / c.target) * 100)) : 0;
-          const initBadge = c.initialTarget ? (' · Initial Target: First ' + c.initialTarget + ' Levels (1A–1D)') : '';
-          return '<div class="pln-stat">' +
-            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
-            '<b style="font-size:14px">' + esc(c.name) + '</b>' +
-            '<span style="font-size:12px;color:var(--mu)">' + doneVal + ' / ' + c.target + ' ' + esc(c.unit) + ' (' + pct + '%)</span>' +
-            '</div>' +
-            '<div class="pln-bar"><div class="pln-fill" style="width:' + pct + '%"></div></div>' +
-            '<div style="font-size:11.5px;color:var(--mu);margin-top:6px">Prerequisite: ' + esc(c.prereq || "None") + ' · Target: ' + esc(c.targetDate) + initBadge + '</div>' +
-            '</div>';
-        }).join("");
-
-        const extRows = Object.entries(pl.externalCourseProgress || {}).map(([ek, ev]) =>
-          '<div class="pln-row">' +
-          '<div><b>' + esc(ev.title) + '</b>' + (ev.prereq ? '<div style="font-size:11.5px;color:var(--mu)">Prereq: ' + esc(ev.prereq) + '</div>' : '') + '</div>' +
-          '<div><label style="font-size:11.5px;color:var(--mu)">Levels Done (0–' + ev.targetLevels + ')</label><input type="number" min="0" max="' + ev.targetLevels + '" data-ext-done="' + esc(ek) + '" value="' + Number(ev.doneLevels || 0) + '"></div>' +
-          '<div><label style="font-size:11.5px;color:var(--mu)">Target Date</label><input type="date" data-ext-date="' + esc(ek) + '" value="' + esc(ev.targetDate || pl.finalTargetDate) + '"></div>' +
-          '</div>'
-        ).join("");
-
-        const msRows = (pl.milestones || []).map(m =>
-          '<label class="pln-row" style="cursor:pointer">' +
-          '<div style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:auto" data-ms-done="' + esc(m.id) + '"' + (m.done ? ' checked' : '') + '><b>' + esc(m.title) + '</b></div>' +
-          '<div style="font-size:12px;color:var(--mu)">Window: ' + esc(m.start) + ' → ' + esc(m.due) + '</div>' +
-          '</label>'
-        ).join("");
-
-        const pr = pl.placementReadiness || {};
-        bodyHtml =
-          '<div class="pln-grid">' +
-          '<div class="pln-stat"><div style="font-size:12px;color:var(--mu)">Target Track</div><div class="val" style="font-size:16px">' + esc(pl.targetPackage) + '</div><div style="font-size:12px;color:var(--mu)">Window: ' + esc(pl.startDate) + ' → ' + esc(pl.finalTargetDate) + '</div></div>' +
-          '<div class="pln-stat"><div style="font-size:12px;color:var(--mu)">Overall Status &amp; Days Left</div><div class="val">' + sm.daysRemaining + ' days</div><span class="pln-badge ' + stCls + '">' + esc(sm.status) + '</span></div>' +
-          '<div class="pln-stat"><div style="font-size:12px;color:var(--mu)">Planned vs Actual Progress</div><div class="val">' + sm.actualPct + '% Actual</div><div style="font-size:12px;color:var(--mu)">Planned: ' + sm.plannedPct + '% (' + sm.doneUnits + '/' + sm.totalUnits + ' units)</div><div class="pln-bar"><div class="pln-fill" style="width:' + sm.actualPct + '%"></div></div></div>' +
-          '<div class="pln-stat"><div style="font-size:12px;color:var(--mu)">Python Prerequisite Status</div><div class="val" style="font-size:15px">' + (sm.pythonUnlocked ? 'Unlocked ✓' : 'Locked (C L3 Req)') + '</div><div style="font-size:12px;color:var(--mu)">' + (sm.c3Completed ? 'C Level 3 Completed' : 'Focus on C Level 2 & Level 3 first') + '</div></div>' +
-          '</div>' +
-          '<div class="card" style="margin-top:14px"><h2>Live Course &amp; Skill Progress</h2><p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Aptitude is strictly isolated from coding. C Level 2 and C Level 3 are tracked separately alongside C Levels 4–6, Python, Java, C++, and S4 modules.</p><div class="pln-grid">' + coursesHtml + '</div></div>' +
-          '<div class="card" style="margin-top:14px"><h2>Additional Curriculum Progress (Editable)</h2>' + extRows + '</div>' +
-          '<div class="card" style="margin-top:14px"><h2>College Milestones (Dec 18, 2026 – Apr 17, 2027) &amp; Placement Readiness</h2>' +
-          msRows +
-          '<div class="pln-row" style="margin-top:12px">' +
-          '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" style="width:auto" id="pr-cap"' + (pr.capstoneDone ? ' checked' : '') + '>Capstone Completed</label>' +
-          '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" style="width:auto" id="pr-res"' + (pr.resumeAtsDone ? ' checked' : '') + '>ATS Resume Verified</label>' +
-          '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" style="width:auto" id="pr-arr"' + (pr.noStandingArrears ? ' checked' : '') + '>No Standing Arrears</label>' +
-          '</div>' +
-          '<div class="pln-row">' +
-          '<div><label style="font-size:11.5px;color:var(--mu)">Mock Interviews (' + (pr.mockInterviewsTarget || 10) + ')</label><input type="number" min="0" max="50" id="pr-mock" value="' + Number(pr.mockInterviewsDone || 0) + '"></div>' +
-          '<div><label style="font-size:11.5px;color:var(--mu)">Behavioural Sessions (' + (pr.behaviouralTarget || 5) + ')</label><input type="number" min="0" max="20" id="pr-beh" value="' + Number(pr.behaviouralDone || 0) + '"></div>' +
-          '<div><label style="font-size:11.5px;color:var(--mu)">CGPA (Target ≥ 6.0)</label><input type="number" step="0.01" min="0" max="10" id="pr-cgpa" value="' + Number(pr.cgpa || 0) + '"></div>' +
-          '</div>' +
-          '<button type="button" class="btn" id="pln-save-ov" style="margin-top:12px">Save Milestones, Curriculum &amp; Readiness</button>' +
-          '</div>';
-      } else if (PLANNER_STATE.tab === "schedule") {
-        const thirdOpts = ["Revision", "Python (after C L3)", "Java (rotating)", "C++ (rotating)", "Database Programming", "Linux"];
-        const slotRows = (pl.collegeTimetable.slots || []).map((sl, i) =>
-          '<div class="pln-row" data-col-slot="' + i + '">' +
-          '<div><label style="font-size:11px;color:var(--mu)">Start</label><input data-cs-start="' + i + '" value="' + esc(sl.start) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">End</label><input data-cs-end="' + i + '" value="' + esc(sl.end) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Slot Label</label><input data-cs-lbl="' + i + '" value="' + esc(sl.label) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Course / Activity</label><input data-cs-crs="' + i + '" value="' + esc(sl.course) + '"' + (sl.id === 'slot1' ? ' readonly title="Slot 1 stays dedicated to Aptitude only"' : '') + '></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Type</label><select data-cs-type="' + i + '"><option value="study"' + (sl.type !== 'break' ? ' selected' : '') + '>Study</option><option value="break"' + (sl.type === 'break' ? ' selected' : '') + '>Break</option></select></div>' +
-          '</div>'
-        ).join("");
-
-        const holRows = (pl.holidays || []).map((h, i) =>
-          '<div class="pln-row" data-hol-idx="' + i + '">' +
-          '<div><label style="font-size:11px;color:var(--mu)">Start Date</label><input type="date" data-hol-start="' + i + '" value="' + esc(h.start) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">End Date</label><input type="date" data-hol-end="' + i + '" value="' + esc(h.end) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Holiday Title</label><input data-hol-title="' + i + '" value="' + esc(h.title) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Availability</label><select data-hol-av="' + i + '"><option value="unavailable"' + (h.availability === 'unavailable' ? ' selected' : '') + '>Unavailable</option><option value="pending_subjects"' + (h.availability === 'pending_subjects' ? ' selected' : '') + '>Pending Subjects</option><option value="available"' + (h.availability === 'available' ? ' selected' : '') + '>Available</option></select></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Subjects (comma-separated)</label><input data-hol-sub="' + i + '" value="' + esc((h.subjects || []).join(', ')) + '" placeholder="Leave blank until assigned"></div>' +
-          '</div>'
-        ).join("");
-
-        const htRows = (pl.holidayTemplate.slots || []).map((sl, i) =>
-          '<div class="pln-row" data-ht-idx="' + i + '">' +
-          '<div><label style="font-size:11px;color:var(--mu)">Start</label><input data-ht-start="' + i + '" value="' + esc(sl.start) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">End</label><input data-ht-end="' + i + '" value="' + esc(sl.end) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Session Label</label><input data-ht-lbl="' + i + '" value="' + esc(sl.label) + '"></div>' +
-          '<div><label style="font-size:11px;color:var(--mu)">Assigned Subject</label><input data-ht-sub="' + i + '" value="' + esc(sl.subject || '') + '" placeholder="Pending user assignment"></div>' +
-          '</div>'
-        ).join("");
-
-        const pubSchedHtml = (PLANNER_STATE.publishedSchedule && PLANNER_STATE.publishedSchedule.publishedAt)
-          ? '<div class="mob-banner" id="pln-pub-sched" style="margin-bottom:12px"><b>Admin Published Schedule (' + esc(PLANNER_STATE.publishedSchedule.startDate || '') + ' → ' + esc(PLANNER_STATE.publishedSchedule.finalTargetDate || '') + ')</b><div style="font-size:12.5px;margin-top:4px">Slot 3 Focus: <b>' + esc((PLANNER_STATE.publishedSchedule.priorities && PLANNER_STATE.publishedSchedule.priorities.thirdSlotSubject) || 'Revision') + '</b> · Published: ' + esc(PLANNER_STATE.publishedSchedule.publishedAt) + '</div>' +
-            ((PLANNER_STATE.publishedSchedule.tasks && PLANNER_STATE.publishedSchedule.tasks.length)
-              ? '<ul style="margin:6px 0 0 18px;font-size:12.5px">' + PLANNER_STATE.publishedSchedule.tasks.map(t => '<li><b>' + esc(t.title) + '</b> (' + esc(t.course) + ' · ' + esc(t.targetDate) + ')</li>').join('') + '</ul>'
-              : '') +
-            '</div>'
-          : '';
-
-        bodyHtml =
-          pubSchedHtml +
-          '<div class="card"><h2>Three-Course Daily Priorities</h2>' +
-          '<div class="pln-row">' +
-          '<div><label style="font-size:12px;color:var(--mu)">Aptitude Initial Target Levels (out of 14)</label><input type="number" min="1" max="14" id="pri-apt" value="' + Number(pl.priorities.aptitudeInitialTarget || 4) + '"></div>' +
-          '<div><label style="font-size:12px;color:var(--mu)">Slot 3 (Third Course / Revision)</label><select id="pri-slot3">' +
-          thirdOpts.map(o => '<option' + (pl.priorities.thirdSlotSubject === o ? ' selected' : '') + '>' + esc(o) + '</option>').join("") +
-          '</select></div></div>' +
-          '<button type="button" class="btn" id="pln-save-pri" style="margin-top:10px">Save Priorities</button></div>' +
-          '<div class="card" style="margin-top:14px"><h2>College-Day Timetable (Editable)</h2>' +
-          '<p style="color:var(--mu);font-size:13px;margin:4px 0 8px">College: ' + esc(pl.collegeTimetable.collegeHours) + ' · Rest: ' + esc(pl.collegeTimetable.restHours) + ' · Slot 1 stays dedicated to Aptitude only.</p>' +
-          slotRows +
-          '<div class="pln-row" style="margin-top:10px">' +
-          '<div><label style="font-size:12px;color:var(--mu)">Saturday Schedule Mode</label><select id="col-sat"><option value="college"' + (pl.collegeTimetable.saturdayMode === 'college' ? ' selected' : '') + '>Working College Day</option><option value="holiday"' + (pl.collegeTimetable.saturdayMode === 'holiday' ? ' selected' : '') + '>Full-Day Holiday</option></select></div>' +
-          '<div><label style="font-size:12px;color:var(--mu)">Sunday Schedule Mode</label><select id="col-sun"><option value="holiday"' + (pl.collegeTimetable.sundayMode === 'holiday' ? ' selected' : '') + '>Holiday</option><option value="college"' + (pl.collegeTimetable.sundayMode === 'college' ? ' selected' : '') + '>College Pattern</option></select></div>' +
-          '</div>' +
-          '<button type="button" class="btn" id="pln-save-col" style="margin-top:10px">Save College-Day Schedule</button></div>' +
-          '<div class="card" style="margin-top:14px"><h2>Holiday Calendar (Editable)</h2>' + holRows +
-          '<div class="pln-row" style="margin-top:10px;border-style:dashed">' +
-          '<input type="date" id="new-hol-s"><input type="date" id="new-hol-e"><input id="new-hol-t" placeholder="Add new holiday title"><select id="new-hol-av"><option value="pending_subjects">Pending Subjects</option><option value="available">Available</option><option value="unavailable">Unavailable</option></select>' +
-          '<button type="button" class="btn o" id="pln-add-hol">+ Add Holiday</button></div>' +
-          '<button type="button" class="btn" id="pln-save-hol" style="margin-top:10px">Save Holiday Calendar</button></div>' +
-          '<div class="card" style="margin-top:14px"><h2>Full-Day Holiday Template (Editable · 10:00 – 20:00)</h2><p style="color:var(--mu);font-size:13px;margin:4px 0 8px">No subjects are pre-assigned without your input. Edit slots whenever ready.</p>' + htRows +
-          '<button type="button" class="btn" id="pln-save-ht" style="margin-top:10px">Save Holiday Template</button></div>';
-      } else if (PLANNER_STATE.tab === "tasks") {
-        const delayedAlert = sm.delayedTasks && sm.delayedTasks.length
-          ? '<div class="warn"><b>Delayed Tasks (' + sm.delayedTasks.length + '):</b> ' + sm.delayedTasks.map(d => esc(d.title) + ' (due ' + esc(d.targetDate) + ')').join(' · ') + '</div>'
-          : '';
-        const tasksHtml = (pl.tasks || []).map(t => {
-          const histTxt = t.history && t.history.length ? (' · Rescheduled ' + t.history.length + '× (last: ' + t.history[t.history.length - 1].fromDate + ' → ' + t.history[t.history.length - 1].toDate + ')') : '';
-          return '<div class="tc" style="margin-top:10px">' +
-            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" style="width:auto" data-task-tog="' + esc(t.id) + '"' + (t.completed ? ' checked' : '') + '><b>' + (t.completed ? '<s style="color:var(--mu)">' + esc(t.title) + '</s>' : esc(t.title)) + '</b></label>' +
-            '<span class="tag ' + (t.completed ? 'Completed' : 'InProgress') + '">' + esc(t.course) + ' · ' + esc(t.period) + ' · ' + esc(t.targetDate) + '</span>' +
-            '</div>' +
-            (histTxt ? '<div style="font-size:12px;color:var(--mu);margin-top:4px">' + esc(histTxt) + '</div>' : '') +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
-            '<input type="date" id="rs-dt-' + esc(t.id) + '" value="' + esc(t.targetDate) + '" style="padding:5px 8px;border-radius:6px;border:1px solid var(--bd);background:var(--c1)">' +
-            '<button type="button" class="btn o" style="padding:4px 10px;font-size:12px" data-task-res="' + esc(t.id) + '">Reschedule</button>' +
-            '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-task-del="' + esc(t.id) + '">Delete</button>' +
-            '</div></div>';
-        }).join("");
-
-        const revHtml = (pl.revisions || []).length
-          ? pl.revisions.map(rv => '<div class="given"><b>[' + esc(rv.date) + '] ' + esc(rv.course) + '</b> — ' + esc(rv.topic) + (rv.notes ? '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(rv.notes) + '</div>' : '') + '</div>').join("")
-          : '<p style="color:var(--mu);font-size:13px">No revision sessions logged yet.</p>';
-
-        bodyHtml =
-          delayedAlert +
-          '<div class="card"><h2>Study Tasks (Daily / Weekly / Monthly)</h2>' +
-          '<div class="pln-row">' +
-          '<input id="nt-title" placeholder="Task title (e.g. Solve C Level 2 Set 5)">' +
-          '<select id="nt-course"><option>Aptitude</option><option>C Programming</option><option>Python</option><option>Java</option><option>C++</option><option>Data Structures</option><option>Linux</option><option>Database Programming</option><option>Revision</option></select>' +
-          '<select id="nt-per"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>' +
-          '<input type="date" id="nt-date" value="' + esc(sm.todayIso) + '">' +
-          '<button type="button" class="btn" id="nt-add">+ Add Task</button>' +
-          '</div>' + tasksHtml + '</div>' +
-          '<div class="card" style="margin-top:14px"><h2>Revision Log</h2>' +
-          '<div class="pln-row">' +
-          '<input id="rv-course" placeholder="Course (e.g. C Level 2)">' +
-          '<input id="rv-topic" placeholder="Revised topic">' +
-          '<input id="rv-notes" placeholder="Notes / takeaways">' +
-          '<button type="button" class="btn" id="rv-add">Log Revision</button>' +
-          '</div>' + revHtml + '</div>';
-      } else {
-        const watchedMap = (pl && pl.linuxWatched) || {};
-        const levelsHtml = Array.isArray(pl.linuxLevels) ? pl.linuxLevels.map(lv => {
-          const vids = Array.isArray(lv.videos) ? lv.videos : [];
-          const doneCount = vids.filter(v => !!watchedMap[v.videoId]).length;
-          return '<div class="given" style="margin-top:12px">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<b>' + esc(lv.title) + '</b>' +
-            '<span class="tag ' + (doneCount === vids.length ? 'Completed' : 'InProgress') + '" style="margin:0">' + doneCount + ' / ' + vids.length + ' Watched</span>' +
-            '</div>' +
-            vids.map(v => {
-              const isDone = !!watchedMap[v.videoId];
-              return '<div class="tc" style="margin-top:8px">' +
-                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
-                '<div><b>' + v.order + '. ' + esc(v.title) + '</b>' +
-                '<div style="font-size:12px;color:var(--mu);margin-top:2px">Channel: ' + esc(v.channelTitle || '') + ' · Language: ' + esc(v.lang || 'en') + ' · Duration: ' + esc(v.duration || '') + '</div></div>' +
-                '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                '<button type="button" class="btn ' + (isDone ? 'o' : '') + '" style="padding:4px 10px;font-size:12px" data-lin-watch="' + esc(v.videoId) + '">' + (isDone ? 'Watched ✓' : 'Mark Watched') + '</button>' +
-                '<button type="button" class="btn o" style="padding:4px 10px;font-size:12px" data-lin-play="' + esc(v.videoId) + '">Play Here ▶</button>' +
-                '</div></div>' +
-                '<div id="lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:8px"></div>' +
-                '</div>';
-            }).join("") +
-            '</div>';
-        }).join("") : '';
-
-        const linList = (pl.linuxResources || []).length
-          ? pl.linuxResources.map(v =>
-            '<div class="given" style="margin-top:10px">' +
-            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<b>' + esc(v.title) + '</b>' +
-            '<div style="display:flex;gap:6px"><a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:4px 10px;font-size:12px">Watch on YouTube ↗</a>' +
-            '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-lin-del="' + esc(v.id) + '">Remove</button></div></div>' +
-            '<div style="font-size:12px;color:var(--mu);margin-top:4px">' + esc(v.apiStatus || '') + (v.channelTitle ? ' · Channel: ' + esc(v.channelTitle) : '') + ' · Added ' + esc(v.addedAt) + '</div>' +
-            (v.description ? '<div style="margin-top:8px;font-size:13px;white-space:pre-line">' + esc(v.description) + '</div>' : '') +
-            (v.comments && v.comments.length ? '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd);font-size:12.5px"><b>Comments / Student Notes:</b><ul style="margin:4px 0 0 18px">' + v.comments.map(cm => '<li>' + esc(cm) + '</li>').join("") + '</ul></div>' : '') +
-            '</div>'
-          ).join("")
-          : '';
-
-        bodyHtml =
-          '<div class="card"><h2>Linux Programming – 3-Level Video Curriculum (5 Verified Videos)</h2>' +
-          '<p style="color:var(--mu);font-size:13px;margin:4px 0 6px">Structured in exact order across 3 Linux levels with progress tracking. Videos load only when clicked.</p>' +
-          levelsHtml + '</div>' +
-          '<div class="card" style="margin-top:14px"><h2>Add Custom Linux YouTube Note / Link</h2>' +
-          '<div class="pln-row">' +
-          '<input id="lin-url" placeholder="Real YouTube URL (https://www.youtube.com/watch?v=...)">' +
-          '<input id="lin-title" placeholder="Optional custom title">' +
-          '</div>' +
-          '<div class="pln-row">' +
-          '<textarea id="lin-desc" rows="2" placeholder="Optional topic summary / Tamil notes"></textarea>' +
-          '<button type="button" class="btn" id="lin-add">Add Linux Video</button>' +
-          '</div>' + linList + '</div>';
-      }
-
       app.innerHTML =
-        topbar('<span>STUDY PLANNER</span>') +
+        topbar('<span>LINUX VIDEOS</span><span style="color:var(--mu);font-size:13px">' + doneCount + ' / ' + videos.length + ' Watched</span>') +
         '<div class="wrap">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="pln-hm">← Dashboard</button>' +
-        '<div><h2 style="margin:0">' + esc(pl.targetPackage) + '</h2><div style="font-size:12.5px;color:var(--mu)">Start ' + esc(pl.startDate) + ' · College Plan ' + esc(pl.collegePlanWindow.start) + ' → ' + esc(pl.collegePlanWindow.end) + ' · Final Target ' + esc(pl.finalTargetDate) + '</div></div>' +
-        '<button type="button" class="btn o" id="pln-ref">Refresh Progress</button></div>' +
-        (pl.sourceDocsNotice ? '<div class="warn" style="margin-bottom:10px">' + esc(pl.sourceDocsNotice) + '</div>' : '') +
-        scheduleHiddenNotice +
-        (PLANNER_STATE.msg ? '<div class="mob-banner">' + esc(PLANNER_STATE.msg) + '</div>' : '') +
-        (PLANNER_STATE.err ? '<div class="err" style="margin-bottom:10px">' + esc(PLANNER_STATE.err) + '</div>' : '') +
-        tabBar + bodyHtml +
+        '<div class="apt-head">' +
+        '<div><button type="button" class="btn o" id="lin-back">← Back to Dashboard</button></div>' +
+        '<span class="tag Unlocked" style="margin:0">' + doneCount + ' / ' + videos.length + ' Lessons Completed</span>' +
+        '</div>' +
+        '<div style="margin:6px 0 14px"><h2 style="margin:0 0 4px">Linux Videos</h2><p style="margin:0;color:var(--mu);font-size:13.5px">All 5 Linux video lessons in sequence with in-portal playback and progress tracking.</p></div>' +
+        '<div class="cards">' + cardsHtml + '</div>' +
+        extraLinHtml +
         '</div>' + foot;
 
       wireTop();
-      $("pln-hm").onclick = () => go("home");
-      $("pln-ref").onclick = () => loadPlannerData(true);
-      app.querySelectorAll("[data-pln-tab]").forEach(b => b.onclick = () => { PLANNER_STATE.tab = b.dataset.plnTab; PLANNER_STATE.msg = ""; PLANNER_STATE.err = ""; rPlanner(); });
-
-      if (PLANNER_STATE.tab === "overview" && $("pln-save-ov")) {
-        $("pln-save-ov").onclick = async () => {
-          const ext = {};
-          Object.keys(pl.externalCourseProgress || {}).forEach(k => {
-            const dn = app.querySelector('[data-ext-done="' + k + '"]');
-            const dt = app.querySelector('[data-ext-date="' + k + '"]');
-            ext[k] = { doneLevels: dn ? Number(dn.value || 0) : 0, targetDate: dt ? dt.value : pl.finalTargetDate };
-          });
-          const ms = (pl.milestones || []).map(m => {
-            const cb = app.querySelector('[data-ms-done="' + m.id + '"]');
-            return Object.assign({}, m, { done: cb ? !!cb.checked : !!m.done });
-          });
-          const pr = {
-            capstoneDone: !!($("pr-cap") && $("pr-cap").checked),
-            resumeAtsDone: !!($("pr-res") && $("pr-res").checked),
-            noStandingArrears: !!($("pr-arr") && $("pr-arr").checked),
-            mockInterviewsDone: Number(($("pr-mock") && $("pr-mock").value) || 0),
-            behaviouralDone: Number(($("pr-beh") && $("pr-beh").value) || 0),
-            cgpa: Number(($("pr-cgpa") && $("pr-cgpa").value) || 0)
-          };
-          await postPlanner("/api/planner/update", { externalCourseProgress: ext, milestones: ms, placementReadiness: pr }, "Milestones, curriculum & placement readiness saved ✓");
-        };
-      }
-      if (PLANNER_STATE.tab === "schedule") {
-        if ($("pln-save-pri")) $("pln-save-pri").onclick = async () => {
-          await postPlanner("/api/planner/update", {
-            priorities: {
-              aptitudeInitialTarget: Number(($("pri-apt") && $("pri-apt").value) || 4),
-              thirdSlotSubject: ($("pri-slot3") && $("pri-slot3").value) || "Revision"
-            }
-          }, "Study priorities updated ✓");
-        };
-        if ($("pln-save-col")) $("pln-save-col").onclick = async () => {
-          const slots = (pl.collegeTimetable.slots || []).map((sl, i) => ({
-            id: sl.id,
-            start: (app.querySelector('[data-cs-start="' + i + '"]') || {}).value || sl.start,
-            end: (app.querySelector('[data-cs-end="' + i + '"]') || {}).value || sl.end,
-            label: (app.querySelector('[data-cs-lbl="' + i + '"]') || {}).value || sl.label,
-            course: sl.id === "slot1" ? "Aptitude" : ((app.querySelector('[data-cs-crs="' + i + '"]') || {}).value || ""),
-            type: (app.querySelector('[data-cs-type="' + i + '"]') || {}).value || sl.type,
-            lockedSeparate: sl.id === "slot1" || !!sl.lockedSeparate
-          }));
-          await postPlanner("/api/planner/update", {
-            collegeTimetable: {
-              slots,
-              saturdayMode: ($("col-sat") && $("col-sat").value) || "college",
-              sundayMode: ($("col-sun") && $("col-sun").value) || "holiday"
-            }
-          }, "College-day timetable saved ✓");
-        };
-        const readHolidaysFromDom = () => (pl.holidays || []).map((h, i) => ({
-          id: h.id,
-          start: (app.querySelector('[data-hol-start="' + i + '"]') || {}).value || h.start,
-          end: (app.querySelector('[data-hol-end="' + i + '"]') || {}).value || h.end,
-          title: (app.querySelector('[data-hol-title="' + i + '"]') || {}).value || h.title,
-          availability: (app.querySelector('[data-hol-av="' + i + '"]') || {}).value || h.availability,
-          subjects: String((app.querySelector('[data-hol-sub="' + i + '"]') || {}).value || "").split(",").map(x => x.trim()).filter(Boolean),
-          notes: h.notes || ""
-        }));
-        if ($("pln-add-hol")) $("pln-add-hol").onclick = async () => {
-          const s = ($("new-hol-s") || {}).value, e = ($("new-hol-e") || {}).value || s, t = (($("new-hol-t") || {}).value || "").trim(), av = ($("new-hol-av") || {}).value || "pending_subjects";
-          if (!s || !t) { PLANNER_STATE.err = "Holiday start date and title are required."; rPlanner(); return; }
-          const next = readHolidaysFromDom();
-          next.push({ id: "hol_" + Date.now(), start: s, end: e, title: t, availability: av, subjects: [], notes: "" });
-          await postPlanner("/api/planner/update", { holidays: next }, "Holiday added ✓");
-        };
-        if ($("pln-save-hol")) $("pln-save-hol").onclick = async () => {
-          await postPlanner("/api/planner/update", { holidays: readHolidaysFromDom() }, "Holiday calendar saved ✓");
-        };
-        if ($("pln-save-ht")) $("pln-save-ht").onclick = async () => {
-          const slots = (pl.holidayTemplate.slots || []).map((sl, i) => ({
-            id: sl.id,
-            start: (app.querySelector('[data-ht-start="' + i + '"]') || {}).value || sl.start,
-            end: (app.querySelector('[data-ht-end="' + i + '"]') || {}).value || sl.end,
-            label: (app.querySelector('[data-ht-lbl="' + i + '"]') || {}).value || sl.label,
-            subject: (app.querySelector('[data-ht-sub="' + i + '"]') || {}).value || "",
-            type: sl.type
-          }));
-          await postPlanner("/api/planner/update", { holidayTemplate: { slots } }, "Full-day holiday template saved ✓");
-        };
-      }
-      if (PLANNER_STATE.tab === "tasks") {
-        if ($("nt-add")) $("nt-add").onclick = async () => {
-          await postPlanner("/api/planner/task", {
-            action: "add",
-            title: ($("nt-title") || {}).value || "",
-            course: ($("nt-course") || {}).value || "C Programming",
-            period: ($("nt-per") || {}).value || "daily",
-            targetDate: ($("nt-date") || {}).value || pl.finalTargetDate
-          }, "Task added ✓");
-        };
-        app.querySelectorAll("[data-task-tog]").forEach(cb => cb.onchange = async () => {
-          await postPlanner("/api/planner/task", { action: "toggle", id: cb.dataset.taskTog }, "Task status updated ✓");
-        });
-        app.querySelectorAll("[data-task-res]").forEach(btn => btn.onclick = async () => {
-          const id = btn.dataset.taskRes;
-          const nd = ($("rs-dt-" + id) || {}).value || "";
-          await postPlanner("/api/planner/task", { action: "reschedule", id, newDate: nd, reason: "Updated in Study Planner" }, "Task rescheduled (history preserved) ✓");
-        });
-        app.querySelectorAll("[data-task-del]").forEach(btn => btn.onclick = async () => {
-          await postPlanner("/api/planner/task", { action: "delete", id: btn.dataset.taskDel }, "Task removed.");
-        });
-        if ($("rv-add")) $("rv-add").onclick = async () => {
-          await postPlanner("/api/planner/revision", {
-            course: ($("rv-course") || {}).value || "",
-            topic: ($("rv-topic") || {}).value || "",
-            notes: ($("rv-notes") || {}).value || ""
-          }, "Revision logged ✓");
-        };
-      }
-      if (PLANNER_STATE.tab === "linux") {
-        app.querySelectorAll("[data-lin-play]").forEach(btn => btn.onclick = () => {
-          const vid = btn.dataset.linPlay;
-          const box = $("lin-emb-" + vid);
-          if (!box) return;
-          if (box.style.display === "block") {
-            box.style.display = "none";
-            box.innerHTML = "";
-            btn.textContent = "Play Here ▶";
-          } else {
-            box.style.display = "block";
-            box.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
-            btn.textContent = "Hide Player";
-          }
-        });
-        app.querySelectorAll("[data-lin-watch]").forEach(btn => btn.onclick = async () => {
-          await postPlanner("/api/planner/linux-video", { action: "toggle-watch", videoId: btn.dataset.linWatch }, "Linux video progress updated ✓");
-        });
-        if ($("lin-add")) $("lin-add").onclick = async () => {
-          await postPlanner("/api/planner/linux-video", {
-            action: "add",
-            url: ($("lin-url") || {}).value || "",
-            title: ($("lin-title") || {}).value || "",
-            description: ($("lin-desc") || {}).value || ""
-          }, "Linux YouTube resource saved ✓");
-        };
-        app.querySelectorAll("[data-lin-del]").forEach(btn => btn.onclick = async () => {
-          await postPlanner("/api/planner/linux-video", { action: "delete", id: btn.dataset.linDel }, "Video removed.");
-        });
-      }
+      wireCourseVideoBoxes();
+      $("lin-back").onclick = () => go("home");
+      app.querySelectorAll("[data-lin-play]").forEach(btn => btn.onclick = () => {
+        const vid = btn.dataset.linPlay;
+        const box = $("lin-emb-" + vid);
+        if (!box) return;
+        if (box.style.display === "block") {
+          box.style.display = "none";
+          box.innerHTML = "";
+          btn.textContent = "Watch Lesson ▶";
+        } else {
+          box.style.display = "block";
+          box.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+          btn.textContent = "Hide Player";
+        }
+      });
+      app.querySelectorAll("[data-lin-watch]").forEach(btn => btn.onclick = () => toggleLinuxWatch(btn.dataset.linWatch));
     }
     // ===== Aptitude (14 Levels: 1A - 1N) =====
     const APT_LEVELS = [
@@ -9097,4 +8640,75 @@
           APT_LEVEL_TEST_STATE.result = data;
           st.levelResults[code] = data.savedResult || { score: data.score, max: data.max, pct: data.pct, topicBreakdown: data.topicBreakdown };
           if (Array.isArray(data.levels)) {
-... [truncated for diff preview]
+            aptLevelStatusMap = {};
+            data.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
+          }
+          save();
+          rAptLevelTest();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (_) {
+          modal("Network error submitting assessment.", [["OK"]]);
+          rAptLevelTest();
+        }
+      };
+    }
+    // ===== start =====
+    applyTheme(getTheme());
+    if (typeof window !== "undefined" && window.addEventListener) {
+      let mobT = null, wasMob = isMobileRestricted();
+      window.addEventListener("resize", () => {
+        clearTimeout(mobT);
+        mobT = setTimeout(() => {
+          const nowMob = isMobileRestricted();
+          if (nowMob !== wasMob) {
+            wasMob = nowMob;
+            if (U && V !== "login") render();
+          }
+        }, 120);
+      });
+    }
+    async function initAuthSession() {
+      try { localStorage.removeItem("gvp_session"); } catch (e) { }
+      if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
+        try {
+          const r = await fetch("/api/auth/me", { credentials: "same-origin" });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.authenticated && d.user) {
+            U = d.user.email;
+            USER_NAME = d.user.name || U;
+            USER_ROLE = d.user.role || "student";
+            load();
+            V = "home";
+            render();
+            return;
+          }
+        } catch (_) { }
+      }
+      U = null; USER_NAME = ""; USER_ROLE = "student"; V = "login";
+      render();
+    }
+    let deferredInstallPrompt = null;
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (U && V === "home") rHome();
+      });
+      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+        navigator.serviceWorker.register("/sw.js").catch(() => { });
+      }
+    }
+    function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.finally(() => {
+        deferredInstallPrompt = null;
+        if (U && V === "home") rHome();
+      });
+    }
+    initAuthSession();
+
+  </script>
+</body>
+
+</html>

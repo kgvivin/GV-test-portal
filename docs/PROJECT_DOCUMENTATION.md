@@ -10,61 +10,28 @@
 
 | File | Purpose |
 |---|---|
-| `server.js` | Node.js HTTP server (`PORT` / default `3000`), static asset serving with `403` protection for backend modules & `.env` / `*-store.json`, API routing |
-| `index.html` | Single-page frontend application (`GV Skill Portal`), bundled libraries, styling, Aptitude 700-MCQ banks, Coding Question banks (C, Python, Java, C++), Student Dashboard, Study Planner UI, Dark Admin Lock Screen & Protected Admin Panel |
-| `auth-backend.js` | Student registration, scrypt password hashing/verification, `HttpOnly` HMAC-signed sessions, rate-limited `bitsathy` Security Word password reset, Admin login/logout/bearer tokens, IST Registration Notifications & Login Activity log (`auth-store.json`) |
-| `portal-backend.js` | Global manual unlock settings (`unlockPython`, `unlockJava`, `unlockCpp`, `showSchedule`), per-student manual unlocks, Two-Stage Unlock evaluator (`C3` trial challenge & `C2+C3` full unlock), and Admin Video/Resource manager (`portal-store.json`) |
-| `planner-backend.js` | Personal Study Planner, Holiday Calendar & College-Day slots, ML/DL/DS progress tracking (`Python Level 3 -> L1; L1 -> L2`), Linux 5-video tracking, and Admin Schedule Editor + Publish state (`planner-store.json`) |
-| `ipr-backend.js` | IPR Patent Search assessment data, scoring & admin answer verification (`ipr-store.json`) |
-| `apt-mcq-backend.js`, `apt-level-mcq*.js` | Aptitude Level assessments (14 levels × 50 = 700 unique MCQs) and YouTube Video MCQ verification/curation (`apt-mcq-store.json`) |
-| `lang-runner.js`, `lang-worker.js`, `lang-java.js` | Isolated Node Worker Thread execution sandbox for Python, Java, and C++ programs |
-| `manifest.json`, `sw.js`, `assets/images/*` | PWA configuration (`192x192`, `512x512` icons) and course SVG/JPG visual assets |
+| `server.js` | Node.js HTTP server (`PORT` / default `3000`), static serving with `403` blocklist for backend files & stores, API routing |
+| `index.html` | Single-page frontend styled consistently in Black, White & Lavender (`#8f72ff`), Student Dashboard (6-course grid, clickable Linux Videos card, Placement Package selector), dedicated Linux Videos page, Assessment engines & Protected Admin Panel |
+| `auth-backend.js` | Student registration, scrypt password hashing/verification, `HttpOnly` HMAC sessions, rate-limited `bitsathy` Security Word password reset, Admin login/logout & IST Registration/Login Activity logs (`auth-store.json`) |
+| `portal-backend.js` | Independent global & per-student unlocks (`unlockPython`, `unlockJava`, `unlockCpp`), Two-Stage Unlock evaluator (`C3` Trial & `C2+C3` Full), and Admin Video/Resource management (`portal-store.json`) |
+| `planner-backend.js` | Student Placement Package goal storage (`/api/placement`) and Linux 5-video progress tracking (`/api/linux`, `/api/linux/watch`) backed by `planner-store.json` |
+| `ipr-backend.js`, `apt-mcq-backend.js`, `lang-runner.js` | IPR Patent Search evaluation, Aptitude 700-MCQ & video MCQ gating, and isolated code execution worker |
 
 ---
 
-## 2. Authentication, Security & Roles
+## 2. API Endpoint Reference
 
-- **Password Storage**: Per-user salted `crypto.scryptSync` hashes stored in `auth-store.json` (never exposed over any API).
-- **Sessions**: `HttpOnly; SameSite=Lax` signed session cookie (`gvp_sess`).
-- **Admin Lock**: Triggered exclusively via footer `🔒 Admin Settings` (below `Developed by Vivin`) -> dark Admin Lock Screen (`#/adminlock`) -> verified against `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` via `/api/ipr/admin/login`.
-- **Forgot Password**: Uses registered email + backend-verified Security Word (`bitsathy`) + rate limiting without account enumeration or external OTP/email dependency.
-- **Secret Protection**: `.env`, `*-backend.js`, and `*-store.json` are excluded from web static serving (`403 Forbidden` in `server.js`) and `.env` / stores are listed in `.gitignore`.
-
----
-
-## 3. API Endpoint Reference
-
-### Public & Student Endpoints
-- `GET /api/auth/me` — Active session info
-- `POST /api/auth/register` — Register student + add IST notification
-- `POST /api/auth/login` — Student login + add IST login activity entry
-- `POST /api/auth/logout` — Clear session cookie
-- `POST /api/auth/forgot-password` — Reset password using Security Word
-- `GET /api/progress` / `POST /api/progress/sync` — Sync settings (`unlockPython`, `unlockJava`, `unlockCpp`, `showSchedule`), C2+C3 completion, Trial Challenge status, and course locks
-- `POST /api/trial/start` / `POST /api/trial/submit` — Two-Stage Unlock Stage 1 (random C Level 3 question)
-- `GET /api/content` — Fetch Admin course video overrides, custom videos, and resource links
-- `GET /api/planner`, `POST /api/planner/update`, `POST /api/planner/linux/watch`, `POST /api/planner/task*`, `POST /api/planner/revision/add`, `POST /api/planner/linux/add`
-- `POST /api/code/run` / `POST /api/code/test` — Execute Python / Java / C++ code against stdin test cases
-- `GET /api/aptitude/mcq/catalog`, `/api/aptitude/mcq`, `/api/aptitude/level/start`, `/api/aptitude/level/submit`
-
-### Protected Admin Endpoints (Requires Admin Session or Bearer Token)
-- `GET/POST /api/admin/settings` — Read/update global `unlockPython`, `unlockJava`, `unlockCpp`, and `showSchedule` (`ON/OFF`)
-- `GET /api/admin/activity` — Registration notifications, recent successful login activity (IST), and registered students list
-- `POST /api/admin/student-access` — Toggle per-student `py`, `java`, `cpp`, or `grantTrial`
-- `GET/POST /api/admin/schedule` — Edit schedule fields/slots/tasks and `Save Changes` or `Publish Schedule` (`publish: true`)
-- `POST /api/admin/content` — Override course video title/URL; add/remove custom videos and resource links
-- `GET /api/ipr/admin/overview`, `POST /api/ipr/admin/verify`, `/api/admin/aptitude/mcq/*`
+- **Auth**: `/api/auth/me`, `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/forgot-password`
+- **Courses & Progress**: `/api/progress`, `/api/progress/sync`, `/api/trial/start`, `/api/trial/submit`, `/api/assess/*`, `/api/code/run`, `/api/code/test`, `/api/aptitude/*`
+- **Placement Goals & Linux Videos**: `GET/POST /api/placement`, `GET /api/linux`, `POST /api/linux/watch`
+- **Admin (Protected)**: `/api/ipr/admin/login`, `/api/ipr/admin/logout`, `/api/admin/settings`, `/api/admin/student-access`, `/api/admin/activity`, `/api/admin/content`, `/api/admin/aptitude/mcq/*`
 
 ---
 
-## 4. Local Startup & Testing
+## 3. Local Startup
 
 ```powershell
-# Start server on http://localhost:3000 (uses .env for ADMIN_PASSWORD / SESSION_SECRET)
+$env:PORT=3001
 npm start
 ```
-
-Before pushing to GitHub or deploying to Render:
-1. Ensure `.env` and `*-store.json` files remain untracked by Git (`git status --short`).
-2. Verify all local tests and visual layouts across Mobile (`390x844`), Tablet (`768x1024`), Laptop (`1280x720`), and Desktop (`1366x900`).
-3. Confirm owner image (`assets/images/vivin-owner.jpg`) is placed if desired before publishing.
+Open `http://localhost:3001`.
