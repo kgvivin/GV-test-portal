@@ -307,7 +307,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings') {
+    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }

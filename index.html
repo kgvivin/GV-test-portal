@@ -2050,6 +2050,152 @@
       border-radius: 10px;
       margin-top: 10px
     }
+
+    .ft-links {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    .ft-link {
+      background: none;
+      border: 0;
+      padding: 2px 4px;
+      color: var(--mu);
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px
+    }
+
+    .ft-link:hover {
+      color: var(--tx)
+    }
+
+    .ft-sep {
+      color: var(--mu);
+      opacity: .6
+    }
+
+    .adm-lock-bg {
+      min-height: calc(100vh - 64px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      background: radial-gradient(circle at top, #13223f 0%, #070d1b 55%, #04070f 100%);
+      color: #f3f6fc
+    }
+
+    .adm-lock-card {
+      width: min(440px, 100%);
+      background: #0b1426;
+      border: 2px solid #f59e0b;
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, .55), 0 0 0 1px rgba(245, 158, 11, .16)
+    }
+
+    .adm-lock-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #fbbf24;
+      margin-bottom: 6px
+    }
+
+    .adm-lock-title {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff
+    }
+
+    .adm-lock-sub {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      color: #9fb0cc;
+      line-height: 1.5
+    }
+
+    .adm-lock-lbl {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fcd34d;
+      margin-bottom: 6px
+    }
+
+    .adm-lock-pw {
+      position: relative;
+      display: flex;
+      align-items: center
+    }
+
+    .adm-lock-pw input {
+      width: 100%;
+      padding: 11px 44px 11px 12px;
+      background: #060b16;
+      border: 1.5px solid #283a5e;
+      border-radius: 10px;
+      color: #ffffff;
+      font-size: 14.5px;
+      outline: none
+    }
+
+    .adm-lock-pw input:focus {
+      border-color: #f59e0b
+    }
+
+    .adm-lock-eye {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: 0;
+      color: #fbbf24;
+      cursor: pointer;
+      padding: 4px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .adm-lock-btn {
+      width: 100%;
+      margin-top: 14px;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #111318;
+      font-weight: 800;
+      font-size: 14.5px;
+      cursor: pointer
+    }
+
+    .adm-lock-btn:hover {
+      filter: brightness(1.06)
+    }
+
+    .adm-lock-btn:disabled {
+      opacity: .6;
+      cursor: not-allowed
+    }
+
+    .adm-lock-err {
+      margin-top: 10px;
+      min-height: 18px;
+      font-size: 13px;
+      color: #fda4af;
+      font-weight: 600
+    }
   </style>
 </head>
 
@@ -4158,6 +4304,8 @@
       });
     });
     if (CATS.py1) CATS.py1.req = "c3";
+    if (CATS.jv1) CATS.jv1.req = "c3";
+    if (CATS.cpp1) CATS.cpp1.req = "c3";
     const ALL_ASSESS_KEYS = Object.keys(CATS);
     const nLv = c => Math.ceil(CATS[c].qs.length / 2);
     const qAt = (c, l) => [CATS[c].qs[2 * l - 2], CATS[c].qs[2 * l - 1]].filter(Boolean);
@@ -4223,12 +4371,13 @@
     const errLine = r => r.line || +((String(r.err).match(/line\s*(\d+)/i) || [])[1]) || 0;
     // ===== users / storage =====
     let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
-    let PORTAL_SETTINGS = { unlockPython: false };
+    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+    let TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
     let PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, msg: "", err: "" };
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "planner"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "planner", "adminlock"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -4265,9 +4414,16 @@
             : { method: "GET", credentials: "same-origin" });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data.ok) {
-            if (data.settings && typeof data.settings.unlockPython === "boolean") {
-              PORTAL_SETTINGS.unlockPython = data.settings.unlockPython;
+            if (data.settings && typeof data.settings === "object") {
+              PORTAL_SETTINGS.unlockPython = !!data.settings.unlockPython;
+              PORTAL_SETTINGS.unlockJava = !!data.settings.unlockJava;
+              PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
             }
+            if (data.trialChallenge && typeof data.trialChallenge === "object") {
+              TRIAL_STATE.qIdx = Number.isInteger(data.trialChallenge.qIdx) ? data.trialChallenge.qIdx : null;
+              TRIAL_STATE.passed = !!data.trialChallenge.passed;
+            }
+            if (typeof data.c2c3Completed === "boolean") TRIAL_STATE.c2c3Completed = data.c2c3Completed;
             applyBackendLockMap(data.locks);
             if (data.aptMcq && typeof data.aptMcq === "object" && P && P.apt) {
               P.apt.mcq = P.apt.mcq || {};
@@ -4286,11 +4442,52 @@
       })();
       return backendSyncPromise;
     }
+    function isClientC2C3Completed() {
+      if (TRIAL_STATE.c2c3Completed) return true;
+      if (!P || !P.c2 || !P.c3 || !P.c2.done || !P.c3.done) return false;
+      for (let s = 1; s <= nLv("c2"); s++) { if (P.c2.done[s] == null || Number(P.c2.done[s]) < 90) return false; }
+      for (let s = 1; s <= nLv("c3"); s++) { if (P.c3.done[s] == null || Number(P.c3.done[s]) < 90) return false; }
+      return true;
+    }
+    function isLangKeyManuallyUnlocked(langKey) {
+      if (langKey === "py") return !!PORTAL_SETTINGS.unlockPython;
+      if (langKey === "java") return !!PORTAL_SETTINGS.unlockJava;
+      if (langKey === "cpp") return !!PORTAL_SETTINGS.unlockCpp;
+      return false;
+    }
+    function isTrackFullUnlocked(c) {
+      const cat = CATS[c];
+      if (!cat || cat.blocked) return false;
+      if (!cat.langKey) return isTrackUnlocked(c);
+      if (isLangKeyManuallyUnlocked(cat.langKey) || isClientC2C3Completed()) {
+        if (cat.levelNum <= 1) return true;
+        const prevCat = cat.req;
+        const prevTotal = nLv(prevCat);
+        const doneMap = (P && P[prevCat] && P[prevCat].done) || {};
+        for (let s = 1; s <= prevTotal; s++) if (doneMap[s] == null) return false;
+        return true;
+      }
+      if (BACKEND_LOCKS && BACKEND_LOCKS[c] && BACKEND_LOCKS[c].fullUnlocked) return true;
+      return false;
+    }
+    function isTrialOnlyTrack(c) {
+      const cat = CATS[c];
+      if (!cat || cat.blocked || !cat.langKey || cat.levelNum !== 1) return false;
+      if (isTrackFullUnlocked(c)) return false;
+      if (BACKEND_LOCKS && BACKEND_LOCKS[c] && typeof BACKEND_LOCKS[c].trialOnly === "boolean") {
+        return BACKEND_LOCKS[c].trialOnly;
+      }
+      return !!TRIAL_STATE.passed;
+    }
     function isTrackUnlocked(c) {
       const cat = CATS[c];
       if (!cat) return false;
       if (cat.blocked) return false;
-      if (c === "py1" && PORTAL_SETTINGS.unlockPython) return true;
+      if (cat.langKey && ["py", "java", "cpp"].includes(cat.langKey)) {
+        if (isTrackFullUnlocked(c)) return true;
+        if (cat.levelNum === 1 && isTrialOnlyTrack(c)) return true;
+        return false;
+      }
       if (BACKEND_LOCKS && BACKEND_LOCKS[c] && typeof BACKEND_LOCKS[c].levelUnlocked === "boolean") {
         return BACKEND_LOCKS[c].levelUnlocked;
       }
@@ -4342,7 +4539,43 @@
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
-    const foot = '<div class="ft">Developed by Vivin🖤</div>';
+    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link" id="ft-dev-vivin">Developed by Vivin🖤</button><span class="ft-sep">·</span><button type="button" class="ft-link" id="ft-admin-settings">Admin Settings</button></div></footer>';
+    function openOwnerImageModal() {
+      const candidates = ["assets/images/vivin-owner.jpg", "assets/images/vivin-owner.png", "assets/images/vivin-owner.webp"];
+      const m = document.createElement("div");
+      m.className = "mod";
+      m.innerHTML =
+        '<div class="mbox" style="max-width:560px;width:min(560px,94vw);text-align:center">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<h3 style="margin:0">Developed by Vivin</h3>' +
+        '<button type="button" class="btn o" id="own-close" style="padding:4px 10px;font-size:12px">Close</button>' +
+        '</div>' +
+        '<div id="own-img-wrap" style="background:var(--c2);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:160px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">' +
+        '<img id="own-img" src="' + candidates[0] + '" alt="Developed by Vivin" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;object-fit:contain">' +
+        '</div></div>';
+      document.body.appendChild(m);
+      let idx = 0;
+      const img = m.querySelector("#own-img");
+      img.onerror = () => {
+        idx++;
+        if (idx < candidates.length) {
+          img.src = candidates[idx];
+        } else {
+          m.querySelector("#own-img-wrap").innerHTML =
+            '<div class="warn" style="margin:0;text-align:left"><b>Owner Image Not Uploaded Yet:</b> Place the supplied owner image file at <code>assets/images/vivin-owner.jpg</code> (or <code>.png</code> / <code>.webp</code>) in the repository to display it here.</div>';
+        }
+      };
+      m.querySelector("#own-close").onclick = () => m.remove();
+      m.onclick = (e) => { if (e.target === m) m.remove(); };
+    }
+    if (app && app.addEventListener) {
+      app.addEventListener("click", (e) => {
+        const t = e.target && e.target.closest ? e.target.closest("#ft-dev-vivin, #ft-admin-settings") : null;
+        if (!t) return;
+        if (t.id === "ft-dev-vivin") { openOwnerImageModal(); return; }
+        if (t.id === "ft-admin-settings") { go("adminlock"); }
+      });
+    }
     function modal(msg, btns) { const m = document.createElement("div"); m.className = "mod"; m.innerHTML = '<div class="mbox"><p>' + msg + '</p><div class="mb"></div></div>'; btns.forEach(([t, fn, c]) => { const b = document.createElement("button"); b.className = "btn " + (c || ""); b.textContent = t; b.onclick = () => { m.remove(); fn && fn() }; m.querySelector(".mb").appendChild(b) }); document.body.appendChild(m) }
     function getTheme() { try { return localStorage.getItem("gvp_theme") === "dark" ? "dark" : "light" } catch (e) { return "light" } }
     function applyTheme(t) {
@@ -4454,7 +4687,6 @@
         (extraHtml ? '<span class="top-desk-only">' + extraHtml + '</span>' : '') +
         '<div class="sp"></div>' +
         (U ? '<button type="button" class="btn o top-desk-only" id="top-planner">Study Planner</button>' : '') +
-        (U && isAdmin ? '<button type="button" class="btn o top-desk-only" id="top-admin">Admin Settings</button>' : '') +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
         (U ? '<span class="prof-pill" title="' + esc(U) + '"><span class="prof-av">' + esc(initials) + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span><button type="button" class="btn o top-desk-only" id="lo">Logout</button>' : '') +
         '</div>' +
@@ -4476,7 +4708,8 @@
         if (typeof iprAdminToken !== "undefined") iprAdminToken = "";
         iprAdminData = null;
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
-        PORTAL_SETTINGS = { unlockPython: false };
+        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+        TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
         PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, msg: "", err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         NAV_STACK.length = 0;
@@ -4484,7 +4717,6 @@
       };
       const b = $("lo"); if (b) b.onclick = doLogout;
       if ($("top-planner")) $("top-planner").onclick = () => go("planner");
-      if ($("top-admin")) $("top-admin").onclick = () => { ADM_STATE.tab = "settings"; iprAdminData = null; go("ipradmin"); };
       const mb = $("mob-menu-btn"), md = $("mob-drawer");
       if (mb && md) {
         mb.onclick = () => {
@@ -4500,25 +4732,23 @@
     }
     // ===== render =====
     function render() {
-      if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = "home";
-      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, planner: rPlanner })[V]();
+      if (!U && V !== "login" && V !== "adminlock" && !(V === "ipradmin" && iprAdminToken)) V = "login";
+      if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
+      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, planner: rPlanner })[V]();
     }
     function rLogin() {
       const mode = LOGIN_STATE.mode || "login";
       const isReg = mode === "register";
       const isForgot = mode === "forgot";
-      const isAdm = mode === "admin";
       const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
       const subtitle = isReg
         ? "Create your student account"
         : isForgot
           ? "Reset your student password"
-          : isAdm
-            ? "Administrator Sign In"
-            : "Sign in to access your courses & planner";
+          : "Login to access your courses & planner";
 
-      const backRow = (isReg || isForgot || isAdm)
-        ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Sign In</button>'
+      const backRow = (isReg || isForgot)
+        ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Login</button>'
         : '';
 
       app.innerHTML =
@@ -4529,9 +4759,8 @@
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
         (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<div class="auth-tabs">' +
-        '<button type="button" class="auth-tab' + (mode === "login" ? ' on' : '') + '" id="auth-tab-login">Sign In</button>' +
+        '<button type="button" class="auth-tab' + (mode === "login" ? ' on' : '') + '" id="auth-tab-login">Login</button>' +
         '<button type="button" class="auth-tab' + (isReg ? ' on' : '') + '" id="auth-tab-reg">Create Account</button>' +
-        '<button type="button" class="auth-tab' + (isAdm ? ' on' : '') + '" id="auth-tab-admin">Admin</button>' +
         '</div>' +
         (isReg
           ? '<label for="reg-name">Full Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Full Name">' +
@@ -4547,26 +4776,19 @@
               '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password"><button id="fp-tg2" type="button">Show</button></div>' +
               '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
               '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
-            : isAdm
-              ? '<label for="adm-em">Admin Email Address</label><input id="adm-em" type="email" autocomplete="username" placeholder="Configured ADMIN_EMAIL (optional if unset)">' +
-                '<label for="adm-pw">Admin Password</label><div class="pw"><input id="adm-pw" type="password" autocomplete="current-password"><button id="adm-tg" type="button">Show</button></div>' +
-                '<label class="auth-chk"><input type="checkbox" id="adm-rem"> Remember me</label>' +
-                '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-                '<button class="btn" id="adm-si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Admin Sign In') + '</button>'
-              : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
-                '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
-                '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
-                '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
-                '</div>' +
-                '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-                '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Login') + '</button>') +
+            : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
+              '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+              '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
+              '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
+              '</div>' +
+              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+              '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Logging in...' : 'Login') + '</button>') +
         '</div>' + foot;
 
       if ($("auth-back")) $("auth-back").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-login").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-reg").onclick = () => { LOGIN_STATE = { mode: "register", err: "", msg: "", busy: false }; rLogin(); };
-      $("auth-tab-admin").onclick = () => { LOGIN_STATE = { mode: "admin", err: "", msg: "", busy: false }; rLogin(); };
 
       const wireVis = (btnId, inpId) => {
         if ($(btnId) && $(inpId)) $(btnId).onclick = () => { const p = $(inpId); p.type = p.type === "password" ? "text" : "password"; $(btnId).textContent = p.type === "password" ? "Show" : "Hide"; };
@@ -4647,7 +4869,7 @@
             LOGIN_STATE = {
               mode: "login",
               err: "",
-              msg: data.message || "Password reset successful! You can now sign in with your new password.",
+              msg: data.message || "Password reset successful! You can now login with your new password.",
               prefillEmail: email,
               busy: false
             };
@@ -4659,39 +4881,11 @@
         };
         $("fp-btn").onclick = submitForgot;
         $("fp-cpw").onkeydown = e => { if (e.key === "Enter") submitForgot(); };
-      } else if (isAdm) {
-        wireVis("adm-tg", "adm-pw");
-        const subAdm = async () => {
-          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to sign in."; return; }
-          const email = $("adm-em").value.trim().toLowerCase(), password = $("adm-pw").value, remember = !!$("adm-rem").checked;
-          if (!password) { $("er").textContent = "Enter the Admin password."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = ""; $("adm-si").disabled = true;
-          try {
-            const res = await fetch("/api/auth/admin-login", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, password, remember })
-            });
-            const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false; if ($("adm-si")) $("adm-si").disabled = false;
-            if (!res.ok || !data.ok || !data.user) {
-              $("er").textContent = data.err || ("Incorrect Admin Password (HTTP " + res.status + ").");
-              return;
-            }
-            finishLogin(data);
-          } catch (_) {
-            LOGIN_STATE.busy = false; if ($("adm-si")) $("adm-si").disabled = false;
-            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
-          }
-        };
-        $("adm-si").onclick = subAdm;
-        $("adm-pw").onkeydown = e => { if (e.key === "Enter") subAdm(); };
       } else {
         wireVis("tg", "pw");
         if ($("fp-link")) $("fp-link").onclick = () => { LOGIN_STATE = { mode: "forgot", err: "", msg: "", busy: false }; rLogin(); };
         const sub = async () => {
-          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to sign in."; return; }
+          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to login."; return; }
           const email = $("em").value.trim().toLowerCase(), password = $("pw").value, remember = !!$("rem").checked;
           if (!email || !password) { $("er").textContent = "Enter your email and password."; return; }
           LOGIN_STATE.busy = true; $("er").textContent = ""; $("si").disabled = true;
@@ -4705,7 +4899,7 @@
             const data = await res.json().catch(() => ({}));
             LOGIN_STATE.busy = false; if ($("si")) $("si").disabled = false;
             if (!res.ok || !data.ok || !data.user) {
-              $("er").textContent = data.err || ("Sign In Failed (HTTP " + res.status + ").");
+              $("er").textContent = data.err || ("Login Failed (HTTP " + res.status + ").");
               return;
             }
             finishLogin(data);
@@ -4765,10 +4959,17 @@
       const makeLangCard = (k) => {
         const lg = LANG_BY_KEY[k];
         const niceLabel = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
-        const pyLocked = k === "py" && !isTrackUnlocked("py1");
-        const lockNote = pyLocked
-          ? '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Locked · Complete C Level 3 (or Admin Unlock)</div>'
-          : (k === "py" && PORTAL_SETTINGS.unlockPython ? '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Unlocked via Admin Settings ✓</div>' : '');
+        const firstCat = lg.levels[0] ? lg.levels[0].cat : "";
+        const fullOk = isTrackFullUnlocked(firstCat);
+        const trialOk = !fullOk && isTrialOnlyTrack(firstCat);
+        const manualOn = isLangKeyManuallyUnlocked(k);
+        const lockNote = fullOk
+          ? (manualOn
+            ? '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Full Access · Unlocked by Admin ✓</div>'
+            : '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Full Access · C Level 2 &amp; 3 Completed ✓</div>')
+          : trialOk
+            ? '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Trial Access · Level 1 · Set 1 · Q1 Unlocked</div>'
+            : '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Locked · Pass C L3 Trial (Q1) or C L2 + L3 (Full)</div>';
         return '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(lg.title) + '</h2></div>' +
           '<p>' + esc(lg.desc) + '</p>' +
@@ -4834,32 +5035,191 @@
         }
       });
     }
+    async function openTrialChallenge() {
+      if (isMobileRestricted()) {
+        modal("Coding challenges require a desktop or laptop screen (≥768px).", [["OK"]]);
+        return;
+      }
+      if (typeof fetch === "function" && location.protocol !== "file:") {
+        try {
+          const res = await fetch("/api/trial/challenge", { credentials: "same-origin" });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok && data.trialChallenge) {
+            TRIAL_STATE.qIdx = data.trialChallenge.qIdx;
+            TRIAL_STATE.passed = !!data.trialChallenge.passed;
+            if (typeof data.c2c3Completed === "boolean") TRIAL_STATE.c2c3Completed = data.c2c3Completed;
+            if (data.locks) applyBackendLockMap(data.locks);
+          }
+        } catch (_) { }
+      }
+      if (!Number.isInteger(TRIAL_STATE.qIdx)) {
+        TRIAL_STATE.qIdx = Math.floor(Math.random() * C3.length);
+      }
+      const q = C3[TRIAL_STATE.qIdx] || C3[0];
+      if (!TRIAL_STATE.code) TRIAL_STATE.code = TPL;
+      if (!TRIAL_STATE.cin) TRIAL_STATE.cin = q.s || "";
+      TRIAL_STATE.err = "";
+      go("trial");
+    }
+
+    function rTrial() {
+      const qIdx = Number.isInteger(TRIAL_STATE.qIdx) ? TRIAL_STATE.qIdx : 0;
+      const q = C3[qIdx] || C3[0];
+      const T = tests(q);
+      const open = '<div class="given">Sample Input:<pre>' + esc(T.op[0]) + '</pre>Sample Output:<pre>' + esc(ex(q, T.op[0])) + "</pre></div>";
+      const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:8px"><b>Constraints:</b> ' + q.con.map(esc).join(" · ") + '</div>' : '';
+
+      app.innerHTML =
+        '<div class="exam"><div class="top">' +
+        '<button type="button" class="btn o top-back" id="gvp-back">← Back</button>' +
+        '<span class="logo">GV Skill Portal</span>' +
+        '<span>STAGE 1 TRIAL CHALLENGE · C LEVEL 3 (Question #' + (qIdx + 1) + ')</span>' +
+        '<div class="sp"></div>' +
+        '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        '</div>' +
+        '<div class="split"><div class="pl">' +
+        (TRIAL_STATE.passed
+          ? '<div class="mob-banner" style="color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)"><b>Trial Challenge Passed ✓</b><br>Level 1 – Set 1 – Question 1 is now unlocked in Python, Java, and C++! <button type="button" class="btn o" id="tr-go-lang" style="margin-top:8px">Open Course →</button></div>'
+          : '<div class="warn" style="margin-top:0">Pass ALL test cases for this C Level 3 question to unlock <b>Python, Java &amp; C++ Level 1 – Set 1 – Question 1</b> (Trial Access). Complete all C Level 2 &amp; Level 3 programs for full course unlock.</div>') +
+        '<h2>' + esc(q.t) + '</h2>' +
+        '<h3>Problem</h3><p>' + esc(q.sc) + '</p><p>' + esc(q.task) + '</p>' + conHtml +
+        '<h3>Sample Test Case</h3>' + open +
+        '<h3>Test Cases</h3><div id="rs">' + (TRIAL_STATE.res ? resBox(TRIAL_STATE.res) : '<p style="color:var(--mu)">Run or submit your C solution to evaluate all open and hidden test cases.</p>') + '</div>' +
+        (TRIAL_STATE.err ? '<div class="err">' + esc(TRIAL_STATE.err) + '</div>' : '') +
+        foot + '</div>' +
+        '<div class="pr"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="tr-run">Run Code</button><button type="button" class="btn" id="tr-sub"' + (TRIAL_STATE.busy ? ' disabled' : '') + '>Submit Trial Solution</button></div>' +
+        '<div class="ed-layout' + (TRIAL_STATE.diag ? ' has-diag' : '') + '" id="ed-layout">' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="C Trial Code Editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Compiler Diagnostics</h3><div id="er">' + (TRIAL_STATE.diag || "") + '</div></div>' +
+        '</div>' +
+        '<div class="bot"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px">' + esc(TRIAL_STATE.out || "") + '</pre></div>' +
+        '</div></div></div>';
+
+      applyTheme(getTheme());
+      if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("gvp-back")) $("gvp-back").onclick = () => go("lang");
+      if ($("tr-go-lang")) $("tr-go-lang").onclick = () => go("lang");
+
+      const ta = $("code"); ta.value = TRIAL_STATE.code || TPL;
+      $("cin").value = TRIAL_STATE.cin == null ? q.s : TRIAL_STATE.cin;
+      const edCtl = wire(ta, $("gut"), $("pop"), () => runTrial(), () => {
+        TRIAL_STATE.code = ta.value;
+        TRIAL_STATE.errLine = 0;
+      }, "c");
+      if (TRIAL_STATE.errLine > 0) edCtl.setErrLine(TRIAL_STATE.errLine);
+      $("cin").oninput = () => { TRIAL_STATE.cin = $("cin").value; };
+
+      const showDiag = (r) => {
+        const L = errLine(r);
+        const ds = r.compile ? extraDiagnostics(ta.value, "c") : [];
+        const html = '<div class="diag"><b>' + (r.compile ? "Compiler" : "Runtime") + ':</b> ' + esc(compilerMsg(r, ta.value)) + '</div>' +
+          ds.map(d => '<div class="diag">Line ' + d.line + ': ' + esc(d.msg) + '</div>').join('');
+        $("er").innerHTML = html;
+        $("ed-layout").classList.add("has-diag");
+        edCtl.setErrLine(L);
+        TRIAL_STATE.diag = html; TRIAL_STATE.errLine = L;
+      };
+      const clearDiag = () => {
+        $("er").innerHTML = "";
+        $("ed-layout").classList.remove("has-diag");
+        edCtl.setErrLine(0);
+        TRIAL_STATE.diag = ""; TRIAL_STATE.errLine = 0;
+      };
+
+      const runTrial = async () => {
+        $("out").textContent = "Running...";
+        clearDiag();
+        const r = await runC(ta.value, $("cin").value);
+        $("out").textContent = r.out || "";
+        TRIAL_STATE.out = r.out || "";
+        if (!r.ok) showDiag(r);
+      };
+      $("tr-run").onclick = runTrial;
+      $("tr-sub").onclick = async () => {
+        TRIAL_STATE.busy = true; TRIAL_STATE.err = ""; $("tr-sub").disabled = true;
+        $("rs").innerHTML = '<div class="tc">Evaluating all test cases...</div>';
+        clearDiag();
+        const allInputs = [T.op[0], ...T.hd];
+        const allRes = await testLangCode("c", ta.value, allInputs);
+        const opRes = allRes[0] || { ok: false, out: "", err: "No output", compile: false, line: 0 };
+        const hd = [];
+        let cerr = 0, firstErrRes = null, openFail = null;
+        if (!opRes.ok) firstErrRes = opRes;
+        if (opRes.compile) cerr = errLine(opRes) || -1;
+        const opOk = opRes.ok && norm(opRes.out) === norm(ex(q, T.op[0]));
+        if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "") + "(" + String(opRes.err).split("\n")[0] + ")") };
+        if (cerr) { for (let i = 0; i < T.hd.length; i++) hd.push(false); }
+        else {
+          for (let i = 0; i < T.hd.length; i++) {
+            const o = allRes[i + 1] || { ok: false, out: "", err: "No output" };
+            if (!o.ok && !firstErrRes) firstErrRes = o;
+            hd.push(o.ok && norm(o.out) === norm(ex(q, T.hd[i])));
+          }
+        }
+        if (firstErrRes) showDiag(firstErrRes);
+        const hp = hd.filter(Boolean).length;
+        const totalCases = 1 + T.hd.length;
+        const passedCases = (opOk ? 1 : 0) + hp;
+        const allPassed = opOk && hp === T.hd.length;
+        TRIAL_STATE.res = { score: (opOk ? 10 : 0) + hp * 18, completed: allPassed, op: [opOk], hd, hp, cerr, openFail };
+
+        try {
+          const r = await fetch("/api/trial/submit", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qIdx, passed: allPassed, totalCases, passedCases })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (data && data.trialChallenge) TRIAL_STATE.passed = !!data.trialChallenge.passed;
+          if (data && data.locks) applyBackendLockMap(data.locks);
+          if (!allPassed) TRIAL_STATE.err = data.err || "All test cases must pass to unlock Trial Access.";
+        } catch (_) {
+          if (!allPassed) TRIAL_STATE.err = "All test cases must pass to unlock Trial Access.";
+        }
+        TRIAL_STATE.busy = false;
+        rTrial();
+      };
+    }
+
     function rLang() {
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
       LANG_CUR = lg.key;
       const niceName = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
+      const firstCat = lg.levels[0] ? lg.levels[0].cat : "";
+      const fullOk = isTrackFullUnlocked(firstCat);
+      const trialOk = !fullOk && isTrialOnlyTrack(firstCat);
+      const manualOn = isLangKeyManuallyUnlocked(lg.key);
+      const gateHtml = !fullOk
+        ? (trialOk
+          ? '<div class="mob-banner" style="margin:10px 0 14px"><b>Stage 1 Trial Access Active ✓</b> — <b>Level 1 · Set 1 · Question 1</b> is unlocked for Python, Java &amp; C++. Complete all required C Programming Level 2 &amp; Level 3 programs to unlock full course access.</div>'
+          : '<div class="warn" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>' + esc(niceName) + ' Course Locked (Two-Stage Unlock)</b><br><span style="font-size:13px"><b>Stage 1 Trial:</b> Pass 1 random C Level 3 question to unlock Level 1 – Set 1 – Question 1.<br><b>Stage 2 Full Unlock:</b> Complete all C Programming Level 2 &amp; Level 3 programs.</span></div><button type="button" class="btn" id="start-trial-btn">Start Random C Level 3 Trial Challenge</button></div></div>')
+        : (manualOn ? '<div class="mob-banner" style="margin:10px 0 14px;color:var(--ok);border-color:var(--ok)"><b>Full Course Access Unlocked by Admin ✓</b></div>' : '');
+
       app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>' + esc(niceName) + ' Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice ' + esc(niceName) + ' programming.</p>' +
+        gateHtml +
         renderCourseVideoBox(lg.video) +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         lg.levels.map((lv, idx) => {
           const isBlocked = !!lv.blocked;
           const unlocked = !isBlocked && isTrackUnlocked(lv.cat);
+          const lvTrial = unlocked && isTrialOnlyTrack(lv.cat);
           const lvName = lv.name || ("Level " + (idx + 1));
           const topics = lv.topic || "";
           const prevName = idx > 0 ? (lg.levels[idx - 1].name || ("Level " + idx)) : "";
           const prereqLine = idx > 0 ? ('<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(prevName) + '</div>') : '';
           return '<div class="card lang-card">' +
             '<div class="gvp-img-wrap"><img src="' + esc(lv.img || lg.img) + '" alt="' + esc(lvName) + '" loading="lazy"></div>' +
-            '<h2>' + esc(lvName) + '</h2>' +
+            '<h2>' + esc(lvName) + (lvTrial ? ' <span class="tag InProgress" style="font-size:11px;margin:0 0 0 6px">Trial Q1</span>' : '') + '</h2>' +
             '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(topics) + '</p>' +
             prereqLine +
             (isBlocked
               ? '<div style="font-size:12px;color:var(--mu);margin-bottom:10px">' + esc(lv.blockedReason) + '</div><button type="button" class="btn" disabled>Blocked (Runtime)</button>'
               : unlocked
-                ? '<button type="button" class="btn" data-lv-cat="' + esc(lv.cat) + '">Open ' + esc(lvName) + '</button>'
+                ? '<button type="button" class="btn" data-lv-cat="' + esc(lv.cat) + '">' + (lvTrial ? 'Open ' + esc(lvName) + ' (Trial Q1)' : 'Open ' + esc(lvName)) + '</button>'
                 : '<button type="button" class="btn" disabled>Locked</button>') +
             '</div>';
         }).join("") +
@@ -4867,6 +5227,7 @@
       wireTop();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
+      if ($("start-trial-btn")) $("start-trial-btn").onclick = openTrialChallenge;
       app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => {
         if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
         LVC = b.dataset.lvCat; go("levels", LVC);
@@ -4906,6 +5267,11 @@
     }
     function lvStatus(c, l) {
       if (!isTrackUnlocked(c)) return "Locked";
+      if (isTrialOnlyTrack(c)) {
+        if (l !== 1) return "Locked";
+        const p = P[c];
+        return (p && p.att && p.att.l === 1) ? "In Progress" : "Unlocked";
+      }
       const p = P[c];
       if (p.done[l] != null) return "Completed";
       if (p.att && p.att.l === l) return "In Progress";
@@ -4915,18 +5281,21 @@
       const c = LVC, cat = CATS[c], n = nLv(c);
       const unit = cat.unit || "Level";
       const trackOk = isTrackUnlocked(c);
+      const trialOnly = trackOk && isTrialOnlyTrack(c);
       const backLabel = cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming";
       let h = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
       h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + '</p>';
       if (cat.partialBlockNote) h += '<div class="warn" style="margin-bottom:12px">' + esc(cat.partialBlockNote) + '</div>';
       if (!trackOk) h += '<div class="warn">' + esc(trackLockMsg(c, 1)) + '</div>';
+      if (trialOnly) h += '<div class="mob-banner" style="margin-bottom:12px"><b>Trial Access Mode:</b> Only <b>Set 1 – Question 1</b> is unlocked. Pass all C Programming Level 2 &amp; Level 3 programs to unlock Question 2 and Sets 2–5.</div>';
       h += '<div class="lv">';
       for (let l = 1; l <= n; l++) {
         if (!ready(c, l)) continue;
         const s = lvStatus(c, l);
+        const btnTxt = (trialOnly && l === 1 && s !== "In Progress") ? "Start Trial (Q1)" : (s === "In Progress" ? "Continue" : s === "Completed" ? "Retry" : "Start");
         h += '<div class="lc"><b>' + unit + ' ' + l + '</b><br>';
         if (s === "Locked") h += '<button class="btn" disabled style="margin-top:8px">Locked</button>';
-        else h += '<button class="btn" style="margin-top:8px" data-l="' + l + '">' + (s === "In Progress" ? "Continue" : s === "Completed" ? "Retry" : "Start") + '</button>';
+        else h += '<button class="btn" style="margin-top:8px" data-l="' + l + '">' + btnTxt + '</button>';
         h += '</div>'
       }
       app.innerHTML = h + '</div></div>' + foot; wireTop();
@@ -4939,17 +5308,19 @@
         modal("Programming assessments are disabled on mobile screens. On mobile, only Aptitude videos and Aptitude tests are available.", [["Open Aptitude", () => go("aptitude")]]);
         return;
       }
-      if (!isTrackUnlocked(c) || (l > (P[c] ? P[c].unlocked : 1) && !(P[c] && P[c].done && P[c].done[l] != null))) {
+      const trialOnly = isTrialOnlyTrack(c);
+      if (!isTrackUnlocked(c) || (trialOnly && l !== 1) || (!trialOnly && l > (P[c] ? P[c].unlocked : 1) && !(P[c] && P[c].done && P[c].done[l] != null))) {
         modal(trackLockMsg(c, l), [["OK"]]);
         return;
       }
-      const q = [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
-      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: 0, end: Date.now() + 30 * 60000 };
+      const q = trialOnly ? [0] : [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
+      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: 0, end: Date.now() + 30 * 60000, trialOnly };
       save();
       go("exam", c);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         fetch("/api/assess/start", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user: U, cat: c, setNum: l })
         }).then(async res => {
@@ -5505,8 +5876,9 @@
       clearInterval(tick);
       const R0 = i => att.res[i] || {}, sc = att.qs.map(i => R0(i).score || 0), score = Math.round(sum(sc) / att.qs.length);
       const comp = att.qs.every(i => R0(i).completed), elig = comp && score >= 90;
+      const isTrial = !!att.trialOnly || isTrialOnlyTrack(c);
       const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: CATS[c].qs[i].t, score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
-      if (elig) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
+      if (elig && !isTrial) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
       P[c].hist.push(R); P[c].att = null; P.last = R; save();
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         fetch("/api/assess/finish", {
@@ -5572,9 +5944,68 @@
       }
     }
 
+    function rAdminLock() {
+      const eyeSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+      app.innerHTML =
+        '<div class="adm-lock-bg">' +
+        '<div class="adm-lock-card">' +
+        '<div class="adm-lock-eyebrow">Protected Administrator Area</div>' +
+        '<h1 class="adm-lock-title">Admin Lock Screen</h1>' +
+        '<p class="adm-lock-sub">Enter the administrator lock password to access Admin Settings, Course Unlock Overrides, IPR Review, and Aptitude MCQ Management.</p>' +
+        '<label class="adm-lock-lbl" for="admlock-pw">Admin Lock Password</label>' +
+        '<div class="adm-lock-pw">' +
+        '<input id="admlock-pw" type="password" autocomplete="current-password" placeholder="Enter admin password">' +
+        '<button type="button" class="adm-lock-eye" id="admlock-tg" aria-label="Show or hide password" title="Show / Hide Password">' + eyeSvg + '</button>' +
+        '</div>' +
+        '<div class="adm-lock-err" id="admlock-err"></div>' +
+        '<button type="button" class="adm-lock-btn" id="admlock-go">Unlock Admin Settings</button>' +
+        '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#111c33;color:#e2e8f0;border-color:#2c3e66">← Back</button>' +
+        '</div>' +
+        '<div class="ft" style="color:#94a3b8;margin-top:18px"><button type="button" class="ft-link" id="ft-dev-vivin" style="color:#cbd5e1">Developed by Vivin🖤</button></div>' +
+        '</div>';
+
+      applyTheme(getTheme());
+      $("admlock-tg").onclick = () => {
+        const inp = $("admlock-pw");
+        inp.type = inp.type === "password" ? "text" : "password";
+      };
+      $("admlock-bk").onclick = () => go(U ? "home" : "login");
+      const submitLock = async () => {
+        const pw = $("admlock-pw").value;
+        if (!pw) { $("admlock-err").textContent = "Enter the admin lock password."; return; }
+        $("admlock-go").disabled = true;
+        $("admlock-err").textContent = "";
+        try {
+          const r = await fetch("/api/ipr/admin/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: pw })
+          });
+          const d = await r.json().catch(() => ({}));
+          $("admlock-go").disabled = false;
+          if (!r.ok || !d.token) {
+            $("admlock-err").textContent = d.message || "Incorrect Admin Password.";
+            return;
+          }
+          iprAdminToken = d.token;
+          iprAdminData = null;
+          ADM_STATE.tab = "settings";
+          ADM_STATE.setMsg = "";
+          go("ipradmin");
+        } catch (_) {
+          $("admlock-go").disabled = false;
+          $("admlock-err").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+        }
+      };
+      $("admlock-go").onclick = submitLock;
+      $("admlock-pw").onkeydown = (e) => { if (e.key === "Enter") submitLock(); };
+      $("admlock-pw").focus();
+    }
+
     function openIprAdminModal() {
       if (USER_ROLE === "admin" || iprAdminToken) { go("ipradmin"); return }
-      go("home");
+      go("adminlock");
     }
 
     function rIpr() {
@@ -5647,7 +6078,6 @@
         '<div class="sp"></div>' +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
         '<button type="button" class="btn o top-desk-only" id="ipr-hm">← GV Skill Portal Home</button>' +
-        (USER_ROLE === "admin" ? '<button type="button" class="btn o top-desk-only" id="ipr-adm">Admin Access</button>' : '') +
         '<button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="split" style="grid-template-columns:minmax(0,1fr)"><div class="pl" style="border-right:0">' +
         '<div class="tabs" style="margin-bottom:12px;flex-wrap:wrap">' +
@@ -5690,7 +6120,6 @@
         if (p) p.scrollTop = 0;
       });
       $("ipr-hm").onclick = () => go("home");
-      if ($("ipr-adm")) $("ipr-adm").onclick = openIprAdminModal;
       $("fin").onclick = () => modal("Submit your IPR Patent Search assessment now?", [
         ["Continue Test", null, "o"],
         ["Finish Test", async () => {
@@ -5727,11 +6156,9 @@
         '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' +
         '<button type="button" class="btn" id="ipr-new">Retake Assessment</button>' +
         '<button type="button" class="btn o" id="hm">Return to Home</button>' +
-        (USER_ROLE === "admin" ? '<button type="button" class="btn o" id="ipr-adm">Admin Access</button>' : '') +
         "</div></div>" + foot;
       wireTop();
       $("hm").onclick = () => go("home");
-      if ($("ipr-adm")) $("ipr-adm").onclick = openIprAdminModal;
       $("ipr-new").onclick = () => { newIprSet(); go("ipr") };
     }
 
@@ -5758,7 +6185,11 @@
         try {
           const rs = await fetch("/api/admin/settings", { credentials: "same-origin", headers: admHeaders() });
           const ds = await rs.json().catch(() => ({}));
-          if (rs.ok && ds.settings) PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
+          if (rs.ok && ds.settings) {
+            PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
+            PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
+            PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
+          }
         } catch (_) { }
         if (V === "ipradmin") rIprAdmin();
       } catch (_) {
@@ -5793,7 +6224,7 @@
     }
 
     function rIprAdmin() {
-      if (USER_ROLE !== "admin" && !iprAdminToken) { go("home"); return }
+      if (USER_ROLE !== "admin" && !iprAdminToken) { go("adminlock"); return }
       if (!iprAdminData) {
         loadIprAdminOverview();
         app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading Admin Overview...</p></div></div>' + foot;
@@ -5803,7 +6234,7 @@
       if (iprAdminData.error) {
         app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="warn">' + esc(iprAdminData.error) + '</div><button class="btn o" id="adm-bk" style="margin-top:12px">← Back</button></div>' + foot;
         wireTop();
-        $("adm-bk").onclick = () => go("home");
+        $("adm-bk").onclick = () => go(U ? "home" : "login");
         return;
       }
 
@@ -5817,19 +6248,24 @@
       let tabBody = "";
 
       if (ADM_STATE.tab === "settings") {
-        const pyOn = !!PORTAL_SETTINGS.unlockPython;
-        tabBody =
-          '<div class="card"><h2>Admin Portal Settings</h2>' +
-          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Configure course unlock controls across the portal. Changes apply safely without resetting any student progress.</p>' +
-          (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
+        const makeSwitch = (id, title, key, val) =>
           '<div class="adm-switch">' +
           '<div style="flex:1;min-width:220px">' +
-          '<b>Unlock Python Course</b>' +
-          '<div style="font-size:13px;color:var(--mu);margin-top:3px">Default: Python Level 1 unlocks after completing C Programming Level 3. Turn ON to unlock Python immediately for students.</div>' +
-          '<div style="margin-top:6px"><span class="tag ' + (pyOn ? 'Completed' : 'Locked') + '" id="adm-py-status">' + (pyOn ? 'ON · Python Unlocked Immediately' : 'OFF · Default Rule (C Level 3 Required)') + '</span></div>' +
+          '<b>' + esc(title) + '</b>' +
+          '<div style="font-size:13px;color:var(--mu);margin-top:3px">Default: Stage 1 Trial unlocks Set 1 · Q1 after 1 random C Level 3 question; Stage 2 unlocks full course when C Level 2 &amp; Level 3 are completed.</div>' +
+          '<div style="margin-top:6px"><span class="tag ' + (val ? 'Completed' : 'Locked') + '" id="' + id + '-status">' + (val ? 'ON · Unlocked Manually by Admin' : 'OFF · Two-Stage C2+C3 / Trial Rule') + '</span></div>' +
           '</div>' +
-          '<button type="button" class="btn ' + (pyOn ? 'r' : '') + '" id="adm-py-toggle">' + (pyOn ? 'Turn OFF (Restore C L3 Rule)' : 'Turn ON (Unlock Python Now)') + '</button>' +
-          '</div></div>';
+          '<button type="button" class="btn ' + (val ? 'r' : '') + '" data-adm-set="' + key + '">' + (val ? 'Turn OFF Manual Unlock' : 'Turn ON Manual Unlock') + '</button>' +
+          '</div>';
+
+        tabBody =
+          '<div class="card"><h2>Admin Settings – Course Unlock Controls</h2>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++. Manual unlocks apply independently alongside automatic C Level 2 + Level 3 completion without resetting any student progress.</p>' +
+          (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
+          makeSwitch("adm-py", "Unlock Python Course", "unlockPython", !!PORTAL_SETTINGS.unlockPython) +
+          makeSwitch("adm-java", "Unlock Java Course", "unlockJava", !!PORTAL_SETTINGS.unlockJava) +
+          makeSwitch("adm-cpp", "Unlock C++ Course", "unlockCpp", !!PORTAL_SETTINGS.unlockCpp) +
+          '</div>';
       } else if (ADM_STATE.tab === "aptmcq") {
         if (!ADM_STATE.mcqVideos && !ADM_STATE.mcqLoading) loadAdminMcqVideos(true);
         const list = ADM_STATE.mcqVideos || [];
@@ -5943,32 +6379,37 @@
 
       wireTop();
       app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = () => { ADM_STATE.tab = b.dataset.admTab; rIprAdmin(); });
-      $("adm-bk").onclick = () => go("home");
+      $("adm-bk").onclick = () => go(U ? "home" : "login");
       $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.setMsg = ""; rIprAdmin(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/ipr/admin/logout", { method: "POST", credentials: "same-origin", headers: admHeaders() }) } catch (_) { }
-        iprAdminToken = ""; iprAdminData = null; ADM_STATE.tab = "settings"; go("home");
+        iprAdminToken = ""; iprAdminData = null; ADM_STATE.tab = "settings"; go(U ? "home" : "login");
       };
 
       if (ADM_STATE.tab === "settings") {
-        if ($("adm-py-toggle")) $("adm-py-toggle").onclick = async () => {
-          const nextVal = !PORTAL_SETTINGS.unlockPython;
+        app.querySelectorAll("[data-adm-set]").forEach(btn => btn.onclick = async () => {
+          const key = btn.dataset.admSet;
+          const nextVal = !PORTAL_SETTINGS[key];
           const r = await fetch("/api/admin/settings", {
             method: "POST",
             credentials: "same-origin",
             headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ unlockPython: nextVal })
+            body: JSON.stringify({ [key]: nextVal })
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.settings) {
             PORTAL_SETTINGS.unlockPython = !!d.settings.unlockPython;
+            PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
+            PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
+            if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            ADM_STATE.setMsg = PORTAL_SETTINGS.unlockPython
-              ? "Python Unlock turned ON. Students can access Python immediately."
-              : "Python Unlock turned OFF. C Level 3 prerequisite restored.";
+            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
+            ADM_STATE.setMsg = nextVal
+              ? `${nice} manual unlock turned ON.`
+              : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;
             rIprAdmin();
           }
-        };
+        });
       } else if (ADM_STATE.tab === "ipr") {
         app.querySelectorAll("[data-ver-save]").forEach(btn => btn.onclick = async () => {
           const fk = btn.dataset.verSave;

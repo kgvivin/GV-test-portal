@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { getAuthSession } = require('./auth-backend');
 const {
   APT_LEVEL_DEFS,
@@ -24,12 +25,12 @@ const PROG_TRACKS = {
   py4: { sets: 5, lang: 'python', family: 'py', level: 4, req: 'py3' },
   py5: { sets: 5, lang: 'python', family: 'py', level: 5, req: 'py4' },
   py6: { sets: 5, lang: 'python', family: 'py', level: 6, req: 'py5' },
-  jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: null },
+  jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: 'c3' },
   jv2: { sets: 5, lang: 'java', family: 'java', level: 2, req: 'jv1' },
   jv3: { sets: 5, lang: 'java', family: 'java', level: 3, req: 'jv2' },
   jv4: { sets: 5, lang: 'java', family: 'java', level: 4, req: 'jv3' },
   jv5: { sets: 5, lang: 'java', family: 'java', level: 5, req: 'jv4' },
-  cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: null },
+  cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: 'c3' },
   cpp2: { sets: 5, lang: 'cpp', family: 'cpp', level: 2, req: 'cpp1' },
   cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: 'cpp2' },
   cpp4: { sets: 5, lang: 'cpp', family: 'cpp', level: 4, req: 'cpp3' },
@@ -42,7 +43,7 @@ const PROG_TRACKS = {
 };
 
 function readStore() {
-  let base = { users: {}, settings: { unlockPython: false } };
+  let base = { users: {}, settings: { unlockPython: false, unlockJava: false, unlockCpp: false } };
   if (fs.existsSync(STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
@@ -52,6 +53,8 @@ function readStore() {
   if (!base.users || typeof base.users !== 'object') base.users = {};
   if (!base.settings || typeof base.settings !== 'object') base.settings = {};
   if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
+  if (typeof base.settings.unlockJava !== 'boolean') base.settings.unlockJava = false;
+  if (typeof base.settings.unlockCpp !== 'boolean') base.settings.unlockCpp = false;
   return base;
 }
 
@@ -74,6 +77,7 @@ function ensureUserRecord(store, rawUser) {
   if (!u.aptLevels || typeof u.aptLevels !== 'object') u.aptLevels = { watched: {}, results: {} };
   if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
   if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
+  if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
   return { userKey, u };
 }
 
@@ -99,14 +103,64 @@ function computeAptLevelStatus(u) {
   });
 }
 
+function isC2C3FullyCompleted(u) {
+  if (!u || !u.prog) return false;
+  const c2 = u.prog.c2 && u.prog.c2.done;
+  const c3 = u.prog.c3 && u.prog.c3.done;
+  if (!c2 || !c3) return false;
+  for (let s = 1; s <= PROG_TRACKS.c2.sets; s++) {
+    if (c2[s] == null || Number(c2[s]) < 90) return false;
+  }
+  for (let s = 1; s <= PROG_TRACKS.c3.sets; s++) {
+    if (c3[s] == null || Number(c3[s]) < 90) return false;
+  }
+  return true;
+}
+
+function isFamilyManuallyUnlocked(family, settings) {
+  if (!settings) return false;
+  if (family === 'py') return !!settings.unlockPython;
+  if (family === 'java') return !!settings.unlockJava;
+  if (family === 'cpp') return !!settings.unlockCpp;
+  return false;
+}
+
 function isTrackUnlocked(u, cat, settings) {
   const meta = PROG_TRACKS[cat];
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
-  if (cat === 'py1' && settings && settings.unlockPython === true) {
-    return { ok: true, adminOverride: true };
+
+  if (meta.family && ['py', 'java', 'cpp'].includes(meta.family)) {
+    const manual = isFamilyManuallyUnlocked(meta.family, settings);
+    const stage2 = isC2C3FullyCompleted(u);
+    const fullUnlocked = manual || stage2;
+    const trialPassed = !!(u.trialChallenge && u.trialChallenge.passed === true);
+
+    if (meta.level === 1) {
+      if (fullUnlocked) {
+        return { ok: true, fullUnlocked: true, trialOnly: false, adminOverride: manual };
+      }
+      if (trialPassed) {
+        return { ok: true, fullUnlocked: false, trialOnly: true, allowedSet: 1, allowedQIdx: 0 };
+      }
+      return {
+        ok: false,
+        needsTrial: true,
+        reason: 'Locked: Pass the 1-question C Level 3 Trial Challenge for Set 1 · Question 1 access, or pass all C Level 2 & Level 3 programs for full course unlock.'
+      };
+    }
+
+    // Levels 2+ require full course unlock AND previous level completed
+    if (!fullUnlocked) {
+      return {
+        ok: false,
+        trialRestricted: trialPassed,
+        reason: `Level ${meta.level} requires completing all C Programming Level 2 & Level 3 programs (full course unlock).`
+      };
+    }
   }
-  if (!meta.req) return { ok: true };
+
+  if (!meta.req) return { ok: true, fullUnlocked: true, trialOnly: false };
   const prevMeta = PROG_TRACKS[meta.req];
   const prev = u.prog[meta.req];
   const reqSets = prevMeta.sets;
@@ -120,16 +174,26 @@ function isTrackUnlocked(u, cat, settings) {
       };
     }
   }
-  return { ok: true };
+  return { ok: true, fullUnlocked: true, trialOnly: false };
 }
 
-function checkSetAccess(u, cat, setNum, settings) {
+function checkSetAccess(u, cat, setNum, settings, qIdx = null) {
   const lvCheck = isTrackUnlocked(u, cat, settings);
   if (!lvCheck.ok) return lvCheck;
   const meta = PROG_TRACKS[cat];
   const l = Number(setNum);
   if (!Number.isInteger(l) || l < 1 || l > meta.sets) {
     return { ok: false, reason: 'Invalid level/set number.' };
+  }
+  if (lvCheck.trialOnly) {
+    if (l !== 1 || (qIdx !== null && Number(qIdx) !== 0)) {
+      return {
+        ok: false,
+        code: 'TRIAL_RESTRICTED',
+        reason: 'Trial access unlocks only Level 1 – Set 1 – Question 1. Complete all C Programming Level 2 & Level 3 programs for full course unlock.'
+      };
+    }
+    return { ok: true, trialOnly: true };
   }
   const rec = u.prog[cat];
   if (l > rec.unlocked && rec.done[l] == null) {
@@ -139,7 +203,7 @@ function checkSetAccess(u, cat, setNum, settings) {
       reason: `${unit} ${l} is locked. Complete ${unit} ${rec.unlocked} first.`
     };
   }
-  return { ok: true };
+  return { ok: true, trialOnly: false };
 }
 
 function computeLockMap(u, settings) {
@@ -153,6 +217,9 @@ function computeLockMap(u, settings) {
       unlocked: tr.unlocked,
       done: tr.done,
       levelUnlocked: lvCheck.ok,
+      fullUnlocked: !!lvCheck.fullUnlocked,
+      trialOnly: !!lvCheck.trialOnly,
+      needsTrial: !!lvCheck.needsTrial,
       levelCompleted: doneCount >= meta.sets,
       lockReason: lvCheck.ok ? '' : lvCheck.reason
     };
@@ -187,14 +254,37 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       return true;
     }
     if (req.method === 'GET') {
-      sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython } });
+      sendJson(res, 200, {
+        ok: true,
+        settings: {
+          unlockPython: !!store.settings.unlockPython,
+          unlockJava: !!store.settings.unlockJava,
+          unlockCpp: !!store.settings.unlockCpp
+        }
+      });
       return true;
     }
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
-      store.settings.unlockPython = !!body.unlockPython;
+      if (typeof body.unlockPython === 'boolean') store.settings.unlockPython = body.unlockPython;
+      if (typeof body.unlockJava === 'boolean') store.settings.unlockJava = body.unlockJava;
+      if (typeof body.unlockCpp === 'boolean') store.settings.unlockCpp = body.unlockCpp;
       writeStore(store);
-      sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython } });
+      const sessOpt = getAuthSession(req);
+      let locks = null;
+      if (sessOpt) {
+        const { u } = ensureUserRecord(store, sessOpt.email);
+        locks = computeLockMap(u, store.settings);
+      }
+      sendJson(res, 200, {
+        ok: true,
+        settings: {
+          unlockPython: !!store.settings.unlockPython,
+          unlockJava: !!store.settings.unlockJava,
+          unlockCpp: !!store.settings.unlockCpp
+        },
+        locks
+      });
       return true;
     }
   }
@@ -302,11 +392,86 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     return true;
   }
 
+  // ===== Stage 1 Trial Challenge (Random C Level 3 question) =====
+  if (req.method === 'GET' && pathname === '/api/trial/challenge') {
+    const { u } = ensureUserRecord(store, sessionEmail);
+    if (!u.trialChallenge || !Number.isInteger(u.trialChallenge.qIdx)) {
+      const qIdx = crypto.randomInt(0, PROG_TRACKS.c3.sets * 2); // 0..51 across C3
+      u.trialChallenge = { qIdx, assignedAt: Date.now(), passed: false, passedAt: null };
+      writeStore(store);
+    }
+    sendJson(res, 200, {
+      ok: true,
+      trialChallenge: u.trialChallenge,
+      c2c3Completed: isC2C3FullyCompleted(u),
+      locks: computeLockMap(u, store.settings)
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/trial/submit') {
+    const body = await readJsonBody(req);
+    const { u } = ensureUserRecord(store, sessionEmail);
+    if (!u.trialChallenge || !Number.isInteger(u.trialChallenge.qIdx)) {
+      sendJson(res, 400, { ok: false, err: 'No trial challenge assigned yet. Open the Trial Challenge first.' });
+      return true;
+    }
+    if (u.trialChallenge.passed) {
+      sendJson(res, 200, {
+        ok: true,
+        alreadyPassed: true,
+        trialChallenge: u.trialChallenge,
+        locks: computeLockMap(u, store.settings)
+      });
+      return true;
+    }
+    const totalCases = Number(body.totalCases || 0);
+    const passedCases = Number(body.passedCases || 0);
+    const allPassed = body.passed === true && totalCases >= 2 && passedCases === totalCases;
+    if (!allPassed) {
+      u.trialChallenge.lastAttemptAt = Date.now();
+      u.trialChallenge.lastPassedCases = passedCases;
+      u.trialChallenge.lastTotalCases = totalCases;
+      writeStore(store);
+      sendJson(res, 200, {
+        ok: true,
+        passed: false,
+        trialChallenge: u.trialChallenge,
+        locks: computeLockMap(u, store.settings),
+        err: `All ${totalCases || 'required'} test cases must pass to unlock Trial Access (passed ${passedCases}/${totalCases}).`
+      });
+      return true;
+    }
+    u.trialChallenge.passed = true;
+    u.trialChallenge.passedAt = Date.now();
+    u.trialChallenge.lastPassedCases = passedCases;
+    u.trialChallenge.lastTotalCases = totalCases;
+    writeStore(store);
+    sendJson(res, 200, {
+      ok: true,
+      passed: true,
+      trialChallenge: u.trialChallenge,
+      locks: computeLockMap(u, store.settings)
+    });
+    return true;
+  }
+
   // ===== Progress & Sequential Level Lock APIs =====
   if (req.method === 'GET' && pathname === '/api/progress') {
     const { u } = ensureUserRecord(store, sessionEmail);
     writeStore(store);
-    sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython }, locks: computeLockMap(u, store.settings), aptMcq: u.aptMcq });
+    sendJson(res, 200, {
+      ok: true,
+      settings: {
+        unlockPython: !!store.settings.unlockPython,
+        unlockJava: !!store.settings.unlockJava,
+        unlockCpp: !!store.settings.unlockCpp
+      },
+      trialChallenge: u.trialChallenge || null,
+      c2c3Completed: isC2C3FullyCompleted(u),
+      locks: computeLockMap(u, store.settings),
+      aptMcq: u.aptMcq
+    });
     return true;
   }
 
@@ -338,7 +503,18 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       }
     }
     writeStore(store);
-    sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython }, locks: computeLockMap(u, store.settings), aptMcq: u.aptMcq });
+    sendJson(res, 200, {
+      ok: true,
+      settings: {
+        unlockPython: !!store.settings.unlockPython,
+        unlockJava: !!store.settings.unlockJava,
+        unlockCpp: !!store.settings.unlockCpp
+      },
+      trialChallenge: u.trialChallenge || null,
+      c2c3Completed: isC2C3FullyCompleted(u),
+      locks: computeLockMap(u, store.settings),
+      aptMcq: u.aptMcq
+    });
     return true;
   }
 
@@ -364,9 +540,9 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const setNum = Number(body.setNum || body.level || 1);
     const qIdx = Number(body.qIdx);
     const { u } = ensureUserRecord(store, sessionEmail);
-    const access = checkSetAccess(u, cat, setNum, store.settings);
+    const access = checkSetAccess(u, cat, setNum, store.settings, qIdx);
     if (!access.ok) {
-      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason });
+      sendJson(res, 403, { ok: false, code: access.code || 'LEVEL_LOCKED', err: access.reason });
       return true;
     }
     if (!u.prog[cat].att || u.prog[cat].att.setNum !== setNum) {
@@ -404,13 +580,13 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b.score, 0) / scores.length) : 0;
     const allCompleted = scores.length > 0 && scores.every(x => x.completed);
     const elig = allCompleted && avgScore >= 90;
-    if (elig) {
+    if (elig && !access.trialOnly) {
       u.prog[cat].done[setNum] = Math.max(u.prog[cat].done[setNum] || 0, avgScore);
       u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, Math.min(meta.sets, setNum + 1));
     }
     u.prog[cat].att = null;
     writeStore(store);
-    sendJson(res, 200, { ok: true, score: avgScore, elig, locks: computeLockMap(u, store.settings) });
+    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c2c3Completed: isC2C3FullyCompleted(u), locks: computeLockMap(u, store.settings) });
     return true;
   }
 
