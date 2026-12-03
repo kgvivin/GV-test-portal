@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { getAuthSession } = require('./auth-backend');
+const { getAuthSession, verifyAdminPassword } = require('./auth-backend');
 
 const STORE_PATH = path.join(__dirname, 'ipr-store.json');
 const STORE_VERSION = 2;
@@ -429,13 +429,13 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'POST' && pathname === '/api/ipr/admin/login') {
     try {
       const body = await readJsonBody(req);
-      const expected = readEnvVar('IPR_ADMIN_PASSWORD');
-      if (!expected) {
-        sendJson(res, 503, { error: true, message: 'Admin password is not configured on the server (.env IPR_ADMIN_PASSWORD).' });
+      const pwCheck = verifyAdminPassword(body.password || '');
+      if (!pwCheck.configured) {
+        sendJson(res, 503, { error: true, message: 'Admin password is not configured on the server (set ADMIN_PASSWORD_HASH, ADMIN_PASSWORD, or IPR_ADMIN_PASSWORD).' });
         return true;
       }
-      if (!verifyPassword(body.password || '', expected)) {
-        sendJson(res, 401, { error: true, message: 'Invalid admin password.' });
+      if (!pwCheck.ok) {
+        sendJson(res, 401, { error: true, message: 'Incorrect Admin Password.' });
         return true;
       }
       const token = crypto.randomBytes(24).toString('hex');

@@ -4,7 +4,8 @@
   "description": "GV Skill Portal - C Assessment & IPR Patent Search Test Portal",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "admin:setup": "node scripts/reset-admin.js"
   },
   "keywords": [
     "c-programming",

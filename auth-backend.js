@@ -2,7 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const AUTH_STORE_PATH = path.join(__dirname, 'auth-store.json');
+const DATA_DIR = (process.env.DATA_DIR && process.env.DATA_DIR.trim())
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : __dirname;
+const AUTH_STORE_PATH = path.join(DATA_DIR, 'auth-store.json');
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = 'gvp_sid';
@@ -35,16 +38,18 @@ function readEnvSetting(key) {
 }
 
 function readAuthStore() {
-  let data = { users: {}, sessions: {} };
+  let data = { users: {}, sessions: {}, admin: null };
   if (fs.existsSync(AUTH_STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(AUTH_STORE_PATH, 'utf8'));
       if (parsed && typeof parsed === 'object') data = parsed;
-    } catch (_) { }
+    } catch (err) {
+      console.error('[AUTH STORE] Failed to parse auth-store.json:', err.message);
+    }
   }
   if (!data.users || typeof data.users !== 'object') data.users = {};
   if (!data.sessions || typeof data.sessions !== 'object') data.sessions = {};
-  // Prune expired sessions opportunistically
+  if (data.admin !== undefined && data.admin !== null && typeof data.admin !== 'object') data.admin = null;
   const now = Date.now();
   for (const [sid, s] of Object.entries(data.sessions)) {
     if (!s || !Number.isFinite(s.exp) || s.exp < now) delete data.sessions[sid];
@@ -53,7 +58,24 @@ function readAuthStore() {
 }
 
 function writeAuthStore(data) {
-  fs.writeFileSync(AUTH_STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
+  fs.mkdirSync(path.dirname(AUTH_STORE_PATH), { recursive: true });
+  const tmpPath = `${AUTH_STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, AUTH_STORE_PATH);
+}
+
+function initAuthStore() {
+  const store = readAuthStore();
+  if (!fs.existsSync(AUTH_STORE_PATH)) {
+    writeAuthStore(store);
+  }
+  const admStatus = getAdminConfigStatus(store);
+  return {
+    storePath: AUTH_STORE_PATH,
+    usersCount: Object.keys(store.users).length,
+    adminConfigured: admStatus.configured,
+    hasAdminEmail: admStatus.hasEmail
+  };
 }
 
 function hashPassword(plain) {
@@ -63,8 +85,11 @@ function hashPassword(plain) {
 }
 
 function verifyScryptHash(plain, stored) {
-  if (!plain || !stored || !String(stored).includes(':')) return false;
-  const [salt, hexHash] = String(stored).split(':');
+  if (!plain || !stored) return false;
+  let norm = String(stored).trim();
+  if (norm.startsWith('scrypt$')) norm = norm.slice(7).replace('$', ':');
+  if (!norm.includes(':')) return false;
+  const [salt, hexHash] = norm.split(':');
   if (!salt || !hexHash) return false;
   try {
     const derived = crypto.scryptSync(String(plain), salt, 64);
@@ -84,6 +109,56 @@ function timingSafeTextEqual(aStr, bStr) {
   return crypto.timingSafeEqual(a, b);
 }
 
+function getAdminConfigStatus(storeObj) {
+  const st = storeObj || readAuthStore();
+  const envEmail = readEnvSetting('ADMIN_EMAIL').trim().toLowerCase();
+  const storeEmail = (st.admin && st.admin.email) ? String(st.admin.email).trim().toLowerCase() : '';
+  const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
+  const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
+  const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
+  return {
+    configured: !!(storeHash || hashEnv || plainEnv),
+    hasEmail: !!(envEmail || storeEmail),
+    email: envEmail || storeEmail || ''
+  };
+}
+
+function verifyAdminPassword(password, storeObj) {
+  const st = storeObj || readAuthStore();
+  const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
+  const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
+  const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
+  if (!storeHash && !hashEnv && !plainEnv) {
+    return { configured: false, ok: false };
+  }
+  const pass = String(password || '');
+  if (!pass) return { configured: true, ok: false };
+  if (storeHash && verifyScryptHash(pass, storeHash)) return { configured: true, ok: true };
+  if (hashEnv && verifyScryptHash(pass, hashEnv)) return { configured: true, ok: true };
+  if (plainEnv && timingSafeTextEqual(pass, plainEnv)) return { configured: true, ok: true };
+  return { configured: true, ok: false };
+}
+
+function verifyAdminCredentials(email, password, opts = {}) {
+  const store = opts.store || readAuthStore();
+  const cfg = getAdminConfigStatus(store);
+  if (!cfg.configured) return { ok: false, reason: 'NOT_CONFIGURED' };
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (cfg.email) {
+    if (!cleanEmail || cleanEmail !== cfg.email) {
+      return { ok: false, reason: 'INVALID_CREDENTIALS' };
+    }
+  } else if (!opts.allowUnsetEmail) {
+    // General login form requires configured ADMIN_EMAIL so arbitrary emails cannot probe admin passwords
+    return { ok: false, reason: 'INVALID_CREDENTIALS' };
+  }
+
+  const pwCheck = verifyAdminPassword(password, store);
+  if (!pwCheck.ok) return { ok: false, reason: 'INVALID_CREDENTIALS' };
+  return { ok: true, email: cfg.email || cleanEmail || 'admin@gvskillportal.com' };
+}
+
 function parseCookies(req) {
   const raw = (req && req.headers && req.headers.cookie) || '';
   const out = {};
@@ -99,7 +174,8 @@ function parseCookies(req) {
 }
 
 function isSecureReq(req) {
-  if (req && req.headers && String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https') return true;
+  const xf = req && req.headers && req.headers['x-forwarded-proto'];
+  if (xf && String(xf).split(',')[0].trim().toLowerCase() === 'https') return true;
   return !!(req && req.socket && req.socket.encrypted);
 }
 
@@ -141,7 +217,7 @@ function getAuthSession(req) {
   if (!s || Date.now() > s.exp) {
     if (s) {
       delete store.sessions[sid];
-      writeAuthStore(store);
+      try { writeAuthStore(store); } catch (_) { }
     }
     return null;
   }
@@ -154,18 +230,19 @@ function getAuthSession(req) {
   };
 }
 
-function verifyAdminCredentials(email, password) {
-  const expectedEmail = readEnvSetting('ADMIN_EMAIL').toLowerCase();
-  const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
-  const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
-  if (!expectedEmail || (!hashEnv && !plainEnv)) return false;
-  if (String(email || '').trim().toLowerCase() !== expectedEmail) return false;
-  if (hashEnv) return verifyScryptHash(password, hashEnv);
-  return timingSafeTextEqual(password, plainEnv);
-}
-
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+function setAdminAccount(email, plainPassword) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!isValidEmail(cleanEmail)) throw new Error('A valid admin email address is required.');
+  if (!plainPassword || String(plainPassword).length < 6) throw new Error('Admin password must be at least 6 characters.');
+  const store = readAuthStore();
+  const passwordHash = hashPassword(String(plainPassword));
+  store.admin = { email: cleanEmail, passwordHash, updatedAt: Date.now() };
+  writeAuthStore(store);
+  return { email: cleanEmail, passwordHash };
 }
 
 function readJsonBody(req, maxBytes = 64 * 1024) {
@@ -196,6 +273,28 @@ function sendJsonWithCookie(res, status, data, cookieVal) {
 
 async function handleAuthRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/auth/health') {
+    try {
+      const info = initAuthStore();
+      const smtpConfigured = !!(readEnvSetting('SMTP_HOST') && readEnvSetting('SMTP_USER'));
+      sendJson(res, 200, {
+        ok: true,
+        storage: { driver: 'json-file', writable: true, usersCount: info.usersCount },
+        adminConfigured: info.adminConfigured,
+        adminEmailConfigured: info.hasAdminEmail,
+        emailVerification: {
+          configured: smtpConfigured,
+          required: false,
+          mode: smtpConfigured ? 'smtp_configured' : 'direct_registration'
+        }
+      });
+    } catch (err) {
+      console.error('[AUTH HEALTH ERROR]', err.message);
+      sendJson(res, 500, { ok: false, err: 'Authentication store is unavailable.' });
+    }
+    return true;
+  }
 
   if (req.method === 'GET' && pathname === '/api/auth/me') {
     const sess = getAuthSession(req);
@@ -233,9 +332,9 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const adminEmail = readEnvSetting('ADMIN_EMAIL').toLowerCase();
       const store = readAuthStore();
-      if ((adminEmail && email === adminEmail) || store.users[email]) {
+      const admCfg = getAdminConfigStatus(store);
+      if ((admCfg.email && email === admCfg.email) || store.users[email]) {
         sendJson(res, 409, { ok: false, err: 'An account with this email already exists. Please sign in instead.' });
         return true;
       }
@@ -245,6 +344,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         name,
         passwordHash: hashPassword(password),
         role: 'student',
+        emailVerificationMode: 'direct_registration',
         createdAt: Date.now()
       };
       store.users[email] = rec;
@@ -254,12 +354,66 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       sendJsonWithCookie(
         res,
         201,
-        { ok: true, user: { email: rec.email, name: rec.name, role: 'student', remember } },
+        {
+          ok: true,
+          emailVerificationMode: 'direct_registration',
+          user: { email: rec.email, name: rec.name, role: 'student', remember }
+        },
         buildCookieHeader(sid, remember, req, false)
       );
       return true;
     } catch (err) {
-      sendJson(res, 400, { ok: false, err: err.message || 'Registration failed' });
+      console.error('[AUTH REGISTER ERROR]', err.message);
+      const status = /Invalid JSON|too large/i.test(err.message) ? 400 : 500;
+      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to save new account on server.' });
+      return true;
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/admin-login') {
+    try {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const remember = !!body.remember;
+
+      const store = readAuthStore();
+      const cfg = getAdminConfigStatus(store);
+      if (!cfg.configured) {
+        sendJson(res, 503, {
+          ok: false,
+          err: 'Admin login is not configured on the server. Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH (or IPR_ADMIN_PASSWORD) or run npm run admin:setup.'
+        });
+        return true;
+      }
+      if (cfg.email && !isValidEmail(email)) {
+        sendJson(res, 400, { ok: false, err: 'Enter the configured Admin email address.' });
+        return true;
+      }
+      if (!password) {
+        sendJson(res, 400, { ok: false, err: 'Enter the Admin password.' });
+        return true;
+      }
+
+      const check = verifyAdminCredentials(email, password, { store, allowUnsetEmail: !cfg.email });
+      if (!check.ok) {
+        sendJson(res, 401, { ok: false, err: 'Incorrect Admin Email or Password.' });
+        return true;
+      }
+
+      const admUser = { email: check.email, name: 'Portal Admin', role: 'admin' };
+      const sid = createSession(store, admUser, remember);
+      writeAuthStore(store);
+      sendJsonWithCookie(
+        res,
+        200,
+        { ok: true, user: { email: admUser.email, name: admUser.name, role: 'admin', remember } },
+        buildCookieHeader(sid, remember, req, false)
+      );
+      return true;
+    } catch (err) {
+      console.error('[ADMIN LOGIN ERROR]', err.message);
+      sendJson(res, 400, { ok: false, err: err.message || 'Admin sign in failed.' });
       return true;
     }
   }
@@ -277,8 +431,9 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       }
 
       const store = readAuthStore();
-      if (verifyAdminCredentials(email, password)) {
-        const admUser = { email, name: 'Portal Admin', role: 'admin' };
+      const admCheck = verifyAdminCredentials(email, password, { store, allowUnsetEmail: false });
+      if (admCheck.ok) {
+        const admUser = { email: admCheck.email, name: 'Portal Admin', role: 'admin' };
         const sid = createSession(store, admUser, remember);
         writeAuthStore(store);
         sendJsonWithCookie(
@@ -306,7 +461,8 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       );
       return true;
     } catch (err) {
-      sendJson(res, 400, { ok: false, err: err.message || 'Login failed' });
+      console.error('[AUTH LOGIN ERROR]', err.message);
+      sendJson(res, 400, { ok: false, err: err.message || 'Sign In Failed.' });
       return true;
     }
   }
@@ -318,7 +474,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const store = readAuthStore();
       if (store.sessions[sid]) {
         delete store.sessions[sid];
-        writeAuthStore(store);
+        try { writeAuthStore(store); } catch (_) { }
       }
     }
     sendJsonWithCookie(res, 200, { ok: true }, buildCookieHeader('', false, req, true));
@@ -331,5 +487,10 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 module.exports = {
   handleAuthRoute,
   getAuthSession,
-  readEnvSetting
+  readEnvSetting,
+  initAuthStore,
+  verifyAdminPassword,
+  hashPassword,
+  verifyScryptHash,
+  setAdminAccount
 };

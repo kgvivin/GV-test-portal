@@ -28,9 +28,10 @@ All local server URLs for this setup use port **3001** (for example, `http://loc
 
 ---
 
-## Authentication
-- **User Email**: `vivinkg@email.com`
-- Sessions and progress are automatically saved to `localStorage` under `gvp_vivinkg@email.com`.
+## Authentication & Initialization
+- **Student Registration & Sign In**: Create an account using the **Student Register** tab and sign in via **Sign In** (`scrypt` salted password hashes + `HttpOnly` session cookies stored in `auth-store.json`). Requires starting the server (`npm start`) and opening `http://localhost:3000` (or `http://localhost:3001`), not `file://`.
+- **Admin Login**: Use the **Admin Login** tab with configured `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD` / `IPR_ADMIN_PASSWORD`) in `.env` or Render environment variables.
+- **Initialize / Reset Admin Password**: `npm run admin:setup -- --email <admin-email> --password <new-password>`
 
 ---
 

@@ -6,7 +6,7 @@ const { handleIprRoute, checkAdminAuth } = require('./ipr-backend');
 const { handleCodeRoute } = require('./lang-runner');
 const { handlePortalRoute } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
-const { handleAuthRoute } = require('./auth-backend');
+const { handleAuthRoute, initAuthStore } = require('./auth-backend');
 const { handlePlannerRoute } = require('./planner-backend');
 
 const PORT = process.env.PORT || 3000;
@@ -273,84 +273,94 @@ async function handleVideoApi(reqUrl, res) {
 }
 
 const server = http.createServer(async (req, res) => {
-  let reqUrl;
   try {
-    reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  } catch (_) {
-    res.writeHead(400, { 'Content-Type': 'text/plain' });
-    res.end('400 Bad Request');
-    return;
-  }
-
-  if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/playlist') {
-    handlePlaylistApi(reqUrl, res);
-    return;
-  }
-  if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/video') {
-    handleVideoApi(reqUrl, res);
-    return;
-  }
-  if (reqUrl.pathname.startsWith('/api/auth/')) {
-    const handled = await handleAuthRoute(req, reqUrl, res, sendJson);
-    if (handled) return;
-  }
-  if (reqUrl.pathname.startsWith('/api/planner')) {
-    const handled = await handlePlannerRoute(req, reqUrl, res, sendJson);
-    if (handled) return;
-  }
-  if (reqUrl.pathname.startsWith('/api/code/')) {
-    handleCodeRoute(req, reqUrl, res, sendJson);
-    return;
-  }
-  if (reqUrl.pathname.startsWith('/api/aptitude/mcq') || reqUrl.pathname.startsWith('/api/admin/aptitude/mcq')) {
-    const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
-    if (handled) return;
-  }
-  if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings') {
-    const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
-    if (handled) return;
-  }
-  if (reqUrl.pathname.startsWith('/api/ipr/')) {
-    handleIprRoute(req, reqUrl, res, sendJson);
-    return;
-  }
-
-  let reqPath = reqUrl.pathname;
-  if (reqPath === '/') reqPath = '/index.html';
-
-  const baseName = path.basename(reqPath);
-  if (baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
-    res.writeHead(403, { 'Content-Type': 'text/plain' });
-    res.end('403 Forbidden');
-    return;
-  }
-
-  const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
-  const filePath = path.join(__dirname, safePath);
-  if (!filePath.startsWith(__dirname)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain' });
-    res.end('403 Forbidden');
-    return;
-  }
-
-  const ext = path.extname(filePath).toLowerCase();
-
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      if (err.code === 'ENOENT') {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
-        res.end('404 Not Found');
-      } else {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end(`Server Error: ${err.code}`);
-      }
-    } else {
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
-      res.end(content);
+    let reqUrl;
+    try {
+      reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    } catch (_) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('400 Bad Request');
+      return;
     }
-  });
+
+    if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/playlist') {
+      handlePlaylistApi(reqUrl, res);
+      return;
+    }
+    if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/video') {
+      handleVideoApi(reqUrl, res);
+      return;
+    }
+    if (reqUrl.pathname.startsWith('/api/auth/')) {
+      const handled = await handleAuthRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/planner')) {
+      const handled = await handlePlannerRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/code/')) {
+      handleCodeRoute(req, reqUrl, res, sendJson);
+      return;
+    }
+    if (reqUrl.pathname.startsWith('/api/aptitude/mcq') || reqUrl.pathname.startsWith('/api/admin/aptitude/mcq')) {
+      const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings') {
+      const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/ipr/')) {
+      handleIprRoute(req, reqUrl, res, sendJson);
+      return;
+    }
+
+    let reqPath = reqUrl.pathname;
+    if (reqPath === '/') reqPath = '/index.html';
+
+    const baseName = path.basename(reqPath);
+    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('403 Forbidden');
+      return;
+    }
+
+    const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
+    const filePath = path.join(__dirname, safePath);
+    if (!filePath.startsWith(__dirname)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('403 Forbidden');
+      return;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+
+    fs.readFile(filePath, (err, content) => {
+      if (err) {
+        if (err.code === 'ENOENT') {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('404 Not Found');
+        } else {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+          res.end(`Server Error: ${err.code}`);
+        }
+      } else {
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        res.end(content);
+      }
+    });
+  } catch (err) {
+    console.error('[SERVER ROUTE ERROR]', req.method, req.url, err && err.message ? err.message : err);
+    if (!res.headersSent) {
+      sendJson(res, 500, { ok: false, err: 'Internal server error.' });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  }
 });
 
+const authBoot = initAuthStore();
 server.listen(PORT, () => {
-  console.log(`GV PORTAL server running at http://localhost:${PORT}`);
+  console.log(`GV PORTAL server running at http://localhost:${PORT} (users=${authBoot.usersCount}, adminConfigured=${authBoot.adminConfigured})`);
 });

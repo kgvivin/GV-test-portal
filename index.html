@@ -4498,14 +4498,25 @@
       ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, planner: rPlanner })[V]();
     }
     function rLogin() {
-      const isReg = LOGIN_STATE.mode === "register";
+      const mode = LOGIN_STATE.mode || "login";
+      const isReg = mode === "register";
+      const isAdm = mode === "admin";
+      const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
+      const subtitle = isReg
+        ? "Create your student account"
+        : isAdm
+          ? "Administrator Sign In"
+          : "Sign in to access your courses & planner";
+
       app.innerHTML =
         '<div class="card login">' +
         '<h1 style="letter-spacing:2px">GV Skill Portal</h1>' +
-        '<p style="margin:4px 0 0;color:var(--mu)">' + (isReg ? 'Create your student account' : 'Sign in to access your courses &amp; planner') + '</p>' +
+        '<p style="margin:4px 0 0;color:var(--mu)">' + subtitle + '</p>' +
+        (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
         '<div class="auth-tabs">' +
-        '<button type="button" class="auth-tab' + (!isReg ? ' on' : '') + '" id="auth-tab-login">Sign In</button>' +
+        '<button type="button" class="auth-tab' + (mode === "login" ? ' on' : '') + '" id="auth-tab-login">Sign In</button>' +
         '<button type="button" class="auth-tab' + (isReg ? ' on' : '') + '" id="auth-tab-reg">Student Register</button>' +
+        '<button type="button" class="auth-tab' + (isAdm ? ' on' : '') + '" id="auth-tab-admin">Admin Login</button>' +
         '</div>' +
         (isReg
           ? '<label for="reg-name">Student Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Full name">' +
@@ -4514,30 +4525,45 @@
             '<label for="reg-cpw">Confirm Password</label><div class="pw"><input id="reg-cpw" type="password" autocomplete="new-password"><button id="reg-tg2" type="button">Show</button></div>' +
             '<label class="auth-chk"><input type="checkbox" id="reg-rem" checked> Keep me signed in on this device</label>' +
             '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>Create Student Account</button>'
-          : '<label for="em">Email Address</label><input id="em" type="email" autocomplete="username" placeholder="email@example.com">' +
-            '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
-            '<label class="auth-chk"><input type="checkbox" id="rem"> Remember me</label>' +
-            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>Sign In</button>') +
+            '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Student Account') + '</button>'
+          : isAdm
+            ? '<label for="adm-em">Admin Email Address</label><input id="adm-em" type="email" autocomplete="username" placeholder="Configured ADMIN_EMAIL (optional if unset)">' +
+              '<label for="adm-pw">Admin Password</label><div class="pw"><input id="adm-pw" type="password" autocomplete="current-password"><button id="adm-tg" type="button">Show</button></div>' +
+              '<label class="auth-chk"><input type="checkbox" id="adm-rem"> Remember me</label>' +
+              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+              '<button class="btn" id="adm-si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Admin Sign In') + '</button>'
+            : '<label for="em">Email Address</label><input id="em" type="email" autocomplete="username" placeholder="email@example.com">' +
+              '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
+              '<label class="auth-chk"><input type="checkbox" id="rem"> Remember me</label>' +
+              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+              '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Sign In') + '</button>') +
         '</div>' + foot;
 
-      $("auth-tab-login").onclick = () => { LOGIN_STATE.mode = "login"; LOGIN_STATE.err = ""; rLogin(); };
-      $("auth-tab-reg").onclick = () => { LOGIN_STATE.mode = "register"; LOGIN_STATE.err = ""; rLogin(); };
+      $("auth-tab-login").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
+      $("auth-tab-reg").onclick = () => { LOGIN_STATE = { mode: "register", err: "", msg: "", busy: false }; rLogin(); };
+      $("auth-tab-admin").onclick = () => { LOGIN_STATE = { mode: "admin", err: "", msg: "", busy: false }; rLogin(); };
+
+      const wireVis = (btnId, inpId) => {
+        if ($(btnId) && $(inpId)) $(btnId).onclick = () => { const p = $(inpId); p.type = p.type === "password" ? "text" : "password"; $(btnId).textContent = p.type === "password" ? "Show" : "Hide"; };
+      };
+
+      const finishLogin = (data) => {
+        U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
+        LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+        load(); go("home");
+      };
 
       if (isReg) {
-        const wireVis = (btnId, inpId) => {
-          $(btnId).onclick = () => { const p = $(inpId); p.type = p.type === "password" ? "text" : "password"; $(btnId).textContent = p.type === "password" ? "Show" : "Hide"; };
-        };
         wireVis("reg-tg1", "reg-pw");
         wireVis("reg-tg2", "reg-cpw");
         const submitReg = async () => {
+          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to create an account."; return; }
           const name = $("reg-name").value.trim(), email = $("reg-em").value.trim().toLowerCase(), pw = $("reg-pw").value, cpw = $("reg-cpw").value, rem = !!$("reg-rem").checked;
           if (!name || name.length < 2) { $("er").textContent = "Enter your full name (at least 2 characters)."; return; }
-          if (!email || !email.includes("@")) { $("er").textContent = "Enter a valid email address."; return; }
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid student email address."; return; }
           if (!pw || pw.length < 6) { $("er").textContent = "Password must be at least 6 characters."; return; }
           if (pw !== cpw) { $("er").textContent = "Passwords do not match."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = "";
+          LOGIN_STATE.busy = true; $("er").textContent = ""; $("reg-btn").disabled = true;
           try {
             const res = await fetch("/api/auth/register", {
               method: "POST",
@@ -4546,27 +4572,54 @@
               body: JSON.stringify({ name, email, password: pw, confirmPassword: cpw, remember: rem })
             });
             const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false;
+            LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
             if (!res.ok || !data.ok || !data.user) {
-              $("er").textContent = data.err || "Registration failed.";
+              $("er").textContent = data.err || ("Registration failed (HTTP " + res.status + ").");
               return;
             }
-            U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
-            LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-            load(); go("home");
+            finishLogin(data);
           } catch (_) {
-            LOGIN_STATE.busy = false;
+            LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
             $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
           }
         };
         $("reg-btn").onclick = submitReg;
         $("reg-cpw").onkeydown = e => { if (e.key === "Enter") submitReg(); };
+      } else if (isAdm) {
+        wireVis("adm-tg", "adm-pw");
+        const subAdm = async () => {
+          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to sign in."; return; }
+          const email = $("adm-em").value.trim().toLowerCase(), password = $("adm-pw").value, remember = !!$("adm-rem").checked;
+          if (!password) { $("er").textContent = "Enter the Admin password."; return; }
+          LOGIN_STATE.busy = true; $("er").textContent = ""; $("adm-si").disabled = true;
+          try {
+            const res = await fetch("/api/auth/admin-login", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email, password, remember })
+            });
+            const data = await res.json().catch(() => ({}));
+            LOGIN_STATE.busy = false; if ($("adm-si")) $("adm-si").disabled = false;
+            if (!res.ok || !data.ok || !data.user) {
+              $("er").textContent = data.err || ("Incorrect Admin Password (HTTP " + res.status + ").");
+              return;
+            }
+            finishLogin(data);
+          } catch (_) {
+            LOGIN_STATE.busy = false; if ($("adm-si")) $("adm-si").disabled = false;
+            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+          }
+        };
+        $("adm-si").onclick = subAdm;
+        $("adm-pw").onkeydown = e => { if (e.key === "Enter") subAdm(); };
       } else {
-        $("tg").onclick = () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("tg").textContent = p.type === "password" ? "Show" : "Hide"; };
+        wireVis("tg", "pw");
         const sub = async () => {
+          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to sign in."; return; }
           const email = $("em").value.trim().toLowerCase(), password = $("pw").value, remember = !!$("rem").checked;
           if (!email || !password) { $("er").textContent = "Enter your email and password."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = "";
+          LOGIN_STATE.busy = true; $("er").textContent = ""; $("si").disabled = true;
           try {
             const res = await fetch("/api/auth/login", {
               method: "POST",
@@ -4575,16 +4628,14 @@
               body: JSON.stringify({ email, password, remember })
             });
             const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false;
+            LOGIN_STATE.busy = false; if ($("si")) $("si").disabled = false;
             if (!res.ok || !data.ok || !data.user) {
-              $("er").textContent = data.err || "Incorrect email or password.";
+              $("er").textContent = data.err || ("Sign In Failed (HTTP " + res.status + ").");
               return;
             }
-            U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
-            LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-            load(); go("home");
+            finishLogin(data);
           } catch (_) {
-            LOGIN_STATE.busy = false;
+            LOGIN_STATE.busy = false; if ($("si")) $("si").disabled = false;
             $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
           }
         };
