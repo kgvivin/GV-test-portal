@@ -5,9 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111318">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1017">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="GV Skill Portal">
   <title>GV Skill Portal – Growth Vision</title>
   <link rel="manifest" href="/manifest.json">
-  <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/images/icon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png">
   <style>
     :root {
       --bg: #ffffff;
@@ -407,6 +414,7 @@
         opacity: 0;
         transform: translateY(10px)
       }
+
       to {
         opacity: 1;
         transform: translateY(0)
@@ -614,8 +622,7 @@
       caret-color: #ffffff;
       background: transparent;
       z-index: 2;
-      autocapitalize: none;
-      scrollbar-color: #3f475e #080a0e
+      scrollbar-color: #3f475e #080a0e;
     }
 
     .codewrap textarea::selection {
@@ -1144,7 +1151,7 @@
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
-      overflow: hidden
+      overflow: hidden;
     }
 
     .apt-vmeta {
@@ -5290,7 +5297,7 @@
         '<h2 id="gvp-greeting-line" style="margin:0 0 4px">' + welcomeText + '</h2>' +
         '<p class="gvp-tagline" style="margin:0 0 6px">Learn. Practice. Improve. Achieve.</p>' +
         '<div class="gvp-ist-pill" id="gvp-ist-clock"><span>' + esc(clk0.formattedDate) + '</span><span>·</span><span>' + esc(clk0.formattedTime) + ' IST</span></div>';
-      const installBtn = (typeof deferredInstallPrompt !== "undefined" && deferredInstallPrompt)
+      const installBtn = (typeof canInstallPwa === "function" && canInstallPwa())
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
       const linuxWatchedMap = (P && P.linuxWatched) || (LINUX_STATE && LINUX_STATE.linuxWatched) || {};
@@ -5364,7 +5371,7 @@
       if (mobile) {
         app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Growth Vision</span>') +
           '<div class="wrap"><div style="margin-bottom:10px">' + clockBadgeHtml + '</div>' +
-          '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + linuxCourseCardHtml + sqlCourseCardHtml + '</div>' +
+          '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + linuxCourseCardHtml + '</div>' +
           (installBtn ? '<div style="margin-top:12px">' + installBtn + '</div>' : '') +
           extraAdminResources +
           '</div>' + foot;
@@ -5372,7 +5379,6 @@
         startHomeClock();
         wireLinuxCourseCard();
         $("apt").onclick = () => go("aptitude");
-        if ($("sql")) $("sql").onclick = () => go("sql");
         if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
         return;
       }
@@ -9091,23 +9097,53 @@
       render();
     }
     let deferredInstallPrompt = null;
+    function isPwaStandalone() {
+      try {
+        return !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+          (window.navigator && window.navigator.standalone === true));
+      } catch (_) { return false; }
+    }
+    function canInstallPwa() {
+      if (isPwaStandalone()) return false;
+      const hasWebInstall = typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function";
+      return hasWebInstall || !!deferredInstallPrompt;
+    }
     if (typeof window !== "undefined" && window.addEventListener) {
       window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
         if (U && V === "home") rHome();
       });
-      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
-        navigator.serviceWorker.register("/sw.js").catch(() => { });
-      }
-    }
-    function triggerPwaInstall() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      deferredInstallPrompt.userChoice.finally(() => {
+      window.addEventListener("appinstalled", () => {
         deferredInstallPrompt = null;
         if (U && V === "home") rHome();
       });
+      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:") && !window.__gvpSwRegistered) {
+        window.__gvpSwRegistered = true;
+        navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => { });
+      }
+    }
+    async function triggerPwaInstall() {
+      const btn = $("pwa-install-btn");
+      if (btn) btn.setAttribute("aria-disabled", "true");
+      try {
+        if (typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function") {
+          await navigator.install();
+          deferredInstallPrompt = null;
+          if (U && V === "home") rHome();
+          return;
+        }
+        if (deferredInstallPrompt) {
+          const promptEvent = deferredInstallPrompt;
+          deferredInstallPrompt = null;
+          await promptEvent.prompt();
+          await promptEvent.userChoice.catch(() => ({}));
+          if (U && V === "home") rHome();
+        }
+      } catch (_) {
+      } finally {
+        if (btn) btn.removeAttribute("aria-disabled");
+      }
     }
     initAuthSession();
 

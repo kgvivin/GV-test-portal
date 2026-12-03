@@ -1,11 +1,21 @@
-const CACHE_NAME = 'gv-skill-portal-v1';
+const CACHE_NAME = 'gv-skill-portal-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/assets/images/icon-192.png',
-  '/assets/images/icon-512.png'
+  '/assets/images/icon-512.png',
+  '/assets/images/icon-maskable-512.png',
+  '/assets/images/apple-touch-icon.png'
 ];
+
+function isSafeCacheableResponse(res) {
+  if (!res || res.status !== 200 || res.type !== 'basic') return false;
+  if (res.headers.has('Set-Cookie')) return false;
+  const cc = (res.headers.get('Cache-Control') || '').toLowerCase();
+  if (cc.includes('no-store') || cc.includes('private')) return false;
+  return true;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,22 +34,65 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (req.headers && req.headers.has('Authorization')) return;
 
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
+  const url = new URL(req.url);
+  // Leave YouTube embeds, external origins, and other domains completely untouched.
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache or intercept API routes, the service worker script, or backend JSON stores.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/sw.js' ||
+    (url.pathname.endsWith('.json') && url.pathname !== '/manifest.json')
+  ) {
+    return;
+  }
+
+  const isAppShell =
+    req.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html' ||
+    url.pathname === '/manifest.json';
+
+  if (isAppShell) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (isSafeCacheableResponse(res)) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (isSafeCacheableResponse(res)) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || net;
       })
-      .catch(() => caches.match(req))
-  );
+    );
+  }
 });

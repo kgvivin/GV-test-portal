@@ -21,6 +21,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
@@ -355,7 +356,17 @@ const server = http.createServer(async (req, res) => {
           res.end(`Server Error: ${err.code}`);
         }
       } else {
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        const headers = {
+          'Content-Type': reqUrl.pathname === '/manifest.json'
+            ? 'application/manifest+json; charset=utf-8'
+            : (MIME_TYPES[ext] || 'application/octet-stream')
+        };
+        if (reqUrl.pathname === '/sw.js') {
+          headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+        } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html') {
+          headers['Cache-Control'] = 'no-cache';
+        }
+        res.writeHead(200, headers);
         res.end(content);
       }
     });

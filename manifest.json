@@ -1,7 +1,8 @@
 {
+  "id": "/",
   "name": "GV Skill Portal",
-  "short_name": "GV Portal",
-  "description": "GV Skill Portal – Aptitude, Programming, IPR Assessments & Study Planner",
+  "short_name": "GV Skill Portal",
+  "description": "GV Skill Portal – Aptitude, Linux, C, Python, Java, C++, Database Programming (SQL) & IPR Skill Portal",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -19,7 +20,13 @@
       "src": "/assets/images/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
