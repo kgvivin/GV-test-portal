@@ -95,6 +95,32 @@ function createDefaultPlanner() {
       { id: 't_c3_done', title: 'Complete all C Level 3 levels to unlock Python rotation', course: 'C Programming', period: 'monthly', targetDate: '2027-02-08', completed: false, completedAt: null, history: [] }
     ],
     revisions: [],
+    linuxWatched: {},
+    linuxLevels: [
+      {
+        level: 1,
+        title: 'Linux Level 1 – CLI Basics & Essential Commands',
+        videos: [
+          { order: 1, videoId: 'YHFzr-akOas', url: 'https://youtu.be/YHFzr-akOas', title: 'Linux Command Line Tutorial For Beginners 1 - Introduction', channelTitle: 'ProgrammingKnowledge', lang: 'en', duration: '7:58' },
+          { order: 2, videoId: 'rFwdniyo0CM', url: 'https://youtu.be/rFwdniyo0CM', title: '30 Essential Linux Commands You Must Know || Linux / Unix for Beginners', channelTitle: 'Sundeep Saradhi Kanthety', lang: 'en-IN', duration: '40:39' }
+        ]
+      },
+      {
+        level: 2,
+        title: 'Linux Level 2 – Linux Files & Interview Fundamentals',
+        videos: [
+          { order: 3, videoId: 'xWF38MY3y6o', url: 'https://youtu.be/xWF38MY3y6o', title: 'PART1 - Linux Interview Questions For Beginners for Job and Exam', channelTitle: 'MPrashant Academy', lang: 'en', duration: '36:38' },
+          { order: 4, videoId: 't9Mw-zrXSao', url: 'https://youtu.be/t9Mw-zrXSao', title: 'Working with Files in Linux (Basics in Ubuntu)', channelTitle: 'Caleb Curry', lang: 'en', duration: '11:38' }
+        ]
+      },
+      {
+        level: 3,
+        title: 'Linux Level 3 – Managing Users & Administration',
+        videos: [
+          { order: 5, videoId: '19WOD84JFxA', url: 'https://youtu.be/19WOD84JFxA', title: 'Linux Crash Course -  Managing Users', channelTitle: 'Learn Linux TV', lang: 'en', duration: '32:59' }
+        ]
+      }
+    ],
     linuxResources: []
   };
 }
@@ -131,6 +157,8 @@ function ensureUserPlanner(store, email) {
   if (!Array.isArray(pl.tasks)) pl.tasks = def.tasks;
   if (!Array.isArray(pl.revisions)) pl.revisions = [];
   if (!Array.isArray(pl.linuxResources)) pl.linuxResources = [];
+  if (!pl.linuxWatched || typeof pl.linuxWatched !== 'object') pl.linuxWatched = {};
+  if (!Array.isArray(pl.linuxLevels) || !pl.linuxLevels.length) pl.linuxLevels = def.linuxLevels;
   if (!pl.priorities) pl.priorities = def.priorities;
   return pl;
 }
@@ -438,6 +466,22 @@ async function handlePlannerRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'POST' && pathname === '/api/planner/linux-video') {
     const body = await readJsonBody(req);
     const action = String(body.action || 'add');
+    if (action === 'toggle-watch') {
+      const vid = String(body.videoId || '').trim();
+      if (!vid) { sendJson(res, 400, { ok: false, err: 'videoId required.' }); return true; }
+      planner.linuxWatched = planner.linuxWatched || {};
+      if (planner.linuxWatched[vid]) delete planner.linuxWatched[vid];
+      else planner.linuxWatched[vid] = Date.now();
+      const doneLv = (planner.linuxLevels || []).filter(lv =>
+        Array.isArray(lv.videos) && lv.videos.length > 0 && lv.videos.every(v => !!planner.linuxWatched[v.videoId])
+      ).length;
+      if (planner.externalCourseProgress && planner.externalCourseProgress.linux) {
+        planner.externalCourseProgress.linux.doneLevels = Math.max(planner.externalCourseProgress.linux.doneLevels || 0, doneLv);
+      }
+      writePlannerStore(store);
+      sendJson(res, 200, { ok: true, planner, summary: computeCourseProgress(sess.email, planner) });
+      return true;
+    }
     if (action === 'delete') {
       planner.linuxResources = planner.linuxResources.filter(v => v.id !== body.id);
       writePlannerStore(store);

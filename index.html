@@ -4,18 +4,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
   <title>GV Skill Portal</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
   <style>
     :root {
-      --bg: #f4f2fc;
+      --bg: #f8f9fb;
       --c1: #ffffff;
-      --c2: #ede9fa;
-      --bd: #d5cff0;
-      --tx: #1b1830;
-      --mu: #5c5678;
-      --ac: #6d4aff;
-      --ac2: #5736e6;
-      --btn-o: #efeafd;
+      --c2: #f1f3f7;
+      --bd: #e1e4ec;
+      --tx: #111318;
+      --mu: #525866;
+      --ac: #111318;
+      --ac2: #111318;
+      --btn-o: #ffffff;
       --warn-bg: rgba(217, 148, 0, .12);
       --warn-bd: rgba(217, 148, 0, .42);
       --warn-tx: #7a5200;
@@ -1195,12 +1198,12 @@
       position: fixed;
       right: 18px;
       bottom: 18px;
-      width: min(296px, calc(100vw - 24px));
+      width: min(332px, calc(100vw - 24px));
       background: var(--c1);
       border: 2px solid var(--ac);
       border-radius: 14px;
       padding: 12px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .28);
       z-index: 60
     }
 
@@ -4033,14 +4036,15 @@
         title: "PYTHON",
         desc: "Python Coding Assessments · 6 Structured Levels",
         img: "assets/images/cat-python.svg",
+        video: { videoId: "Yp_tqu22zIU", title: "Learn Python In Tamil | Complete Python Tutorial in One Video Tamil 2026", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "9:55:34" },
         tpl: "n = int(input())\nprint(n)\n",
         levels: [
-          { cat: "py1", name: "Level 1", topic: "Variables, Operators, Conditional Statements", title: "Python – Level 1", desc: "Variables, operators & conditional statements", qs: PY_L1 },
-          { cat: "py2", name: "Level 2", topic: "Looping Statements, break, continue", title: "Python – Level 2", desc: "for/while loops, break, continue & patterns", qs: PY_L2 },
-          { cat: "py3", name: "Level 3", topic: "Tuples, Sets, Dictionaries, String Manipulation", title: "Python – Level 3", desc: "Tuples, sets, dictionaries & string manipulation", qs: PY_L3 },
-          { cat: "py4", name: "Level 4", topic: "Defining and Calling Functions, Parameters, Return Values, Recursion", title: "Python – Level 4", desc: "User-defined functions, parameters, return values & recursion", qs: PY_L4 },
-          { cat: "py5", name: "Level 5", topic: "OOPS, Classes, Objects, Inheritance, Polymorphism, Class Methods, Encapsulation", title: "Python – Level 5", desc: "Object-oriented design, inheritance, polymorphism & encapsulation", qs: PY_L5 },
-          { cat: "py6", name: "Level 6", topic: "Exception Handling, try-except, Specific Exceptions, Raising Exceptions", title: "Python – Level 6", desc: "ZeroDivisionError, IndexError, ValueError, KeyError, finally & raise", qs: PY_L6 }
+          { cat: "py1", name: "Level 1", img: "assets/images/py-1.svg", topic: "Variables, Operators, Conditional Statements", title: "Python – Level 1", desc: "Variables, operators & conditional statements", qs: PY_L1 },
+          { cat: "py2", name: "Level 2", img: "assets/images/py-2.svg", topic: "Looping Statements, break, continue", title: "Python – Level 2", desc: "for/while loops, break, continue & patterns", qs: PY_L2 },
+          { cat: "py3", name: "Level 3", img: "assets/images/py-3.svg", topic: "Tuples, Sets, Dictionaries, String Manipulation", title: "Python – Level 3", desc: "Tuples, sets, dictionaries & string manipulation", qs: PY_L3 },
+          { cat: "py4", name: "Level 4", img: "assets/images/py-4.svg", topic: "Defining and Calling Functions, Parameters, Return Values, Recursion", title: "Python – Level 4", desc: "User-defined functions, parameters, return values & recursion", qs: PY_L4 },
+          { cat: "py5", name: "Level 5", img: "assets/images/py-5.svg", topic: "OOPS, Classes, Objects, Inheritance, Polymorphism, Class Methods, Encapsulation", title: "Python – Level 5", desc: "Object-oriented design, inheritance, polymorphism & encapsulation", qs: PY_L5 },
+          { cat: "py6", name: "Level 6", img: "assets/images/py-6.svg", topic: "Exception Handling, try-except, Specific Exceptions, Raising Exceptions", title: "Python – Level 6", desc: "ZeroDivisionError, IndexError, ValueError, KeyError, finally & raise", qs: PY_L6 }
         ]
       },
       {
@@ -4049,6 +4053,7 @@
         title: "JAVA",
         desc: "Java Coding Assessments · 5 Structured Levels",
         img: "assets/images/cat-java.svg",
+        video: { videoId: "yC9ZwDfT3b0", title: "Java In Tamil | Zero to Hero | Java Full Course for Beginners in Tamil | Complete Core Java", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "11:38:07" },
         tpl: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        \n    }\n}\n",
         levels: [
           { cat: "jv1", name: "Level 1", topic: "Variables, Data Types, Operators, Conditional Statements", title: "Java – Level 1", desc: "Scanner I/O, data types, operators & conditionals", qs: JAVA_L1 },
@@ -4064,6 +4069,7 @@
         title: "C++",
         desc: "C++ Coding Assessments · Levels 1 – 10",
         img: "assets/images/cat-cpp.svg",
+        video: { videoId: "qH7m9ik3ILs", title: "Learn c++ in Tamil | Complete C++ tutorial in Tamil | OOP's Tutorial in Tamil", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "7:00:43" },
         tpl: "#include <iostream>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    \n    return 0;\n}\n",
         levels: [
           { cat: "cpp1", name: "Level 1", topic: "Basics, Variables, User Input, Data Types, Operators, Conditions", title: "C++ – Level 1", desc: "cin/cout conditionals, nested if, multiple conditions & grading", qs: CPP_L1 },
@@ -4338,7 +4344,7 @@
     const app = $("app");
     const foot = '<div class="ft">Developed by Vivin🖤</div>';
     function modal(msg, btns) { const m = document.createElement("div"); m.className = "mod"; m.innerHTML = '<div class="mbox"><p>' + msg + '</p><div class="mb"></div></div>'; btns.forEach(([t, fn, c]) => { const b = document.createElement("button"); b.className = "btn " + (c || ""); b.textContent = t; b.onclick = () => { m.remove(); fn && fn() }; m.querySelector(".mb").appendChild(b) }); document.body.appendChild(m) }
-    function getTheme() { try { return localStorage.getItem("gvp_theme") === "light" ? "light" : "dark" } catch (e) { return "dark" } }
+    function getTheme() { try { return localStorage.getItem("gvp_theme") === "dark" ? "dark" : "light" } catch (e) { return "light" } }
     function applyTheme(t) {
       const mode = t === "light" ? "light" : "dark";
       document.body.classList.toggle("dark", mode === "dark");
@@ -4500,45 +4506,64 @@
     function rLogin() {
       const mode = LOGIN_STATE.mode || "login";
       const isReg = mode === "register";
+      const isForgot = mode === "forgot";
       const isAdm = mode === "admin";
       const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
       const subtitle = isReg
         ? "Create your student account"
-        : isAdm
-          ? "Administrator Sign In"
-          : "Sign in to access your courses & planner";
+        : isForgot
+          ? "Reset your student password"
+          : isAdm
+            ? "Administrator Sign In"
+            : "Sign in to access your courses & planner";
+
+      const backRow = (isReg || isForgot || isAdm)
+        ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Sign In</button>'
+        : '';
 
       app.innerHTML =
         '<div class="card login">' +
+        backRow +
         '<h1 style="letter-spacing:2px">GV Skill Portal</h1>' +
         '<p style="margin:4px 0 0;color:var(--mu)">' + subtitle + '</p>' +
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
+        (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<div class="auth-tabs">' +
         '<button type="button" class="auth-tab' + (mode === "login" ? ' on' : '') + '" id="auth-tab-login">Sign In</button>' +
-        '<button type="button" class="auth-tab' + (isReg ? ' on' : '') + '" id="auth-tab-reg">Student Register</button>' +
-        '<button type="button" class="auth-tab' + (isAdm ? ' on' : '') + '" id="auth-tab-admin">Admin Login</button>' +
+        '<button type="button" class="auth-tab' + (isReg ? ' on' : '') + '" id="auth-tab-reg">Create Account</button>' +
+        '<button type="button" class="auth-tab' + (isAdm ? ' on' : '') + '" id="auth-tab-admin">Admin</button>' +
         '</div>' +
         (isReg
-          ? '<label for="reg-name">Student Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Full name">' +
-            '<label for="reg-em">Email Address</label><input id="reg-em" type="email" autocomplete="email" placeholder="student@example.com">' +
-            '<label for="reg-pw">Create Password (min 6 chars)</label><div class="pw"><input id="reg-pw" type="password" autocomplete="new-password"><button id="reg-tg1" type="button">Show</button></div>' +
+          ? '<label for="reg-name">Full Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Full Name">' +
+            '<label for="reg-em">Email ID</label><input id="reg-em" type="email" autocomplete="email" placeholder="student@example.com">' +
+            '<label for="reg-pw">Password (min 6 chars)</label><div class="pw"><input id="reg-pw" type="password" autocomplete="new-password"><button id="reg-tg1" type="button">Show</button></div>' +
             '<label for="reg-cpw">Confirm Password</label><div class="pw"><input id="reg-cpw" type="password" autocomplete="new-password"><button id="reg-tg2" type="button">Show</button></div>' +
-            '<label class="auth-chk"><input type="checkbox" id="reg-rem" checked> Keep me signed in on this device</label>' +
             '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Student Account') + '</button>'
-          : isAdm
-            ? '<label for="adm-em">Admin Email Address</label><input id="adm-em" type="email" autocomplete="username" placeholder="Configured ADMIN_EMAIL (optional if unset)">' +
-              '<label for="adm-pw">Admin Password</label><div class="pw"><input id="adm-pw" type="password" autocomplete="current-password"><button id="adm-tg" type="button">Show</button></div>' +
-              '<label class="auth-chk"><input type="checkbox" id="adm-rem"> Remember me</label>' +
+            '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Account') + '</button>'
+          : isForgot
+            ? '<label for="fp-em">Registered Email ID</label><input id="fp-em" type="email" autocomplete="username" placeholder="student@example.com">' +
+              '<label for="fp-sec">Security Word</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter security word"><button id="fp-tg0" type="button">Show</button></div>' +
+              '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password"><button id="fp-tg1" type="button">Show</button></div>' +
+              '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password"><button id="fp-tg2" type="button">Show</button></div>' +
               '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="adm-si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Admin Sign In') + '</button>'
-            : '<label for="em">Email Address</label><input id="em" type="email" autocomplete="username" placeholder="email@example.com">' +
-              '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
-              '<label class="auth-chk"><input type="checkbox" id="rem"> Remember me</label>' +
-              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Sign In') + '</button>') +
+              '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
+            : isAdm
+              ? '<label for="adm-em">Admin Email Address</label><input id="adm-em" type="email" autocomplete="username" placeholder="Configured ADMIN_EMAIL (optional if unset)">' +
+                '<label for="adm-pw">Admin Password</label><div class="pw"><input id="adm-pw" type="password" autocomplete="current-password"><button id="adm-tg" type="button">Show</button></div>' +
+                '<label class="auth-chk"><input type="checkbox" id="adm-rem"> Remember me</label>' +
+                '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+                '<button class="btn" id="adm-si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Admin Sign In') + '</button>'
+              : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
+                '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+                '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
+                '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
+                '</div>' +
+                '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+                '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Signing In...' : 'Login') + '</button>') +
         '</div>' + foot;
 
+      if ($("auth-back")) $("auth-back").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-login").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-reg").onclick = () => { LOGIN_STATE = { mode: "register", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-admin").onclick = () => { LOGIN_STATE = { mode: "admin", err: "", msg: "", busy: false }; rLogin(); };
@@ -4548,6 +4573,7 @@
       };
 
       const finishLogin = (data) => {
+        try { localStorage.setItem("gvp_registered_once", "1"); } catch (_) { }
         U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         load(); go("home");
@@ -4558,7 +4584,7 @@
         wireVis("reg-tg2", "reg-cpw");
         const submitReg = async () => {
           if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to create an account."; return; }
-          const name = $("reg-name").value.trim(), email = $("reg-em").value.trim().toLowerCase(), pw = $("reg-pw").value, cpw = $("reg-cpw").value, rem = !!$("reg-rem").checked;
+          const name = $("reg-name").value.trim(), email = $("reg-em").value.trim().toLowerCase(), pw = $("reg-pw").value, cpw = $("reg-cpw").value;
           if (!name || name.length < 2) { $("er").textContent = "Enter your full name (at least 2 characters)."; return; }
           if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid student email address."; return; }
           if (!pw || pw.length < 6) { $("er").textContent = "Password must be at least 6 characters."; return; }
@@ -4569,15 +4595,23 @@
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name, email, password: pw, confirmPassword: cpw, remember: rem })
+              body: JSON.stringify({ name, email, password: pw, confirmPassword: cpw })
             });
             const data = await res.json().catch(() => ({}));
             LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
-            if (!res.ok || !data.ok || !data.user) {
+            if (!res.ok || !data.ok) {
               $("er").textContent = data.err || ("Registration failed (HTTP " + res.status + ").");
               return;
             }
-            finishLogin(data);
+            try { localStorage.setItem("gvp_registered_once", "1"); } catch (_) { }
+            LOGIN_STATE = {
+              mode: "login",
+              err: "",
+              msg: data.message || "Account successfully created! Please log in.",
+              prefillEmail: data.email || email,
+              busy: false
+            };
+            rLogin();
           } catch (_) {
             LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
             $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
@@ -4585,6 +4619,46 @@
         };
         $("reg-btn").onclick = submitReg;
         $("reg-cpw").onkeydown = e => { if (e.key === "Enter") submitReg(); };
+      } else if (isForgot) {
+        wireVis("fp-tg0", "fp-sec");
+        wireVis("fp-tg1", "fp-pw");
+        wireVis("fp-tg2", "fp-cpw");
+        const submitForgot = async () => {
+          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
+          const email = $("fp-em").value.trim().toLowerCase(), securityWord = $("fp-sec").value, newPassword = $("fp-pw").value, confirmNewPassword = $("fp-cpw").value;
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid registered email ID."; return; }
+          if (!securityWord.trim()) { $("er").textContent = "Enter the security word."; return; }
+          if (!newPassword || newPassword.length < 6) { $("er").textContent = "New password must be at least 6 characters."; return; }
+          if (newPassword !== confirmNewPassword) { $("er").textContent = "New passwords do not match."; return; }
+          LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-btn").disabled = true;
+          try {
+            const res = await fetch("/api/auth/forgot-password", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email, securityWord, newPassword, confirmNewPassword })
+            });
+            const data = await res.json().catch(() => ({}));
+            LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
+            if (!res.ok || !data.ok) {
+              $("er").textContent = data.err || ("Password reset failed (HTTP " + res.status + ").");
+              return;
+            }
+            LOGIN_STATE = {
+              mode: "login",
+              err: "",
+              msg: data.message || "Password reset successful! You can now sign in with your new password.",
+              prefillEmail: email,
+              busy: false
+            };
+            rLogin();
+          } catch (_) {
+            LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
+            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+          }
+        };
+        $("fp-btn").onclick = submitForgot;
+        $("fp-cpw").onkeydown = e => { if (e.key === "Enter") submitForgot(); };
       } else if (isAdm) {
         wireVis("adm-tg", "adm-pw");
         const subAdm = async () => {
@@ -4615,6 +4689,7 @@
         $("adm-pw").onkeydown = e => { if (e.key === "Enter") subAdm(); };
       } else {
         wireVis("tg", "pw");
+        if ($("fp-link")) $("fp-link").onclick = () => { LOGIN_STATE = { mode: "forgot", err: "", msg: "", busy: false }; rLogin(); };
         const sub = async () => {
           if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to sign in."; return; }
           const email = $("em").value.trim().toLowerCase(), password = $("pw").value, remember = !!$("rem").checked;
@@ -4669,13 +4744,22 @@
         lang: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
       };
       const aptCardHtml = '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
+      const welcomeText = "Welcome, " + esc(USER_NAME || U || "Student") + "!";
+      const installBtn = (typeof deferredInstallPrompt !== "undefined" && deferredInstallPrompt)
+        ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
+        : '';
       if (mobile) {
         app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Aptitude Learning Portal</span>') +
-          '<div class="wrap"><div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div>' +
-          '<div style="margin-top:12px"><button type="button" class="btn o" id="home-planner-mob" style="width:100%">Open Personal Study Planner →</button></div></div>' + foot;
+          '<div class="wrap"><h2 style="margin:0 0 8px">' + welcomeText + '</h2>' +
+          '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
+          '<button type="button" class="btn o" id="home-planner-mob" style="width:100%">Study Planner &amp; Linux Course →</button>' +
+          installBtn +
+          '</div></div>' + foot;
         wireTop();
         $("apt").onclick = () => go("aptitude");
         if ($("home-planner-mob")) $("home-planner-mob").onclick = () => go("planner");
+        if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
         return;
       }
       const makeLangCard = (k) => {
@@ -4685,7 +4769,7 @@
         const lockNote = pyLocked
           ? '<div style="font-size:12px;color:var(--warn-tx);margin:-4px 0 8px;font-weight:600">Locked · Complete C Level 3 (or Admin Unlock)</div>'
           : (k === "py" && PORTAL_SETTINGS.unlockPython ? '<div style="font-size:12px;color:var(--ok);margin:-4px 0 8px;font-weight:600">Unlocked via Admin Settings ✓</div>' : '');
-        return '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '"></div>' +
+        return '<div class="card lang-card"><div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lg.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(lg.title) + '</h2></div>' +
           '<p>' + esc(lg.desc) + '</p>' +
           lockNote +
@@ -4693,17 +4777,20 @@
       };
       const deskCourses = [
         aptCardHtml,
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-cprog.jpg" alt="C Programming"></div><div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>C PROGRAMMING</h2></div><p>Interactive C Coding Assessments · Levels 1 – 6</p><button type="button" class="btn" id="cprog">Explore C Programming</button></div>',
+        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-cprog.jpg" alt="C Programming" loading="lazy"></div><div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>C PROGRAMMING</h2></div><p>Interactive C Coding Assessments · Levels 1 – 6</p><button type="button" class="btn" id="cprog">Explore C Programming</button></div>',
         makeLangCard("cpp"),
         makeLangCard("py"),
-        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-ipr.jpg" alt="IPR"></div><div class="dash-head"><span class="dash-ico">' + icons.ipr + '</span><h2>IPR</h2></div><p>Intellectual Property Rights &amp; Patent Search Assessment (WIPO, Espacenet, Google Patents)</p><button type="button" class="btn" id="ipr">' + (iprDone ? "View Result" : "Start Test") + '</button></div>',
+        '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-ipr.jpg" alt="IPR" loading="lazy"></div><div class="dash-head"><span class="dash-ico">' + icons.ipr + '</span><h2>IPR</h2></div><p>Intellectual Property Rights &amp; Patent Search Assessment (WIPO, Espacenet, Google Patents)</p><button type="button" class="btn" id="ipr">' + (iprDone ? "View Result" : "Start Test") + '</button></div>',
         makeLangCard("java")
       ];
       app.innerHTML = topbar('') +
-        '<div class="wrap"><div class="apt-head"><div><h2 style="margin-bottom:4px">Courses &amp; Assessments</h2><p style="color:var(--mu);margin:0;font-size:14px">Select any course below to begin learning or practicing.</p></div><button type="button" class="btn o" id="home-planner">Study Planner →</button></div>' +
+        '<div class="wrap"><div class="apt-head"><div><h2 style="margin-bottom:4px">' + welcomeText + '</h2><p style="color:var(--mu);margin:0;font-size:14px">Courses &amp; Assessments · Select any course below to begin learning or practicing.</p></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '<button type="button" class="btn o" id="home-linux">Linux Videos</button><button type="button" class="btn o" id="home-planner">Study Planner →</button></div></div>' +
         '<div class="cards cards-6">' + deskCourses.join("") + '</div></div>' + foot;
       wireTop();
       if ($("home-planner")) $("home-planner").onclick = () => go("planner");
+      if ($("home-linux")) $("home-linux").onclick = () => { PLANNER_STATE.tab = "linux"; go("planner"); };
+      if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
       $("ipr").onclick = () => {
         if (!P.ipr || P.ipr.ver < 4) newIprSet();
         if (P.ipr.done && !P.ipr.result) P.ipr.done = false;
@@ -4714,6 +4801,39 @@
       $("cprog").onclick = () => go("cprog");
       app.querySelectorAll("[data-lang-card]").forEach(b => b.onclick = () => { LANG_CUR = b.dataset.langCard; go("lang"); });
     }
+    function renderCourseVideoBox(v) {
+      if (!v || !v.videoId) return "";
+      return '<div class="card" style="margin:10px 0 14px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div style="flex:1;min-width:220px">' +
+        '<div style="font-size:12px;color:var(--mu);font-weight:700">VERIFIED COURSE VIDEO (' + esc(v.lang) + ' · ' + esc(v.duration) + ')</div>' +
+        '<h3 style="margin:3px 0">' + esc(v.title) + '</h3>' +
+        '<div style="font-size:12.5px;color:var(--mu)">Channel: ' + esc(v.channel) + '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn" data-mount-cv="' + esc(v.videoId) + '">Watch Video Lesson ▶</button>' +
+        '<a class="btn o" href="https://youtu.be/' + esc(v.videoId) + '" target="_blank" rel="noopener" style="text-decoration:none">Open on YouTube ↗</a>' +
+        '</div></div>' +
+        '<div id="cv-host-' + esc(v.videoId) + '" style="margin-top:10px;display:none"></div>' +
+        '</div>';
+    }
+    function wireCourseVideoBoxes() {
+      app.querySelectorAll("[data-mount-cv]").forEach(btn => btn.onclick = () => {
+        const vid = btn.dataset.mountCv;
+        const host = $("cv-host-" + vid);
+        if (!host) return;
+        const open = host.style.display === "block";
+        if (open) {
+          host.style.display = "none";
+          host.innerHTML = "";
+          btn.textContent = "Watch Video Lesson ▶";
+        } else {
+          host.style.display = "block";
+          host.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Course Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+          btn.textContent = "Hide Video Player";
+        }
+      });
+    }
     function rLang() {
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
       LANG_CUR = lg.key;
@@ -4722,6 +4842,7 @@
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>' + esc(niceName) + ' Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice ' + esc(niceName) + ' programming.</p>' +
+        renderCourseVideoBox(lg.video) +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         lg.levels.map((lv, idx) => {
           const isBlocked = !!lv.blocked;
@@ -4731,7 +4852,7 @@
           const prevName = idx > 0 ? (lg.levels[idx - 1].name || ("Level " + idx)) : "";
           const prereqLine = idx > 0 ? ('<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(prevName) + '</div>') : '';
           return '<div class="card lang-card">' +
-            '<div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="' + esc(lvName) + '"></div>' +
+            '<div class="gvp-img-wrap"><img src="' + esc(lv.img || lg.img) + '" alt="' + esc(lvName) + '" loading="lazy"></div>' +
             '<h2>' + esc(lvName) + '</h2>' +
             '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(topics) + '</p>' +
             prereqLine +
@@ -4744,6 +4865,7 @@
         }).join("") +
         '</div></div>' + foot;
       wireTop();
+      wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => {
         if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
@@ -4751,10 +4873,12 @@
       });
     }
     function rCProg() {
+      const cVideo = { videoId: "5Bn8h6Id14U", title: "Learn C Programming In Tamil | Complete C Tutorial in One Video Tamil", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "7:45:34" };
       app.innerHTML = topbar('<span>C PROGRAMMING</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>C Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice C programming.</p>' +
+        renderCourseVideoBox(cVideo) +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         C_DEFS.map(x => {
           const unlocked = isTrackUnlocked(x.cat);
@@ -4762,7 +4886,7 @@
             ? '<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(x.prereqText) + '</div>'
             : '';
           return '<div class="card">' +
-            '<div class="gvp-img-wrap"><img src="' + esc(x.img) + '" alt="' + esc(x.name) + '"></div>' +
+            '<div class="gvp-img-wrap"><img src="' + esc(x.img) + '" alt="' + esc(x.name) + '" loading="lazy"></div>' +
             '<h2>' + esc(x.name) + '</h2>' +
             '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(x.topic) + '</p>' +
             prereqLine +
@@ -4773,6 +4897,7 @@
         }).join("") +
         '</div></div>' + foot;
       wireTop();
+      wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
         if (!isTrackUnlocked(b.dataset.c)) { modal(trackLockMsg(b.dataset.c, 1), [["OK"]]); return; }
@@ -6137,6 +6262,32 @@
           '<button type="button" class="btn" id="rv-add">Log Revision</button>' +
           '</div>' + revHtml + '</div>';
       } else {
+        const watchedMap = (pl && pl.linuxWatched) || {};
+        const levelsHtml = Array.isArray(pl.linuxLevels) ? pl.linuxLevels.map(lv => {
+          const vids = Array.isArray(lv.videos) ? lv.videos : [];
+          const doneCount = vids.filter(v => !!watchedMap[v.videoId]).length;
+          return '<div class="given" style="margin-top:12px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<b>' + esc(lv.title) + '</b>' +
+            '<span class="tag ' + (doneCount === vids.length ? 'Completed' : 'InProgress') + '" style="margin:0">' + doneCount + ' / ' + vids.length + ' Watched</span>' +
+            '</div>' +
+            vids.map(v => {
+              const isDone = !!watchedMap[v.videoId];
+              return '<div class="tc" style="margin-top:8px">' +
+                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
+                '<div><b>' + v.order + '. ' + esc(v.title) + '</b>' +
+                '<div style="font-size:12px;color:var(--mu);margin-top:2px">Channel: ' + esc(v.channelTitle || '') + ' · Language: ' + esc(v.lang || 'en') + ' · Duration: ' + esc(v.duration || '') + '</div></div>' +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                '<button type="button" class="btn ' + (isDone ? 'o' : '') + '" style="padding:4px 10px;font-size:12px" data-lin-watch="' + esc(v.videoId) + '">' + (isDone ? 'Watched ✓' : 'Mark Watched') + '</button>' +
+                '<button type="button" class="btn o" style="padding:4px 10px;font-size:12px" data-lin-play="' + esc(v.videoId) + '">Play Here ▶</button>' +
+                '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:4px 10px;font-size:12px">YouTube ↗</a>' +
+                '</div></div>' +
+                '<div id="lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:8px"></div>' +
+                '</div>';
+            }).join("") +
+            '</div>';
+        }).join("") : '';
+
         const linList = (pl.linuxResources || []).length
           ? pl.linuxResources.map(v =>
             '<div class="given" style="margin-top:10px">' +
@@ -6149,17 +6300,19 @@
             (v.comments && v.comments.length ? '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd);font-size:12.5px"><b>Comments / Student Notes:</b><ul style="margin:4px 0 0 18px">' + v.comments.map(cm => '<li>' + esc(cm) + '</li>').join("") + '</ul></div>' : '') +
             '</div>'
           ).join("")
-          : '<p style="color:var(--mu);font-size:13px;margin-top:10px">No Linux Tamil YouTube resources added yet. Paste a real YouTube link above to save it.</p>';
+          : '';
 
         bodyHtml =
-          '<div class="card"><h2>Linux Tamil YouTube Learning Resources</h2>' +
-          '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Add real Linux Tamil YouTube links. When YOUTUBE_API_KEY is configured, real video metadata &amp; comments are fetched; otherwise only your real entered notes are stored without fabrication.</p>' +
+          '<div class="card"><h2>Linux Programming – 3-Level Video Curriculum (5 Verified Videos)</h2>' +
+          '<p style="color:var(--mu);font-size:13px;margin:4px 0 6px">Structured in exact order across 3 Linux levels with progress tracking. Videos load only when clicked.</p>' +
+          levelsHtml + '</div>' +
+          '<div class="card" style="margin-top:14px"><h2>Add Custom Linux YouTube Note / Link</h2>' +
           '<div class="pln-row">' +
           '<input id="lin-url" placeholder="Real YouTube URL (https://www.youtube.com/watch?v=...)">' +
           '<input id="lin-title" placeholder="Optional custom title">' +
           '</div>' +
           '<div class="pln-row">' +
-          '<textarea id="lin-desc" rows="2" placeholder="Optional Tamil video summary / topic notes"></textarea>' +
+          '<textarea id="lin-desc" rows="2" placeholder="Optional topic summary / Tamil notes"></textarea>' +
           '<button type="button" class="btn" id="lin-add">Add Linux Video</button>' +
           '</div>' + linList + '</div>';
       }
@@ -6292,6 +6445,23 @@
         };
       }
       if (PLANNER_STATE.tab === "linux") {
+        app.querySelectorAll("[data-lin-play]").forEach(btn => btn.onclick = () => {
+          const vid = btn.dataset.linPlay;
+          const box = $("lin-emb-" + vid);
+          if (!box) return;
+          if (box.style.display === "block") {
+            box.style.display = "none";
+            box.innerHTML = "";
+            btn.textContent = "Play Here ▶";
+          } else {
+            box.style.display = "block";
+            box.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+            btn.textContent = "Hide Player";
+          }
+        });
+        app.querySelectorAll("[data-lin-watch]").forEach(btn => btn.onclick = async () => {
+          await postPlanner("/api/planner/linux-video", { action: "toggle-watch", videoId: btn.dataset.linWatch }, "Linux video progress updated ✓");
+        });
         if ($("lin-add")) $("lin-add").onclick = async () => {
           await postPlanner("/api/planner/linux-video", {
             action: "add",
@@ -6658,7 +6828,15 @@
           }
         } catch (_) { }
       }
-      if (V === "aptplayer" || V === "aptlevel" || V === "aptitude") render();
+      if (V === "aptplayer") {
+        const mb = $("apt-mark-done");
+        if (mb) {
+          mb.classList.add("o");
+          mb.textContent = "Lesson Watched ✓";
+        }
+      } else if (V === "aptlevel" || V === "aptitude") {
+        render();
+      }
     }
 
     async function openAptLevelTest(levelCode) {
@@ -6709,7 +6887,7 @@
         if (d && Array.isArray(d.videos)) {
           aptMcqCatalogMap = {};
           d.videos.forEach(v => { aptMcqCatalogMap[v.videoId] = v; });
-          if (V === "aptlevel" || V === "aptplayer") render();
+          if (V === "aptlevel") render();
         }
       }).catch(() => { aptMcqCatalogLoaded = false; });
     }
@@ -7437,29 +7615,33 @@
     const APT_CALC_STATE = { open: false, expr: "0", err: false };
 
     function aptCalcEval(raw) {
-      const s = String(raw || "").replace(/\s+/g, "");
-      if (!s || !/^[0-9+\-*/.()]+$/.test(s)) return null;
+      let s = String(raw || "").replace(/\s+/g, "").replace(/²/g, "^2").replace(/√\(/g, "sqrt(").replace(/e\^\(/g, "exp(");
+      if (!s || !/^[0-9+\-*/.^()%a-z]+$/i.test(s)) return null;
       const tokens = [];
       let i = 0;
       while (i < s.length) {
         const ch = s[i];
+        if (s.slice(i, i + 5).toLowerCase() === "sqrt(") {
+          tokens.push("FN_SQRT"); i += 5; continue;
+        }
+        if (s.slice(i, i + 4).toLowerCase() === "exp(") {
+          tokens.push("FN_EXP"); i += 4; continue;
+        }
         const prev = tokens.length ? tokens[tokens.length - 1] : null;
-        const unary = (ch === "+" || ch === "-") && (prev === null || prev === "(" || prev === "+" || prev === "-" || prev === "*" || prev === "/");
+        const unary = (ch === "+" || ch === "-") && (prev === null || prev === "(" || prev === "FN_SQRT" || prev === "FN_EXP" || prev === "+" || prev === "-" || prev === "*" || prev === "/" || prev === "^");
         if ((ch >= "0" && ch <= "9") || ch === "." || unary) {
           let num = unary ? ch : "";
           if (unary) i++;
-          let dots = 0;
-          let digits = 0;
+          let dots = 0, digits = 0;
           while (i < s.length && ((s[i] >= "0" && s[i] <= "9") || s[i] === ".")) {
-            if (s[i] === ".") dots++;
-            else digits++;
+            if (s[i] === ".") dots++; else digits++;
             num += s[i++];
           }
           if (digits === 0 || dots > 1) return null;
           const v = Number(num);
           if (!Number.isFinite(v)) return null;
           tokens.push(v);
-        } else if ("+-*/()".includes(ch)) {
+        } else if ("+-*/^()%".includes(ch)) {
           tokens.push(ch);
           i++;
         } else {
@@ -7479,18 +7661,52 @@
         return val;
       };
       const parseTerm = () => {
-        let val = parseFactor();
+        let val = parsePower();
         if (val === null) return null;
         while (p < tokens.length && (tokens[p] === "*" || tokens[p] === "/")) {
           const op = tokens[p++];
-          const rhs = parseFactor();
+          const rhs = parsePower();
           if (rhs === null) return null;
           if (op === "/" && rhs === 0) return null;
           val = op === "*" ? val * rhs : val / rhs;
         }
         return val;
       };
+      const parsePower = () => {
+        const base = parsePostfix();
+        if (base === null) return null;
+        if (tokens[p] === "^") {
+          p++;
+          const exponent = parsePower();
+          if (exponent === null) return null;
+          return Math.pow(base, exponent);
+        }
+        return base;
+      };
+      const parsePostfix = () => {
+        let val = parseFactor();
+        if (val === null) return null;
+        while (tokens[p] === "%") {
+          p++;
+          val = val / 100;
+        }
+        return val;
+      };
       const parseFactor = () => {
+        if (tokens[p] === "FN_SQRT") {
+          p++;
+          const val = parseExpr();
+          if (tokens[p] !== ")" || val === null || val < 0) return null;
+          p++;
+          return Math.sqrt(val);
+        }
+        if (tokens[p] === "FN_EXP") {
+          p++;
+          const val = parseExpr();
+          if (tokens[p] !== ")" || val === null) return null;
+          p++;
+          return Math.exp(val);
+        }
         if (tokens[p] === "(") {
           p++;
           const val = parseExpr();
@@ -7508,19 +7724,21 @@
 
     function renderAptCalcParts() {
       const calcKeys = [
-        ["C", "clr", "clear"], ["⌫", "op", "back"], ["/", "op", "key:/"], ["*", "op", "key:*"],
-        ["7", "", "key:7"], ["8", "", "key:8"], ["9", "", "key:9"], ["-", "op", "key:-"],
-        ["4", "", "key:4"], ["5", "", "key:5"], ["6", "", "key:6"], ["+", "op", "key:+"],
-        ["1", "", "key:1"], ["2", "", "key:2"], ["3", "", "key:3"], ["=", "eq", "eval"],
-        ["0", "", "key:0"], [".", "", "key:."]
+        ["C", "clr", "clear"], ["⌫", "op", "back"], ["(", "op", "key:("], [")", "op", "key:)"],
+        ["x²", "op", "fn:sq"], ["√", "op", "fn:sqrt"], ["xʸ", "op", "key:^"], ["exp", "op", "fn:exp"],
+        ["7", "", "key:7"], ["8", "", "key:8"], ["9", "", "key:9"], ["/", "op", "key:/"],
+        ["4", "", "key:4"], ["5", "", "key:5"], ["6", "", "key:6"], ["*", "op", "key:*"],
+        ["1", "", "key:1"], ["2", "", "key:2"], ["3", "", "key:3"], ["-", "op", "key:-"],
+        ["0", "", "key:0"], [".", "", "key:."], ["%", "op", "key:%"], ["+", "op", "key:+"],
+        ["=", "eq", "eval"]
       ];
       return {
-        btnHtml: '<button type="button" class="btn o" id="apt-calc-btn" aria-expanded="' + (APT_CALC_STATE.open ? 'true' : 'false') + '">Calculator</button>',
-        popHtml: '<div id="apt-calc-pop" class="apt-calc-pop" role="dialog" aria-label="Aptitude Calculator" style="display:' + (APT_CALC_STATE.open ? 'block' : 'none') + '">' +
-          '<div class="apt-calc-head"><span>Aptitude Calculator</span><button type="button" class="btn o" id="apt-calc-close" aria-label="Close calculator" style="padding:2px 8px;font-size:12px">✕</button></div>' +
+        btnHtml: '<button type="button" class="btn o" id="apt-calc-btn" aria-expanded="' + (APT_CALC_STATE.open ? 'true' : 'false') + '">Scientific Calculator</button>',
+        popHtml: '<div id="apt-calc-pop" class="apt-calc-pop" role="dialog" aria-label="Aptitude Scientific Calculator" style="display:' + (APT_CALC_STATE.open ? 'block' : 'none') + '">' +
+          '<div class="apt-calc-head"><span>Aptitude Scientific Calculator</span><button type="button" class="btn o" id="apt-calc-close" aria-label="Close calculator" style="padding:2px 8px;font-size:12px">✕</button></div>' +
           '<div class="apt-calc-disp" id="apt-calc-disp">' + esc(APT_CALC_STATE.expr || "0") + '</div>' +
           '<div class="apt-calc-grid">' +
-          calcKeys.map(([lbl, cls, act]) => '<button type="button" class="apt-calc-btn' + (cls ? ' ' + cls : '') + '" data-calc-act="' + act + '"' + (lbl === "0" ? ' style="grid-column:span 2"' : '') + '>' + esc(lbl) + '</button>').join("") +
+          calcKeys.map(([lbl, cls, act]) => '<button type="button" class="apt-calc-btn' + (cls ? ' ' + cls : '') + '" data-calc-act="' + act + '"' + (lbl === "=" ? ' style="grid-column:span 4"' : '') + '>' + esc(lbl) + '</button>').join("") +
           '</div></div>'
       };
     }
@@ -7555,17 +7773,26 @@
             APT_CALC_STATE.expr = out;
             APT_CALC_STATE.err = false;
           }
+        } else if (act === "fn:sq") {
+          APT_CALC_STATE.expr = APT_CALC_STATE.err ? "0" : (APT_CALC_STATE.expr + "^2");
+          APT_CALC_STATE.err = false;
+        } else if (act === "fn:sqrt") {
+          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "sqrt(" : (APT_CALC_STATE.expr + "sqrt(");
+          APT_CALC_STATE.err = false;
+        } else if (act === "fn:exp") {
+          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "exp(" : (APT_CALC_STATE.expr + "exp(");
+          APT_CALC_STATE.err = false;
         } else if (act.startsWith("key:")) {
           const ch = act.slice(4);
-          const isOp = "+-*/".includes(ch);
+          const isBinOp = "+-*/^".includes(ch);
           if (APT_CALC_STATE.err) {
-            APT_CALC_STATE.expr = isOp ? "0" : ch;
+            APT_CALC_STATE.expr = isBinOp ? "0" : ch;
             APT_CALC_STATE.err = false;
-          } else if (APT_CALC_STATE.expr === "0" && !isOp && ch !== ".") {
+          } else if (APT_CALC_STATE.expr === "0" && !isBinOp && ch !== "." && ch !== "%") {
             APT_CALC_STATE.expr = ch;
           } else {
             const last = APT_CALC_STATE.expr.slice(-1);
-            if (isOp && "+-*/".includes(last)) {
+            if (isBinOp && "+-*/^".includes(last)) {
               APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1) + ch;
             } else {
               APT_CALC_STATE.expr += ch;
@@ -7904,6 +8131,25 @@
       }
       U = null; USER_NAME = ""; USER_ROLE = "student"; V = "login";
       render();
+    }
+    let deferredInstallPrompt = null;
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (U && V === "home") rHome();
+      });
+      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+        navigator.serviceWorker.register("/sw.js").catch(() => { });
+      }
+    }
+    function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.finally(() => {
+        deferredInstallPrompt = null;
+        if (U && V === "home") rHome();
+      });
     }
     initAuthSession();
 

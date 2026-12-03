@@ -9,6 +9,42 @@ const AUTH_STORE_PATH = path.join(DATA_DIR, 'auth-store.json');
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = 'gvp_sid';
+const DEFAULT_SECURITY_WORD_SHA256 = '8ceecc79821e5fd841a1f04e50df3a1ae037cfb4d66a1fb83889e358003687c1';
+const rateBuckets = new Map();
+
+function getClientIp(req) {
+  const xf = req && req.headers && req.headers['x-forwarded-for'];
+  if (xf) return String(xf).split(',')[0].trim();
+  return (req && req.socket && req.socket.remoteAddress) || 'local';
+}
+
+function checkRateLimit(req, bucketName, maxAttempts, windowMs) {
+  const key = `${bucketName}:${getClientIp(req)}`;
+  const now = Date.now();
+  const prev = rateBuckets.get(key) || [];
+  const fresh = prev.filter(ts => now - ts < windowMs);
+  if (fresh.length >= maxAttempts) {
+    rateBuckets.set(key, fresh);
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((windowMs - (now - fresh[0])) / 1000)) };
+  }
+  fresh.push(now);
+  rateBuckets.set(key, fresh);
+  return { allowed: true };
+}
+
+function clearRateLimit(req, bucketName) {
+  rateBuckets.delete(`${bucketName}:${getClientIp(req)}`);
+}
+
+function verifySecurityWord(word) {
+  const clean = String(word || '').trim().toLowerCase();
+  if (!clean) return false;
+  const envHash = readEnvSetting('SECURITY_WORD_HASH').trim().toLowerCase();
+  const envPlain = readEnvSetting('SECURITY_WORD').trim().toLowerCase();
+  const expectedHash = envHash || (envPlain ? crypto.createHash('sha256').update(envPlain).digest('hex') : DEFAULT_SECURITY_WORD_SHA256);
+  const actualHash = crypto.createHash('sha256').update(clean).digest('hex');
+  return timingSafeTextEqual(actualHash, expectedHash);
+}
 
 function readEnvSetting(key) {
   if (process.env[key] && String(process.env[key]).trim()) {
@@ -348,19 +384,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         createdAt: Date.now()
       };
       store.users[email] = rec;
-      const sid = createSession(store, rec, remember);
       writeAuthStore(store);
 
-      sendJsonWithCookie(
-        res,
-        201,
-        {
-          ok: true,
-          emailVerificationMode: 'direct_registration',
-          user: { email: rec.email, name: rec.name, role: 'student', remember }
-        },
-        buildCookieHeader(sid, remember, req, false)
-      );
+      sendJson(res, 201, {
+        ok: true,
+        emailVerificationMode: 'direct_registration',
+        message: 'Account successfully created! Please log in.',
+        email: rec.email,
+        name: rec.name
+      });
       return true;
     } catch (err) {
       console.error('[AUTH REGISTER ERROR]', err.message);
@@ -370,7 +402,68 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     }
   }
 
+  if (req.method === 'POST' && pathname === '/api/auth/forgot-password') {
+    const rl = checkRateLimit(req, 'forgot', 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many password reset attempts. Please try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const securityWord = String(body.securityWord || '');
+      const newPassword = String(body.newPassword || '');
+      const confirmNewPassword = String(body.confirmNewPassword || '');
+
+      if (!isValidEmail(email)) {
+        sendJson(res, 400, { ok: false, err: 'Enter a valid registered email address.' });
+        return true;
+      }
+      if (!securityWord.trim()) {
+        sendJson(res, 400, { ok: false, err: 'Enter the security word.' });
+        return true;
+      }
+      if (newPassword.length < 6 || newPassword.length > 128) {
+        sendJson(res, 400, { ok: false, err: 'New password must be at least 6 characters.' });
+        return true;
+      }
+      if (newPassword !== confirmNewPassword) {
+        sendJson(res, 400, { ok: false, err: 'New passwords do not match.' });
+        return true;
+      }
+
+      const store = readAuthStore();
+      const userRec = store.users[email];
+      const wordOk = verifySecurityWord(securityWord);
+      if (!userRec || !wordOk) {
+        // Never reveal whether an email account exists
+        sendJson(res, 400, { ok: false, err: 'Invalid registered email or security word.' });
+        return true;
+      }
+
+      userRec.passwordHash = hashPassword(newPassword);
+      userRec.passwordUpdatedAt = Date.now();
+      for (const [sid, sessObj] of Object.entries(store.sessions)) {
+        if (sessObj && sessObj.email === email) delete store.sessions[sid];
+      }
+      writeAuthStore(store);
+      clearRateLimit(req, 'forgot');
+
+      sendJson(res, 200, { ok: true, message: 'Password reset successful! You can now sign in with your new password.' });
+      return true;
+    } catch (err) {
+      console.error('[FORGOT PASSWORD ERROR]', err.message);
+      sendJson(res, 400, { ok: false, err: err.message || 'Password reset failed.' });
+      return true;
+    }
+  }
+
   if (req.method === 'POST' && pathname === '/api/auth/admin-login') {
+    const rl = checkRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
     try {
       const body = await readJsonBody(req);
       const email = String(body.email || '').trim().toLowerCase();
@@ -401,6 +494,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
+      clearRateLimit(req, 'admin-login');
       const admUser = { email: check.email, name: 'Portal Admin', role: 'admin' };
       const sid = createSession(store, admUser, remember);
       writeAuthStore(store);
@@ -419,6 +513,11 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/login') {
+    const rl = checkRateLimit(req, 'login', 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
     try {
       const body = await readJsonBody(req);
       const email = String(body.email || '').trim().toLowerCase();
@@ -433,6 +532,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const store = readAuthStore();
       const admCheck = verifyAdminCredentials(email, password, { store, allowUnsetEmail: false });
       if (admCheck.ok) {
+        clearRateLimit(req, 'login');
         const admUser = { email: admCheck.email, name: 'Portal Admin', role: 'admin' };
         const sid = createSession(store, admUser, remember);
         writeAuthStore(store);
@@ -451,6 +551,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
+      clearRateLimit(req, 'login');
       const sid = createSession(store, userRec, remember);
       writeAuthStore(store);
       sendJsonWithCookie(
