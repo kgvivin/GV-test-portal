@@ -398,6 +398,29 @@
       padding: 30px
     }
 
+    .gvp-word {
+      display: inline-block
+    }
+
+    @keyframes gvpWordIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px)
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .gvp-word {
+        animation: gvpWordIn 0.85s cubic-bezier(.22, .61, .36, 1) both;
+        animation-delay: calc(var(--i, 0) * 0.42s);
+        will-change: opacity, transform
+      }
+    }
+
     .login label {
       display: block;
       margin: 14px 0 5px;
@@ -603,19 +626,65 @@
       border-color: var(--ac)
     }
 
-    .syntax .kw { color: #c792ea }
-    .syntax .type { color: #82aaff }
-    .syntax .fn { color: #dcdcaa }
-    .syntax .op { color: #89ddff }
-    .syntax .str { color: #c3e88d }
-    .syntax .num { color: #f78c6c }
-    .syntax .head { color: #ffcb6b }
-    .syntax .comment { color: #6c7791; font-style: italic }
-    .syntax .id { color: #eceef6 }
-    .syntax .punct { color: #89ddff }
-    .syntax .bracket { color: #ffcb6b; font-weight: 700 }
-    .syntax .match { background: rgba(255, 203, 107, .24); outline: 1px solid #ffcb6b; border-radius: 2px; color: #fff }
-    .syntax .errline { display: inline-block; min-width: 100%; background: rgba(255, 107, 107, .18); box-shadow: inset 3px 0 0 #ff6b6b }
+    .syntax .kw {
+      color: #c792ea
+    }
+
+    .syntax .type {
+      color: #82aaff
+    }
+
+    .syntax .fn {
+      color: #dcdcaa
+    }
+
+    .syntax .op {
+      color: #89ddff
+    }
+
+    .syntax .str {
+      color: #c3e88d
+    }
+
+    .syntax .num {
+      color: #f78c6c
+    }
+
+    .syntax .head {
+      color: #ffcb6b
+    }
+
+    .syntax .comment {
+      color: #6c7791;
+      font-style: italic
+    }
+
+    .syntax .id {
+      color: #eceef6
+    }
+
+    .syntax .punct {
+      color: #89ddff
+    }
+
+    .syntax .bracket {
+      color: #ffcb6b;
+      font-weight: 700
+    }
+
+    .syntax .match {
+      background: rgba(255, 203, 107, .24);
+      outline: 1px solid #ffcb6b;
+      border-radius: 2px;
+      color: #fff
+    }
+
+    .syntax .errline {
+      display: inline-block;
+      min-width: 100%;
+      background: rgba(255, 107, 107, .18);
+      box-shadow: inset 3px 0 0 #ff6b6b
+    }
 
     .ac {
       position: absolute;
@@ -1524,6 +1593,7 @@
     }
 
     @media(max-width:767px) {
+
       html,
       body {
         overflow-x: hidden;
@@ -1618,6 +1688,7 @@
       .wp-main-row {
         flex-direction: column
       }
+
       .wp-side-pane {
         max-width: 100%;
         min-height: 260px
@@ -1710,6 +1781,7 @@
     }
 
     @media(max-width:767px) {
+
       html,
       body {
         overflow-x: hidden;
@@ -1882,6 +1954,7 @@
     }
 
     @media(max-width:767px) {
+
       html,
       body {
         overflow-x: hidden;
@@ -4517,6 +4590,7 @@
     let LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
     let TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+    let LOGIN_WELCOME_PLAYED = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null;
     const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "adminlock"]);
@@ -4968,6 +5042,7 @@
         LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+        LOGIN_WELCOME_PLAYED = false;
         NAV_STACK.length = 0;
         go("login");
       };
@@ -5006,11 +5081,20 @@
         ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Login</button>'
         : '';
 
+      const animWord = !LOGIN_WELCOME_PLAYED;
+      LOGIN_WELCOME_PLAYED = true;
+      const wSpan = (txt, idx) => animWord
+        ? '<span class="gvp-word" style="--i:' + idx + '">' + txt + '</span>'
+        : txt;
+      const welcomeHtml =
+        wSpan("Welcome", 0) + " " + wSpan("To", 1) + " " + wSpan("The", 2) + "<br>" +
+        wSpan("GV", 3) + " " + wSpan("Skill", 4) + " " + wSpan("Portal", 5);
+
       app.innerHTML =
         '<div class="card login">' +
         backRow +
         '<div class="gvp-brand-eyebrow" style="text-align:center">Growth Vision Skill Portal</div>' +
-        '<h1 style="letter-spacing:0.6px;font-size:21px;line-height:1.25;text-align:center">Welcome to the<br>GV Portal</h1>' +
+        '<h1 style="letter-spacing:0.6px;font-size:21px;line-height:1.25;text-align:center">' + welcomeHtml + '</h1>' +
         '<p class="gvp-tagline" style="text-align:center;margin:6px 0 4px">Learn. Practice. Improve. Achieve.</p>' +
         '<p style="margin:6px 0 0;color:var(--mu);text-align:center">' + subtitle + '</p>' +
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
@@ -5021,26 +5105,26 @@
         '</div>' +
         (isReg
           ? '<label for="reg-name">Full Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Full Name">' +
-            '<label for="reg-em">Email ID</label><input id="reg-em" type="email" autocomplete="email" placeholder="student@example.com">' +
-            '<label for="reg-pw">Password (min 6 chars)</label><div class="pw"><input id="reg-pw" type="password" autocomplete="new-password"><button id="reg-tg1" type="button">Show</button></div>' +
-            '<label for="reg-cpw">Confirm Password</label><div class="pw"><input id="reg-cpw" type="password" autocomplete="new-password"><button id="reg-tg2" type="button">Show</button></div>' +
-            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Account') + '</button>'
+          '<label for="reg-em">Email ID</label><input id="reg-em" type="email" autocomplete="email" placeholder="student@example.com">' +
+          '<label for="reg-pw">Password (min 6 chars)</label><div class="pw"><input id="reg-pw" type="password" autocomplete="new-password"><button id="reg-tg1" type="button">Show</button></div>' +
+          '<label for="reg-cpw">Confirm Password</label><div class="pw"><input id="reg-cpw" type="password" autocomplete="new-password"><button id="reg-tg2" type="button">Show</button></div>' +
+          '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+          '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Account') + '</button>'
           : isForgot
             ? '<label for="fp-em">Registered Email ID</label><input id="fp-em" type="email" autocomplete="username" placeholder="student@example.com">' +
-              '<label for="fp-sec">Security Word</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter security word"><button id="fp-tg0" type="button">Show</button></div>' +
-              '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password"><button id="fp-tg1" type="button">Show</button></div>' +
-              '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password"><button id="fp-tg2" type="button">Show</button></div>' +
-              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
+            '<label for="fp-sec">Security Word</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter security word"><button id="fp-tg0" type="button">Show</button></div>' +
+            '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password"><button id="fp-tg1" type="button">Show</button></div>' +
+            '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password"><button id="fp-tg2" type="button">Show</button></div>' +
+            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+            '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
             : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
-              '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
-              '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
-              '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
-              '</div>' +
-              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Logging in...' : 'Login') + '</button>') +
+            '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+            '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
+            '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
+            '</div>' +
+            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+            '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Logging in...' : 'Login') + '</button>') +
         '</div>' + foot;
 
       if ($("auth-back")) $("auth-back").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
@@ -5055,6 +5139,7 @@
         try { localStorage.setItem("gvp_registered_once", "1"); } catch (_) { }
         U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+        LOGIN_WELCOME_PLAYED = false;
         load(); go("home");
       };
 
@@ -5238,21 +5323,21 @@
 
       const extraAdminVideos = (PORTAL_CONTENT.videos || []).length
         ? '<section id="home-extra-videos" style="margin-top:20px"><h2 style="margin:0 0 8px">Additional Course Videos</h2><div class="cards">' +
-          PORTAL_CONTENT.videos.map(v => {
-            const vidId = extractYtId(v.url);
-            return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(v.course || 'general') + '</div>' +
-              (vidId
-                ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>'
-                : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
-              '</div>';
-          }).join("") + '</div></section>'
+        PORTAL_CONTENT.videos.map(v => {
+          const vidId = extractYtId(v.url);
+          return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(v.course || 'general') + '</div>' +
+            (vidId
+              ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>'
+              : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
+            '</div>';
+        }).join("") + '</div></section>'
         : '';
       const extraAdminResources = (PORTAL_CONTENT.resources || []).length
         ? '<section id="home-extra-resources" style="margin-top:20px"><h2 style="margin:0 0 8px">Course Resource Links</h2><div class="cards">' +
-          PORTAL_CONTENT.resources.map(rs =>
-            '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(rs.course || 'general') + '</div>' +
-            '<a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>'
-          ).join("") + '</div></section>'
+        PORTAL_CONTENT.resources.map(rs =>
+          '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(rs.course || 'general') + '</div>' +
+          '<a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>'
+        ).join("") + '</div></section>'
         : '';
 
       const startHomeClock = () => {
@@ -5827,8 +5912,8 @@
         { name: "vector<int>", kind: "type" }
       ],
       sql: [
-        ...["SELECT","FROM","WHERE","DISTINCT","INSERT","INTO","VALUES","UPDATE","SET","DELETE","CREATE","TABLE","ALTER","DROP","VIEW","INDEX","UNIQUE","TRIGGER","BEGIN","END","COMMIT","ROLLBACK","SAVEPOINT","PRIMARY","KEY","FOREIGN","REFERENCES","NOT","NULL","UNIQUE","CHECK","DEFAULT","AND","OR","BETWEEN","IN","LIKE","IS","AS","CASE","WHEN","THEN","ELSE","ORDER","BY","GROUP","HAVING","LIMIT","JOIN","INNER","LEFT","RIGHT","FULL","OUTER","CROSS","ON","EXISTS","RAISE","ABORT"].map(k => ({ name: k, kind: "kw" })),
-        ...["COUNT","SUM","AVG","MIN","MAX","ROUND","COALESCE","IIF","LOWER","UPPER","LENGTH","SUBSTR","TRIM","REPLACE","INSTR","CALC_DISCOUNT","SAFE_DIV","MASK_EMAIL","GRADE_LABEL"].map(k => ({ name: k, kind: "fn" }))
+        ...["SELECT", "FROM", "WHERE", "DISTINCT", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE", "TABLE", "ALTER", "DROP", "VIEW", "INDEX", "UNIQUE", "TRIGGER", "BEGIN", "END", "COMMIT", "ROLLBACK", "SAVEPOINT", "PRIMARY", "KEY", "FOREIGN", "REFERENCES", "NOT", "NULL", "UNIQUE", "CHECK", "DEFAULT", "AND", "OR", "BETWEEN", "IN", "LIKE", "IS", "AS", "CASE", "WHEN", "THEN", "ELSE", "ORDER", "BY", "GROUP", "HAVING", "LIMIT", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "ON", "EXISTS", "RAISE", "ABORT"].map(k => ({ name: k, kind: "kw" })),
+        ...["COUNT", "SUM", "AVG", "MIN", "MAX", "ROUND", "COALESCE", "IIF", "LOWER", "UPPER", "LENGTH", "SUBSTR", "TRIM", "REPLACE", "INSTR", "CALC_DISCOUNT", "SAFE_DIV", "MASK_EMAIL", "GRADE_LABEL"].map(k => ({ name: k, kind: "fn" }))
       ]
     };
 
@@ -5905,7 +5990,7 @@
         re: /(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:\\.|[^"\\])*"|\b(?:INTEGER|TEXT|REAL|BLOB|NUMERIC|VARCHAR|CHAR|DATE|BOOLEAN)\b|\b(?:SELECT|FROM|WHERE|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|ADD|COLUMN|DROP|VIEW|INDEX|TRIGGER|BEFORE|AFTER|INSTEAD|OF|FOR|EACH|ROW|BEGIN|END|TRANSACTION|IMMEDIATE|EXCLUSIVE|COMMIT|ROLLBACK|SAVEPOINT|TO|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|CHECK|DEFAULT|AND|OR|BETWEEN|IN|LIKE|IS|AS|CASE|WHEN|THEN|ELSE|ORDER|BY|ASC|DESC|GROUP|HAVING|LIMIT|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|EXISTS|ON\s+CONFLICT|DO|RAISE|ABORT|WITH|EXPLAIN|QUERY|PLAN|PRAGMA)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|[=!<>+\-*/%]+|\|\||[()\[\]{};,.])/gi,
         typeRe: /^(INTEGER|TEXT|REAL|BLOB|NUMERIC|VARCHAR|CHAR|DATE|BOOLEAN)$/i,
         kwRe: /^(SELECT|FROM|WHERE|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|ADD|COLUMN|DROP|VIEW|INDEX|TRIGGER|BEFORE|AFTER|INSTEAD|OF|FOR|EACH|ROW|BEGIN|END|TRANSACTION|IMMEDIATE|EXCLUSIVE|COMMIT|ROLLBACK|SAVEPOINT|TO|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|CHECK|DEFAULT|AND|OR|BETWEEN|IN|LIKE|IS|AS|CASE|WHEN|THEN|ELSE|ORDER|BY|ASC|DESC|GROUP|HAVING|LIMIT|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|EXISTS|DO|RAISE|ABORT|WITH|EXPLAIN|QUERY|PLAN|PRAGMA)$/i,
-        fnSet: new Set(["COUNT","SUM","AVG","MIN","MAX","ROUND","COALESCE","IIF","LOWER","UPPER","LENGTH","SUBSTR","TRIM","REPLACE","INSTR","CALC_DISCOUNT","SAFE_DIV","MASK_EMAIL","GRADE_LABEL"]),
+        fnSet: new Set(["COUNT", "SUM", "AVG", "MIN", "MAX", "ROUND", "COALESCE", "IIF", "LOWER", "UPPER", "LENGTH", "SUBSTR", "TRIM", "REPLACE", "INSTR", "CALC_DISCOUNT", "SAFE_DIV", "MASK_EMAIL", "GRADE_LABEL"]),
         sqlComment: true
       }
     };
@@ -6088,7 +6173,7 @@
       ta.addEventListener("keydown", e => {
         const v = ta.value, s = ta.selectionStart, en = ta.selectionEnd, k = e.key, pv = v[s - 1], nx = v[s];
         if (pop.style.display === "block") {
-          if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); sel = (sel + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length; [...pop.children].forEach((c, i) => c.className = "ac-item" + (i === sel ? " on" : "")); return }
+          if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); sel = (sel + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length;[...pop.children].forEach((c, i) => c.className = "ac-item" + (i === sel ? " on" : "")); return }
           if (k === "Enter" || k === "Tab") { e.preventDefault(); acc(items[sel]); return }
           if (k === "Escape") { e.preventDefault(); closeP(); return }
         }
@@ -6210,10 +6295,10 @@
       const expectedTblHtml = renderSqlTableHtml(q.expectedColumns, q.expectedRows, "No rows expected");
       const diffHtml = (rs && rs.openDetail)
         ? '<div class="given" style="margin-top:10px"><b>Open Test Comparison: ' + (rs.op && rs.op[0] ? '<span class="p">Matched Expected Output ✓</span>' : '<span class="f">Mismatch ✗</span>') + '</b>' +
-          '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Expected Output:</b></div>' + renderSqlTableHtml(rs.openDetail.expectedColumns, rs.openDetail.expectedRows) +
-          '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Your Actual Output:</b></div>' +
-          (rs.openDetail.err ? '<div class="diag">' + esc(rs.openDetail.err) + '</div>' : renderSqlTableHtml(rs.openDetail.columns, rs.openDetail.rows, "0 rows returned")) +
-          '</div>'
+        '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Expected Output:</b></div>' + renderSqlTableHtml(rs.openDetail.expectedColumns, rs.openDetail.expectedRows) +
+        '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Your Actual Output:</b></div>' +
+        (rs.openDetail.err ? '<div class="diag">' + esc(rs.openDetail.err) + '</div>' : renderSqlTableHtml(rs.openDetail.columns, rs.openDetail.rows, "0 rows returned")) +
+        '</div>'
         : '';
 
       app.innerHTML =
@@ -6671,16 +6756,16 @@
 
       const body = sec === "A"
         ? '<h2>Section A – Patent Search Databases</h2>' +
-          '<p style="color:var(--mu)">Select a patent database below to search patent records in a new tab. Close the database tab or switch back to this tab to return to GV Skill Portal, or open Sections B to E for the ' + totalFields + '-question assessment (Total: 84 marks · Pass mark: 50 / 84).</p>' +
-          '<div class="lv">' + ["G", "W", "E"].map((k, idx) => {
-            const db = dbs[k];
-            const label = k === "G" ? "GOOGLE PATENTS" : k === "W" ? "WIPO" : "ESPACENET";
-            return '<div class="lc"><b>' + (idx + 1) + ". " + label + '</b><p style="color:var(--mu);font-size:13px;margin:6px 0 10px">' + esc(db.desc) + '</p><a class="btn" target="_blank" rel="noopener" href="' + esc(db.url) + '" style="text-decoration:none;display:inline-block">Open ' + esc(db.name) + ' ↗</a></div>';
-          }).join("") + "</div>" +
-          '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' +
-          '<button type="button" class="btn" id="ipr-start-b">Proceed to Section B Assessment →</button>' +
-          '<button type="button" class="btn o" id="ipr-ret-home">← Return to GV Skill Portal Home</button>' +
-          "</div>"
+        '<p style="color:var(--mu)">Select a patent database below to search patent records in a new tab. Close the database tab or switch back to this tab to return to GV Skill Portal, or open Sections B to E for the ' + totalFields + '-question assessment (Total: 84 marks · Pass mark: 50 / 84).</p>' +
+        '<div class="lv">' + ["G", "W", "E"].map((k, idx) => {
+          const db = dbs[k];
+          const label = k === "G" ? "GOOGLE PATENTS" : k === "W" ? "WIPO" : "ESPACENET";
+          return '<div class="lc"><b>' + (idx + 1) + ". " + label + '</b><p style="color:var(--mu);font-size:13px;margin:6px 0 10px">' + esc(db.desc) + '</p><a class="btn" target="_blank" rel="noopener" href="' + esc(db.url) + '" style="text-decoration:none;display:inline-block">Open ' + esc(db.name) + ' ↗</a></div>';
+        }).join("") + "</div>" +
+        '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' +
+        '<button type="button" class="btn" id="ipr-start-b">Proceed to Section B Assessment →</button>' +
+        '<button type="button" class="btn o" id="ipr-ret-home">← Return to GV Skill Portal Home</button>' +
+        "</div>"
         : "<h2>" + secMeta[sec] + "</h2>" + M.sections[sec].map(q => renderTask(q)).join("");
 
       app.innerHTML =
@@ -7037,32 +7122,32 @@
         const D_ADM = iprAdminData;
         const unvHtml = D_ADM.unverified.length
           ? D_ADM.unverified.map(u =>
-              '<div class="given" style="margin-top:10px">' +
-              "<b>Q" + u.questionNumber + " (Section " + esc(u.section) + " · " + esc(u.db) + ") — " + esc(u.label) + "</b><br>" +
-              '<div style="font-size:12.5px;color:var(--mu);margin:4px 0">' + u.given.map(esc).join(" · ") + "<br>" + esc(u.source) + "</div>" +
-              '<div class="fld"><label>Verified Answer</label><input data-ver-ans="' + esc(u.fieldKey) + '" placeholder="' + (u.type === "d" ? "DD.MM.YYYY" : "Verified answer") + '"></div>' +
-              '<div class="fld"><label>Accepted Variations</label><input data-ver-acc="' + esc(u.fieldKey) + '" placeholder="Optional variations separated by |"></div>' +
-              '<button type="button" class="btn" style="margin-top:6px;padding:6px 14px" data-ver-save="' + esc(u.fieldKey) + '">Verify &amp; Save</button>' +
-              "</div>"
-            ).join("")
+            '<div class="given" style="margin-top:10px">' +
+            "<b>Q" + u.questionNumber + " (Section " + esc(u.section) + " · " + esc(u.db) + ") — " + esc(u.label) + "</b><br>" +
+            '<div style="font-size:12.5px;color:var(--mu);margin:4px 0">' + u.given.map(esc).join(" · ") + "<br>" + esc(u.source) + "</div>" +
+            '<div class="fld"><label>Verified Answer</label><input data-ver-ans="' + esc(u.fieldKey) + '" placeholder="' + (u.type === "d" ? "DD.MM.YYYY" : "Verified answer") + '"></div>' +
+            '<div class="fld"><label>Accepted Variations</label><input data-ver-acc="' + esc(u.fieldKey) + '" placeholder="Optional variations separated by |"></div>' +
+            '<button type="button" class="btn" style="margin-top:6px;padding:6px 14px" data-ver-save="' + esc(u.fieldKey) + '">Verify &amp; Save</button>' +
+            "</div>"
+          ).join("")
           : '<p style="color:var(--ok);margin:8px 0 0">All answer key fields are verified.</p>';
 
         const attHtml = D_ADM.attempts.length
           ? D_ADM.attempts.map((a, idx) =>
-              '<details class="given" style="margin-top:10px">' +
-              '<summary style="cursor:pointer;font-weight:600">' + esc(a.user) + " — " + esc(a.total) + " / " + esc(a.max) + " (" + esc(a.status) + ") · " + new Date(a.at).toLocaleString() + (a.pendingReviewCount ? " · " + a.pendingReviewCount + " unverified field(s)" : "") + "</summary>" +
-              '<div style="margin-top:10px;font-size:13px">' +
-              (a.questionDetails || []).map(qd =>
-                '<div class="tc"><b>Q' + qd.n + " (Sec " + esc(qd.sec) + "): " + esc(qd.got) + " / " + esc(qd.max) + "</b>" +
-                qd.fields.map(fl =>
-                  '<div style="margin-top:4px;color:var(--mu)">' + esc(fl.label) + ": Student=" + esc(fl.given || "(blank)") +
-                  (fl.pendingReview ? ' · <span style="color:var(--lav-tx)">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
-                  "</div>"
-                ).join("") +
+            '<details class="given" style="margin-top:10px">' +
+            '<summary style="cursor:pointer;font-weight:600">' + esc(a.user) + " — " + esc(a.total) + " / " + esc(a.max) + " (" + esc(a.status) + ") · " + new Date(a.at).toLocaleString() + (a.pendingReviewCount ? " · " + a.pendingReviewCount + " unverified field(s)" : "") + "</summary>" +
+            '<div style="margin-top:10px;font-size:13px">' +
+            (a.questionDetails || []).map(qd =>
+              '<div class="tc"><b>Q' + qd.n + " (Sec " + esc(qd.sec) + "): " + esc(qd.got) + " / " + esc(qd.max) + "</b>" +
+              qd.fields.map(fl =>
+                '<div style="margin-top:4px;color:var(--mu)">' + esc(fl.label) + ": Student=" + esc(fl.given || "(blank)") +
+                (fl.pendingReview ? ' · <span style="color:var(--lav-tx)">Pending Admin Verification</span>' : " · Expected=" + esc(fl.expected) + " · " + fl.mark + "/" + fl.maxMark) +
                 "</div>"
               ).join("") +
-              "</div></details>"
-            ).join("")
+              "</div>"
+            ).join("") +
+            "</div></details>"
+          ).join("")
           : '<p style="color:var(--mu);margin:8px 0 0">No student attempts recorded yet.</p>';
 
         const keyHtml = D_ADM.answerKeys.map(q =>
@@ -7307,14 +7392,14 @@
 
       const extraLinHtml = (customLinVids.length || customLinRes.length)
         ? '<div class="card" style="margin-top:18px"><h2>Additional Linux Resources</h2><div class="cards">' +
-          customLinVids.map(v => {
-            const vidId = extractYtId(v.url);
-            return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(v.url) + '</div>' +
-              (vidId ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>' : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
-              '</div>';
-          }).join("") +
-          customLinRes.map(rs => '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(rs.url) + '</div><a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>').join("") +
-          '</div></div>'
+        customLinVids.map(v => {
+          const vidId = extractYtId(v.url);
+          return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(v.url) + '</div>' +
+            (vidId ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>' : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
+            '</div>';
+        }).join("") +
+        customLinRes.map(rs => '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(rs.url) + '</div><a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>').join("") +
+        '</div></div>'
         : '';
 
       app.innerHTML =
@@ -7661,7 +7746,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", keys: localKeys })
-          }).catch(() => {});
+          }).catch(() => { });
         }
         const res = await fetch("/api/aptitude/level/status?user=" + encodeURIComponent(U || "student"));
         const d = await res.json().catch(() => ({}));
@@ -7736,7 +7821,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", keys: localKeys })
-          }).catch(() => {});
+          }).catch(() => { });
         }
         const res = await fetch("/api/aptitude/level/mcq?user=" + encodeURIComponent(U || "student") + "&level=" + encodeURIComponent(code));
         const d = await res.json().catch(() => ({}));
@@ -8709,10 +8794,10 @@
 
         const conceptHtml = d.conceptSummary
           ? '<details class="given" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Concept &amp; Formula Summary (' + esc(d.topicName) + ')</summary>' +
-            '<div style="margin-top:8px;font-size:13px;line-height:1.55">' +
-            (d.conceptSummary.formulas && d.conceptSummary.formulas.length ? '<b>Key Formulas:</b> ' + d.conceptSummary.formulas.map(esc).join(' · ') + '<br>' : '') +
-            (d.conceptSummary.rules && d.conceptSummary.rules.length ? '<b>Shortcut Rules:</b> ' + d.conceptSummary.rules.map(esc).join(' · ') : '') +
-            '</div></details>'
+          '<div style="margin-top:8px;font-size:13px;line-height:1.55">' +
+          (d.conceptSummary.formulas && d.conceptSummary.formulas.length ? '<b>Key Formulas:</b> ' + d.conceptSummary.formulas.map(esc).join(' · ') + '<br>' : '') +
+          (d.conceptSummary.rules && d.conceptSummary.rules.length ? '<b>Shortcut Rules:</b> ' + d.conceptSummary.rules.map(esc).join(' · ') : '') +
+          '</div></details>'
           : '';
 
         const setPills = '<div class="mcq-sets">' + [1, 2, 3, 4, 5].map(sn => {
@@ -8748,7 +8833,7 @@
 
         const summaryBanner = resultSet
           ? '<div class="mob-banner" style="margin-top:12px"><b>Set ' + curSet + ' Result:</b> Score <b>' + resultSet.score + ' / ' + resultSet.max + '</b> (' + resultSet.pct + '%) · Explanations revealed below.' +
-            ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Retry Set ' + curSet + '</button></div>'
+          ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Retry Set ' + curSet + '</button></div>'
           : '';
 
         body =
@@ -8863,8 +8948,8 @@
 
         const resultBanner = resultObj
           ? '<div class="mob-banner" style="margin-top:12px"><b>' + esc(d.name) + ' Score:</b> <b>' + resultObj.score + ' / ' + resultObj.max + '</b> (' + resultObj.pct + '%)' +
-            (Array.isArray(resultObj.topicBreakdown) ? ' · ' + resultObj.topicBreakdown.map(tb => esc(tb.topicName) + ': ' + tb.score + '/' + tb.max).join(' | ') : '') +
-            ' <button type="button" class="btn o" id="apt-lv-retry" style="margin-left:10px;padding:4px 12px;font-size:12px">Retake Assessment</button></div>'
+          (Array.isArray(resultObj.topicBreakdown) ? ' · ' + resultObj.topicBreakdown.map(tb => esc(tb.topicName) + ': ' + tb.score + '/' + tb.max).join(' | ') : '') +
+          ' <button type="button" class="btn o" id="apt-lv-retry" style="margin-left:10px;padding:4px 12px;font-size:12px">Retake Assessment</button></div>'
           : '';
 
         const qCards = visibleQs.map(q => {
