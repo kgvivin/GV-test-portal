@@ -39,7 +39,14 @@ const PROG_TRACKS = {
   cpp7: { sets: 0, lang: 'cpp', family: 'cpp', level: 7, req: 'cpp6', blocked: true, blockedReason: 'C++ Level 7 (File Handling) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
   cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: 'cpp7', blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) is blocked: JSCPP C++ parser does not support class inheritance/virtual dispatch and g++ is not installed.' },
   cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: 'cpp8', blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
-  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' }
+  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' },
+  sql1: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 1', req: null },
+  sql2: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 2', req: 'sql1' },
+  sql3: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 3', req: 'sql2' },
+  sql4: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 4', req: 'sql3' },
+  sql5: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 5', req: 'sql4' },
+  sql6: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 6', req: 'sql5' },
+  sql7: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 7', req: 'sql6' }
 };
 
 function readStore() {
@@ -184,7 +191,7 @@ function isTrackUnlocked(u, cat, settings) {
     if (prev.done[s] == null) {
       return {
         ok: false,
-        reason: `${curLabel} is locked. Complete all ${reqSets} ${prevMeta.family ? 'sets' : 'levels'} of ${prevLabel} first.`
+        reason: `${curLabel} is locked. Complete all ${reqSets} ${(prevMeta.family || prevMeta.lang === 'sql') ? 'sets' : 'levels'} of ${prevLabel} first.`
       };
     }
   }

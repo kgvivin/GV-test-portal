@@ -8,6 +8,7 @@ const { handlePortalRoute, readStore: readPortalStore } = require('./portal-back
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
 const { handleAuthRoute, handleAdminActivityRoute, initAuthStore } = require('./auth-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
+const { handleSqlRoute } = require('./sql-backend');
 
 const PORT = process.env.PORT || 3000;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
@@ -295,8 +296,12 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAuthRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/placement' || reqUrl.pathname === '/api/linux' || reqUrl.pathname === '/api/linux/watch') {
+    if (reqUrl.pathname === '/api/linux' || reqUrl.pathname === '/api/linux/watch') {
       const handled = await handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/sql/')) {
+      const handled = await handleSqlRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
     if (reqUrl.pathname === '/api/admin/activity') {
@@ -324,7 +329,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/') reqPath = '/index.html';
 
     const baseName = path.basename(reqPath);
-    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('403 Forbidden');
       return;

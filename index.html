@@ -187,6 +187,39 @@
       height: 100%
     }
 
+    .sql-tbl-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 8px 0 12px;
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      background: var(--c1)
+    }
+
+    .sql-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px
+    }
+
+    .sql-tbl th,
+    .sql-tbl td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--bd);
+      white-space: nowrap
+    }
+
+    .sql-tbl th {
+      background: var(--lav-bg);
+      color: var(--lav-tx);
+      font-weight: 700
+    }
+
+    .sql-tbl tr:last-child td {
+      border-bottom: 0
+    }
+
     .dash-card,
     .lang-card {
       position: relative;
@@ -4376,10 +4409,37 @@
     if (CATS.py1) CATS.py1.req = "c3";
     if (CATS.jv1) CATS.jv1.req = "c3";
     if (CATS.cpp1) CATS.cpp1.req = "c3";
+    const SQL_LEVEL_TOPICS = [
+      { cat: "sql1", name: "Level 1", title: "Database Programming – Level 1", topic: "1. Data Types, DDL & DML Commands · 2. Constraints – Primary Key · 3. Clauses – FROM, WHERE, DISTINCT", req: null, prereqText: "None" },
+      { cat: "sql2", name: "Level 2", title: "Database Programming – Level 2", topic: "Constraints (NOT NULL, UNIQUE, PK, FK, CHECK, DEFAULT), Arithmetic & Comparison Operators, BETWEEN, IN, LIKE, IS NULL/IS NOT NULL, AND/OR/NOT, LIMIT, Wildcards, Aliases (AS), CASE, ORDER BY", req: "sql1", prereqText: "Database Programming Level 1" },
+      { cat: "sql3", name: "Level 3", title: "Database Programming – Level 3", topic: "1. Aggregation Functions (COUNT, SUM, AVG, MIN, MAX) · 2. GROUP BY Clause · 3. HAVING Clause", req: "sql2", prereqText: "Database Programming Level 2" },
+      { cat: "sql4", name: "Level 4", title: "Database Programming – Level 4", topic: "JOIN Operations (INNER, LEFT, RIGHT, FULL OUTER, SELF, Multi-Table, CROSS JOIN)", req: "sql3", prereqText: "Database Programming Level 3" },
+      { cat: "sql5", name: "Level 5", title: "Database Programming – Level 5", topic: "1. String Functions · 2. Subqueries · 3. Views and Indexes", req: "sql4", prereqText: "Database Programming Level 4" },
+      { cat: "sql6", name: "Level 6", title: "Database Programming – Level 6", topic: "1. Functions · 2. Stored Procedures and Triggers · 3. Exception Handling", req: "sql5", prereqText: "Database Programming Level 5" },
+      { cat: "sql7", name: "Level 7", title: "Database Programming – Level 7", topic: "1. Optimization Techniques · 2. Normalization · 3. Locking", req: "sql6", prereqText: "Database Programming Level 6" }
+    ];
+    SQL_LEVEL_TOPICS.forEach((lv, idx) => {
+      CATS[lv.cat] = {
+        name: lv.title.toUpperCase(),
+        title: lv.title,
+        topic: lv.topic,
+        desc: lv.topic,
+        prereqText: lv.prereqText,
+        img: "assets/images/cat-sql.svg",
+        qs: Array.from({ length: 10 }, (_, qi) => ({ id: lv.cat + "_" + (qi + 1), pending: true })),
+        lang: "sql",
+        sqlCourse: true,
+        levelNum: idx + 1,
+        req: lv.req,
+        dialectNote: "",
+        tpl: "SELECT * FROM \n",
+        unit: "Set"
+      };
+    });
     const ALL_ASSESS_KEYS = Object.keys(CATS);
     const nLv = c => Math.ceil(CATS[c].qs.length / 2);
     const qAt = (c, l) => [CATS[c].qs[2 * l - 2], CATS[c].qs[2 * l - 1]].filter(Boolean);
-    const ready = (c, l) => qAt(c, l).every(q => !q.pending);
+    const ready = (c, l) => qAt(c, l).every(q => q && !q.pending);
     async function runC(code, input, limit = 4000) {
       let out = "", d;
       try { d = JSCPP.run(prep(code), input, { debug: true, stdio: { write: t => { out += t } } }) } catch (e) { return { ok: false, out, err: String(e && e.message || e), line: 0, compile: true } }
@@ -4451,14 +4511,7 @@
       { order: 4, videoId: "t9Mw-zrXSao", url: "https://youtu.be/t9Mw-zrXSao", title: "Working with Files in Linux (Basics in Ubuntu)", channel: "Caleb Curry", lang: "English", duration: "11:38" },
       { order: 5, videoId: "19WOD84JFxA", url: "https://youtu.be/19WOD84JFxA", title: "Linux Crash Course - Managing Users", channel: "Learn Linux TV", lang: "English", duration: "32:59" }
     ];
-    const DEFAULT_PLACEMENT_CHOICES = [
-      "Regular Placement Package – 5 to 7 LPA",
-      "Dream Placement",
-      "Super Dream / Product Tier (12+ LPA)",
-      "Core Engineering / Specialized Tech Track",
-      "Higher Studies / Research Track"
-    ];
-    let GOAL_STATE = { loaded: false, targetPackage: DEFAULT_PLACEMENT_CHOICES[0], customGoalNote: "", packageChoices: DEFAULT_PLACEMENT_CHOICES, saving: false, msg: "" };
+    let SQL_META_STATE = { loaded: false, loading: false, engine: "", err: "" };
     let LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
     let TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
@@ -4625,7 +4678,8 @@
       P.last = P.last || null;
       syncProgressWithBackend(true);
       loadPortalContent(false);
-      loadGoalAndLinuxData(false);
+      loadLinuxData(false);
+      loadSqlMeta(false);
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
@@ -4674,21 +4728,11 @@
       return { hour, greeting, formattedDate, formattedTime };
     }
     if (typeof window !== "undefined") window.getKolkataGreetingData = getKolkataGreetingData;
-    async function loadGoalAndLinuxData(force = false) {
+    async function loadLinuxData(force = false) {
       if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
-      if (GOAL_STATE.loaded && LINUX_STATE.loaded && !force) return;
+      if (LINUX_STATE.loaded && !force) return;
       try {
-        const [rp, rl] = await Promise.all([
-          fetch("/api/placement", { credentials: "same-origin" }),
-          fetch("/api/linux", { credentials: "same-origin" })
-        ]);
-        const dp = await rp.json().catch(() => ({}));
-        if (rp.ok && dp.ok) {
-          GOAL_STATE.loaded = true;
-          GOAL_STATE.targetPackage = dp.targetPackage || DEFAULT_PLACEMENT_CHOICES[0];
-          GOAL_STATE.customGoalNote = dp.customGoalNote || "";
-          if (Array.isArray(dp.packageChoices) && dp.packageChoices.length) GOAL_STATE.packageChoices = dp.packageChoices;
-        }
+        const rl = await fetch("/api/linux", { credentials: "same-origin" });
         const dl = await rl.json().catch(() => ({}));
         if (rl.ok && dl.ok) {
           LINUX_STATE.loaded = true;
@@ -4700,6 +4744,34 @@
         }
         if (V === "home" || V === "linux") render();
       } catch (_) { }
+    }
+    async function loadSqlMeta(force = false) {
+      if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      if (SQL_META_STATE.loading || (SQL_META_STATE.loaded && !force)) return;
+      SQL_META_STATE.loading = true;
+      SQL_META_STATE.err = "";
+      try {
+        const res = await fetch("/api/sql/questions", { credentials: "same-origin" });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d.ok && Array.isArray(d.levels)) {
+          SQL_META_STATE.loaded = true;
+          SQL_META_STATE.engine = d.engine || "SQLite";
+          d.levels.forEach(lv => {
+            if (CATS[lv.cat]) {
+              CATS[lv.cat].qs = lv.qs || [];
+              CATS[lv.cat].topic = lv.topic || CATS[lv.cat].topic;
+              CATS[lv.cat].desc = lv.topic || CATS[lv.cat].desc;
+              CATS[lv.cat].dialectNote = lv.dialectNote || "";
+            }
+          });
+        } else {
+          SQL_META_STATE.err = d.err || "Unable to load SQL assessments.";
+        }
+      } catch (_) {
+        SQL_META_STATE.err = "Unable to connect to SQL backend.";
+      }
+      SQL_META_STATE.loading = false;
+      if (V === "sql" || V === "levels" || V === "exam") render();
     }
     async function loadPortalContent(force = false) {
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return null;
@@ -4889,7 +4961,6 @@
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
         if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
         PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
-        GOAL_STATE = { loaded: false, targetPackage: DEFAULT_PLACEMENT_CHOICES[0], customGoalNote: "", packageChoices: DEFAULT_PLACEMENT_CHOICES, saving: false, msg: "" };
         LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
@@ -4914,7 +4985,7 @@
     function render() {
       if (!U && V !== "login" && V !== "adminlock" && !(V === "ipradmin" && iprAdminToken)) V = "login";
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
-      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, linux: rLinux })[V]();
+      ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, sql: rSql, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, linux: rLinux })[V]();
     }
     function rLogin() {
       const mode = LOGIN_STATE.mode || "login";
@@ -4925,7 +4996,7 @@
         ? "Create your student account"
         : isForgot
           ? "Reset your student password"
-          : "Login to access your courses & placement goals";
+          : "Login to access your courses & skills";
 
       const backRow = (isReg || isForgot)
         ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Login</button>'
@@ -5117,7 +5188,9 @@
         ipr: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
         apt: '<svg viewBox="0 0 24 24"><path d="M9 3h6l3 7-6 11-6-11z"/><path d="M6 10h12"/></svg>',
         cprog: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-        lang: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
+        lang: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+        linux: '<svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        sql: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>'
       };
       const aptCardHtml = '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
       const studentFullName = USER_NAME || U || "Student";
@@ -5133,37 +5206,20 @@
         : '';
       const linuxWatchedMap = (P && P.linuxWatched) || (LINUX_STATE && LINUX_STATE.linuxWatched) || {};
       const linuxDoneCount = LINUX_COURSE_VIDEOS.filter(v => !!linuxWatchedMap[v.videoId]).length;
-      const renderHomeLinuxCard = () =>
-        '<div class="card dash-card" id="home-linux-card" role="button" tabindex="0" style="margin-top:18px;cursor:pointer" aria-label="Open Linux Videos page">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">' +
-        '<div style="flex:1;min-width:220px">' +
-        '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>LINUX VIDEOS</h2></div>' +
-        '<p style="margin:6px 0 8px">Linux Command Line, File Systems &amp; User Administration · 5 Ordered Video Lessons (' + linuxDoneCount + '/5 Watched)</p>' +
-        '<span class="tag Unlocked" style="margin:0">5 Verified Videos · Click to Watch &amp; Practice</span>' +
-        '</div>' +
-        '<div><button type="button" class="btn" id="home-linux-open">Explore Linux Videos →</button></div>' +
-        '</div></div>';
-
-      const curPkg = GOAL_STATE.targetPackage || DEFAULT_PLACEMENT_CHOICES[0];
-      const pkgOpts = Array.isArray(GOAL_STATE.packageChoices) && GOAL_STATE.packageChoices.length ? GOAL_STATE.packageChoices : DEFAULT_PLACEMENT_CHOICES;
-      const isPreset = pkgOpts.includes(curPkg);
-      const renderPlacementGoalCard = () =>
-        '<div class="card" id="gvp-placement-card" style="margin-top:18px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
-        '<div><div class="gvp-brand-eyebrow" style="margin-bottom:2px">Placement Package Goal</div>' +
-        '<h3 style="margin:0 0 4px;color:var(--tx)">Choose Your Preferred Placement Track</h3>' +
-        '<p style="margin:0;color:var(--mu);font-size:13px">Select the placement package target aligned with your own career goals.</p></div>' +
-        '<span class="tag Unlocked" style="margin:0">' + esc(curPkg) + '</span>' +
-        '</div>' +
-        (GOAL_STATE.msg ? '<div class="mob-banner" id="gvp-pkg-msg" style="margin:10px 0 0">' + esc(GOAL_STATE.msg) + '</div>' : '') +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">' +
-        '<select id="gvp-pkg-select" style="flex:1;min-width:220px;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
-        pkgOpts.map(opt => '<option value="' + esc(opt) + '"' + (curPkg === opt ? ' selected' : '') + '>' + esc(opt) + '</option>').join("") +
-        '<option value="__custom__"' + (!isPreset ? ' selected' : '') + '>Custom Placement Target</option>' +
-        '</select>' +
-        '<input id="gvp-pkg-custom" type="text" placeholder="Enter custom target (optional)" value="' + esc(isPreset ? (GOAL_STATE.customGoalNote || '') : curPkg) + '" style="flex:1;min-width:200px;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
-        '<button type="button" class="btn" id="gvp-pkg-save"' + (GOAL_STATE.saving ? ' disabled' : '') + '>' + (GOAL_STATE.saving ? 'Saving...' : 'Save Goal') + '</button>' +
-        '</div></div>';
+      const linuxCourseCardHtml =
+        '<div class="card dash-card" id="home-linux-card" role="button" tabindex="0" style="cursor:pointer">' +
+        '<div class="gvp-img-wrap"><img src="assets/images/cat-linux.svg" alt="Linux" loading="lazy"></div>' +
+        '<div class="dash-head"><span class="dash-ico">' + icons.linux + '</span><h2>LINUX</h2></div>' +
+        '<p>Linux Level 1 · Command Line, File Systems &amp; User Administration (' + linuxDoneCount + '/5 Watched)</p>' +
+        '<button type="button" class="btn" id="home-linux-open">Explore Linux</button>' +
+        '</div>';
+      const sqlCourseCardHtml =
+        '<div class="card dash-card" id="home-sql-card">' +
+        '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="Database Programming" loading="lazy"></div>' +
+        '<div class="dash-head"><span class="dash-ico">' + icons.sql + '</span><h2>DATABASE PROGRAMMING</h2></div>' +
+        '<p>Interactive SQL Query &amp; Database Design Assessments · Levels 1 – 7</p>' +
+        '<button type="button" class="btn" id="sql">Explore Database Programming</button>' +
+        '</div>';
 
       const extraAdminVideos = (PORTAL_CONTENT.videos || []).length
         ? '<section id="home-extra-videos" style="margin-top:20px"><h2 style="margin:0 0 8px">Additional Course Videos</h2><div class="cards">' +
@@ -5195,51 +5251,28 @@
           if (cEl) cEl.innerHTML = '<span>' + esc(cur.formattedDate) + '</span><span>·</span><span>' + esc(cur.formattedTime) + ' IST</span>';
         }, 1000);
       };
-      const wireHomeExtras = () => {
+      const wireLinuxCourseCard = () => {
         const openLinux = (e) => { if (e && e.stopPropagation) e.stopPropagation(); go("linux"); };
         if ($("home-linux-card")) {
           $("home-linux-card").onclick = openLinux;
           $("home-linux-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLinux(); } };
         }
         if ($("home-linux-open")) $("home-linux-open").onclick = openLinux;
-        if ($("gvp-pkg-save")) $("gvp-pkg-save").onclick = async () => {
-          const sel = ($("gvp-pkg-select") || {}).value || DEFAULT_PLACEMENT_CHOICES[0];
-          const cust = (($("gvp-pkg-custom") || {}).value || "").trim();
-          const chosen = sel === "__custom__" ? (cust || DEFAULT_PLACEMENT_CHOICES[0]) : sel;
-          GOAL_STATE.saving = true; GOAL_STATE.msg = ""; rHome();
-          try {
-            const r = await fetch("/api/placement", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ targetPackage: chosen, customGoalNote: sel === "__custom__" ? "" : cust })
-            });
-            const d = await r.json().catch(() => ({}));
-            GOAL_STATE.saving = false;
-            if (r.ok && d.ok) {
-              GOAL_STATE.targetPackage = d.targetPackage;
-              GOAL_STATE.customGoalNote = d.customGoalNote || "";
-              GOAL_STATE.msg = "Placement target saved: " + d.targetPackage;
-            }
-          } catch (_) { GOAL_STATE.saving = false; }
-          rHome();
-        };
         wireCourseVideoBoxes();
       };
 
       if (mobile) {
         app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Growth Vision</span>') +
           '<div class="wrap"><div style="margin-bottom:10px">' + clockBadgeHtml + '</div>' +
-          '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div>' +
-          renderHomeLinuxCard() +
-          renderPlacementGoalCard() +
+          '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + linuxCourseCardHtml + sqlCourseCardHtml + '</div>' +
           (installBtn ? '<div style="margin-top:12px">' + installBtn + '</div>' : '') +
           extraAdminResources +
           '</div>' + foot;
         wireTop();
         startHomeClock();
-        wireHomeExtras();
+        wireLinuxCourseCard();
         $("apt").onclick = () => go("aptitude");
+        if ($("sql")) $("sql").onclick = () => go("sql");
         if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
         return;
       }
@@ -5269,22 +5302,22 @@
         makeLangCard("cpp"),
         makeLangCard("py"),
         '<div class="card dash-card"><div class="gvp-img-wrap"><img src="assets/images/cat-ipr.jpg" alt="IPR" loading="lazy"></div><div class="dash-head"><span class="dash-ico">' + icons.ipr + '</span><h2>IPR</h2></div><p>Intellectual Property Rights &amp; Patent Search Assessment (WIPO, Espacenet, Google Patents)</p><button type="button" class="btn" id="ipr">' + (iprDone ? "View Result" : "Start Test") + '</button></div>',
-        makeLangCard("java")
+        makeLangCard("java"),
+        linuxCourseCardHtml,
+        sqlCourseCardHtml
       ];
       app.innerHTML = topbar('') +
         '<div class="wrap"><div class="apt-head" style="align-items:flex-start"><div>' + clockBadgeHtml + '<p style="color:var(--mu);margin:8px 0 0;font-size:14px">Courses &amp; Assessments · Select any course below to begin learning or practicing.</p></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '<button type="button" class="btn o" id="home-linux">Linux Videos</button></div></div>' +
+        (installBtn ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '</div>' : '') + '</div>' +
         '<div class="cards cards-6">' + deskCourses.join("") + '</div>' +
-        renderHomeLinuxCard() +
-        renderPlacementGoalCard() +
         extraAdminVideos +
         extraAdminResources +
         '</div>' + foot;
       wireTop();
       startHomeClock();
-      wireHomeExtras();
-      if ($("home-linux")) $("home-linux").onclick = () => go("linux");
+      wireLinuxCourseCard();
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
+      if ($("sql")) $("sql").onclick = () => go("sql");
       $("ipr").onclick = () => {
         if (!P.ipr || P.ipr.ver < 4) newIprSet();
         if (P.ipr.done && !P.ipr.result) P.ipr.done = false;
@@ -5530,6 +5563,42 @@
         LVC = b.dataset.lvCat; go("levels", LVC);
       });
     }
+    function rSql() {
+      if (!SQL_META_STATE.loaded && !SQL_META_STATE.loading) loadSqlMeta(true);
+      app.innerHTML = topbar('<span>DATABASE PROGRAMMING</span>') +
+        '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
+        '<h2>Database Programming (SQL)</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice SQL queries, constraints, joins, triggers, optimization &amp; normalization.</p>' +
+        (SQL_META_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_META_STATE.err) + '</div>' : '') +
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
+        SQL_LEVEL_TOPICS.map(lv => {
+          const catObj = CATS[lv.cat] || {};
+          const unlocked = isTrackUnlocked(lv.cat);
+          const doneSets = Object.keys((P && P[lv.cat] && P[lv.cat].done) || {}).length;
+          const prereqLine = lv.prereqText && lv.prereqText !== "None"
+            ? '<div style="font-size:13px;color:var(--mu);margin:0 0 10px"><b>Prerequisite:</b> ' + esc(lv.prereqText) + '</div>'
+            : '<div style="font-size:13px;color:var(--mu);margin:0 0 10px"><b>Prerequisite:</b> No</div>';
+          return '<div class="card lang-card">' +
+            '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.name) + '" loading="lazy"></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+            '<h2>' + esc(lv.name) + '</h2>' +
+            '<span class="tag ' + (doneSets >= 5 ? 'Completed' : unlocked ? 'Unlocked' : 'Locked') + '" style="margin:0">' + doneSets + ' / 5 Sets</span>' +
+            '</div>' +
+            '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(catObj.topic || lv.topic) + '</p>' +
+            prereqLine +
+            (unlocked
+              ? '<button type="button" class="btn" data-sql-cat="' + esc(lv.cat) + '">Open ' + esc(lv.name) + '</button>'
+              : '<button type="button" class="btn" disabled>Locked</button>') +
+            '</div>';
+        }).join("") +
+        '</div></div>' + foot;
+      wireTop();
+      $("bk").onclick = () => go("home");
+      app.querySelectorAll("[data-sql-cat]").forEach(b => b.onclick = () => {
+        if (!isTrackUnlocked(b.dataset.sqlCat)) { modal(trackLockMsg(b.dataset.sqlCat, 1), [["OK"]]); return; }
+        LVC = b.dataset.sqlCat; go("levels", LVC);
+      });
+    }
     function rCProg() {
       const cVideo = { videoId: "5Bn8h6Id14U", title: "Learn C Programming In Tamil | Complete C Tutorial in One Video Tamil", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "7:45:34" };
       app.innerHTML = topbar('<span>C PROGRAMMING</span>') +
@@ -5576,12 +5645,19 @@
     }
     function rLevels() {
       const c = LVC, cat = CATS[c], n = nLv(c);
+      if (cat && cat.sqlCourse && !SQL_META_STATE.loaded) {
+        if (!SQL_META_STATE.loading) loadSqlMeta(true);
+        app.innerHTML = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading Database Programming Sets...</p></div></div>' + foot;
+        wireTop();
+        return;
+      }
       const unit = cat.unit || "Level";
       const trackOk = isTrackUnlocked(c);
       const trialOnly = trackOk && isTrialOnlyTrack(c);
-      const backLabel = cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming";
+      const backLabel = cat.sqlCourse ? "← Database Programming" : (cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming");
       let h = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
       h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + '</p>';
+      if (cat.dialectNote) h += '<div class="mob-banner" style="margin-bottom:12px">' + esc(cat.dialectNote) + '</div>';
       if (cat.partialBlockNote) h += '<div class="warn" style="margin-bottom:12px">' + esc(cat.partialBlockNote) + '</div>';
       if (!trackOk) h += '<div class="warn">' + esc(trackLockMsg(c, 1)) + '</div>';
       if (trialOnly) h += '<div class="mob-banner" style="margin-bottom:12px"><b>Trial Access Mode:</b> Only <b>Set 1 – Question 1</b> is unlocked. Pass all C Programming Level 2 &amp; Level 3 programs to unlock Question 2 and Sets 2–5.</div>';
@@ -5596,7 +5672,7 @@
         h += '</div>'
       }
       app.innerHTML = h + '</div></div>' + foot; wireTop();
-      $("bk-cp").onclick = () => { if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); } else go("cprog"); };
+      $("bk-cp").onclick = () => { if (cat.sqlCourse) { go("sql"); } else if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); } else go("cprog"); };
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const l = +b.dataset.l; if (lvStatus(c, l) === "In Progress") resume(c); else startAtt(c, l) })
     }
@@ -5712,10 +5788,19 @@
         { name: "using namespace std;", kind: "pat" },
         { name: "#include", kind: "hdr" },
         { name: "vector<int>", kind: "type" }
+      ],
+      sql: [
+        ...["SELECT","FROM","WHERE","DISTINCT","INSERT","INTO","VALUES","UPDATE","SET","DELETE","CREATE","TABLE","ALTER","DROP","VIEW","INDEX","UNIQUE","TRIGGER","BEGIN","END","COMMIT","ROLLBACK","SAVEPOINT","PRIMARY","KEY","FOREIGN","REFERENCES","NOT","NULL","UNIQUE","CHECK","DEFAULT","AND","OR","BETWEEN","IN","LIKE","IS","AS","CASE","WHEN","THEN","ELSE","ORDER","BY","GROUP","HAVING","LIMIT","JOIN","INNER","LEFT","RIGHT","FULL","OUTER","CROSS","ON","EXISTS","RAISE","ABORT"].map(k => ({ name: k, kind: "kw" })),
+        ...["COUNT","SUM","AVG","MIN","MAX","ROUND","COALESCE","IIF","LOWER","UPPER","LENGTH","SUBSTR","TRIM","REPLACE","INSTR","CALC_DISCOUNT","SAFE_DIV","MASK_EMAIL","GRADE_LABEL"].map(k => ({ name: k, kind: "fn" }))
       ]
     };
 
     const LANG_SN = {
+      sql: {
+        "SELECT": "SELECT § FROM  WHERE ;",
+        "CREATE TABLE": "CREATE TABLE § (\n  id INTEGER PRIMARY KEY\n);",
+        "CREATE TRIGGER": "CREATE TRIGGER § AFTER INSERT ON \nBEGIN\n  \nEND;"
+      },
       python: {
         "for": "for i in range(§):\n    ",
         "for i in range": "for i in range(§):\n    ",
@@ -5778,6 +5863,13 @@
         typeRe: /^(int|char|float|double|void|bool|long|short|unsigned|signed|const|struct|typedef|enum|auto|extern|static|size_t|string|vector)$/,
         kwRe: /^(using|namespace|std|if|else|for|while|do|switch|case|break|continue|return|sizeof|default|class|public|private|protected|new|delete|true|false|nullptr|template)$/,
         fnSet: new Set(CPP_FN)
+      },
+      sql: {
+        re: /(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:\\.|[^"\\])*"|\b(?:INTEGER|TEXT|REAL|BLOB|NUMERIC|VARCHAR|CHAR|DATE|BOOLEAN)\b|\b(?:SELECT|FROM|WHERE|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|ADD|COLUMN|DROP|VIEW|INDEX|TRIGGER|BEFORE|AFTER|INSTEAD|OF|FOR|EACH|ROW|BEGIN|END|TRANSACTION|IMMEDIATE|EXCLUSIVE|COMMIT|ROLLBACK|SAVEPOINT|TO|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|CHECK|DEFAULT|AND|OR|BETWEEN|IN|LIKE|IS|AS|CASE|WHEN|THEN|ELSE|ORDER|BY|ASC|DESC|GROUP|HAVING|LIMIT|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|EXISTS|ON\s+CONFLICT|DO|RAISE|ABORT|WITH|EXPLAIN|QUERY|PLAN|PRAGMA)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|[=!<>+\-*/%]+|\|\||[()\[\]{};,.])/gi,
+        typeRe: /^(INTEGER|TEXT|REAL|BLOB|NUMERIC|VARCHAR|CHAR|DATE|BOOLEAN)$/i,
+        kwRe: /^(SELECT|FROM|WHERE|DISTINCT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|ADD|COLUMN|DROP|VIEW|INDEX|TRIGGER|BEFORE|AFTER|INSTEAD|OF|FOR|EACH|ROW|BEGIN|END|TRANSACTION|IMMEDIATE|EXCLUSIVE|COMMIT|ROLLBACK|SAVEPOINT|TO|PRIMARY|KEY|FOREIGN|REFERENCES|NOT|NULL|UNIQUE|CHECK|DEFAULT|AND|OR|BETWEEN|IN|LIKE|IS|AS|CASE|WHEN|THEN|ELSE|ORDER|BY|ASC|DESC|GROUP|HAVING|LIMIT|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|EXISTS|DO|RAISE|ABORT|WITH|EXPLAIN|QUERY|PLAN|PRAGMA)$/i,
+        fnSet: new Set(["COUNT","SUM","AVG","MIN","MAX","ROUND","COALESCE","IIF","LOWER","UPPER","LENGTH","SUBSTR","TRIM","REPLACE","INSTR","CALC_DISCOUNT","SAFE_DIV","MASK_EMAIL","GRADE_LABEL"]),
+        sqlComment: true
       }
     };
 
@@ -5792,7 +5884,7 @@
         html += esc(src.slice(last, m.index));
         const t = m[0];
         let cls = "";
-        if (cfg && cfg.pyComment && t.startsWith("#")) cls = "comment";
+        if ((cfg && cfg.pyComment && t.startsWith("#")) || (cfg && cfg.sqlComment && t.startsWith("--"))) cls = "comment";
         else if ((t.startsWith("#") && (!cfg || !cfg.noHash)) || (/^(import|package)\b/.test(t) && lang === "java")) cls = "head";
         else if (t.startsWith("//") || t.startsWith("/*")) cls = "comment";
         else if (t[0] === '"' || t[0] === "'") cls = "str";
@@ -5812,7 +5904,11 @@
       html += esc(src.slice(last));
       const pairs = { "(": ")", "[": "]", "{": "}", "<": ">" }, opens = Object.keys(pairs);
       let active = -1, match = -1;
-      const maskRe = lang === "python" ? /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g : /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+      const maskRe = lang === "python"
+        ? /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
+        : lang === "sql"
+          ? /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:\\.|[^"\\])*"/g
+          : /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
       const masked0 = src.replace(maskRe, x => " ".repeat(x.length));
       const masked = masked0.split("\n").map(line => line.trim().startsWith("#include") ? line : line.replace(/[<>]/g, " ")).join("\n");
       const pos = Math.max(0, Math.min(caret, masked.length));
@@ -6000,7 +6096,11 @@
       return type + "\n" + (L ? "Error in line " + L + ": " + (code.split("\n")[L - 1] || "").trim() + "\n" : "") + msg;
     }
     function extraDiagnostics(code, lang = "c") {
-      const maskRe = lang === "python" ? /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g : /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+      const maskRe = lang === "python"
+        ? /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
+        : lang === "sql"
+          ? /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:\\.|[^"\\])*"/g
+          : /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
       const masked = code.replace(maskRe, m => " ".repeat(m.length));
       const pairs = { ")": "(", "]": "[", "}": "{" }, stack = [], out = [];
       const lines = masked.split("\n");
@@ -6036,6 +6136,179 @@
         hd.map((p, i) => '<div class="tc">Hidden Test Case ' + (i + 1) + st(p) + "</div>").join("") +
         (r ? '<div class="tc">Score: <b>' + r.score + " / 100</b>" + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
     }
+    function renderSqlTableHtml(cols, rows, emptyMsg = "0 rows") {
+      if (!Array.isArray(cols) || !cols.length) {
+        return '<div class="given" style="margin:6px 0;font-size:12.5px">' + esc(emptyMsg) + '</div>';
+      }
+      const head = '<tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join("") + '</tr>';
+      const body = Array.isArray(rows) && rows.length
+        ? rows.map(r => '<tr>' + r.map(v => '<td>' + (v == null ? '<span style="color:var(--mu)">NULL</span>' : esc(String(v))) + '</td>').join("") + '</tr>').join("")
+        : '<tr><td colspan="' + cols.length + '" style="color:var(--mu);text-align:center">' + esc(emptyMsg) + '</td></tr>';
+      return '<div class="sql-tbl-wrap"><table class="sql-tbl"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+    }
+    function rSqlExam() {
+      const c = CUR, cat = CATS[c], unit = cat.unit || "Set", att = P[c].att;
+      if (!SQL_META_STATE.loaded) {
+        if (!SQL_META_STATE.loading) loadSqlMeta(true);
+        app.innerHTML = topbar('<span>' + esc(cat.title || c) + '</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Assessment...</p></div></div>' + foot;
+        wireTop();
+        return;
+      }
+      const qi = att.qs[att.cur], q = cat.qs[qi] || cat.qs[0], rs = att.res[qi];
+      if (!q || q.pending) {
+        go("levels");
+        return;
+      }
+      att.ui = att.ui || {};
+      const ui = att.ui[qi] || (att.ui[qi] = { outHtml: "", errText: "", matchNote: "" });
+      if (att.code[qi] == null) att.code[qi] = q.tpl || cat.tpl || "SELECT * FROM \n";
+      const fmtTm = ms => {
+        const rem = Math.max(0, Number.isFinite(ms) ? ms : 30 * 60000);
+        return String(Math.floor(rem / 60000)).padStart(2, "0") + ":" + String(Math.floor(rem / 1000) % 60).padStart(2, "0");
+      };
+      if (!Number.isFinite(att.end)) { att.end = Date.now() + 30 * 60000; save(); }
+      const sampleTblHtml = (Array.isArray(q.sampleTables) && q.sampleTables.length)
+        ? q.sampleTables.map(tb => '<div style="margin-top:8px"><b>Table: ' + esc(tb.table) + '</b>' + renderSqlTableHtml(tb.columns, tb.rows, "Empty table") + '</div>').join("")
+        : '<div class="given" style="font-size:12.5px">' + esc(q.sampleDesc || "Starts with empty database") + '</div>';
+      const expectedTblHtml = renderSqlTableHtml(q.expectedColumns, q.expectedRows, "No rows expected");
+      const diffHtml = (rs && rs.openDetail)
+        ? '<div class="given" style="margin-top:10px"><b>Open Test Comparison: ' + (rs.op && rs.op[0] ? '<span class="p">Matched Expected Output ✓</span>' : '<span class="f">Mismatch ✗</span>') + '</b>' +
+          '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Expected Output:</b></div>' + renderSqlTableHtml(rs.openDetail.expectedColumns, rs.openDetail.expectedRows) +
+          '<div style="font-size:12px;color:var(--mu);margin-top:6px"><b>Your Actual Output:</b></div>' +
+          (rs.openDetail.err ? '<div class="diag">' + esc(rs.openDetail.err) + '</div>' : renderSqlTableHtml(rs.openDetail.columns, rs.openDetail.rows, "0 rows returned")) +
+          '</div>'
+        : '';
+
+      app.innerHTML =
+        '<div class="exam"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="logo">GV Skill Portal</span><span>DATABASE PROGRAMMING · Level ' + cat.levelNum + ' · ' + unit + ' ' + att.l + ' · Query ' + (att.cur + 1) + ' of ' + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+        '<div class="split"><div class="pl">' +
+        '<div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + '</button>').join("") + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + ' of ' + att.qs.length + '</span></div>' +
+        '<span class="tag Unlocked" style="margin:0 0 8px">' + esc(q.topic || cat.topic) + '</span>' +
+        '<h2>' + esc(q.title || q.t) + '</h2>' +
+        (cat.dialectNote ? '<div class="mob-banner" style="margin:10px 0">' + esc(cat.dialectNote) + '</div>' : '') +
+        '<h3>Problem Statement</h3><p>' + esc(q.scenario || '') + '</p><p>' + esc(q.task || '') + '</p>' +
+        '<h3>Database Table Schema</h3><div class="given" style="font-size:13px">' + esc(q.schemaDesc || '') + '</div>' +
+        '<h3>Sample Table Data</h3>' + sampleTblHtml +
+        '<h3>Expected Output</h3><p style="font-size:13px;color:var(--mu)">' + esc(q.expectedDesc || '') + '</p>' + expectedTblHtml +
+        '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + diffHtml + '</div>' +
+        foot + '</div>' +
+        '<div class="pr"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="run">Run Query</button><button type="button" class="btn" id="sub">Submit</button></div>' +
+        '<div class="ed-layout' + (ui.errText ? " has-diag" : "") + '" id="ed-layout">' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL query editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--lav-tx)">SQL Error</h3><div id="er">' + (ui.errText ? '<div class="diag">' + esc(ui.errText) + '</div>' : '') + '</div></div>' +
+        '</div>' +
+        '<div class="bot" style="max-height:240px;overflow-y:auto"><h3 style="margin:0">Query Output</h3><div id="sql-run-status" style="font-size:12.5px;margin-top:4px;color:var(--lav-tx);font-weight:700">' + esc(ui.matchNote || '') + '</div><div id="out">' + (ui.outHtml || '<span style="color:var(--mu);font-size:13px">Click Run Query to execute against sample database.</span>') + '</div></div>' +
+        '</div></div></div>';
+
+      const ta = $("code");
+      ta.value = att.code[qi];
+      wire(ta, $("gut"), $("pop"), () => runSql(), () => { att.code[qi] = ta.value; save(); }, "sql");
+
+      const runSql = async () => {
+        $("out").innerHTML = '<span style="color:var(--mu)">Executing SQL query...</span>';
+        $("sql-run-status").textContent = "";
+        $("er").innerHTML = "";
+        $("ed-layout").classList.remove("has-diag");
+        try {
+          const r = await fetch("/api/sql/run", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qId: q.id, code: ta.value })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) {
+            ui.errText = d.err || ("SQL Execution Error (HTTP " + r.status + ")");
+            ui.outHtml = "";
+            ui.matchNote = "";
+            $("er").innerHTML = '<div class="diag">' + esc(ui.errText) + '</div>';
+            $("ed-layout").classList.add("has-diag");
+            $("out").innerHTML = '<span style="color:var(--mu)">Execution stopped due to SQL error.</span>';
+          } else {
+            ui.errText = "";
+            ui.matchNote = d.match ? "Sample Output Matched ✓ (Click Submit to evaluate all hidden test cases)" : "Query executed, but result differs from expected sample output.";
+            ui.outHtml = renderSqlTableHtml(d.columns, d.rows, "0 rows returned");
+            $("sql-run-status").textContent = ui.matchNote;
+            $("out").innerHTML = ui.outHtml;
+          }
+        } catch (_) {
+          $("out").innerHTML = '<span style="color:var(--mu)">Network error reaching SQL backend.</span>';
+        }
+        save();
+      };
+      $("run").onclick = runSql;
+      $("sub").onclick = () => submitQ();
+      app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { att.cur = +b.dataset.q; save(); render(); });
+      if ($("prevq")) $("prevq").onclick = () => { if (att.cur > 0) { att.cur--; save(); render(); } };
+      if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { att.cur++; save(); render(); } };
+      applyTheme(getTheme());
+      if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("gvp-back")) $("gvp-back").onclick = () => goBack();
+      $("fin").onclick = () => modal("Are you sure you want to finish this test?", [["Continue Test", null, "o"], ["Finish Test", () => finish(c), "r"]]);
+      const openedAt = Date.now();
+      clearInterval(tick);
+      tick = setInterval(() => {
+        if (!P || !P[c] || P[c].att !== att) { clearInterval(tick); return; }
+        const ms = att.end - Date.now();
+        const t = $("tm");
+        if (t) t.textContent = fmtTm(ms);
+        if (ms <= 0 && !att._finishing && Date.now() - openedAt >= 2000) { finish(c); }
+      }, 500);
+    }
+    async function submitSqlQ() {
+      const c = CUR, att = P[c].att, qi = att.qs[att.cur], q = CATS[c].qs[qi], code = att.code[qi] || q.tpl || "", b = $("sub");
+      b.disabled = true;
+      $("rs").innerHTML = '<div class="tc">Evaluating open and hidden SQL test cases...</div>';
+      try {
+        const res = await fetch("/api/sql/test", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ qId: q.id, code })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          $("rs").innerHTML = '<div class="diag">' + esc(d.err || "SQL evaluation failed.") + '</div>';
+          b.disabled = false;
+          return;
+        }
+        const pr = att.res[qi], score = Number(d.score || 0), best = !pr || score >= pr.score;
+        att.res[qi] = {
+          score: best ? score : pr.score,
+          completed: !!(pr && pr.completed) || !!d.completed,
+          op: d.op || [false],
+          hd: d.hd || [false, false, false, false, false],
+          hp: Number(d.hp || 0),
+          cerr: 0,
+          openDetail: {
+            columns: d.columns || [],
+            rows: d.rows || [],
+            expectedColumns: d.expectedColumns || [],
+            expectedRows: d.expectedRows || [],
+            err: d.err || ""
+          }
+        };
+        save();
+        if (U && typeof fetch === "function" && location.protocol !== "file:") {
+          fetch("/api/assess/submit", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user: U, cat: c, setNum: att.l, qIdx: qi, score: att.res[qi].score, completed: att.res[qi].completed })
+          }).catch(() => { });
+        }
+        b.disabled = false;
+        rSqlExam();
+        if ($("sub")) {
+          $("sub").textContent = "Submitted ✓";
+          setTimeout(() => { if ($("sub")) $("sub").textContent = "Submit"; }, 900);
+        }
+      } catch (_) {
+        b.disabled = false;
+        $("rs").innerHTML = '<div class="diag">Network error evaluating SQL test cases.</div>';
+      }
+    }
     function rExam() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att;
       if (!att || !isTrackUnlocked(c) || (att.l > P[c].unlocked && P[c].done[att.l] == null)) {
@@ -6043,6 +6316,7 @@
         go("levels");
         return;
       }
+      if (lang === "sql") return rSqlExam();
       const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), rs = att.res[qi];
       att.ui = att.ui || {};
       const ui = att.ui[qi] || (att.ui[qi] = { cin: q.s, out: "", diag: "", errLine: 0 });
@@ -6130,7 +6404,9 @@
       }, 500);
     }
     async function submitQ() {
-      const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att, qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), code = att.code[qi] || cat.tpl || TPL, b = $("sub");
+      const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
+      if (lang === "sql") return submitSqlQ();
+      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), code = att.code[qi] || cat.tpl || TPL, b = $("sub");
       b.disabled = true;
       $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
       const allInputs = [T.op[0], ...T.hd];
@@ -6174,7 +6450,7 @@
       const R0 = i => att.res[i] || {}, sc = att.qs.map(i => R0(i).score || 0), score = Math.round(sum(sc) / att.qs.length);
       const comp = att.qs.every(i => R0(i).completed), elig = comp && score >= 90;
       const isTrial = !!att.trialOnly || isTrialOnlyTrack(c);
-      const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: CATS[c].qs[i].t, score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
+      const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: (CATS[c].qs[i] && (CATS[c].qs[i].title || CATS[c].qs[i].t)) || ("Q" + (i + 1)), score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
       if (elig && !isTrial) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
       P[c].hist.push(R); P[c].att = null; P.last = R; save();
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
@@ -6191,7 +6467,7 @@
     function rResult() {
       const R = P.last, c = R.c, cat = CATS[c] || {}, unit = cat.unit || "Level";
       const rev = R.score === 90 ? '<h3 style="margin-top:16px">Test Case Summary</h3>' + R.progs.map(p => '<div class="tc"><b>' + esc(p.t) + '</b><br>Open Test Case: ' + (p.opOk ? '<span class="p">Passed ✓</span>' : '<span class="f">Failed ✗</span>') + ' · Hidden Test Cases: <b>' + p.hp + '/5 Passed</b>' + (p.cerr ? '<br><span class="f">Compilation error' + (p.cerr > 0 ? " (line " + p.cerr + ")" : "") + "</span>" : "") + (p.openFail ? '<div style="margin-top:6px">Open Test Case Input:<pre>' + esc(p.openFail.input) + "</pre>Expected Output:<pre>" + esc(p.openFail.exp) + "</pre>Your Output:<pre>" + esc(p.openFail.got || "(no output)") + "</pre></div>" : "") + "</div>").join("") : "";
-      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Review Eligible: ' + (R.elig ? "YES" : "NO") + "</p><p>Score: <b>" + R.score + " / 100</b></p>" + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Retry ' + unit + '</button>' + (cat.langKey ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
+      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Review Eligible: ' + (R.elig ? "YES" : "NO") + "</p><p>Score: <b>" + R.score + " / 100</b></p>" + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Retry ' + unit + '</button>' + ((cat.langKey || cat.sqlCourse) ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
       wireTop(); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
     }
     // ===== IPR Patent Search Level 1 (Server-Evaluated, Answer Keys Protected) =====
@@ -6959,7 +7235,7 @@
     function rLinux() {
       if (!U) { go("login"); return; }
       if (!LINUX_STATE.loaded && !LINUX_STATE.loading) {
-        loadGoalAndLinuxData(true);
+        loadLinuxData(true);
       }
       const watchedMap = (P && P.linuxWatched) || LINUX_STATE.linuxWatched || {};
       const videos = Array.isArray(LINUX_STATE.videos) && LINUX_STATE.videos.length ? LINUX_STATE.videos : LINUX_COURSE_VIDEOS;
@@ -7006,7 +7282,7 @@
         '<div><button type="button" class="btn o" id="lin-back">← Back to Dashboard</button></div>' +
         '<span class="tag Unlocked" style="margin:0">' + doneCount + ' / ' + videos.length + ' Lessons Completed</span>' +
         '</div>' +
-        '<div style="margin:6px 0 14px"><h2 style="margin:0 0 4px">Linux Videos</h2><p style="margin:0;color:var(--mu);font-size:13.5px">All 5 Linux video lessons in sequence with in-portal playback and progress tracking.</p></div>' +
+        '<div style="margin:6px 0 14px"><h2 style="margin:0 0 4px">Linux – Level 1</h2><p style="margin:0;color:var(--mu);font-size:13.5px">All 5 existing Linux video lessons in Level 1 with in-portal playback and progress tracking.</p></div>' +
         '<div class="cards">' + cardsHtml + '</div>' +
         extraLinHtml +
         '</div>' + foot;

@@ -120,7 +120,7 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
 
 async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
-  if (pathname !== '/api/placement' && pathname !== '/api/linux' && pathname !== '/api/linux/watch') {
+  if (pathname !== '/api/linux' && pathname !== '/api/linux/watch') {
     return false;
   }
   const sess = getAuthSession(req);
@@ -131,35 +131,6 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
 
   const store = readStore();
   const rec = ensureUserRecord(store, sess.email);
-
-  if (req.method === 'GET' && pathname === '/api/placement') {
-    writeStore(store);
-    sendJson(res, 200, {
-      ok: true,
-      targetPackage: rec.targetPackage,
-      customGoalNote: rec.customGoalNote,
-      packageChoices: PLACEMENT_PACKAGE_CHOICES
-    });
-    return true;
-  }
-
-  if (req.method === 'POST' && pathname === '/api/placement') {
-    const body = await readJsonBody(req);
-    if (typeof body.targetPackage === 'string' && body.targetPackage.trim()) {
-      rec.targetPackage = body.targetPackage.trim().slice(0, 120);
-    }
-    if (typeof body.customGoalNote === 'string') {
-      rec.customGoalNote = body.customGoalNote.trim().slice(0, 240);
-    }
-    writeStore(store);
-    sendJson(res, 200, {
-      ok: true,
-      targetPackage: rec.targetPackage,
-      customGoalNote: rec.customGoalNote,
-      packageChoices: PLACEMENT_PACKAGE_CHOICES
-    });
-    return true;
-  }
 
   if (req.method === 'GET' && pathname === '/api/linux') {
     writeStore(store);
