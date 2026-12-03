@@ -69,7 +69,7 @@ function dispatchToWorker(lang, code, inputs, timeoutMs) {
         });
       }
     };
-    const initialDelay = lang === 'python' ? BOOT_GRACE_MS : timeoutMs;
+    const initialDelay = (lang === 'python' || lang === 'java') ? BOOT_GRACE_MS : timeoutMs;
     const timer = setTimeout(onTimeout, initialDelay);
 
     activeJob = { id, worker: w, timer, onTimeout, execTimeoutMs: timeoutMs, resolve };

@@ -10,6 +10,14 @@ const FORBIDDEN_PATTERNS = [
 const INTEGRAL_TYPES = new Set(['int', 'long', 'short', 'byte', 'char']);
 const FLOAT_TYPES = new Set(['double', 'float']);
 
+const BUILTIN_EX_NAMES = new Set([
+  'Throwable', 'Exception', 'RuntimeException',
+  'ArithmeticException', 'ArrayIndexOutOfBoundsException', 'IndexOutOfBoundsException',
+  'StringIndexOutOfBoundsException', 'NullPointerException', 'NumberFormatException',
+  'IllegalArgumentException', 'InputMismatchException', 'NoSuchElementException',
+  'ClassCastException'
+]);
+
 const PRECEDENCE = {
   '*': 12, '/': 12, '%': 12,
   '+': 11, '-': 11,
@@ -85,32 +93,112 @@ function extractTypeName(unannTypeNode) {
   if (!unannTypeNode) return 'var';
   const raw = collectTokensText(unannTypeNode);
   if (/\[\]/.test(raw) || raw.startsWith('ArrayList')) return 'array';
-  if (raw.includes('String')) return 'String';
+  if (raw === 'String' || raw === 'java.lang.String') return 'String';
+  if (raw === 'StringBuilder') return 'StringBuilder';
+  if (raw === 'StringBuffer') return 'StringBuffer';
   if (raw === 'double' || raw === 'float') return 'double';
   if (raw === 'char') return 'char';
   if (raw === 'boolean') return 'boolean';
   if (raw === 'int' || raw === 'long' || raw === 'short' || raw === 'byte') return raw;
   if (raw.includes('Scanner')) return 'Scanner';
   if (raw.includes('BufferedReader')) return 'BufferedReader';
-  if (raw.includes('StringBuilder')) return 'StringBuilder';
-  return raw;
+  return raw.replace(/<.*>$/, '');
+}
+
+function argTagForType(t) {
+  if (t === 'String') return 'str';
+  if (t === 'boolean') return 'bool';
+  if (FLOAT_TYPES.has(t)) return 'num';
+  if (INTEGRAL_TYPES.has(t)) return 'int';
+  return 'any';
 }
 
 class JavaCompiler {
   constructor() {
-    this.scopeStack = [new Map()];
-    this.staticMethods = new Set();
-    this.staticFields = new Set();
+    this.scopeStack = [];
+    this.classInfos = new Map();
+    this.interfaceNames = new Set();
+    this.currentClass = null;
+    this.inStatic = true;
+    this.mainClassName = null;
+    this.globalStaticClassByMember = new Map();
   }
 
   pushScope() { this.scopeStack.push(new Map()); }
   popScope() { this.scopeStack.pop(); }
-  setVar(name, type) { this.scopeStack[this.scopeStack.length - 1].set(name, type); }
+  setVar(name, type) {
+    if (!this.scopeStack.length) this.pushScope();
+    this.scopeStack[this.scopeStack.length - 1].set(name, type);
+  }
+  hasLocal(name) {
+    for (let i = this.scopeStack.length - 1; i >= 0; i--) {
+      if (this.scopeStack[i].has(name)) return true;
+    }
+    return false;
+  }
   getVar(name) {
     for (let i = this.scopeStack.length - 1; i >= 0; i--) {
       if (this.scopeStack[i].has(name)) return this.scopeStack[i].get(name);
     }
+    if (this.currentClass) {
+      const cf = this.lookupClassField(this.currentClass, name);
+      if (cf) return cf.type;
+    }
     return 'var';
+  }
+
+  lookupClassField(clsName, fieldName) {
+    let cur = clsName;
+    const seen = new Set();
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const info = this.classInfos.get(cur);
+      if (!info) break;
+      const f = info.fields.find(x => x.name === fieldName);
+      if (f) return { ...f, owner: cur };
+      cur = info.parent;
+    }
+    return null;
+  }
+
+  lookupClassMethod(clsName, methodName) {
+    let cur = clsName;
+    const seen = new Set();
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const info = this.classInfos.get(cur);
+      if (!info) break;
+      const m = info.methods.find(x => x.name === methodName);
+      if (m) return { ...m, owner: cur };
+      cur = info.parent;
+    }
+    return null;
+  }
+
+  extractFormalParams(fpl) {
+    const params = [];
+    if (!fpl) return params;
+    for (const fp of childList(fpl, 'formalParameter')) {
+      const vrp = firstChild(fp, 'variableParaRegularParameter');
+      if (vrp) {
+        const pType = extractTypeName(firstChild(vrp, 'unannType'));
+        const vdi = firstChild(vrp, 'variableDeclaratorId');
+        const dims = childList(vdi, 'dims');
+        const pName = firstChild(vdi, 'Identifier').image;
+        params.push({ name: pName, type: dims.length ? 'array' : pType });
+        continue;
+      }
+      const vap = firstChild(fp, 'variableArityParameter');
+      if (vap) {
+        const pName = firstChild(vap, 'Identifier').image;
+        params.push({ name: pName, type: 'array', varargs: true });
+      }
+    }
+    return params;
+  }
+
+  hasModifier(modList, modKey) {
+    return (modList || []).some(m => firstChild(m, modKey));
   }
 
   compileCompilationUnit(cst) {
@@ -118,67 +206,318 @@ class JavaCompiler {
     if (!ocu) throw new Error('Expected a valid Java class definition.');
     const tds = childList(ocu, 'typeDeclaration');
     const classDecls = [];
+    const ifaceDecls = [];
+
     for (const td of tds) {
       const cd = firstChild(td, 'classDeclaration');
-      const ncd = cd && firstChild(cd, 'normalClassDeclaration');
-      if (ncd) classDecls.push(ncd);
+      if (cd) {
+        const ncd = firstChild(cd, 'normalClassDeclaration');
+        if (ncd) classDecls.push({ mods: childList(cd, 'classModifier'), node: ncd });
+      }
+      const id = firstChild(td, 'interfaceDeclaration');
+      if (id) {
+        const nid = firstChild(id, 'normalInterfaceDeclaration');
+        if (nid) ifaceDecls.push({ node: nid });
+      }
     }
+
     if (!classDecls.length) throw new Error('No class found. Wrap your program inside public class Main { ... }.');
 
-    let mainMethodNode = null;
-    const helperStmts = [];
+    // Register interfaces
+    const ifaceCode = [];
+    for (const { node: nid } of ifaceDecls) {
+      const iName = firstChild(firstChild(nid, 'typeIdentifier'), 'Identifier').image;
+      this.interfaceNames.add(iName);
+      ifaceCode.push(`class ${iName} {}`);
+    }
 
-    for (const cls of classDecls) {
+    // First pass: collect class metadata (inheritance, fields, constructors, methods)
+    const orderedClasses = [];
+    let mainOwnerClass = null;
+
+    for (const { mods, node: cls } of classDecls) {
+      const name = firstChild(firstChild(cls, 'typeIdentifier'), 'Identifier').image;
+      const extNode = firstChild(cls, 'classExtends');
+      const parent = extNode ? collectTokensText(firstChild(extNode, 'classType')).replace(/<.*>$/, '') : null;
+      const impNode = firstChild(cls, 'classImplements');
+      const interfaces = impNode
+        ? childList(firstChild(impNode, 'interfaceTypeList'), 'interfaceType').map(it => collectTokensText(it).replace(/<.*>$/, ''))
+        : [];
+      const isAbstract = this.hasModifier(mods, 'Abstract');
+      const isPublic = this.hasModifier(mods, 'Public');
+
+      const info = {
+        name,
+        parent,
+        interfaces,
+        isAbstract,
+        isPublic,
+        fields: [],
+        constructors: [],
+        methods: [],
+        node: cls
+      };
+
       const clsBody = firstChild(cls, 'classBody');
       for (const decl of childList(clsBody, 'classBodyDeclaration')) {
+        const ctor = firstChild(decl, 'constructorDeclaration');
+        if (ctor) {
+          const cdor = firstChild(ctor, 'constructorDeclarator');
+          const params = this.extractFormalParams(firstChild(cdor, 'formalParameterList'));
+          info.constructors.push({ params, node: ctor });
+          continue;
+        }
         const mem = firstChild(decl, 'classMemberDeclaration');
         if (!mem) continue;
         const fd = firstChild(mem, 'fieldDeclaration');
         if (fd) {
-          const typeNode = firstChild(fd, 'unannType');
-          const vType = extractTypeName(typeNode);
+          const fMods = childList(fd, 'fieldModifier');
+          const isStatic = this.hasModifier(fMods, 'Static');
+          const vType = extractTypeName(firstChild(fd, 'unannType'));
           const vList = firstChild(fd, 'variableDeclaratorList');
           for (const vd of childList(vList, 'variableDeclarator')) {
-            const idTok = firstChild(firstChild(vd, 'variableDeclaratorId'), 'Identifier');
-            const name = idTok.image;
-            this.staticFields.add(name);
-            this.setVar(name, vType);
+            const vdi = firstChild(vd, 'variableDeclaratorId');
+            const fName = firstChild(vdi, 'Identifier').image;
+            const dims = childList(vdi, 'dims');
+            const effType = dims.length ? 'array' : vType;
             const init = firstChild(vd, 'variableInitializer');
-            const val = init ? this.compileVarInit(init, vType).code : this.defaultValForType(vType);
-            helperStmts.push(`let ${name} = ${val};`);
+            info.fields.push({ name: fName, type: effType, isStatic, init });
+            if (isStatic) this.globalStaticClassByMember.set(fName, name);
           }
           continue;
         }
         const md = firstChild(mem, 'methodDeclaration');
         if (md) {
+          const mMods = childList(md, 'methodModifier');
+          const isStatic = this.hasModifier(mMods, 'Static');
+          const isAbstractM = this.hasModifier(mMods, 'Abstract');
           const mh = firstChild(md, 'methodHeader');
+          const resNode = firstChild(mh, 'result');
+          const retType = firstChild(resNode, 'Void') ? 'void' : extractTypeName(firstChild(resNode, 'unannType'));
           const mdor = firstChild(mh, 'methodDeclarator');
           const mName = firstChild(mdor, 'Identifier').image;
-          if (mName === 'main') {
-            mainMethodNode = md;
-          } else {
-            this.staticMethods.add(mName);
-          }
+          const params = this.extractFormalParams(firstChild(mdor, 'formalParameterList'));
+          const bodyNode = firstChild(md, 'methodBody');
+          const hasBlock = !!(bodyNode && firstChild(bodyNode, 'block'));
+          info.methods.push({ name: mName, retType, params, isStatic, isAbstract: isAbstractM || !hasBlock, node: md });
+          if (mName === 'main' && isStatic) mainOwnerClass = name;
+          if (isStatic && mName !== 'main') this.globalStaticClassByMember.set(mName, name);
         }
       }
+
+      this.classInfos.set(name, info);
+      orderedClasses.push(info);
     }
 
-    if (!mainMethodNode) {
+    if (!mainOwnerClass) {
       throw new Error('Missing entry point: public static void main(String[] args)');
     }
+    this.mainClassName = mainOwnerClass;
 
-    for (const cls of classDecls) {
-      const clsBody = firstChild(cls, 'classBody');
-      for (const decl of childList(clsBody, 'classBodyDeclaration')) {
-        const mem = firstChild(decl, 'classMemberDeclaration');
-        const md = mem && firstChild(mem, 'methodDeclaration');
-        if (!md || md === mainMethodNode) continue;
-        helperStmts.push(this.compileMethod(md));
+    // Topological sort so parent classes are emitted before subclasses
+    const emitted = new Set();
+    const sortedClasses = [];
+    const visit = (info) => {
+      if (emitted.has(info.name)) return;
+      if (info.parent && this.classInfos.has(info.parent)) visit(this.classInfos.get(info.parent));
+      emitted.add(info.name);
+      sortedClasses.push(info);
+    };
+    orderedClasses.forEach(visit);
+
+    // Second pass: compile every class cleanly into ES6 class
+    const outChunks = [...ifaceCode];
+    for (const info of sortedClasses) {
+      outChunks.push(this.compileClass(info));
+    }
+
+    outChunks.push(`if (typeof ${mainOwnerClass}.main === 'function') { ${mainOwnerClass}.main([]); }`);
+    return outChunks.join('\n\n');
+  }
+
+  compileClass(info) {
+    this.currentClass = info.name;
+    const extClause = info.parent ? ` extends ${info.parent}` : '';
+    const lines = [`class ${info.name}${extClause} {`];
+
+    // Instance fields initialization helper
+    const instFields = info.fields.filter(f => !f.isStatic);
+    const staticFields = info.fields.filter(f => f.isStatic);
+
+    this.inStatic = false;
+    lines.push('  __initOwnFields() {');
+    for (const f of instFields) {
+      const val = f.init ? this.compileVarInit(f.init, f.type).code : this.defaultValForType(f.type);
+      lines.push(`    this.${f.name} = ${val};`);
+    }
+    lines.push('  }');
+
+    // Constructors (single or overloaded)
+    if (info.constructors.length === 0) {
+      if (info.parent) {
+        lines.push('  constructor(...__args) { super(...__args); this.__initOwnFields(); }');
+      } else {
+        lines.push('  constructor() { this.__initOwnFields(); }');
+      }
+    } else if (info.constructors.length === 1) {
+      lines.push(this.compileSingleConstructor(info, info.constructors[0]));
+    } else {
+      info.constructors.forEach((c, idx) => {
+        lines.push(this.compileNamedConstructorHelper(info, c, idx));
+      });
+      const sigs = info.constructors.map((c, idx) => ({
+        idx,
+        arity: c.params.length,
+        tags: c.params.map(p => argTagForType(p.type))
+      }));
+      lines.push(`  constructor(...__args) {`);
+      if (info.parent) {
+        // Note: explicit super(...) inside helper isn't valid in JS ES6; emit super based on matched constructor or default super()
+        lines.push(`    const __pick = __pickOverload(${JSON.stringify(sigs)}, __args);`);
+        // Handle super invocation cleanly by inspecting each ctor's explicit super(...)
+        info.constructors.forEach((c, idx) => {
+          const prefix = idx === 0 ? 'if' : 'else if';
+          const supArgs = this.extractExplicitSuperArgs(c.node);
+          lines.push(`    ${prefix} (__pick === ${idx}) { super(${supArgs}); this.__initOwnFields(); this.__ctorBody_${idx}(...__args); }`);
+        });
+        lines.push(`    else { super(); this.__initOwnFields(); }`);
+      } else {
+        lines.push(`    this.__initOwnFields();`);
+        lines.push(`    const __pick = __pickOverload(${JSON.stringify(sigs)}, __args);`);
+        info.constructors.forEach((c, idx) => {
+          const prefix = idx === 0 ? 'if' : 'else if';
+          lines.push(`    ${prefix} (__pick === ${idx}) { this.__ctorBody_${idx}(...__args); }`);
+        });
+      }
+      lines.push('  }');
+    }
+
+    // Group methods by (isStatic + name) so overloads get clean dispatchers
+    const grouped = new Map();
+    for (const m of info.methods) {
+      if (m.isAbstract) continue;
+      const gk = (m.isStatic ? 'S:' : 'I:') + m.name;
+      if (!grouped.has(gk)) grouped.set(gk, []);
+      grouped.get(gk).push(m);
+    }
+
+    for (const list of grouped.values()) {
+      const m0 = list[0];
+      this.inStatic = m0.isStatic;
+      if (list.length === 1) {
+        lines.push(this.compileSingleMethod(m0, m0.name));
+      } else {
+        const sigs = list.map((m, idx) => ({
+          idx,
+          arity: m.params.length,
+          tags: m.params.map(p => argTagForType(p.type))
+        }));
+        const stPrefix = m0.isStatic ? 'static ' : '';
+        list.forEach((m, idx) => {
+          lines.push(this.compileSingleMethod(m, `__ov_${m.name}_${idx}`));
+        });
+        lines.push(`  ${stPrefix}${m0.name}(...__args) {`);
+        lines.push(`    const __pick = __pickOverload(${JSON.stringify(sigs)}, __args);`);
+        list.forEach((m, idx) => {
+          const pfx = idx === 0 ? 'if' : 'else if';
+          const target = m0.isStatic ? `${info.name}.__ov_${m.name}_${idx}` : `this.__ov_${m.name}_${idx}`;
+          lines.push(`    ${pfx} (__pick === ${idx}) return ${target}(...__args);`);
+        });
+        lines.push('  }');
       }
     }
 
-    const mainBody = this.compileMethodBody(firstChild(mainMethodNode, 'methodBody'));
-    return helperStmts.join('\n') + '\nfunction __main() {\n' + mainBody + '\n}\n__main();';
+    lines.push('}');
+
+    // Interface marker array for instanceof checks
+    if (info.interfaces.length) {
+      lines.push(`${info.name}.__implements = [${info.interfaces.join(', ')}];`);
+    }
+
+    // Static fields on the class constructor object
+    this.inStatic = true;
+    for (const f of staticFields) {
+      const val = f.init ? this.compileVarInit(f.init, f.type).code : this.defaultValForType(f.type);
+      lines.push(`${info.name}.${f.name} = ${val};`);
+    }
+
+    this.currentClass = null;
+    return lines.join('\n');
+  }
+
+  extractExplicitSuperArgs(ctorNode) {
+    const body = firstChild(ctorNode, 'constructorBody');
+    const eci = body && firstChild(body, 'explicitConstructorInvocation');
+    if (!eci) return '';
+    const uq = firstChild(eci, 'unqualifiedExplicitConstructorInvocation');
+    if (!uq || !firstChild(uq, 'Super')) return '';
+    const argList = firstChild(uq, 'argumentList');
+    if (!argList) return '';
+    return childList(argList, 'expression').map(e => this.compileExpression(e).code).join(', ');
+  }
+
+  compileConstructorRest(ctorNode, params, withSuperCall, parentName) {
+    const body = firstChild(ctorNode, 'constructorBody');
+    const eci = body && firstChild(body, 'explicitConstructorInvocation');
+    const stmtsNode = body && firstChild(body, 'blockStatements');
+    this.pushScope();
+    params.forEach(p => this.setVar(p.name, p.type));
+
+    const preLines = [];
+    if (withSuperCall) {
+      const uq = eci && firstChild(eci, 'unqualifiedExplicitConstructorInvocation');
+      if (uq && firstChild(uq, 'Super')) {
+        const argList = firstChild(uq, 'argumentList');
+        const supArgs = argList ? childList(argList, 'expression').map(e => this.compileExpression(e).code).join(', ') : '';
+        preLines.push(`super(${supArgs});`);
+      } else if (parentName) {
+        preLines.push('super();');
+      }
+      preLines.push('this.__initOwnFields();');
+    }
+
+    if (eci) {
+      const uq = firstChild(eci, 'unqualifiedExplicitConstructorInvocation');
+      if (uq && firstChild(uq, 'This')) {
+        const argList = firstChild(uq, 'argumentList');
+        const args = argList ? childList(argList, 'expression').map(e => this.compileExpression(e).code).join(', ') : '';
+        const info = this.classInfos.get(this.currentClass);
+        const sigs = info.constructors.map((c, idx) => ({ idx, arity: c.params.length, tags: c.params.map(p => argTagForType(p.type)) }));
+        preLines.push(`{ const __targs = [${args}]; const __tp = __pickOverload(${JSON.stringify(sigs)}, __targs); if (__tp >= 0 && this['__ctorBody_' + __tp]) this['__ctorBody_' + __tp](...__targs); }`);
+      }
+    }
+
+    const bodyLines = [];
+    if (stmtsNode) {
+      for (const bs of childList(stmtsNode, 'blockStatement')) {
+        bodyLines.push(this.compileBlockStatement(bs));
+      }
+    }
+    this.popScope();
+    return [...preLines, ...bodyLines].join('\n');
+  }
+
+  compileSingleConstructor(info, c) {
+    const pNames = c.params.map(p => p.name).join(', ');
+    const rest = this.compileConstructorRest(c.node, c.params, true, info.parent);
+    return `  constructor(${pNames}) {\n${rest}\n  }`;
+  }
+
+  compileNamedConstructorHelper(info, c, idx) {
+    const pNames = c.params.map(p => p.name).join(', ');
+    const rest = this.compileConstructorRest(c.node, c.params, false, info.parent);
+    return `  __ctorBody_${idx}(${pNames}) {\n${rest}\n  }`;
+  }
+
+  compileSingleMethod(m, emitName) {
+    const md = m.node;
+    const pNames = m.params.map(p => p.name).join(', ');
+    this.pushScope();
+    m.params.forEach(p => this.setVar(p.name, p.type));
+    const body = this.compileMethodBody(firstChild(md, 'methodBody'));
+    this.popScope();
+    const stPrefix = m.isStatic ? 'static ' : '';
+    return `  ${stPrefix}${emitName}(${pNames}) { __tick();\n${body}\n  }`;
   }
 
   defaultValForType(t) {
@@ -187,30 +526,8 @@ class JavaCompiler {
     return 'null';
   }
 
-  compileMethod(md) {
-    const mh = firstChild(md, 'methodHeader');
-    const mdor = firstChild(mh, 'methodDeclarator');
-    const name = firstChild(mdor, 'Identifier').image;
-    const fpl = firstChild(mdor, 'formalParameterList');
-    const params = [];
-    this.pushScope();
-    if (fpl) {
-      for (const fp of childList(fpl, 'formalParameter')) {
-        const vrp = firstChild(fp, 'variableParaRegularParameter');
-        if (vrp) {
-          const pType = extractTypeName(firstChild(vrp, 'unannType'));
-          const pName = firstChild(firstChild(vrp, 'variableDeclaratorId'), 'Identifier').image;
-          this.setVar(pName, pType);
-          params.push(pName);
-        }
-      }
-    }
-    const body = this.compileMethodBody(firstChild(md, 'methodBody'));
-    this.popScope();
-    return `function ${name}(${params.join(', ')}) { __tick();\n${body}\n}`;
-  }
-
   compileMethodBody(mb) {
+    if (!mb) return '';
     const blk = firstChild(mb, 'block');
     if (!blk) return '';
     return this.compileBlock(blk);
@@ -306,6 +623,13 @@ class JavaCompiler {
       const ex = firstChild(firstChild(swts, 'returnStatement'), 'expression');
       return ex ? `return ${this.compileExpression(ex).code};` : 'return;';
     }
+    if (firstChild(swts, 'throwStatement')) {
+      const ex = firstChild(firstChild(swts, 'throwStatement'), 'expression');
+      return `throw ${this.compileExpression(ex).code};`;
+    }
+    if (firstChild(swts, 'tryStatement')) {
+      return this.compileTryStatement(firstChild(swts, 'tryStatement'));
+    }
     if (firstChild(swts, 'breakStatement')) return 'break;';
     if (firstChild(swts, 'continueStatement')) return 'continue;';
     if (firstChild(swts, 'doStatement')) {
@@ -316,6 +640,49 @@ class JavaCompiler {
     }
     if (firstChild(swts, 'switchStatement')) return this.compileSwitchStatement(firstChild(swts, 'switchStatement'));
     return '';
+  }
+
+  compileTryStatement(ts) {
+    const tryBlk = firstChild(ts, 'block');
+    const tryBody = tryBlk ? this.compileBlock(tryBlk) : '';
+    let out = `try {\n${tryBody}\n}`;
+
+    const catches = firstChild(ts, 'catches');
+    if (catches) {
+      const clauses = childList(catches, 'catchClause');
+      out += ` catch (__rawErr) {\n  if (__rawErr && __rawErr.__isTimeout) throw __rawErr;\n  const __exObj = __wrapEx(__rawErr);\n`;
+      clauses.forEach((cc, idx) => {
+        const fp = firstChild(cc, 'catchFormalParameter');
+        const ct = firstChild(fp, 'catchType');
+        const typeList = [];
+        if (ct) {
+          const uc = firstChild(ct, 'unannClassType');
+          if (uc) typeList.push(collectTokensText(uc).replace(/<.*>$/, ''));
+          for (const extraC of childList(ct, 'classType')) {
+            typeList.push(collectTokensText(extraC).replace(/<.*>$/, ''));
+          }
+        }
+        const varId = firstChild(fp, 'variableDeclaratorId');
+        const varName = firstChild(varId, 'Identifier').image;
+        const cBlk = firstChild(cc, 'block');
+        this.pushScope();
+        this.setVar(varName, 'Exception');
+        const cBody = cBlk ? this.compileBlock(cBlk) : '';
+        this.popScope();
+        const prefix = idx === 0 ? '  if' : '  else if';
+        const checks = typeList.map(tn => `__isInstance(__exObj, typeof ${tn} !== 'undefined' ? ${tn} : '${tn}')`).join(' || ') || 'true';
+        out += `${prefix} (${checks}) {\n    let ${varName} = __exObj;\n${cBody}\n  }\n`;
+      });
+      out += `  else { throw __rawErr; }\n}`;
+    }
+
+    const fin = firstChild(ts, 'finally');
+    if (fin) {
+      const finBlk = firstChild(fin, 'block');
+      const finBody = finBlk ? this.compileBlock(finBlk) : '';
+      out += ` finally {\n${finBody}\n}`;
+    }
+    return out;
   }
 
   compileIfStatement(ifSt) {
@@ -419,6 +786,7 @@ class JavaCompiler {
     const bOps = childList(bin, 'BinaryOperator');
     const aOps = childList(bin, 'AssignmentOperator');
     const insOps = childList(bin, 'Instanceof');
+    const refTypes = childList(bin, 'referenceType');
     const exps = childList(bin, 'expression');
 
     if (aOps.length && !bOps.length) {
@@ -450,6 +818,7 @@ class JavaCompiler {
     uList.forEach(n => items.push({ s: nodeStart(n), kind: 'u', n }));
     bOps.forEach(n => items.push({ s: nodeStart(n), kind: 'op', op: n.image }));
     insOps.forEach(n => items.push({ s: nodeStart(n), kind: 'op', op: 'instanceof' }));
+    refTypes.forEach(n => items.push({ s: nodeStart(n), kind: 'rtype', name: collectTokensText(n).replace(/<.*>$/, '') }));
     if (aOps.length) {
       aOps.forEach(n => items.push({ s: nodeStart(n), kind: 'aop', op: n.image }));
       exps.forEach(n => items.push({ s: nodeStart(n), kind: 'e', n }));
@@ -467,6 +836,7 @@ class JavaCompiler {
     for (const it of items) {
       if (it.kind === 'u') out.push(this.compileUnary(it.n));
       else if (it.kind === 'e') out.push(this.compileExpression(it.n));
+      else if (it.kind === 'rtype') out.push({ code: it.name, type: 'classRef' });
       else if (it.kind === 'op' || it.kind === 'aop') {
         const p = PRECEDENCE[it.op] || 1;
         while (opStack.length && (PRECEDENCE[opStack[opStack.length - 1]] || 1) >= p) {
@@ -480,6 +850,9 @@ class JavaCompiler {
   }
 
   combineBinary(a, op, b) {
+    if (op === 'instanceof') {
+      return { code: `__isInstance(${a.code}, ${b.code})`, type: 'boolean' };
+    }
     if (op === '/' && !FLOAT_TYPES.has(a.type) && !FLOAT_TYPES.has(b.type)) {
       return { code: `__idiv(${a.code}, ${b.code})`, type: 'int' };
     }
@@ -533,7 +906,7 @@ class JavaCompiler {
   }
 
   compilePrimaryPrefix(pre) {
-    if (firstChild(pre, 'This')) return { code: 'this', type: 'object' };
+    if (firstChild(pre, 'This')) return { code: 'this', type: this.currentClass || 'object' };
     if (firstChild(pre, 'parenthesisExpression')) {
       const inner = this.compileExpression(firstChild(firstChild(pre, 'parenthesisExpression'), 'expression'));
       return { code: `(${inner.code})`, type: inner.type };
@@ -547,15 +920,62 @@ class JavaCompiler {
     const fqn = firstChild(pre, 'fqnOrRefType');
     if (fqn) {
       const txt = collectTokensText(fqn);
-      if (txt === 'System.out') return { code: '__out', type: 'PrintStream' };
+      if (txt === 'System.out' || txt === 'System.err') return { code: '__out', type: 'PrintStream' };
       if (txt === 'System.in') return { code: '__stdin', type: 'InputStream' };
       if (txt === 'Math.PI') return { code: 'Math.PI', type: 'double' };
       if (txt === 'Integer.MAX_VALUE') return { code: '2147483647', type: 'int' };
       if (txt === 'Integer.MIN_VALUE') return { code: '(-2147483648)', type: 'int' };
       if (txt === 'Long.MAX_VALUE') return { code: 'Number.MAX_SAFE_INTEGER', type: 'long' };
+
       const parts = txt.split('.');
-      if (parts.length === 1) return { code: txt, type: this.getVar(txt) };
-      return { code: txt, type: 'var' };
+      if (parts.length === 1) {
+        const nm = parts[0];
+        if (this.hasLocal(nm)) return { code: nm, type: this.getVar(nm) };
+        if (this.currentClass) {
+          const cf = this.lookupClassField(this.currentClass, nm);
+          if (cf) {
+            if (cf.isStatic) return { code: `${cf.owner}.${nm}`, type: cf.type };
+            if (!this.inStatic) return { code: `this.${nm}`, type: cf.type, rawLhs: `this.${nm}` };
+          }
+          const cm = this.lookupClassMethod(this.currentClass, nm);
+          if (cm) {
+            if (cm.isStatic) return { code: `${cm.owner}.${nm}`, type: cm.retType, owner: cm.owner, methodProp: nm };
+            if (!this.inStatic) return { code: `this.${nm}`, type: cm.retType, owner: 'this', methodProp: nm };
+          }
+        }
+        if (this.globalStaticClassByMember.has(nm)) {
+          const oc = this.globalStaticClassByMember.get(nm);
+          return { code: `${oc}.${nm}`, type: 'var', owner: oc, methodProp: nm };
+        }
+        return { code: nm, type: this.getVar(nm) };
+      }
+
+      if (parts[0] === 'super' && parts.length === 2) {
+        const mem = parts[1];
+        if (this.currentClass) {
+          const curInfo = this.classInfos.get(this.currentClass);
+          const cf = curInfo && curInfo.parent ? this.lookupClassField(curInfo.parent, mem) : null;
+          if (cf) {
+            return { code: `this.${mem}`, type: cf.type, rawLhs: `this.${mem}` };
+          }
+        }
+        return { code: `super.${mem}`, type: 'var', owner: 'super', methodProp: mem };
+      }
+
+      const root = parts[0];
+      const prop = parts[parts.length - 1];
+      let resolvedRoot = root;
+      let ownerType = this.getVar(root);
+      if (!this.hasLocal(root) && this.currentClass && !this.inStatic && !this.classInfos.has(root)) {
+        const cf = this.lookupClassField(this.currentClass, root);
+        if (cf && !cf.isStatic) {
+          resolvedRoot = `this.${root}`;
+          ownerType = cf.type;
+        }
+      }
+      const tail = parts.slice(1).join('.');
+      const ownerExpr = parts.length === 2 ? resolvedRoot : (resolvedRoot + '.' + parts.slice(1, -1).join('.'));
+      return { code: `${resolvedRoot}.${tail}`, type: prop === 'length' ? 'int' : 'var', owner: ownerExpr, ownerType, methodProp: prop };
     }
     return { code: 'null', type: 'var' };
   }
@@ -627,7 +1047,8 @@ class JavaCompiler {
       if (clsName === 'InputStreamReader') return { code: '__stdin', type: 'InputStreamReader' };
       if (clsName === 'ArrayList') return { code: `new __ArrayList(${args.join(', ')})`, type: 'ArrayList' };
       if (clsName === 'StringBuilder') return { code: `new __StringBuilder(${args.join(', ')})`, type: 'StringBuilder' };
-      return { code: `new ${clsName}(${args.join(', ')})`, type: 'object' };
+      if (clsName === 'StringBuffer') return { code: `new __StringBuffer(${args.join(', ')})`, type: 'StringBuffer' };
+      return { code: `new ${clsName}(${args.join(', ')})`, type: clsName };
     }
     return { code: 'null', type: 'var' };
   }
@@ -642,7 +1063,7 @@ class JavaCompiler {
     const mem = firstChild(sf, 'Identifier');
     if (mem) {
       const prop = mem.image;
-      return { code: `${cur.code}.${prop}`, type: prop === 'length' ? 'int' : 'var', owner: cur.code, methodProp: prop };
+      return { code: `${cur.code}.${prop}`, type: prop === 'length' ? 'int' : 'var', owner: cur.code, methodProp: prop, rawLhs: `${cur.code}.${prop}` };
     }
     const call = firstChild(sf, 'methodInvocationSuffix');
     if (call) {
@@ -656,10 +1077,11 @@ class JavaCompiler {
       if (cur.code === 'Arrays.copyOf') return { code: `__arraysCopyOf(${argsStr})`, type: 'array' };
       if (cur.code === 'Collections.sort') return { code: `__collectionsSort(${argsStr})`, type: 'void' };
       if (cur.code === 'Collections.reverse') return { code: `(${argsStr}).reverse()`, type: 'void' };
-      if (cur.code === 'Integer.parseInt') return { code: `Math.trunc(Number(String(${argsStr}).trim()))`, type: 'int' };
-      if (cur.code === 'Long.parseLong') return { code: `Math.trunc(Number(String(${argsStr}).trim()))`, type: 'long' };
-      if (cur.code === 'Double.parseDouble') return { code: `Number(String(${argsStr}).trim())`, type: 'double' };
+      if (cur.code === 'Integer.parseInt') return { code: `__parseInt(${argsStr})`, type: 'int' };
+      if (cur.code === 'Long.parseLong') return { code: `__parseInt(${argsStr})`, type: 'long' };
+      if (cur.code === 'Double.parseDouble') return { code: `__parseDouble(${argsStr})`, type: 'double' };
       if (cur.code === 'String.valueOf') return { code: `__toStr(${argsStr})`, type: 'String' };
+      if (cur.code === 'String.join') return { code: `(${compiledArgs.slice(1).map(a => a.code)}).join(${compiledArgs[0].code})`, type: 'String' };
       if (cur.code === 'Character.isDigit') return { code: `/^\\d$/.test(__toCharStr(${argsStr}))`, type: 'boolean' };
       if (cur.code === 'Character.isLetter') return { code: `/^[A-Za-z]$/.test(__toCharStr(${argsStr}))`, type: 'boolean' };
       if (cur.code === 'Character.isUpperCase') return { code: `/^[A-Z]$/.test(__toCharStr(${argsStr}))`, type: 'boolean' };
@@ -674,19 +1096,34 @@ class JavaCompiler {
 
       if (cur.owner) {
         const m = cur.methodProp;
-        if (m === 'equals') return { code: `(${cur.owner} === ${argsStr})`, type: 'boolean' };
-        if (m === 'equalsIgnoreCase') return { code: `(String(${cur.owner}).toLowerCase() === String(${argsStr}).toLowerCase())`, type: 'boolean' };
-        if (m === 'length') return { code: `${cur.owner}.length`, type: 'int' };
-        if (m === 'charAt') return { code: `${cur.owner}.charAt(${argsStr})`, type: 'char' };
-        if (m === 'toCharArray') return { code: `String(${cur.owner}).split("")`, type: 'array' };
-        if (m === 'contains') return { code: `${cur.owner}.includes(${argsStr})`, type: 'boolean' };
-        if (m === 'isEmpty') return { code: `(${cur.owner}.length === 0)`, type: 'boolean' };
-        if (m === 'compareTo') return { code: `(${cur.owner} < ${argsStr} ? -1 : (${cur.owner} > ${argsStr} ? 1 : 0))`, type: 'int' };
+        const isBuilder = cur.ownerType === 'StringBuilder' || cur.ownerType === 'StringBuffer';
+        const ownerSafe = cur.owner === 'super' || cur.owner === 'this' ? cur.owner : `__chkNull(${cur.owner})`;
+        if (cur.owner !== 'super' && m === 'equals') return { code: `(${ownerSafe} === ${argsStr})`, type: 'boolean' };
+        if (m === 'equalsIgnoreCase') return { code: `(String(${ownerSafe}).toLowerCase() === String(${argsStr}).toLowerCase())`, type: 'boolean' };
+        if (m === 'length') return { code: `(${ownerSafe}.__isBuf ? ${ownerSafe}.length() : String(${ownerSafe}).length)`, type: 'int' };
+        if (m === 'charAt') return { code: `__strCharAt(${ownerSafe}, ${argsStr})`, type: 'char' };
+        if (m === 'substring') return { code: `__strSubstring(${ownerSafe}, ${argsStr})`, type: 'String' };
+        if (m === 'toUpperCase') return { code: `String(${ownerSafe}).toUpperCase()`, type: 'String' };
+        if (m === 'toLowerCase') return { code: `String(${ownerSafe}).toLowerCase()`, type: 'String' };
+        if (m === 'trim') return { code: `String(${ownerSafe}).trim()`, type: 'String' };
+        if (m === 'startsWith') return { code: `String(${ownerSafe}).startsWith(${argsStr})`, type: 'boolean' };
+        if (m === 'endsWith') return { code: `String(${ownerSafe}).endsWith(${argsStr})`, type: 'boolean' };
+        if (m === 'replace' && !isBuilder) return { code: `String(${ownerSafe}).split(${compiledArgs[0].code}).join(${compiledArgs[1].code})`, type: 'String' };
+        if (m === 'split') return { code: `String(${ownerSafe}).split(${argsStr})`, type: 'array' };
+        if (m === 'concat') return { code: `(String(${ownerSafe}) + String(${argsStr}))`, type: 'String' };
+        if (m === 'toCharArray') return { code: `String(${ownerSafe}).split("")`, type: 'array' };
+        if (m === 'contains') return { code: `(${ownerSafe}.contains ? ${ownerSafe}.contains(${argsStr}) : String(${ownerSafe}).includes(${argsStr}))`, type: 'boolean' };
+        if (m === 'isEmpty') return { code: `(${ownerSafe}.length === 0)`, type: 'boolean' };
+        if (m === 'compareTo') return { code: `(${ownerSafe} < ${argsStr} ? -1 : (${ownerSafe} > ${argsStr} ? 1 : 0))`, type: 'int' };
+        if (cur.owner === 'super') {
+          return { code: `super.${m}(${argsStr})`, type: 'var' };
+        }
       }
-      const retType = (cur.methodProp === 'nextInt' || cur.methodProp === 'nextLong' || cur.methodProp === 'size' || cur.methodProp === 'indexOf')
+
+      const retType = (cur.methodProp === 'nextInt' || cur.methodProp === 'nextLong' || cur.methodProp === 'size' || cur.methodProp === 'indexOf' || cur.methodProp === 'lastIndexOf')
         ? 'int'
         : (cur.methodProp === 'nextDouble' || cur.methodProp === 'nextFloat') ? 'double'
-        : (cur.methodProp === 'next' || cur.methodProp === 'nextLine' || cur.methodProp === 'readLine' || cur.methodProp === 'toString' || cur.methodProp === 'substring' || cur.methodProp === 'trim') ? 'String'
+        : (cur.methodProp === 'next' || cur.methodProp === 'nextLine' || cur.methodProp === 'readLine' || cur.methodProp === 'toString' || cur.methodProp === 'substring' || cur.methodProp === 'trim' || cur.methodProp === 'getMessage') ? 'String'
         : (cur.methodProp && cur.methodProp.startsWith('has')) ? 'boolean' : 'var';
       return { code: `${cur.code}(${argsStr})`, type: retType };
     }
@@ -707,6 +1144,72 @@ function createJavaSandbox(inputStr, outState) {
       outState.truncated = true;
       throw new Error('Output limit exceeded (64 KB).');
     }
+  };
+
+  class Throwable extends Error {
+    constructor(msg = '') {
+      super(msg);
+      this._jmsg = msg == null ? '' : String(msg);
+      this.name = this.constructor.name;
+    }
+    getMessage() { return this._jmsg || null; }
+    toString() { return this._jmsg ? `${this.constructor.name}: ${this._jmsg}` : this.constructor.name; }
+  }
+  class Exception extends Throwable {}
+  class RuntimeException extends Exception {}
+  class IndexOutOfBoundsException extends RuntimeException {}
+  class ArrayIndexOutOfBoundsException extends IndexOutOfBoundsException {}
+  class StringIndexOutOfBoundsException extends IndexOutOfBoundsException {}
+  class ArithmeticException extends RuntimeException {}
+  class NullPointerException extends RuntimeException {}
+  class IllegalArgumentException extends RuntimeException {}
+  class NumberFormatException extends IllegalArgumentException {}
+  class InputMismatchException extends RuntimeException {}
+  class NoSuchElementException extends RuntimeException {}
+  class ClassCastException extends RuntimeException {}
+
+  const __wrapEx = (err) => {
+    if (err instanceof Throwable) return err;
+    const msg = String(err && err.message ? err.message : err);
+    if (err && (err.name === 'TypeError') && /null|undefined/i.test(msg)) {
+      return new NullPointerException(msg);
+    }
+    if (err && err.name === 'RangeError') return new IndexOutOfBoundsException(msg);
+    return new RuntimeException(msg);
+  };
+
+  const __isInstance = (obj, target) => {
+    if (obj === null || obj === undefined) return false;
+    if (typeof target === 'string') {
+      return obj.constructor && obj.constructor.name === target;
+    }
+    if (typeof target !== 'function') return false;
+    if (obj instanceof target) return true;
+    let ctor = obj.constructor;
+    while (ctor && ctor !== Object) {
+      if (Array.isArray(ctor.__implements) && ctor.__implements.includes(target)) return true;
+      ctor = Object.getPrototypeOf(ctor);
+    }
+    return false;
+  };
+
+  const __argMatchesTag = (val, tag) => {
+    if (tag === 'any') return true;
+    if (tag === 'str') return typeof val === 'string';
+    if (tag === 'bool') return typeof val === 'boolean';
+    if (tag === 'int') return typeof val === 'number' && Number.isInteger(val);
+    if (tag === 'num') return typeof val === 'number';
+    return true;
+  };
+
+  const __pickOverload = (sigs, args) => {
+    const arityMatches = sigs.filter(s => s.arity === args.length);
+    if (!arityMatches.length) return sigs[0] ? sigs[0].idx : -1;
+    if (arityMatches.length === 1) return arityMatches[0].idx;
+    for (const s of arityMatches) {
+      if (s.tags.every((t, i) => __argMatchesTag(args[i], t))) return s.idx;
+    }
+    return arityMatches[0].idx;
   };
 
   class __Scanner {
@@ -738,7 +1241,7 @@ function createJavaSandbox(inputStr, outState) {
     hasNextLine() { return this.pos < this.raw.length; }
     next() {
       this._skipWs();
-      if (this.pos >= this.raw.length) throw new Error('NoSuchElementException: No more input');
+      if (this.pos >= this.raw.length) throw new NoSuchElementException('No more input');
       const start = this.pos;
       while (this.pos < this.raw.length && !/\s/.test(this.raw[this.pos])) this.pos++;
       return this.raw.slice(start, this.pos);
@@ -746,14 +1249,14 @@ function createJavaSandbox(inputStr, outState) {
     nextInt() {
       const t = this.next();
       const v = parseInt(t, 10);
-      if (Number.isNaN(v)) throw new Error('InputMismatchException: expected int, got ' + t);
+      if (Number.isNaN(v)) throw new InputMismatchException('expected int, got ' + t);
       return v;
     }
     nextLong() { return this.nextInt(); }
     nextDouble() {
       const t = this.next();
       const v = Number(t);
-      if (Number.isNaN(v)) throw new Error('InputMismatchException: expected double, got ' + t);
+      if (Number.isNaN(v)) throw new InputMismatchException('expected double, got ' + t);
       return v;
     }
     nextFloat() { return this.nextDouble(); }
@@ -786,8 +1289,8 @@ function createJavaSandbox(inputStr, outState) {
       if (arguments.length === 2) { this.splice(Math.trunc(a), 0, b); return; }
       this.push(a); return true;
     }
-    get(i) { return this[Math.trunc(i)]; }
-    set(i, v) { const prev = this[Math.trunc(i)]; this[Math.trunc(i)] = v; return prev; }
+    get(i) { return __arrGet(this, i); }
+    set(i, v) { const prev = __arrGet(this, i); this[Math.trunc(i)] = v; return prev; }
     size() { return this.length; }
     remove(i) { return this.splice(Math.trunc(i), 1)[0]; }
     contains(x) { return this.includes(x); }
@@ -797,27 +1300,89 @@ function createJavaSandbox(inputStr, outState) {
   }
 
   class __StringBuilder {
-    constructor(init = '') { this.s = String(init || ''); }
+    constructor(init = '') { this.s = String(init == null ? '' : init); this.__isBuf = true; }
     append(x) { this.s += __toStr(x); return this; }
+    insert(idx, x) {
+      const i = Math.max(0, Math.min(this.s.length, Math.trunc(idx)));
+      this.s = this.s.slice(0, i) + __toStr(x) + this.s.slice(i);
+      return this;
+    }
+    delete(start, end) {
+      const s = Math.max(0, Math.trunc(start)), e = Math.min(this.s.length, Math.trunc(end));
+      this.s = this.s.slice(0, s) + this.s.slice(e);
+      return this;
+    }
+    deleteCharAt(i) {
+      const idx = Math.trunc(i);
+      if (idx < 0 || idx >= this.s.length) throw new StringIndexOutOfBoundsException('Index ' + idx);
+      this.s = this.s.slice(0, idx) + this.s.slice(idx + 1);
+      return this;
+    }
+    replace(start, end, str) {
+      const s = Math.max(0, Math.trunc(start)), e = Math.min(this.s.length, Math.trunc(end));
+      this.s = this.s.slice(0, s) + __toStr(str) + this.s.slice(e);
+      return this;
+    }
+    setCharAt(i, ch) {
+      const idx = Math.trunc(i);
+      if (idx < 0 || idx >= this.s.length) throw new StringIndexOutOfBoundsException('Index ' + idx);
+      this.s = this.s.slice(0, idx) + __toChar(ch) + this.s.slice(idx + 1);
+    }
+    charAt(i) { return __strCharAt(this.s, i); }
+    substring(start, end) { return end === undefined ? this.s.slice(start) : this.s.slice(start, end); }
     reverse() { this.s = this.s.split('').reverse().join(''); return this; }
     length() { return this.s.length; }
     toString() { return this.s; }
   }
+  class __StringBuffer extends __StringBuilder {}
 
-  const __toStr = (v) => v === null || v === undefined ? 'null' : String(v);
+  const __chkNull = (v) => {
+    if (v === null || v === undefined) throw new NullPointerException('Cannot invoke method on null reference');
+    return v;
+  };
+  const __toStr = (v) => {
+    if (v === null || v === undefined) return 'null';
+    if (v instanceof Throwable) return v.toString();
+    return String(v);
+  };
   const __toChar = (v) => typeof v === 'string' ? (v[0] || '\0') : String.fromCharCode(Math.trunc(v));
   const __charCode = (v) => typeof v === 'string' ? v.charCodeAt(0) : Math.trunc(v);
   const __toCharStr = (v) => typeof v === 'string' ? v : String.fromCharCode(Math.trunc(v));
+  const __strCharAt = (s, idx) => {
+    const str = s && s.__isBuf ? s.s : String(__chkNull(s));
+    const i = Math.trunc(idx);
+    if (i < 0 || i >= str.length) throw new StringIndexOutOfBoundsException(`Index ${i} out of bounds for length ${str.length}`);
+    return str.charAt(i);
+  };
+  const __strSubstring = (s, start, end) => {
+    const str = s && s.__isBuf ? s.s : String(__chkNull(s));
+    const st = Math.trunc(start);
+    const en = end === undefined ? str.length : Math.trunc(end);
+    if (st < 0 || en > str.length || st > en) throw new StringIndexOutOfBoundsException(`begin ${st}, end ${en}, length ${str.length}`);
+    return str.slice(st, en);
+  };
   const __idiv = (a, b) => {
     const ai = Math.trunc(a), bi = Math.trunc(b);
-    if (bi === 0) throw new Error('ArithmeticException: / by zero');
+    if (bi === 0) throw new ArithmeticException('/ by zero');
     return Math.trunc(ai / bi);
   };
   const __arrGet = (arr, idx) => {
     const i = Math.trunc(idx);
-    if (!Array.isArray(arr)) throw new Error('NullPointerException or invalid array access');
-    if (i < 0 || i >= arr.length) throw new Error(`ArrayIndexOutOfBoundsException: Index ${i} out of bounds for length ${arr.length}`);
+    if (arr === null || arr === undefined) throw new NullPointerException('Cannot read array length/element from null');
+    if (!Array.isArray(arr)) throw new RuntimeException('Invalid array access');
+    if (i < 0 || i >= arr.length) throw new ArrayIndexOutOfBoundsException(`Index ${i} out of bounds for length ${arr.length}`);
     return arr[i];
+  };
+  const __parseInt = (s) => {
+    const t = String(__chkNull(s)).trim();
+    if (!/^[+-]?\d+$/.test(t)) throw new NumberFormatException(`For input string: "${t}"`);
+    return Math.trunc(Number(t));
+  };
+  const __parseDouble = (s) => {
+    const t = String(__chkNull(s)).trim();
+    const v = Number(t);
+    if (!t || Number.isNaN(v)) throw new NumberFormatException(`For input string: "${t}"`);
+    return v;
   };
   const __arraysSort = (arr, from, to) => {
     if (!Array.isArray(arr)) return;
@@ -863,7 +1428,9 @@ function createJavaSandbox(inputStr, outState) {
   const __tick = () => {
     if ((++ticks & 1023) === 0) {
       if (ticks > 2500000 || Date.now() - t0 > 2400) {
-        throw new Error('Time limit exceeded (possible infinite loop)');
+        const err = new Error('Time limit exceeded (possible infinite loop)');
+        err.__isTimeout = true;
+        throw err;
       }
     }
   };
@@ -876,6 +1443,7 @@ function createJavaSandbox(inputStr, outState) {
   const __stdin = String(inputStr == null ? '' : inputStr);
   const __JavaString = (x = '') => String(x);
   __JavaString.valueOf = __toStr;
+  __JavaString.join = (d, ...rest) => rest.join(String(d));
 
   return {
     __stdin,
@@ -883,9 +1451,9 @@ function createJavaSandbox(inputStr, outState) {
     System: { out: __out, err: __out, in: __stdin },
     Arrays: { sort: __arraysSort, fill: __arraysFill, toString: __arraysToString, copyOf: __arraysCopyOf },
     Collections: { sort: __collectionsSort, reverse: (a) => { if (Array.isArray(a)) a.reverse(); }, max: (a) => Math.max(...a), min: (a) => Math.min(...a) },
-    Integer: { MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, parseInt: (s) => Math.trunc(Number(String(s).trim())), toString: (n) => String(Math.trunc(Number(n))) },
-    Long: { MAX_VALUE: Number.MAX_SAFE_INTEGER, MIN_VALUE: Number.MIN_SAFE_INTEGER, parseLong: (s) => Math.trunc(Number(String(s).trim())), toString: (n) => String(Math.trunc(Number(n))) },
-    Double: { parseDouble: (s) => Number(String(s).trim()), toString: (n) => String(Number(n)) },
+    Integer: { MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, parseInt: __parseInt, toString: (n) => String(Math.trunc(Number(n))) },
+    Long: { MAX_VALUE: Number.MAX_SAFE_INTEGER, MIN_VALUE: Number.MIN_SAFE_INTEGER, parseLong: __parseInt, toString: (n) => String(Math.trunc(Number(n))) },
+    Double: { parseDouble: __parseDouble, toString: (n) => String(Number(n)) },
     Character: {
       isDigit: (c) => /^\d$/.test(__toCharStr(c)),
       isLetter: (c) => /^[A-Za-z]$/.test(__toCharStr(c)),
@@ -896,23 +1464,13 @@ function createJavaSandbox(inputStr, outState) {
       toUpperCase: (c) => __toCharStr(c).toUpperCase()
     },
     String: __JavaString,
-    __Scanner,
-    __BufferedReader,
-    __ArrayList,
-    __StringBuilder,
-    __toStr,
-    __toChar,
-    __charCode,
-    __toCharStr,
-    __idiv,
-    __arrGet,
-    __arraysSort,
-    __arraysFill,
-    __arraysToString,
-    __arraysCopyOf,
-    __collectionsSort,
-    __tick,
-    Math
+    Throwable, Exception, RuntimeException, IndexOutOfBoundsException, ArrayIndexOutOfBoundsException,
+    StringIndexOutOfBoundsException, ArithmeticException, NullPointerException, IllegalArgumentException,
+    NumberFormatException, InputMismatchException, NoSuchElementException, ClassCastException,
+    __Scanner, __BufferedReader, __ArrayList, __StringBuilder, __StringBuffer,
+    __wrapEx, __isInstance, __pickOverload, __chkNull, __strCharAt, __strSubstring,
+    __parseInt, __parseDouble, __toStr, __toChar, __charCode, __toCharStr, __idiv, __arrGet,
+    __arraysSort, __arraysFill, __arraysToString, __arraysCopyOf, __collectionsSort, __tick, Math
   };
 }
 
@@ -949,7 +1507,7 @@ function runJavaProgram(code, inputStr) {
     vm.runInContext(compiled.jsCode, context, { timeout: 2500 });
     return { ok: true, out: outState.text, truncated: outState.truncated };
   } catch (err) {
-    const msg = String(err && err.message ? err.message : err);
+    const msg = err && typeof err.toString === 'function' ? err.toString() : String(err && err.message ? err.message : err);
     return { ok: false, out: outState.text, err: msg, line: 0, compile: false };
   }
 }

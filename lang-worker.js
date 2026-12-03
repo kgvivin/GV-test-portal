@@ -240,6 +240,7 @@ parentPort.on('message', async (job) => {
       }
     } else if (lang === 'java') {
       if (!cachedJava) cachedJava = require('./lang-java');
+      parentPort.postMessage({ id, phase: 'exec_start' });
       const compCheck = cachedJava.compileJavaToJs(String(code || ''));
       if (!compCheck.ok) {
         results.push({ ok: false, out: '', err: compCheck.err, line: compCheck.line || 0, compile: true });

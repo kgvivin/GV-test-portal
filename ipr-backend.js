@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { getAuthSession } = require('./auth-backend');
 
 const STORE_PATH = path.join(__dirname, 'ipr-store.json');
 const STORE_VERSION = 2;
@@ -357,6 +358,8 @@ function readJsonBody(req) {
 }
 
 function checkAdminAuth(req) {
+  const sess = getAuthSession(req);
+  if (sess && sess.role === 'admin') return true;
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return false;

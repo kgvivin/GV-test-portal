@@ -1,4 +1,6 @@
 .env
 ipr-store.json
 portal-store.json
+auth-store.json
+planner-store.json
 node_modules/

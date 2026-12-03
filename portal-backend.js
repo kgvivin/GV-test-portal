@@ -1,24 +1,48 @@
 const fs = require('fs');
 const path = require('path');
+const { getAuthSession } = require('./auth-backend');
+const {
+  APT_LEVEL_DEFS,
+  getLevelDef,
+  getPublicLevelData,
+  gradeLevelSubmission
+} = require('./apt-level-mcq');
 
 const STORE_PATH = path.join(__dirname, 'portal-store.json');
 
 const PROG_TRACKS = {
-  c2: { sets: 28, lang: 'c' },
-  c3: { sets: 26, lang: 'c' },
-  py1: { sets: 5, lang: 'python', family: 'py', level: 1, req: null },
+  c1: { sets: 5, lang: 'c', levelName: 'C Level 1', req: null },
+  c2: { sets: 28, lang: 'c', levelName: 'C Level 2', req: null },
+  c3: { sets: 26, lang: 'c', levelName: 'C Level 3A', req: null },
+  c3b: { sets: 5, lang: 'c', levelName: 'C Level 3B', req: 'c3' },
+  c4: { sets: 5, lang: 'c', levelName: 'C Level 4', req: 'c3' },
+  c5: { sets: 5, lang: 'c', levelName: 'C Level 5', req: 'c4' },
+  c6: { sets: 3, lang: 'c', levelName: 'C Level 6', req: 'c5' },
+  py1: { sets: 5, lang: 'python', family: 'py', level: 1, req: 'c3' },
   py2: { sets: 5, lang: 'python', family: 'py', level: 2, req: 'py1' },
   py3: { sets: 5, lang: 'python', family: 'py', level: 3, req: 'py2' },
+  py4: { sets: 5, lang: 'python', family: 'py', level: 4, req: 'py3' },
+  py5: { sets: 5, lang: 'python', family: 'py', level: 5, req: 'py4' },
+  py6: { sets: 5, lang: 'python', family: 'py', level: 6, req: 'py5' },
   jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: null },
   jv2: { sets: 5, lang: 'java', family: 'java', level: 2, req: 'jv1' },
   jv3: { sets: 5, lang: 'java', family: 'java', level: 3, req: 'jv2' },
+  jv4: { sets: 5, lang: 'java', family: 'java', level: 4, req: 'jv3' },
+  jv5: { sets: 5, lang: 'java', family: 'java', level: 5, req: 'jv4' },
   cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: null },
   cpp2: { sets: 5, lang: 'cpp', family: 'cpp', level: 2, req: 'cpp1' },
-  cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: 'cpp2' }
+  cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: 'cpp2' },
+  cpp4: { sets: 5, lang: 'cpp', family: 'cpp', level: 4, req: 'cpp3' },
+  cpp5: { sets: 3, lang: 'cpp', family: 'cpp', level: 5, req: 'cpp4' },
+  cpp6: { sets: 0, lang: 'cpp', family: 'cpp', level: 6, req: 'cpp5', blocked: true, blockedReason: 'C++ Level 6 (Classes and Objects) is blocked: JSCPP C++ parser does not support the class keyword and g++ is not installed.' },
+  cpp7: { sets: 0, lang: 'cpp', family: 'cpp', level: 7, req: 'cpp6', blocked: true, blockedReason: 'C++ Level 7 (File Handling) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
+  cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: 'cpp7', blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) is blocked: JSCPP C++ parser does not support class inheritance/virtual dispatch and g++ is not installed.' },
+  cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: 'cpp8', blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
+  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' }
 };
 
 function readStore() {
-  let base = { users: {} };
+  let base = { users: {}, settings: { unlockPython: false } };
   if (fs.existsSync(STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
@@ -26,6 +50,8 @@ function readStore() {
     } catch (_) { }
   }
   if (!base.users || typeof base.users !== 'object') base.users = {};
+  if (!base.settings || typeof base.settings !== 'object') base.settings = {};
+  if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
   return base;
 }
 
@@ -45,28 +71,60 @@ function ensureUserRecord(store, rawUser) {
     if (!Number.isFinite(u.prog[cat].unlocked) || u.prog[cat].unlocked < 1) u.prog[cat].unlocked = 1;
   }
   if (!u.aptMcq || typeof u.aptMcq !== 'object') u.aptMcq = {};
+  if (!u.aptLevels || typeof u.aptLevels !== 'object') u.aptLevels = { watched: {}, results: {} };
+  if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
+  if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
   return { userKey, u };
 }
 
-function isTrackUnlocked(u, cat) {
+function computeAptLevelStatus(u) {
+  const watched = (u && u.aptLevels && u.aptLevels.watched) || {};
+  const results = (u && u.aptLevels && u.aptLevels.results) || {};
+  return APT_LEVEL_DEFS.map(def => {
+    const reqKeys = [...new Set(def.requiredVideos.map(v => v.key))];
+    const missingKeys = reqKeys.filter(k => !watched[k]);
+    return {
+      code: def.code,
+      name: def.name,
+      topics: def.topics,
+      totalQuestions: 50,
+      requiredVideos: def.requiredVideos,
+      requiredKeys: reqKeys,
+      totalRequired: reqKeys.length,
+      watchedCount: reqKeys.length - missingKeys.length,
+      missingKeys,
+      assessmentUnlocked: missingKeys.length === 0,
+      result: results[def.code] || null
+    };
+  });
+}
+
+function isTrackUnlocked(u, cat, settings) {
   const meta = PROG_TRACKS[cat];
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
+  if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
+  if (cat === 'py1' && settings && settings.unlockPython === true) {
+    return { ok: true, adminOverride: true };
+  }
   if (!meta.req) return { ok: true };
+  const prevMeta = PROG_TRACKS[meta.req];
   const prev = u.prog[meta.req];
-  const reqSets = PROG_TRACKS[meta.req].sets;
+  const reqSets = prevMeta.sets;
+  const prevLabel = prevMeta.levelName || (prevMeta.level ? `Level ${prevMeta.level}` : meta.req);
+  const curLabel = meta.levelName || (meta.level ? `Level ${meta.level}` : cat);
   for (let s = 1; s <= reqSets; s++) {
     if (prev.done[s] == null) {
       return {
         ok: false,
-        reason: `Level ${meta.level} is locked. Complete all ${reqSets} sets of Level ${meta.level - 1} first.`
+        reason: `${curLabel} is locked. Complete all ${reqSets} ${prevMeta.family ? 'sets' : 'levels'} of ${prevLabel} first.`
       };
     }
   }
   return { ok: true };
 }
 
-function checkSetAccess(u, cat, setNum) {
-  const lvCheck = isTrackUnlocked(u, cat);
+function checkSetAccess(u, cat, setNum, settings) {
+  const lvCheck = isTrackUnlocked(u, cat, settings);
   if (!lvCheck.ok) return lvCheck;
   const meta = PROG_TRACKS[cat];
   const l = Number(setNum);
@@ -84,12 +142,12 @@ function checkSetAccess(u, cat, setNum) {
   return { ok: true };
 }
 
-function computeLockMap(u) {
+function computeLockMap(u, settings) {
   const out = {};
   for (const cat of Object.keys(PROG_TRACKS)) {
     const meta = PROG_TRACKS[cat];
     const tr = u.prog[cat];
-    const lvCheck = isTrackUnlocked(u, cat);
+    const lvCheck = isTrackUnlocked(u, cat, settings);
     const doneCount = Object.keys(tr.done).length;
     out[cat] = {
       unlocked: tr.unlocked,
@@ -122,20 +180,142 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
   const pathname = reqUrl.pathname;
   const store = readStore();
 
+  // ===== Admin Settings (Protected strictly for Admin role) =====
+  if (pathname === '/api/admin/settings') {
+    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    if (req.method === 'GET') {
+      sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython } });
+      return true;
+    }
+    if (req.method === 'POST') {
+      const body = await readJsonBody(req);
+      store.settings.unlockPython = !!body.unlockPython;
+      writeStore(store);
+      sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython } });
+      return true;
+    }
+  }
+
+  const sess = getAuthSession(req);
+  if (!sess) {
+    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please sign in to access your portal data.' });
+    return true;
+  }
+  const sessionEmail = sess.email;
+
+  // ===== Aptitude 14-Level Video Gate & 50-MCQ Assessment APIs =====
+  if (req.method === 'GET' && pathname === '/api/aptitude/level/status') {
+    const { u } = ensureUserRecord(store, sessionEmail);
+    writeStore(store);
+    sendJson(res, 200, {
+      ok: true,
+      watched: u.aptLevels.watched,
+      levels: computeAptLevelStatus(u)
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/aptitude/level/video-complete') {
+    const body = await readJsonBody(req);
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const rawKeys = Array.isArray(body.keys) ? body.keys : (body.key ? [body.key] : []);
+    const validKeySet = new Set();
+    APT_LEVEL_DEFS.forEach(d => d.requiredVideos.forEach(v => validKeySet.add(v.key)));
+    const now = Date.now();
+    rawKeys.forEach(rk => {
+      const k = String(rk || '').trim();
+      if (validKeySet.has(k) && !u.aptLevels.watched[k]) {
+        u.aptLevels.watched[k] = now;
+      }
+    });
+    writeStore(store);
+    sendJson(res, 200, {
+      ok: true,
+      watched: u.aptLevels.watched,
+      levels: computeAptLevelStatus(u)
+    });
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/aptitude/level/mcq') {
+    const levelCode = String(reqUrl.searchParams.get('level') || '').trim().toUpperCase();
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const statusList = computeAptLevelStatus(u);
+    const lvStatus = statusList.find(x => x.code === levelCode);
+    if (!lvStatus) {
+      sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level: ' + levelCode });
+      return true;
+    }
+    if (!lvStatus.assessmentUnlocked) {
+      sendJson(res, 403, {
+        ok: false,
+        code: 'VIDEOS_REQUIRED',
+        err: `Complete all ${lvStatus.totalRequired} required video lessons in ${lvStatus.name} before starting the 50-MCQ assessment.`,
+        levelStatus: lvStatus
+      });
+      return true;
+    }
+    const data = getPublicLevelData(levelCode);
+    sendJson(res, 200, { ok: true, ...data, levelStatus: lvStatus });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/aptitude/level/submit') {
+    const body = await readJsonBody(req);
+    const levelCode = String(body.level || '').trim().toUpperCase();
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const statusList = computeAptLevelStatus(u);
+    const lvStatus = statusList.find(x => x.code === levelCode);
+    if (!lvStatus) {
+      sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level.' });
+      return true;
+    }
+    if (!lvStatus.assessmentUnlocked) {
+      sendJson(res, 403, {
+        ok: false,
+        code: 'VIDEOS_REQUIRED',
+        err: `Complete all required video lessons in ${lvStatus.name} before submitting the assessment.`,
+        levelStatus: lvStatus
+      });
+      return true;
+    }
+    const graded = gradeLevelSubmission(levelCode, body.answers);
+    const prev = u.aptLevels.results[levelCode];
+    u.aptLevels.results[levelCode] = {
+      score: graded.score,
+      max: graded.max,
+      pct: graded.pct,
+      bestScore: Math.max(graded.score, (prev && prev.bestScore) || 0),
+      topicBreakdown: graded.topicBreakdown,
+      at: Date.now()
+    };
+    writeStore(store);
+    sendJson(res, 200, {
+      ok: true,
+      ...graded,
+      savedResult: u.aptLevels.results[levelCode],
+      levels: computeAptLevelStatus(u)
+    });
+    return true;
+  }
+
   // ===== Progress & Sequential Level Lock APIs =====
   if (req.method === 'GET' && pathname === '/api/progress') {
-    const { u } = ensureUserRecord(store, reqUrl.searchParams.get('user'));
+    const { u } = ensureUserRecord(store, sessionEmail);
     writeStore(store);
-    sendJson(res, 200, { ok: true, locks: computeLockMap(u), aptMcq: u.aptMcq });
+    sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython }, locks: computeLockMap(u, store.settings), aptMcq: u.aptMcq });
     return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/progress/sync') {
     const body = await readJsonBody(req);
-    const { u } = ensureUserRecord(store, body.user);
+    const { u } = ensureUserRecord(store, sessionEmail);
     // Preserve existing C2/C3 completions safely without allowing illegitimate jumps above verified completions
     if (body.cProg && typeof body.cProg === 'object') {
-      for (const cat of ['c2', 'c3']) {
+      for (const cat of ['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']) {
         const inc = body.cProg[cat];
         if (!inc || typeof inc !== 'object') continue;
         if (inc.done && typeof inc.done === 'object') {
@@ -158,7 +338,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       }
     }
     writeStore(store);
-    sendJson(res, 200, { ok: true, locks: computeLockMap(u), aptMcq: u.aptMcq });
+    sendJson(res, 200, { ok: true, settings: { unlockPython: !!store.settings.unlockPython }, locks: computeLockMap(u, store.settings), aptMcq: u.aptMcq });
     return true;
   }
 
@@ -166,15 +346,15 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const body = await readJsonBody(req);
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
-    const { u } = ensureUserRecord(store, body.user);
-    const access = checkSetAccess(u, cat, setNum);
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, store.settings);
     if (!access.ok) {
-      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u) });
+      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, store.settings) });
       return true;
     }
     u.prog[cat].att = { setNum, startedAt: Date.now(), qScores: {} };
     writeStore(store);
-    sendJson(res, 200, { ok: true, cat, setNum, locks: computeLockMap(u) });
+    sendJson(res, 200, { ok: true, cat, setNum, locks: computeLockMap(u, store.settings) });
     return true;
   }
 
@@ -183,8 +363,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
     const qIdx = Number(body.qIdx);
-    const { u } = ensureUserRecord(store, body.user);
-    const access = checkSetAccess(u, cat, setNum);
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, store.settings);
     if (!access.ok) {
       sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason });
       return true;
@@ -207,10 +387,10 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const body = await readJsonBody(req);
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
-    const { u } = ensureUserRecord(store, body.user);
-    const access = checkSetAccess(u, cat, setNum);
+    const { u } = ensureUserRecord(store, sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, store.settings);
     if (!access.ok) {
-      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u) });
+      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, store.settings) });
       return true;
     }
     const meta = PROG_TRACKS[cat];
@@ -230,7 +410,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     }
     u.prog[cat].att = null;
     writeStore(store);
-    sendJson(res, 200, { ok: true, score: avgScore, elig, locks: computeLockMap(u) });
+    sendJson(res, 200, { ok: true, score: avgScore, elig, locks: computeLockMap(u, store.settings) });
     return true;
   }
 
@@ -239,5 +419,6 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
 module.exports = {
   handlePortalRoute,
-  PROG_TRACKS
+  PROG_TRACKS,
+  readStore
 };
