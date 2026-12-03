@@ -2425,6 +2425,191 @@
       border: 0;
       font-weight: 600
     }
+
+    html.gvp-login-html,
+    body.gvp-login-view {
+      background: #07080d;
+      color: #ffffff
+    }
+
+    .gvp-login-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      background: radial-gradient(circle at top, #1d1836 0%, #0e1017 52%, #07080d 100%);
+      color: #ffffff
+    }
+
+    .gvp-login-screen .login {
+      width: 100%;
+      max-width: 380px;
+      margin: 0 auto;
+      padding: 30px;
+      height: auto;
+      background: #111318;
+      border: 1px solid #2e2a44;
+      border-top: 3px solid #8f72ff;
+      border-radius: 16px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .68), 0 0 0 1px rgba(143, 114, 255, .14);
+      color: #ffffff
+    }
+
+    .gvp-login-screen .gvp-brand-eyebrow {
+      color: #b49eff
+    }
+
+    .gvp-login-screen .login h1 {
+      color: #ffffff
+    }
+
+    .gvp-login-screen .gvp-tagline {
+      color: #d6d1ee
+    }
+
+    .gvp-login-screen .gvp-login-sub {
+      color: #b8b3d1
+    }
+
+    .gvp-login-screen .auth-tabs {
+      margin: 14px 0 10px
+    }
+
+    .gvp-login-screen .auth-tab {
+      background: #181a24;
+      border-color: #2e2a44;
+      color: #c0bbd8;
+      transition: border-color .16s ease, color .16s ease, background .16s ease
+    }
+
+    .gvp-login-screen .auth-tab:hover:not(.on) {
+      border-color: #8f72ff;
+      color: #ffffff
+    }
+
+    .gvp-login-screen .auth-tab.on {
+      background: #8f72ff;
+      border-color: #8f72ff;
+      color: #ffffff
+    }
+
+    .gvp-login-screen .login label {
+      color: #b49eff;
+      font-weight: 600
+    }
+
+    .gvp-login-screen .login input:not([type="checkbox"]) {
+      background: #0b0c12;
+      color: #ffffff;
+      border: 1.5px solid #2e2a44;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color .16s ease, box-shadow .16s ease
+    }
+
+    .gvp-login-screen .login input:not([type="checkbox"])::placeholder {
+      color: #7c7799
+    }
+
+    .gvp-login-screen .login input:not([type="checkbox"]):focus {
+      border-color: #8f72ff;
+      box-shadow: 0 0 0 3px rgba(143, 114, 255, .24)
+    }
+
+    .gvp-login-screen .pw button {
+      color: #b49eff;
+      font-weight: 600
+    }
+
+    .gvp-login-screen .pw button:hover {
+      color: #ffffff
+    }
+
+    .gvp-login-screen .auth-chk {
+      color: #e4e0f7 !important
+    }
+
+    .gvp-login-screen .auth-chk input[type="checkbox"] {
+      accent-color: #8f72ff
+    }
+
+    .gvp-login-screen .gvp-fp-link {
+      background: none;
+      border: 0;
+      color: #b49eff;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 3px
+    }
+
+    .gvp-login-screen .gvp-fp-link:hover {
+      color: #ffffff
+    }
+
+    .gvp-login-screen .err {
+      color: #d6caff;
+      font-weight: 600
+    }
+
+    .gvp-login-screen .login .btn:not(.o) {
+      background: #8f72ff;
+      color: #ffffff;
+      border: 0;
+      border-radius: 9px;
+      font-weight: 700
+    }
+
+    .gvp-login-screen .login .btn:not(.o):hover:not(:disabled) {
+      filter: brightness(1.08)
+    }
+
+    .gvp-login-screen .login .btn.o {
+      background: #181a24;
+      color: #b49eff;
+      border: 1px solid #3c3560;
+      border-radius: 8px
+    }
+
+    .gvp-login-screen .login .btn.o:hover:not(:disabled) {
+      border-color: #8f72ff;
+      color: #ffffff
+    }
+
+    .gvp-login-screen .ft {
+      padding: 20px 16px 8px;
+      color: #b8b3d1
+    }
+
+    .gvp-login-screen .ft-dev {
+      color: #ffffff
+    }
+
+    .gvp-login-screen .ft-adm {
+      color: #d6ccff;
+      background: #141622;
+      border-color: #3a335c
+    }
+
+    .gvp-login-screen .ft-adm:hover {
+      color: #ffffff;
+      border-color: #8f72ff;
+      background: #1c1830
+    }
+
+    @media (max-width: 480px) {
+      .gvp-login-screen {
+        padding: 20px 14px
+      }
+
+      .gvp-login-screen .login {
+        padding: 24px 20px
+      }
+    }
   </style>
 </head>
 
@@ -5117,6 +5302,11 @@
     function render() {
       if (!U && V !== "login" && V !== "adminlock" && !(V === "ipradmin" && iprAdminToken)) V = "login";
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
+      const onLoginView = V === "login";
+      if (typeof document !== "undefined") {
+        if (document.documentElement) document.documentElement.classList.toggle("gvp-login-html", onLoginView);
+        if (document.body) document.body.classList.toggle("gvp-login-view", onLoginView);
+      }
       ({ login: rLogin, home: rHome, cprog: rCProg, lang: rLang, sql: rSql, levels: rLevels, exam: rExam, result: rResult, trial: rTrial, adminlock: rAdminLock, ipr: rIpr, iprresult: rIprResult, ipradmin: rIprAdmin, aptitude: rAptitude, aptlevel: rAptLevel, aptall: rAptAll, aptplaylist: rAptPlaylist, aptplayer: rAptPlayer, aptmcq: rAptMcq, aptleveltest: rAptLevelTest, linux: rLinux })[V]();
     }
     function rLogin() {
@@ -5144,12 +5334,13 @@
         wSpan("GV", 3) + " " + wSpan("Skill", 4) + " " + wSpan("Portal", 5);
 
       app.innerHTML =
+        '<div class="gvp-login-screen">' +
         '<div class="card login">' +
         backRow +
         '<div class="gvp-brand-eyebrow" style="text-align:center">Growth Vision Skill Portal</div>' +
         '<h1 style="letter-spacing:0.6px;font-size:21px;line-height:1.25;text-align:center">' + welcomeHtml + '</h1>' +
         '<p class="gvp-tagline" style="text-align:center;margin:6px 0 4px">Learn. Practice. Improve. Achieve.</p>' +
-        '<p style="margin:6px 0 0;color:var(--mu);text-align:center">' + subtitle + '</p>' +
+        '<p class="gvp-login-sub" style="margin:6px 0 0;text-align:center">' + subtitle + '</p>' +
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
         (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<div class="auth-tabs">' +
@@ -5174,11 +5365,11 @@
             '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
             '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
-            '<button type="button" id="fp-link" style="background:none;border:0;color:var(--ac);cursor:pointer;font-size:13px;font-weight:600;padding:0;text-decoration:underline">Forgot Password?</button>' +
+            '<button type="button" id="fp-link" class="gvp-fp-link">Forgot Password?</button>' +
             '</div>' +
             '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
             '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Logging in...' : 'Login') + '</button>') +
-        '</div>' + foot;
+        '</div>' + foot + '</div>';
 
       if ($("auth-back")) $("auth-back").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
       $("auth-tab-login").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
