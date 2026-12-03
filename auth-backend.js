@@ -650,7 +650,7 @@ function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAuthorized,
         trialPassed: !!(pu.trialChallenge && pu.trialChallenge.passed),
         c2Done,
         c3Done,
-        manualUnlocks: Object.assign({ py: false, java: false, cpp: false }, pu.manualUnlocks || {})
+        manualUnlocks: Object.assign({ py: false, java: false, cpp: false, sql: false }, pu.manualUnlocks || {})
       };
     });
     sendJson(res, 200, { ok: true, registrationNotifications, loginActivity, students });

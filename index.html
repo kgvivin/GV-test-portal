@@ -4410,7 +4410,7 @@
     if (CATS.jv1) CATS.jv1.req = "c3";
     if (CATS.cpp1) CATS.cpp1.req = "c3";
     const SQL_LEVEL_TOPICS = [
-      { cat: "sql1", name: "Level 1", title: "Database Programming – Level 1", topic: "1. Data Types, DDL & DML Commands · 2. Constraints – Primary Key · 3. Clauses – FROM, WHERE, DISTINCT", req: null, prereqText: "None" },
+      { cat: "sql1", name: "Level 1", title: "Database Programming – Level 1", topic: "1. Data Types, DDL & DML Commands · 2. Constraints – Primary Key · 3. Clauses – FROM, WHERE, DISTINCT", req: "c3", prereqText: "C Programming Level 3 (or Trial / Admin Unlock)" },
       { cat: "sql2", name: "Level 2", title: "Database Programming – Level 2", topic: "Constraints (NOT NULL, UNIQUE, PK, FK, CHECK, DEFAULT), Arithmetic & Comparison Operators, BETWEEN, IN, LIKE, IS NULL/IS NOT NULL, AND/OR/NOT, LIMIT, Wildcards, Aliases (AS), CASE, ORDER BY", req: "sql1", prereqText: "Database Programming Level 1" },
       { cat: "sql3", name: "Level 3", title: "Database Programming – Level 3", topic: "1. Aggregation Functions (COUNT, SUM, AVG, MIN, MAX) · 2. GROUP BY Clause · 3. HAVING Clause", req: "sql2", prereqText: "Database Programming Level 2" },
       { cat: "sql4", name: "Level 4", title: "Database Programming – Level 4", topic: "JOIN Operations (INNER, LEFT, RIGHT, FULL OUTER, SELF, Multi-Table, CROSS JOIN)", req: "sql3", prereqText: "Database Programming Level 3" },
@@ -4428,6 +4428,8 @@
         img: "assets/images/cat-sql.svg",
         qs: Array.from({ length: 10 }, (_, qi) => ({ id: lv.cat + "_" + (qi + 1), pending: true })),
         lang: "sql",
+        langKey: "sql",
+        langTitle: "DATABASE PROGRAMMING",
         sqlCourse: true,
         levelNum: idx + 1,
         req: lv.req,
@@ -4500,9 +4502,9 @@
     }
     const errLine = r => r.line || +((String(r.err).match(/line\s*(\d+)/i) || [])[1]) || 0;
     // ===== users / storage =====
-    let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
+    let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py", TRIAL_RETURN_VIEW = "lang";
     let HOME_CLOCK_TIMER = null;
-    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockSql: false };
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     const LINUX_COURSE_VIDEOS = [
       { order: 1, videoId: "YHFzr-akOas", url: "https://youtu.be/YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
@@ -4558,6 +4560,7 @@
               PORTAL_SETTINGS.unlockPython = !!data.settings.unlockPython;
               PORTAL_SETTINGS.unlockJava = !!data.settings.unlockJava;
               PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
+              PORTAL_SETTINGS.unlockSql = !!data.settings.unlockSql;
             }
             if (data.trialChallenge && typeof data.trialChallenge === "object") {
               TRIAL_STATE.qIdx = Number.isInteger(data.trialChallenge.qIdx) ? data.trialChallenge.qIdx : null;
@@ -4593,6 +4596,7 @@
       if (langKey === "py") return !!PORTAL_SETTINGS.unlockPython;
       if (langKey === "java") return !!PORTAL_SETTINGS.unlockJava;
       if (langKey === "cpp") return !!PORTAL_SETTINGS.unlockCpp;
+      if (langKey === "sql") return !!PORTAL_SETTINGS.unlockSql;
       return false;
     }
     function isTrackFullUnlocked(c) {
@@ -4623,7 +4627,7 @@
       const cat = CATS[c];
       if (!cat) return false;
       if (cat.blocked) return false;
-      if (cat.langKey && ["py", "java", "cpp"].includes(cat.langKey)) {
+      if (cat.langKey && ["py", "java", "cpp", "sql"].includes(cat.langKey)) {
         if (isTrackFullUnlocked(c)) return true;
         if (cat.levelNum === 1 && isTrialOnlyTrack(c)) return true;
         return false;
@@ -4960,7 +4964,7 @@
         iprAdminData = null;
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
         if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
-        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockSql: false };
         LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
@@ -5213,11 +5217,22 @@
         '<p>Linux Level 1 · Command Line, File Systems &amp; User Administration (' + linuxDoneCount + '/5 Watched)</p>' +
         '<button type="button" class="btn" id="home-linux-open">Explore Linux</button>' +
         '</div>';
+      const sqlFullOk = isTrackFullUnlocked("sql1");
+      const sqlTrialOk = !sqlFullOk && isTrialOnlyTrack("sql1");
+      const sqlManualOn = isLangKeyManuallyUnlocked("sql");
+      const sqlLockNote = sqlFullOk
+        ? (sqlManualOn
+          ? '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Full Access · Unlocked by Admin ✓</div>'
+          : '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Full Access · C Level 2 &amp; 3 Completed ✓</div>')
+        : sqlTrialOk
+          ? '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Trial Access · Level 1 · Set 1 · Q1 Unlocked</div>'
+          : '<div style="font-size:12px;color:var(--lav-tx);margin:-4px 0 8px;font-weight:600">Locked · Pass C L3 Trial (Q1) or C L2 + L3 (Full)</div>';
       const sqlCourseCardHtml =
         '<div class="card dash-card" id="home-sql-card">' +
         '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="Database Programming" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.sql + '</span><h2>DATABASE PROGRAMMING</h2></div>' +
         '<p>Interactive SQL Query &amp; Database Design Assessments · Levels 1 – 7</p>' +
+        sqlLockNote +
         '<button type="button" class="btn" id="sql">Explore Database Programming</button>' +
         '</div>';
 
@@ -5365,7 +5380,8 @@
         }
       });
     }
-    async function openTrialChallenge() {
+    async function openTrialChallenge(retView = "lang") {
+      if (typeof retView === "string") TRIAL_RETURN_VIEW = retView;
       if (isMobileRestricted()) {
         modal("Coding challenges require a desktop or laptop screen (≥768px).", [["OK"]]);
         return;
@@ -5409,8 +5425,8 @@
         '</div>' +
         '<div class="split"><div class="pl">' +
         (TRIAL_STATE.passed
-          ? '<div class="mob-banner" style="color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)"><b>Trial Challenge Passed ✓</b><br>Level 1 – Set 1 – Question 1 is now unlocked in Python, Java, and C++! <button type="button" class="btn o" id="tr-go-lang" style="margin-top:8px">Open Course →</button></div>'
-          : '<div class="mob-banner" style="margin-top:0">Pass ALL test cases for this C Level 3 question to unlock <b>Python, Java &amp; C++ Level 1 – Set 1 – Question 1</b> (Trial Access). Complete all C Level 2 &amp; Level 3 programs for full course unlock.</div>') +
+          ? '<div class="mob-banner" style="color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)"><b>Trial Challenge Passed ✓</b><br>Level 1 – Set 1 – Question 1 is now unlocked in Python, Java, C++, and Database Programming (SQL)! <button type="button" class="btn o" id="tr-go-lang" style="margin-top:8px">Open Course →</button></div>'
+          : '<div class="mob-banner" style="margin-top:0">Pass ALL test cases for this C Level 3 question to unlock <b>Python, Java, C++ &amp; SQL Level 1 – Set 1 – Question 1</b> (Trial Access). Complete all C Level 2 &amp; Level 3 programs for full course unlock.</div>') +
         '<h2>' + esc(q.t) + '</h2>' +
         '<h3>Problem</h3><p>' + esc(q.sc) + '</p><p>' + esc(q.task) + '</p>' + conHtml +
         '<h3>Sample Test Case</h3>' + open +
@@ -5427,8 +5443,8 @@
 
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      if ($("gvp-back")) $("gvp-back").onclick = () => go("lang");
-      if ($("tr-go-lang")) $("tr-go-lang").onclick = () => go("lang");
+      if ($("gvp-back")) $("gvp-back").onclick = () => go(TRIAL_RETURN_VIEW === "sql" ? "sql" : "lang");
+      if ($("tr-go-lang")) $("tr-go-lang").onclick = () => go(TRIAL_RETURN_VIEW === "sql" ? "sql" : "lang");
 
       const ta = $("code"); ta.value = TRIAL_STATE.code || TPL;
       $("cin").value = TRIAL_STATE.cin == null ? q.s : TRIAL_STATE.cin;
@@ -5522,7 +5538,7 @@
       const manualOn = isLangKeyManuallyUnlocked(lg.key);
       const gateHtml = !fullOk
         ? (trialOk
-          ? '<div class="mob-banner" style="margin:10px 0 14px"><b>Stage 1 Trial Access Active ✓</b> — <b>Level 1 · Set 1 · Question 1</b> is unlocked for Python, Java &amp; C++. Complete all required C Programming Level 2 &amp; Level 3 programs to unlock full course access.</div>'
+          ? '<div class="mob-banner" style="margin:10px 0 14px"><b>Stage 1 Trial Access Active ✓</b> — <b>Level 1 · Set 1 · Question 1</b> is unlocked for Python, Java, C++ &amp; Database Programming (SQL). Complete all required C Programming Level 2 &amp; Level 3 programs to unlock full course access.</div>'
           : '<div class="mob-banner" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>' + esc(niceName) + ' Course Locked (Two-Stage Unlock)</b><br><span style="font-size:13px"><b>Stage 1 Trial:</b> Pass 1 random C Level 3 question to unlock Level 1 – Set 1 – Question 1.<br><b>Stage 2 Full Unlock:</b> Complete all C Programming Level 2 &amp; Level 3 programs.</span></div><button type="button" class="btn" id="start-trial-btn">Start Random C Level 3 Trial Challenge</button></div></div>')
         : (manualOn ? '<div class="mob-banner" style="margin:10px 0 14px;color:var(--lav-tx);border-color:var(--lav-bd)"><b>Full Course Access Unlocked by Admin ✓</b></div>' : '');
 
@@ -5557,7 +5573,7 @@
       wireTop();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
-      if ($("start-trial-btn")) $("start-trial-btn").onclick = openTrialChallenge;
+      if ($("start-trial-btn")) $("start-trial-btn").onclick = () => openTrialChallenge("lang");
       app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => {
         if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
         LVC = b.dataset.lvCat; go("levels", LVC);
@@ -5565,15 +5581,34 @@
     }
     function rSql() {
       if (!SQL_META_STATE.loaded && !SQL_META_STATE.loading) loadSqlMeta(true);
+      const sqlVideo = {
+        videoId: "cpbd7CLAqtw",
+        title: "Learn Complete MySQL Tutorial  In Tamil - 2021 | MySQL Database in Tamil | Part-1| தமிழ்",
+        channel: "Tutor Joe's Stanley",
+        lang: "Tamil",
+        duration: "1:03:22"
+      };
+      const fullOk = isTrackFullUnlocked("sql1");
+      const trialOk = !fullOk && isTrialOnlyTrack("sql1");
+      const manualOn = isLangKeyManuallyUnlocked("sql");
+      const gateHtml = !fullOk
+        ? (trialOk
+          ? '<div class="mob-banner" style="margin:10px 0 14px"><b>Stage 1 Trial Access Active ✓</b> — <b>Level 1 · Set 1 · Question 1</b> is unlocked for Python, Java, C++ &amp; Database Programming (SQL). Complete all required C Programming Level 2 &amp; Level 3 programs to unlock full course access.</div>'
+          : '<div class="mob-banner" style="margin:10px 0 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>Database Programming (SQL) Course Locked (Two-Stage Unlock)</b><br><span style="font-size:13px"><b>Stage 1 Trial:</b> Pass 1 random C Level 3 question to unlock Level 1 – Set 1 – Question 1.<br><b>Stage 2 Full Unlock:</b> Complete all C Programming Level 2 &amp; Level 3 programs (or Admin Manual Unlock).</span></div><button type="button" class="btn" id="start-trial-btn">Start Random C Level 3 Trial Challenge</button></div></div>')
+        : (manualOn ? '<div class="mob-banner" style="margin:10px 0 14px;color:var(--lav-tx);border-color:var(--lav-bd)"><b>Full Course Access Unlocked by Admin ✓</b></div>' : '');
+
       app.innerHTML = topbar('<span>DATABASE PROGRAMMING</span>') +
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>Database Programming (SQL)</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice SQL queries, constraints, joins, triggers, optimization &amp; normalization.</p>' +
+        gateHtml +
+        renderCourseVideoBox(sqlVideo, "sql") +
         (SQL_META_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_META_STATE.err) + '</div>' : '') +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         SQL_LEVEL_TOPICS.map(lv => {
           const catObj = CATS[lv.cat] || {};
           const unlocked = isTrackUnlocked(lv.cat);
+          const lvTrial = unlocked && isTrialOnlyTrack(lv.cat);
           const doneSets = Object.keys((P && P[lv.cat] && P[lv.cat].done) || {}).length;
           const prereqLine = lv.prereqText && lv.prereqText !== "None"
             ? '<div style="font-size:13px;color:var(--mu);margin:0 0 10px"><b>Prerequisite:</b> ' + esc(lv.prereqText) + '</div>'
@@ -5581,19 +5616,21 @@
           return '<div class="card lang-card">' +
             '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.name) + '" loading="lazy"></div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
-            '<h2>' + esc(lv.name) + '</h2>' +
+            '<h2>' + esc(lv.name) + (lvTrial ? ' <span class="tag InProgress" style="font-size:11px;margin:0 0 0 6px">Trial Q1</span>' : '') + '</h2>' +
             '<span class="tag ' + (doneSets >= 5 ? 'Completed' : unlocked ? 'Unlocked' : 'Locked') + '" style="margin:0">' + doneSets + ' / 5 Sets</span>' +
             '</div>' +
             '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(catObj.topic || lv.topic) + '</p>' +
             prereqLine +
             (unlocked
-              ? '<button type="button" class="btn" data-sql-cat="' + esc(lv.cat) + '">Open ' + esc(lv.name) + '</button>'
+              ? '<button type="button" class="btn" data-sql-cat="' + esc(lv.cat) + '">' + (lvTrial ? 'Open ' + esc(lv.name) + ' (Trial Q1)' : 'Open ' + esc(lv.name)) + '</button>'
               : '<button type="button" class="btn" disabled>Locked</button>') +
             '</div>';
         }).join("") +
         '</div></div>' + foot;
       wireTop();
+      wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
+      if ($("start-trial-btn")) $("start-trial-btn").onclick = () => openTrialChallenge("sql");
       app.querySelectorAll("[data-sql-cat]").forEach(b => b.onclick = () => {
         if (!isTrackUnlocked(b.dataset.sqlCat)) { modal(trackLockMsg(b.dataset.sqlCat, 1), [["OK"]]); return; }
         LVC = b.dataset.sqlCat; go("levels", LVC);
@@ -6762,6 +6799,7 @@
             PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
+            PORTAL_SETTINGS.unlockSql = !!ds.settings.unlockSql;
           }
         } catch (_) { }
         if (V === "ipradmin") rIprAdmin();
@@ -6858,11 +6896,12 @@
 
         tabBody =
           '<div class="card"><h2>Admin Settings – Course Unlock Controls</h2>' +
-          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++. Manual unlocks apply independently alongside automatic C Level 2 + Level 3 completion without resetting any student progress.</p>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, C++, and Database Programming (SQL). Manual unlocks apply independently alongside automatic C Level 2 + Level 3 completion without resetting any student progress.</p>' +
           (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
           makeSwitch("adm-py", "Unlock Python Course", "unlockPython", !!PORTAL_SETTINGS.unlockPython) +
           makeSwitch("adm-java", "Unlock Java Course", "unlockJava", !!PORTAL_SETTINGS.unlockJava) +
           makeSwitch("adm-cpp", "Unlock C++ Course", "unlockCpp", !!PORTAL_SETTINGS.unlockCpp) +
+          makeSwitch("adm-sql", "Unlock Database Programming (SQL)", "unlockSql", !!PORTAL_SETTINGS.unlockSql) +
           '</div>';
       } else if (ADM_STATE.tab === "content") {
         if (!ADM_STATE.contentData && !ADM_STATE.contentLoading) loadAdminContent(true);
@@ -6872,7 +6911,8 @@
           ["py", "Python Course Video Override"],
           ["c", "C Programming Course Video Override"],
           ["cpp", "C++ Course Video Override"],
-          ["java", "Java Course Video Override"]
+          ["java", "Java Course Video Override"],
+          ["sql", "Database Programming (SQL) Course Video Override"]
         ];
         const ovHtml = courseKeys.map(([ck, lbl]) => {
           const cur = ovs[ck] || {};
@@ -6898,13 +6938,13 @@
           (ADM_STATE.contentMsg ? '<div class="mob-banner" id="adm-content-msg">' + esc(ADM_STATE.contentMsg) + '</div>' : '') +
           '<h3 style="margin:8px 0">Edit Primary Course Video Title / URL</h3>' + ovHtml +
           '<h3 style="margin:16px 0 6px">Add Video Lesson</h3>' +
-          '<div class="pln-row"><select id="adm-add-vid-course"><option value="general">General</option><option value="linux">Linux</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option></select>' +
+          '<div class="pln-row"><select id="adm-add-vid-course"><option value="general">General</option><option value="linux">Linux</option><option value="sql">Database Programming (SQL)</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option></select>' +
           '<input id="adm-add-vid-title" placeholder="Video Title">' +
           '<input id="adm-add-vid-url" placeholder="YouTube URL">' +
           '<button type="button" class="btn" id="adm-add-vid-btn">+ Add Video</button></div>' +
           (vidRows || '<p style="color:var(--mu);font-size:13px">No custom admin videos added yet.</p>') +
           '<h3 style="margin:16px 0 6px">Add Resource Link</h3>' +
-          '<div class="pln-row"><select id="adm-add-res-course"><option value="general">General</option><option value="linux">Linux</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option><option value="aptitude">Aptitude</option></select>' +
+          '<div class="pln-row"><select id="adm-add-res-course"><option value="general">General</option><option value="linux">Linux</option><option value="sql">Database Programming (SQL)</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option><option value="aptitude">Aptitude</option></select>' +
           '<input id="adm-add-res-title" placeholder="Resource Link Title">' +
           '<input id="adm-add-res-url" placeholder="https://...">' +
           '<button type="button" class="btn" id="adm-add-res-btn">+ Add Resource</button></div>' +
@@ -6932,6 +6972,7 @@
               '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="py" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.py ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
               '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="java" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.java ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
               '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="cpp" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.cpp ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
+              '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.sql ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="sql" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.sql ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.sql ? 'SQL: Unlocked ✓' : 'Unlock SQL') + '</button>' +
               '</div></div></div>'
             ).join("")
             : '<p style="color:var(--mu);font-size:13px">No registered student accounts yet.</p>';
@@ -7076,9 +7117,10 @@
             PORTAL_SETTINGS.unlockPython = !!d.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
+            PORTAL_SETTINGS.unlockSql = !!d.settings.unlockSql;
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
+            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : key === "unlockCpp" ? "C++" : "Database Programming (SQL)";
             ADM_STATE.setMsg = nextVal
               ? `${nice} manual unlock turned ON.`
               : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;

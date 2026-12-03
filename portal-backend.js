@@ -40,19 +40,19 @@ const PROG_TRACKS = {
   cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: 'cpp7', blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) is blocked: JSCPP C++ parser does not support class inheritance/virtual dispatch and g++ is not installed.' },
   cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: 'cpp8', blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
   cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' },
-  sql1: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 1', req: null },
-  sql2: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 2', req: 'sql1' },
-  sql3: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 3', req: 'sql2' },
-  sql4: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 4', req: 'sql3' },
-  sql5: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 5', req: 'sql4' },
-  sql6: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 6', req: 'sql5' },
-  sql7: { sets: 5, lang: 'sql', levelName: 'Database Programming Level 7', req: 'sql6' }
+  sql1: { sets: 5, lang: 'sql', family: 'sql', level: 1, levelName: 'Database Programming Level 1', req: 'c3' },
+  sql2: { sets: 5, lang: 'sql', family: 'sql', level: 2, levelName: 'Database Programming Level 2', req: 'sql1' },
+  sql3: { sets: 5, lang: 'sql', family: 'sql', level: 3, levelName: 'Database Programming Level 3', req: 'sql2' },
+  sql4: { sets: 5, lang: 'sql', family: 'sql', level: 4, levelName: 'Database Programming Level 4', req: 'sql3' },
+  sql5: { sets: 5, lang: 'sql', family: 'sql', level: 5, levelName: 'Database Programming Level 5', req: 'sql4' },
+  sql6: { sets: 5, lang: 'sql', family: 'sql', level: 6, levelName: 'Database Programming Level 6', req: 'sql5' },
+  sql7: { sets: 5, lang: 'sql', family: 'sql', level: 7, levelName: 'Database Programming Level 7', req: 'sql6' }
 };
 
 function readStore() {
   let base = {
     users: {},
-    settings: { unlockPython: false, unlockJava: false, unlockCpp: false },
+    settings: { unlockPython: false, unlockJava: false, unlockCpp: false, unlockSql: false },
     managedContent: {
       videos: [],
       resources: [],
@@ -70,6 +70,7 @@ function readStore() {
   if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
   if (typeof base.settings.unlockJava !== 'boolean') base.settings.unlockJava = false;
   if (typeof base.settings.unlockCpp !== 'boolean') base.settings.unlockCpp = false;
+  if (typeof base.settings.unlockSql !== 'boolean') base.settings.unlockSql = false;
   delete base.settings.showSchedule;
   if (!base.managedContent || typeof base.managedContent !== 'object') base.managedContent = {};
   if (!Array.isArray(base.managedContent.videos)) base.managedContent.videos = [];
@@ -98,7 +99,8 @@ function ensureUserRecord(store, rawUser) {
   if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
   if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
   if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
-  if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false };
+  if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false, sql: false };
+  if (typeof u.manualUnlocks.sql !== 'boolean') u.manualUnlocks.sql = false;
   return { userKey, u };
 }
 
@@ -143,6 +145,7 @@ function isFamilyManuallyUnlocked(family, settings) {
   if (family === 'py') return !!settings.unlockPython;
   if (family === 'java') return !!settings.unlockJava;
   if (family === 'cpp') return !!settings.unlockCpp;
+  if (family === 'sql') return !!settings.unlockSql;
   return false;
 }
 
@@ -151,7 +154,7 @@ function isTrackUnlocked(u, cat, settings) {
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
 
-  if (meta.family && ['py', 'java', 'cpp'].includes(meta.family)) {
+  if (meta.family && ['py', 'java', 'cpp', 'sql'].includes(meta.family)) {
     const manual = isFamilyManuallyUnlocked(meta.family, settings) || !!(u.manualUnlocks && u.manualUnlocks[meta.family]);
     const stage2 = isC2C3FullyCompleted(u);
     const fullUnlocked = manual || stage2;
@@ -280,7 +283,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp
+          unlockCpp: !!store.settings.unlockCpp,
+          unlockSql: !!store.settings.unlockSql
         }
       });
       return true;
@@ -290,6 +294,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockPython === 'boolean') store.settings.unlockPython = body.unlockPython;
       if (typeof body.unlockJava === 'boolean') store.settings.unlockJava = body.unlockJava;
       if (typeof body.unlockCpp === 'boolean') store.settings.unlockCpp = body.unlockCpp;
+      if (typeof body.unlockSql === 'boolean') store.settings.unlockSql = body.unlockSql;
       writeStore(store);
       const sessOpt = getAuthSession(req);
       let locks = null;
@@ -302,7 +307,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp
+          unlockCpp: !!store.settings.unlockCpp,
+          unlockSql: !!store.settings.unlockSql
         },
         locks
       });
@@ -325,6 +331,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (typeof body.py === 'boolean') u.manualUnlocks.py = body.py;
     if (typeof body.java === 'boolean') u.manualUnlocks.java = body.java;
     if (typeof body.cpp === 'boolean') u.manualUnlocks.cpp = body.cpp;
+    if (typeof body.sql === 'boolean') u.manualUnlocks.sql = body.sql;
     if (body.grantTrial === true) {
       u.trialChallenge = Object.assign({ qIdx: 0, assignedAt: Date.now() }, u.trialChallenge || {}, { passed: true, passedAt: Date.now() });
     }
@@ -554,7 +561,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp
+        unlockCpp: !!store.settings.unlockCpp,
+        unlockSql: !!store.settings.unlockSql
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
@@ -597,7 +605,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp
+        unlockCpp: !!store.settings.unlockCpp,
+        unlockSql: !!store.settings.unlockSql
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
