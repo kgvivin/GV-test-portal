@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const { handleIprRoute, checkAdminAuth } = require('./ipr-backend');
 const { handleCodeRoute } = require('./lang-runner');
-const { handlePortalRoute } = require('./portal-backend');
+const { handlePortalRoute, readStore: readPortalStore } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
-const { handleAuthRoute, initAuthStore } = require('./auth-backend');
-const { handlePlannerRoute } = require('./planner-backend');
+const { handleAuthRoute, handleAdminActivityRoute, initAuthStore } = require('./auth-backend');
+const { handlePlannerRoute, handleAdminScheduleRoute } = require('./planner-backend');
 
 const PORT = process.env.PORT || 3000;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
@@ -299,6 +299,14 @@ const server = http.createServer(async (req, res) => {
       const handled = await handlePlannerRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
+    if (reqUrl.pathname === '/api/admin/schedule') {
+      const handled = await handleAdminScheduleRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+      if (handled) return;
+    }
+    if (reqUrl.pathname === '/api/admin/activity') {
+      const handled = handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalStore);
+      if (handled) return;
+    }
     if (reqUrl.pathname.startsWith('/api/code/')) {
       handleCodeRoute(req, reqUrl, res, sendJson);
       return;
@@ -307,7 +315,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings') {
+    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }

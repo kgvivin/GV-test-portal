@@ -74,7 +74,7 @@ function readEnvSetting(key) {
 }
 
 function readAuthStore() {
-  let data = { users: {}, sessions: {}, admin: null };
+  let data = { users: {}, sessions: {}, admin: null, registrationNotifications: [], loginActivity: [] };
   if (fs.existsSync(AUTH_STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(AUTH_STORE_PATH, 'utf8'));
@@ -86,6 +86,8 @@ function readAuthStore() {
   if (!data.users || typeof data.users !== 'object') data.users = {};
   if (!data.sessions || typeof data.sessions !== 'object') data.sessions = {};
   if (data.admin !== undefined && data.admin !== null && typeof data.admin !== 'object') data.admin = null;
+  if (!Array.isArray(data.registrationNotifications)) data.registrationNotifications = [];
+  if (!Array.isArray(data.loginActivity)) data.loginActivity = [];
   const now = Date.now();
   for (const [sid, s] of Object.entries(data.sessions)) {
     if (!s || !Number.isFinite(s.exp) || s.exp < now) delete data.sessions[sid];
@@ -384,6 +386,13 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         createdAt: Date.now()
       };
       store.users[email] = rec;
+      store.registrationNotifications.unshift({
+        id: 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: rec.name,
+        email: rec.email,
+        at: rec.createdAt
+      });
+      store.registrationNotifications = store.registrationNotifications.slice(0, 200);
       writeAuthStore(store);
 
       sendJson(res, 201, {
@@ -553,6 +562,13 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       clearRateLimit(req, 'login');
       const sid = createSession(store, userRec, remember);
+      store.loginActivity.unshift({
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: userRec.name,
+        email: userRec.email,
+        at: Date.now()
+      });
+      store.loginActivity = store.loginActivity.slice(0, 200);
       writeAuthStore(store);
       sendJsonWithCookie(
         res,
@@ -585,8 +601,67 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   return false;
 }
 
+function formatKolkataTime(ts) {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+      hour12: true
+    }).format(new Date(ts));
+  } catch (_) {
+    return new Date(ts).toISOString();
+  }
+}
+
+function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAuthorized, readPortalStoreFn) {
+  if (req.method === 'GET' && reqUrl.pathname === '/api/admin/activity') {
+    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const store = readAuthStore();
+    const pStore = typeof readPortalStoreFn === 'function' ? readPortalStoreFn() : { users: {}, settings: {} };
+    const pUsers = (pStore && pStore.users) || {};
+
+    const registrationNotifications = (store.registrationNotifications || []).map(r => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      at: r.at,
+      istTime: formatKolkataTime(r.at)
+    }));
+    const loginActivity = (store.loginActivity || []).map(l => ({
+      id: l.id,
+      name: l.name,
+      email: l.email,
+      at: l.at,
+      istTime: formatKolkataTime(l.at)
+    }));
+    const students = Object.values(store.users || {}).map(u => {
+      const pu = pUsers[u.email] || {};
+      const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
+      const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
+      return {
+        email: u.email,
+        name: u.name,
+        createdAt: u.createdAt,
+        createdIst: formatKolkataTime(u.createdAt),
+        trialPassed: !!(pu.trialChallenge && pu.trialChallenge.passed),
+        c2Done,
+        c3Done,
+        manualUnlocks: Object.assign({ py: false, java: false, cpp: false }, pu.manualUnlocks || {})
+      };
+    });
+    sendJson(res, 200, { ok: true, registrationNotifications, loginActivity, students });
+    return true;
+  }
+  return false;
+}
+
 module.exports = {
   handleAuthRoute,
+  handleAdminActivityRoute,
   getAuthSession,
   readEnvSetting,
   initAuthStore,

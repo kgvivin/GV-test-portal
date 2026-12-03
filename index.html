@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111318">
-  <title>GV Skill Portal</title>
+  <title>GV Skill Portal – Growth Vision</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/assets/images/icon-192.png">
   <style>
@@ -313,7 +313,38 @@
       text-align: center;
       color: var(--mu);
       font-size: 13px;
-      padding: 20px
+      padding: 24px 16px 28px
+    }
+
+    .gvp-brand-eyebrow {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: var(--mu);
+      margin-bottom: 4px
+    }
+
+    .gvp-tagline {
+      margin: 4px 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--mu);
+      letter-spacing: 0.3px
+    }
+
+    .gvp-ist-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--c2);
+      border: 1px solid var(--bd);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tx)
     }
 
     .login {
@@ -2052,11 +2083,11 @@
     }
 
     .ft-links {
-      display: inline-flex;
+      display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap
+      gap: 6px
     }
 
     .ft-link {
@@ -2070,6 +2101,33 @@
       text-underline-offset: 3px
     }
 
+    .ft-dev {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--tx);
+      text-decoration: none
+    }
+
+    .ft-adm {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--mu);
+      text-decoration: none;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--bd);
+      background: var(--c1)
+    }
+
+    .ft-adm:hover {
+      color: var(--tx);
+      border-color: var(--ac);
+      background: var(--c2)
+    }
+
     .ft-link:hover {
       color: var(--tx)
     }
@@ -2080,7 +2138,7 @@
     }
 
     .adm-lock-bg {
-      min-height: calc(100vh - 64px);
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -4371,10 +4429,19 @@
     const errLine = r => r.line || +((String(r.err).match(/line\s*(\d+)/i) || [])[1]) || 0;
     // ===== users / storage =====
     let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
-    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+    let HOME_CLOCK_TIMER = null;
+    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true };
+    let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
+    const LINUX_COURSE_VIDEOS = [
+      { order: 1, videoId: "YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
+      { order: 2, videoId: "rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
+      { order: 3, videoId: "xWF38MY3y6o", title: "PART1 - Linux Interview Questions For Beginners for Job and Exam", channel: "MPrashant Academy", lang: "English", duration: "36:38" },
+      { order: 4, videoId: "t9Mw-zrXSao", title: "Working with Files in Linux (Basics in Ubuntu)", channel: "Caleb Curry", lang: "English", duration: "11:38" },
+      { order: 5, videoId: "19WOD84JFxA", title: "Linux Crash Course - Managing Users", channel: "Learn Linux TV", lang: "English", duration: "32:59" }
+    ];
     let TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-    let PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, msg: "", err: "" };
+    let PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, publishedSchedule: null, showSchedule: true, msg: "", err: "" };
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null;
     const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "planner", "adminlock"]);
@@ -4418,6 +4485,7 @@
               PORTAL_SETTINGS.unlockPython = !!data.settings.unlockPython;
               PORTAL_SETTINGS.unlockJava = !!data.settings.unlockJava;
               PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
+              PORTAL_SETTINGS.showSchedule = data.settings.showSchedule !== false;
             }
             if (data.trialChallenge && typeof data.trialChallenge === "object") {
               TRIAL_STATE.qIdx = Number.isInteger(data.trialChallenge.qIdx) ? data.trialChallenge.qIdx : null;
@@ -4533,13 +4601,77 @@
       if (!P.apt.topics || typeof P.apt.topics !== "object") P.apt.topics = {};
       if (!P.apt.overrides || typeof P.apt.overrides !== "object") P.apt.overrides = {};
       if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
+      if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
       if (P.ipr && P.ipr.done && !P.ipr.result) P.ipr.done = false;
       P.last = P.last || null;
       syncProgressWithBackend(true);
+      loadPortalContent(false);
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link" id="ft-dev-vivin">Developed by Vivin🖤</button><span class="ft-sep">·</span><button type="button" class="ft-link" id="ft-admin-settings">Admin Settings</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    function extractYtId(urlOrId) {
+      const s = String(urlOrId || "").trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+    function getKolkataGreetingData(dateObj) {
+      const d = dateObj instanceof Date ? dateObj : new Date();
+      let hour = d.getHours();
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Kolkata",
+          hour: "numeric",
+          hourCycle: "h23"
+        }).formatToParts(d);
+        const hPart = parts.find(p => p.type === "hour");
+        if (hPart) hour = Number(hPart.value) % 24;
+      } catch (_) { }
+      let greeting = "Good Evening";
+      if (hour >= 5 && hour <= 11) greeting = "Good Morning";
+      else if (hour >= 12 && hour <= 16) greeting = "Good Afternoon";
+      let formattedDate = "", formattedTime = "";
+      try {
+        formattedDate = new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }).format(d);
+        formattedTime = new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true
+        }).format(d);
+      } catch (_) {
+        formattedDate = d.toDateString();
+        formattedTime = d.toLocaleTimeString();
+      }
+      return { hour, greeting, formattedDate, formattedTime };
+    }
+    if (typeof window !== "undefined") window.getKolkataGreetingData = getKolkataGreetingData;
+    async function loadPortalContent(force = false) {
+      if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return null;
+      if (PORTAL_CONTENT.loaded && !force) return PORTAL_CONTENT;
+      try {
+        const res = await fetch("/api/content", { credentials: "same-origin" });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d.ok && d.managedContent) {
+          PORTAL_CONTENT = {
+            loaded: true,
+            videos: Array.isArray(d.managedContent.videos) ? d.managedContent.videos : [],
+            resources: Array.isArray(d.managedContent.resources) ? d.managedContent.resources : [],
+            courseVideoOverrides: d.managedContent.courseVideoOverrides || {}
+          };
+          if (V === "home" || V === "lang" || V === "cprog") render();
+        }
+      } catch (_) { }
+      return PORTAL_CONTENT;
+    }
     function openOwnerImageModal() {
       const candidates = ["assets/images/vivin-owner.jpg", "assets/images/vivin-owner.png", "assets/images/vivin-owner.webp"];
       const m = document.createElement("div");
@@ -4653,6 +4785,7 @@
       }
       V = v; if (c) CUR = c;
       clearInterval(tick);
+      if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
       if (v !== "aptplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer();
       document.body.classList.toggle("ex", v === "exam" || v === "ipr");
       window.onbeforeunload = (v === "exam" || v === "ipr") ? e => { e.preventDefault(); e.returnValue = "" } : null;
@@ -4708,9 +4841,10 @@
         if (typeof iprAdminToken !== "undefined") iprAdminToken = "";
         iprAdminData = null;
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
-        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false };
+        if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
+        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
-        PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, msg: "", err: "" };
+        PLANNER_STATE = { loaded: false, loading: false, tab: "overview", planner: null, summary: null, publishedSchedule: null, showSchedule: true, msg: "", err: "" };
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         NAV_STACK.length = 0;
         go("login");
@@ -4754,8 +4888,10 @@
       app.innerHTML =
         '<div class="card login">' +
         backRow +
-        '<h1 style="letter-spacing:2px">GV Skill Portal</h1>' +
-        '<p style="margin:4px 0 0;color:var(--mu)">' + subtitle + '</p>' +
+        '<div class="gvp-brand-eyebrow" style="text-align:center">Growth Vision Skill Portal</div>' +
+        '<h1 style="letter-spacing:0.6px;font-size:21px;line-height:1.25">Welcome to the Growth Vision Skill Portal</h1>' +
+        '<p class="gvp-tagline" style="text-align:center;margin:6px 0 4px">Learn. Practice. Improve. Achieve.</p>' +
+        '<p style="margin:6px 0 0;color:var(--mu);text-align:center">' + subtitle + '</p>' +
         (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login &amp; Registration to work.</div>' : '') +
         (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--ok);border-color:var(--ok);background:rgba(19,138,75,0.08)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<div class="auth-tabs">' +
@@ -4938,19 +5074,129 @@
         lang: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
       };
       const aptCardHtml = '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
-      const welcomeText = "Welcome, " + esc(USER_NAME || U || "Student") + "!";
+      const studentFullName = USER_NAME || U || "Student";
+      const clk0 = getKolkataGreetingData();
+      const welcomeText = clk0.greeting + ", " + esc(studentFullName);
+      const clockBadgeHtml =
+        '<div class="gvp-brand-eyebrow">Welcome to the Growth Vision Skill Portal</div>' +
+        '<h2 id="gvp-greeting-line" style="margin:0 0 4px">' + welcomeText + '</h2>' +
+        '<p class="gvp-tagline" style="margin:0 0 6px">Learn. Practice. Improve. Achieve.</p>' +
+        '<div class="gvp-ist-pill" id="gvp-ist-clock"><span>' + esc(clk0.formattedDate) + '</span><span>·</span><span>' + esc(clk0.formattedTime) + ' IST</span></div>';
       const installBtn = (typeof deferredInstallPrompt !== "undefined" && deferredInstallPrompt)
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
+      const linuxWatchedMap = (P && P.linuxWatched) || (PLANNER_STATE && PLANNER_STATE.planner && PLANNER_STATE.planner.linuxWatched) || {};
+      const linuxDoneCount = LINUX_COURSE_VIDEOS.filter(v => !!linuxWatchedMap[v.videoId]).length;
+      const renderHomeLinuxSection = () =>
+        '<section id="home-linux-section" style="margin-top:24px">' +
+        '<div class="apt-head" style="margin-bottom:10px">' +
+        '<div><h2 style="margin:0 0 4px">Linux Videos</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Linux Command Line &amp; Administration · 5 Verified Video Lessons (' + linuxDoneCount + '/5 Watched)</p></div>' +
+        (!mobile ? '<button type="button" class="btn o" id="home-linux-all">Open Full Linux Track</button>' : '') +
+        '</div>' +
+        '<div class="cards">' +
+        LINUX_COURSE_VIDEOS.map(v => {
+          const isWatched = !!linuxWatchedMap[v.videoId];
+          return '<div class="card dash-card">' +
+            '<div class="gvp-img-wrap" style="background:#0f172a"><img src="https://i.ytimg.com/vi/' + esc(v.videoId) + '/hqdefault.jpg" alt="' + esc(v.title) + '" loading="lazy"></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">' +
+            '<span class="tag Unlocked" style="margin:0">Lesson ' + v.order + ' · ' + esc(v.duration) + '</span>' +
+            '<span class="tag ' + (isWatched ? 'Completed' : 'InProgress') + '" style="margin:0">' + (isWatched ? 'Watched ✓' : 'Unwatched') + '</span>' +
+            '</div>' +
+            '<h2 style="font-size:16px;margin:6px 0 4px">' + esc(v.title) + '</h2>' +
+            '<p style="font-size:13px;margin:0 0 10px">Channel: ' + esc(v.channel) + ' · ' + esc(v.lang) + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="btn" data-home-lin-play="' + esc(v.videoId) + '">Watch Lesson ▶</button>' +
+            '<button type="button" class="btn o" data-home-lin-watch="' + esc(v.videoId) + '">' + (isWatched ? 'Watched ✓' : 'Mark Watched') + '</button>' +
+            '</div>' +
+            '<div id="home-lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:10px"></div>' +
+            '</div>';
+        }).join("") +
+        '</div></section>';
+
+      const extraAdminVideos = (PORTAL_CONTENT.videos || []).length
+        ? '<section id="home-extra-videos" style="margin-top:20px"><h2 style="margin:0 0 8px">Additional Course Videos</h2><div class="cards">' +
+          PORTAL_CONTENT.videos.map(v => {
+            const vidId = extractYtId(v.url);
+            return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(v.course || 'general') + '</div>' +
+              (vidId
+                ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>'
+                : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
+              '</div>';
+          }).join("") + '</div></section>'
+        : '';
+      const extraAdminResources = (PORTAL_CONTENT.resources || []).length
+        ? '<section id="home-extra-resources" style="margin-top:20px"><h2 style="margin:0 0 8px">Course Resource Links</h2><div class="cards">' +
+          PORTAL_CONTENT.resources.map(rs =>
+            '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">Course: ' + esc(rs.course || 'general') + '</div>' +
+            '<a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>'
+          ).join("") + '</div></section>'
+        : '';
+
+      const startHomeClock = () => {
+        if (HOME_CLOCK_TIMER) clearInterval(HOME_CLOCK_TIMER);
+        HOME_CLOCK_TIMER = setInterval(() => {
+          if (V !== "home") { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; return; }
+          const cur = getKolkataGreetingData();
+          const gEl = $("gvp-greeting-line");
+          const cEl = $("gvp-ist-clock");
+          if (gEl) gEl.textContent = cur.greeting + ", " + (USER_NAME || U || "Student");
+          if (cEl) cEl.innerHTML = '<span>' + esc(cur.formattedDate) + '</span><span>·</span><span>' + esc(cur.formattedTime) + ' IST</span>';
+        }, 1000);
+      };
+      const wireHomeLinuxSection = () => {
+        if ($("home-linux-all")) $("home-linux-all").onclick = () => { PLANNER_STATE.tab = "linux"; go("planner"); };
+        app.querySelectorAll("[data-home-lin-play]").forEach(b => b.onclick = () => {
+          const vid = b.dataset.homeLinPlay;
+          const host = $("home-lin-emb-" + vid);
+          if (!host) return;
+          const isOpen = host.style.display === "block";
+          if (isOpen) {
+            host.style.display = "none";
+            host.innerHTML = "";
+            b.textContent = "Watch Lesson ▶";
+          } else {
+            host.style.display = "block";
+            host.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+            b.textContent = "Hide Player";
+          }
+        });
+        app.querySelectorAll("[data-home-lin-watch]").forEach(b => b.onclick = async () => {
+          const vid = b.dataset.homeLinWatch;
+          if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
+          const nextWatched = !P.linuxWatched[vid];
+          P.linuxWatched[vid] = nextWatched;
+          save();
+          if (U && typeof fetch === "function" && location.protocol !== "file:") {
+            try {
+              const r = await fetch("/api/planner/linux/watch", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ videoId: vid, watched: nextWatched })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d.planner && PLANNER_STATE) PLANNER_STATE.planner = d.planner;
+            } catch (_) { }
+          }
+          rHome();
+        });
+        wireCourseVideoBoxes();
+      };
+
       if (mobile) {
-        app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Aptitude Learning Portal</span>') +
-          '<div class="wrap"><h2 style="margin:0 0 8px">' + welcomeText + '</h2>' +
+        app.innerHTML = topbar('<span style="color:var(--ac2);font-size:12.5px;font-weight:700">Growth Vision</span>') +
+          '<div class="wrap"><div style="margin-bottom:10px">' + clockBadgeHtml + '</div>' +
           '<div class="cards" style="grid-template-columns:1fr;margin-top:6px">' + aptCardHtml + '</div>' +
           '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
           '<button type="button" class="btn o" id="home-planner-mob" style="width:100%">Study Planner &amp; Linux Course →</button>' +
           installBtn +
-          '</div></div>' + foot;
+          '</div>' +
+          renderHomeLinuxSection() +
+          extraAdminResources +
+          '</div>' + foot;
         wireTop();
+        startHomeClock();
+        wireHomeLinuxSection();
         $("apt").onclick = () => go("aptitude");
         if ($("home-planner-mob")) $("home-planner-mob").onclick = () => go("planner");
         if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
@@ -4985,12 +5231,18 @@
         makeLangCard("java")
       ];
       app.innerHTML = topbar('') +
-        '<div class="wrap"><div class="apt-head"><div><h2 style="margin-bottom:4px">' + welcomeText + '</h2><p style="color:var(--mu);margin:0;font-size:14px">Courses &amp; Assessments · Select any course below to begin learning or practicing.</p></div>' +
+        '<div class="wrap"><div class="apt-head" style="align-items:flex-start"><div>' + clockBadgeHtml + '<p style="color:var(--mu);margin:8px 0 0;font-size:14px">Courses &amp; Assessments · Select any course below to begin learning or practicing.</p></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' + installBtn + '<button type="button" class="btn o" id="home-linux">Linux Videos</button><button type="button" class="btn o" id="home-planner">Study Planner →</button></div></div>' +
-        '<div class="cards cards-6">' + deskCourses.join("") + '</div></div>' + foot;
+        '<div class="cards cards-6">' + deskCourses.join("") + '</div>' +
+        renderHomeLinuxSection() +
+        extraAdminVideos +
+        extraAdminResources +
+        '</div>' + foot;
       wireTop();
+      startHomeClock();
+      wireHomeLinuxSection();
       if ($("home-planner")) $("home-planner").onclick = () => go("planner");
-      if ($("home-linux")) $("home-linux").onclick = () => { PLANNER_STATE.tab = "linux"; go("planner"); };
+      if ($("home-linux")) $("home-linux").onclick = () => { const el = $("home-linux-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
       $("ipr").onclick = () => {
         if (!P.ipr || P.ipr.ver < 4) newIprSet();
@@ -5002,20 +5254,24 @@
       $("cprog").onclick = () => go("cprog");
       app.querySelectorAll("[data-lang-card]").forEach(b => b.onclick = () => { LANG_CUR = b.dataset.langCard; go("lang"); });
     }
-    function renderCourseVideoBox(v) {
-      if (!v || !v.videoId) return "";
+    function renderCourseVideoBox(v, courseKey) {
+      if (!v) return "";
+      const ov = (PORTAL_CONTENT.courseVideoOverrides || {})[courseKey] || {};
+      const ovVid = ov.url ? extractYtId(ov.url) : "";
+      const effVid = ovVid || v.videoId;
+      const effTitle = ov.title || v.title;
+      if (!effVid) return "";
       return '<div class="card" style="margin:10px 0 14px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
         '<div style="flex:1;min-width:220px">' +
         '<div style="font-size:12px;color:var(--mu);font-weight:700">VERIFIED COURSE VIDEO (' + esc(v.lang) + ' · ' + esc(v.duration) + ')</div>' +
-        '<h3 style="margin:3px 0">' + esc(v.title) + '</h3>' +
+        '<h3 style="margin:3px 0">' + esc(effTitle) + '</h3>' +
         '<div style="font-size:12.5px;color:var(--mu)">Channel: ' + esc(v.channel) + '</div>' +
         '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<button type="button" class="btn" data-mount-cv="' + esc(v.videoId) + '">Watch Video Lesson ▶</button>' +
-        '<a class="btn o" href="https://youtu.be/' + esc(v.videoId) + '" target="_blank" rel="noopener" style="text-decoration:none">Open on YouTube ↗</a>' +
+        '<button type="button" class="btn" data-mount-cv="' + esc(effVid) + '">Watch Video Lesson ▶</button>' +
         '</div></div>' +
-        '<div id="cv-host-' + esc(v.videoId) + '" style="margin-top:10px;display:none"></div>' +
+        '<div id="cv-host-' + esc(effVid) + '" style="margin-top:10px;display:none"></div>' +
         '</div>';
     }
     function wireCourseVideoBoxes() {
@@ -5201,7 +5457,7 @@
         '<h2>' + esc(niceName) + ' Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice ' + esc(niceName) + ' programming.</p>' +
         gateHtml +
-        renderCourseVideoBox(lg.video) +
+        renderCourseVideoBox(lg.video, lg.key) +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         lg.levels.map((lv, idx) => {
           const isBlocked = !!lv.blocked;
@@ -5239,7 +5495,7 @@
         '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
         '<h2>C Programming</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice C programming.</p>' +
-        renderCourseVideoBox(cVideo) +
+        renderCourseVideoBox(cVideo, "c") +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         C_DEFS.map(x => {
           const unlocked = isTrackUnlocked(x.cat);
@@ -5961,7 +6217,7 @@
         '<button type="button" class="adm-lock-btn" id="admlock-go">Unlock Admin Settings</button>' +
         '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#111c33;color:#e2e8f0;border-color:#2c3e66">← Back</button>' +
         '</div>' +
-        '<div class="ft" style="color:#94a3b8;margin-top:18px"><button type="button" class="ft-link" id="ft-dev-vivin" style="color:#cbd5e1">Developed by Vivin🖤</button></div>' +
+        '<div class="ft" style="color:#94a3b8;margin-top:18px"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin" style="color:#e2e8f0">Developed by Vivin</button></div></div>' +
         '</div>';
 
       applyTheme(getTheme());
@@ -6189,6 +6445,7 @@
             PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
+            PORTAL_SETTINGS.showSchedule = ds.settings.showSchedule !== false;
           }
         } catch (_) { }
         if (V === "ipradmin") rIprAdmin();
@@ -6198,7 +6455,41 @@
       }
     }
 
-    let ADM_STATE = { tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", setMsg: "" };
+    let ADM_STATE = { tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", setMsg: "", actData: null, actLoading: false, actMsg: "", schedData: null, schedLoading: false, schedMsg: "", contentData: null, contentLoading: false, contentMsg: "" };
+
+    async function loadAdminActivity(force = false) {
+      if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.actLoading || (ADM_STATE.actData && !force)) return;
+      ADM_STATE.actLoading = true;
+      try {
+        const r = await fetch("/api/admin/activity", { credentials: "same-origin", headers: admHeaders() });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok) ADM_STATE.actData = d;
+      } catch (_) { }
+      ADM_STATE.actLoading = false;
+      if (V === "ipradmin" && ADM_STATE.tab === "activity") rIprAdmin();
+    }
+    async function loadAdminSchedule(force = false) {
+      if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.schedLoading || (ADM_STATE.schedData && !force)) return;
+      ADM_STATE.schedLoading = true;
+      try {
+        const r = await fetch("/api/admin/schedule", { credentials: "same-origin", headers: admHeaders() });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok && d.schedule) ADM_STATE.schedData = d.schedule;
+      } catch (_) { }
+      ADM_STATE.schedLoading = false;
+      if (V === "ipradmin" && ADM_STATE.tab === "schedule") rIprAdmin();
+    }
+    async function loadAdminContent(force = false) {
+      if ((USER_ROLE !== "admin" && !iprAdminToken) || ADM_STATE.contentLoading || (ADM_STATE.contentData && !force)) return;
+      ADM_STATE.contentLoading = true;
+      try {
+        const r = await fetch("/api/content", { credentials: "same-origin" });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok && d.managedContent) ADM_STATE.contentData = d.managedContent;
+      } catch (_) { }
+      ADM_STATE.contentLoading = false;
+      if (V === "ipradmin" && ADM_STATE.tab === "content") rIprAdmin();
+    }
 
     async function loadAdminMcqVideos(force = false) {
       if ((USER_ROLE !== "admin" && !iprAdminToken) || (ADM_STATE.mcqVideos && !force)) return;
@@ -6241,6 +6532,9 @@
       const tabBar =
         '<div class="adm-tabs">' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "settings" ? " on" : "") + '" data-adm-tab="settings">Admin Settings</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "schedule" ? " on" : "") + '" data-adm-tab="schedule">Schedule Editor</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "content" ? " on" : "") + '" data-adm-tab="content">Videos &amp; Resources</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "activity" ? " on" : "") + '" data-adm-tab="activity">Students &amp; Activity</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "ipr" ? " on" : "") + '" data-adm-tab="ipr">IPR Review</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "aptmcq" ? " on" : "") + '" data-adm-tab="aptmcq">Aptitude Video MCQs</button>' +
         '</div>';
@@ -6258,14 +6552,147 @@
           '<button type="button" class="btn ' + (val ? 'r' : '') + '" data-adm-set="' + key + '">' + (val ? 'Turn OFF Manual Unlock' : 'Turn ON Manual Unlock') + '</button>' +
           '</div>';
 
+        const schedOn = PORTAL_SETTINGS.showSchedule !== false;
         tabBody =
-          '<div class="card"><h2>Admin Settings – Course Unlock Controls</h2>' +
-          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++. Manual unlocks apply independently alongside automatic C Level 2 + Level 3 completion without resetting any student progress.</p>' +
+          '<div class="card"><h2>Admin Settings – Course Unlock &amp; Schedule Controls</h2>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Separate manual unlock controls for Python, Java, and C++, plus global Study Schedule display toggle. Turning Show Schedule OFF hides the schedule from student pages while preserving all saved schedule data.</p>' +
           (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
           makeSwitch("adm-py", "Unlock Python Course", "unlockPython", !!PORTAL_SETTINGS.unlockPython) +
           makeSwitch("adm-java", "Unlock Java Course", "unlockJava", !!PORTAL_SETTINGS.unlockJava) +
           makeSwitch("adm-cpp", "Unlock C++ Course", "unlockCpp", !!PORTAL_SETTINGS.unlockCpp) +
+          '<div class="adm-switch">' +
+          '<div style="flex:1;min-width:220px">' +
+          '<b>Show Schedule on Student Pages</b>' +
+          '<div style="font-size:13px;color:var(--mu);margin-top:3px">When OFF, Study Schedules are hidden on student Study Planner views while preserving all saved timetables, targets, and tasks.</div>' +
+          '<div style="margin-top:6px"><span class="tag ' + (schedOn ? 'Completed' : 'Locked') + '" id="adm-sched-status">' + (schedOn ? 'Show Schedule: ON' : 'Show Schedule: OFF (Saved Data Preserved)') + '</span></div>' +
+          '</div>' +
+          '<button type="button" class="btn ' + (schedOn ? 'r' : '') + '" data-adm-set="showSchedule" id="adm-sched-toggle">' + (schedOn ? 'Turn Schedule OFF' : 'Turn Schedule ON') + '</button>' +
+          '</div>' +
           '</div>';
+      } else if (ADM_STATE.tab === "schedule") {
+        if (!ADM_STATE.schedData && !ADM_STATE.schedLoading) loadAdminSchedule(true);
+        const sc = ADM_STATE.schedData;
+        if (!sc) {
+          tabBody = '<div class="card"><p style="margin:0">Loading Admin Schedule Editor...</p></div>';
+        } else {
+          const thirdOpts = ["Revision", "Python (after C L3)", "Java (rotating)", "C++ (rotating)", "Database Programming", "Linux"];
+          const slotRows = (sc.collegeTimetable && Array.isArray(sc.collegeTimetable.slots) ? sc.collegeTimetable.slots : []).map((sl, i) =>
+            '<div class="pln-row">' +
+            '<div><label style="font-size:11px;color:var(--mu)">Start</label><input data-adm-cs-start="' + i + '" value="' + esc(sl.start) + '"></div>' +
+            '<div><label style="font-size:11px;color:var(--mu)">End</label><input data-adm-cs-end="' + i + '" value="' + esc(sl.end) + '"></div>' +
+            '<div><label style="font-size:11px;color:var(--mu)">Slot Label</label><input data-adm-cs-lbl="' + i + '" value="' + esc(sl.label) + '"></div>' +
+            '<div><label style="font-size:11px;color:var(--mu)">Course / Activity</label><input data-adm-cs-crs="' + i + '" value="' + esc(sl.course) + '"' + (sl.id === 'slot1' ? ' readonly' : '') + '></div>' +
+            '<div><label style="font-size:11px;color:var(--mu)">Type</label><select data-adm-cs-type="' + i + '"><option value="study"' + (sl.type !== 'break' ? ' selected' : '') + '>Study</option><option value="break"' + (sl.type === 'break' ? ' selected' : '') + '>Break</option></select></div>' +
+            '</div>'
+          ).join("");
+          const taskRows = (Array.isArray(sc.tasks) ? sc.tasks : []).map((t, i) =>
+            '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<div><b>' + esc(t.title) + '</b> <span class="tag Unlocked" style="margin-left:6px">' + esc(t.course || 'Revision') + ' · ' + esc(t.targetDate || '') + '</span></div>' +
+            '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-sc-deltask="' + i + '">Remove</button>' +
+            '</div>'
+          ).join("");
+          tabBody =
+            '<div class="card"><h2>Study Schedule Editor</h2>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 12px">Edit target dates, daily priorities, study time slots, and subject tasks. Click <b>Save Changes</b> to save draft changes or <b>Publish Schedule</b> to update Student Study Planner views immediately.</p>' +
+            (ADM_STATE.schedMsg ? '<div class="mob-banner" id="adm-sched-msg">' + esc(ADM_STATE.schedMsg) + '</div>' : '') +
+            '<div class="pln-row">' +
+            '<div><label style="font-size:12px;color:var(--mu)">Start Date</label><input type="date" id="adm-sc-start" value="' + esc(sc.startDate || '') + '"></div>' +
+            '<div><label style="font-size:12px;color:var(--mu)">Final Target Date</label><input type="date" id="adm-sc-end" value="' + esc(sc.finalTargetDate || '') + '"></div>' +
+            '<div><label style="font-size:12px;color:var(--mu)">Aptitude Initial Target Levels</label><input type="number" min="1" max="14" id="adm-sc-apt" value="' + Number((sc.priorities && sc.priorities.aptitudeInitialTarget) || 4) + '"></div>' +
+            '<div><label style="font-size:12px;color:var(--mu)">Slot 3 Subject</label><select id="adm-sc-slot3">' +
+            thirdOpts.map(o => '<option' + (sc.priorities && sc.priorities.thirdSlotSubject === o ? ' selected' : '') + '>' + esc(o) + '</option>').join("") +
+            '</select></div></div>' +
+            '<h3 style="margin:14px 0 6px">Time Slots</h3>' + slotRows +
+            '<h3 style="margin:14px 0 6px">Subject Tasks</h3>' +
+            '<div class="pln-row">' +
+            '<input id="adm-sc-nt-title" placeholder="New subject task title">' +
+            '<select id="adm-sc-nt-course"><option>Aptitude</option><option>C Programming</option><option>Python</option><option>Java</option><option>C++</option><option>Linux</option><option>Revision</option></select>' +
+            '<input type="date" id="adm-sc-nt-date" value="' + esc(sc.startDate || '2026-12-03') + '">' +
+            '<button type="button" class="btn o" id="adm-sc-addtask">+ Add Subject Task</button>' +
+            '</div>' + (taskRows || '<p style="color:var(--mu);font-size:13px">No published admin subject tasks added yet.</p>') +
+            '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
+            '<button type="button" class="btn o" id="adm-sc-save">Save Changes</button>' +
+            '<button type="button" class="btn" id="adm-sc-publish">Publish Schedule</button>' +
+            (sc.publishedAt ? '<span style="font-size:12.5px;color:var(--mu);align-self:center">Last Published: ' + esc(sc.publishedAt) + '</span>' : '') +
+            '</div></div>';
+        }
+      } else if (ADM_STATE.tab === "content") {
+        if (!ADM_STATE.contentData && !ADM_STATE.contentLoading) loadAdminContent(true);
+        const cd = ADM_STATE.contentData || PORTAL_CONTENT;
+        const ovs = cd.courseVideoOverrides || {};
+        const courseKeys = [
+          ["py", "Python Course Video Override"],
+          ["c", "C Programming Course Video Override"],
+          ["cpp", "C++ Course Video Override"],
+          ["java", "Java Course Video Override"]
+        ];
+        const ovHtml = courseKeys.map(([ck, lbl]) => {
+          const cur = ovs[ck] || {};
+          return '<div class="pln-row">' +
+            '<div><b>' + esc(lbl) + '</b></div>' +
+            '<input id="adm-cv-title-' + ck + '" placeholder="Override video title (optional)" value="' + esc(cur.title || '') + '">' +
+            '<input id="adm-cv-url-' + ck + '" placeholder="YouTube URL or Video ID (optional)" value="' + esc(cur.url || '') + '">' +
+            '<button type="button" class="btn o" data-adm-cv-save="' + ck + '">Save Override</button>' +
+            '</div>';
+        }).join("");
+        const vidRows = (cd.videos || []).map(v =>
+          '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><b>' + esc(v.title) + '</b> <span class="tag Unlocked">' + esc(v.course) + '</span><div style="font-size:12px;color:var(--mu)">' + esc(v.url) + '</div></div>' +
+          '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-vid-del="' + esc(v.id) + '">Remove</button></div>'
+        ).join("");
+        const resRows = (cd.resources || []).map(rs =>
+          '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><b>' + esc(rs.title) + '</b> <span class="tag Unlocked">' + esc(rs.course) + '</span><div style="font-size:12px;color:var(--mu)">' + esc(rs.url) + '</div></div>' +
+          '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-res-del="' + esc(rs.id) + '">Remove</button></div>'
+        ).join("");
+        tabBody =
+          '<div class="card"><h2>Manage Course Videos &amp; Resource Links</h2>' +
+          (ADM_STATE.contentMsg ? '<div class="mob-banner" id="adm-content-msg">' + esc(ADM_STATE.contentMsg) + '</div>' : '') +
+          '<h3 style="margin:8px 0">Edit Primary Course Video Title / URL</h3>' + ovHtml +
+          '<h3 style="margin:16px 0 6px">Add Video Lesson</h3>' +
+          '<div class="pln-row"><select id="adm-add-vid-course"><option value="general">General</option><option value="linux">Linux</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option></select>' +
+          '<input id="adm-add-vid-title" placeholder="Video Title">' +
+          '<input id="adm-add-vid-url" placeholder="YouTube URL">' +
+          '<button type="button" class="btn" id="adm-add-vid-btn">+ Add Video</button></div>' +
+          (vidRows || '<p style="color:var(--mu);font-size:13px">No custom admin videos added yet.</p>') +
+          '<h3 style="margin:16px 0 6px">Add Resource Link</h3>' +
+          '<div class="pln-row"><select id="adm-add-res-course"><option value="general">General</option><option value="linux">Linux</option><option value="py">Python</option><option value="c">C Programming</option><option value="java">Java</option><option value="cpp">C++</option><option value="aptitude">Aptitude</option></select>' +
+          '<input id="adm-add-res-title" placeholder="Resource Link Title">' +
+          '<input id="adm-add-res-url" placeholder="https://...">' +
+          '<button type="button" class="btn" id="adm-add-res-btn">+ Add Resource</button></div>' +
+          (resRows || '<p style="color:var(--mu);font-size:13px">No custom resource links added yet.</p>') +
+          '</div>';
+      } else if (ADM_STATE.tab === "activity") {
+        if (!ADM_STATE.actData && !ADM_STATE.actLoading) loadAdminActivity(true);
+        const ad = ADM_STATE.actData;
+        if (!ad) {
+          tabBody = '<div class="card"><p style="margin:0">Loading Student Notifications, Login Activity &amp; Access Controls...</p></div>';
+        } else {
+          const regHtml = (ad.registrationNotifications || []).length
+            ? ad.registrationNotifications.map(n => '<div class="tc" style="margin-top:8px"><b>New Student Registered:</b> ' + esc(n.name) + ' (' + esc(n.email) + ') <span style="float:right;color:var(--mu);font-size:12px">' + esc(n.istTime || n.at) + '</span></div>').join("")
+            : '<p style="color:var(--mu);font-size:13px">No recent student registration notifications.</p>';
+          const loginHtml = (ad.loginActivity || []).length
+            ? ad.loginActivity.map(l => '<div class="tc" style="margin-top:8px"><b>' + esc(l.name) + '</b> (' + esc(l.email) + ') <span style="float:right;color:var(--mu);font-size:12px">' + esc(l.istTime || l.at) + '</span></div>').join("")
+            : '<p style="color:var(--mu);font-size:13px">No recent successful student logins recorded yet.</p>';
+          const stuRows = (ad.students || []).length
+            ? ad.students.map(s =>
+              '<div class="tc" style="margin-top:10px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<div><b>' + esc(s.name) + '</b> (' + esc(s.email) + ')' +
+              '<div style="font-size:12px;color:var(--mu);margin-top:2px">Registered: ' + esc(s.createdIst || s.createdAt || '—') + ' · Trial Passed: ' + (s.trialPassed ? 'Yes ✓' : 'No') + ' · C L2: ' + s.c2Done + '/5 · C L3: ' + s.c3Done + '/5</div></div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="py" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.py ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
+              '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="java" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.java ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
+              '<button type="button" class="btn ' + (s.manualUnlocks && s.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(s.email) + '" data-stu-lang="cpp" data-stu-val="' + (s.manualUnlocks && s.manualUnlocks.cpp ? '0' : '1') + '">' + (s.manualUnlocks && s.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
+              '</div></div></div>'
+            ).join("")
+            : '<p style="color:var(--mu);font-size:13px">No registered student accounts yet.</p>';
+          tabBody =
+            (ADM_STATE.actMsg ? '<div class="mob-banner">' + esc(ADM_STATE.actMsg) + '</div>' : '') +
+            '<div class="card"><h2>New Student Registration Notifications</h2>' + regHtml + '</div>' +
+            '<div class="card" style="margin-top:14px"><h2>Recent Successful Student Login Activity (IST)</h2>' + loginHtml + '</div>' +
+            '<div class="card" style="margin-top:14px"><h2>Registered Students &amp; Per-Student Access Control</h2>' + stuRows + '</div>';
+        }
       } else if (ADM_STATE.tab === "aptmcq") {
         if (!ADM_STATE.mcqVideos && !ADM_STATE.mcqLoading) loadAdminMcqVideos(true);
         const list = ADM_STATE.mcqVideos || [];
@@ -6380,7 +6807,7 @@
       wireTop();
       app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = () => { ADM_STATE.tab = b.dataset.admTab; rIprAdmin(); });
       $("adm-bk").onclick = () => go(U ? "home" : "login");
-      $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.setMsg = ""; rIprAdmin(); };
+      $("adm-ref").onclick = () => { iprAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.schedData = null; ADM_STATE.contentData = null; ADM_STATE.setMsg = ""; rIprAdmin(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/ipr/admin/logout", { method: "POST", credentials: "same-origin", headers: admHeaders() }) } catch (_) { }
         iprAdminToken = ""; iprAdminData = null; ADM_STATE.tab = "settings"; go(U ? "home" : "login");
@@ -6389,7 +6816,8 @@
       if (ADM_STATE.tab === "settings") {
         app.querySelectorAll("[data-adm-set]").forEach(btn => btn.onclick = async () => {
           const key = btn.dataset.admSet;
-          const nextVal = !PORTAL_SETTINGS[key];
+          const currentVal = key === "showSchedule" ? (PORTAL_SETTINGS.showSchedule !== false) : !!PORTAL_SETTINGS[key];
+          const nextVal = !currentVal;
           const r = await fetch("/api/admin/settings", {
             method: "POST",
             credentials: "same-origin",
@@ -6401,13 +6829,135 @@
             PORTAL_SETTINGS.unlockPython = !!d.settings.unlockPython;
             PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
+            PORTAL_SETTINGS.showSchedule = d.settings.showSchedule !== false;
+            PLANNER_STATE.showSchedule = PORTAL_SETTINGS.showSchedule;
+            PLANNER_STATE.loaded = false;
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
-            ADM_STATE.setMsg = nextVal
-              ? `${nice} manual unlock turned ON.`
-              : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;
+            if (key === "showSchedule") {
+              ADM_STATE.setMsg = nextVal
+                ? "Show Schedule turned ON. Student schedules are visible."
+                : "Show Schedule turned OFF. Student schedules are hidden while saved data remains preserved.";
+            } else {
+              const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : "C++";
+              ADM_STATE.setMsg = nextVal
+                ? `${nice} manual unlock turned ON.`
+                : `${nice} manual unlock turned OFF (two-stage C2+C3 / trial rule active).`;
+            }
             rIprAdmin();
+          }
+        });
+      } else if (ADM_STATE.tab === "schedule" && ADM_STATE.schedData) {
+        const readAdminScheduleFromDom = () => {
+          const sc = ADM_STATE.schedData;
+          const slots = ((sc.collegeTimetable && sc.collegeTimetable.slots) || []).map((sl, i) => ({
+            id: sl.id,
+            start: (app.querySelector('[data-adm-cs-start="' + i + '"]') || {}).value || sl.start,
+            end: (app.querySelector('[data-adm-cs-end="' + i + '"]') || {}).value || sl.end,
+            label: (app.querySelector('[data-adm-cs-lbl="' + i + '"]') || {}).value || sl.label,
+            course: sl.id === "slot1" ? "Aptitude" : ((app.querySelector('[data-adm-cs-crs="' + i + '"]') || {}).value || sl.course),
+            type: (app.querySelector('[data-adm-cs-type="' + i + '"]') || {}).value || sl.type,
+            lockedSeparate: sl.id === "slot1" || !!sl.lockedSeparate
+          }));
+          return {
+            startDate: ($("adm-sc-start") && $("adm-sc-start").value) || sc.startDate,
+            finalTargetDate: ($("adm-sc-end") && $("adm-sc-end").value) || sc.finalTargetDate,
+            priorities: {
+              aptitudeInitialTarget: Number(($("adm-sc-apt") && $("adm-sc-apt").value) || 4),
+              thirdSlotSubject: ($("adm-sc-slot3") && $("adm-sc-slot3").value) || "Revision"
+            },
+            collegeTimetable: Object.assign({}, sc.collegeTimetable || {}, { slots }),
+            tasks: Array.isArray(sc.tasks) ? sc.tasks : []
+          };
+        };
+        if ($("adm-sc-addtask")) $("adm-sc-addtask").onclick = () => {
+          const title = ($("adm-sc-nt-title") && $("adm-sc-nt-title").value.trim()) || "";
+          if (!title) return;
+          const course = ($("adm-sc-nt-course") && $("adm-sc-nt-course").value) || "Revision";
+          const targetDate = ($("adm-sc-nt-date") && $("adm-sc-nt-date").value) || "2026-12-03";
+          ADM_STATE.schedData.tasks = Array.isArray(ADM_STATE.schedData.tasks) ? ADM_STATE.schedData.tasks : [];
+          ADM_STATE.schedData.tasks.push({ id: "adm-t-" + Date.now(), title, course, targetDate });
+          rIprAdmin();
+        };
+        app.querySelectorAll("[data-adm-sc-deltask]").forEach(b => b.onclick = () => {
+          const idx = Number(b.dataset.admScDeltask);
+          if (Array.isArray(ADM_STATE.schedData.tasks)) ADM_STATE.schedData.tasks.splice(idx, 1);
+          rIprAdmin();
+        });
+        const saveOrPublishSchedule = async (publishFlag) => {
+          const payload = readAdminScheduleFromDom();
+          payload.publish = !!publishFlag;
+          const r = await fetch("/api/admin/schedule", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify(payload)
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.schedule) {
+            ADM_STATE.schedData = d.schedule;
+            PLANNER_STATE.loaded = false;
+            ADM_STATE.schedMsg = publishFlag ? "Schedule changes saved & published to student portal ✓" : "Schedule changes saved ✓";
+            rIprAdmin();
+          }
+        };
+        if ($("adm-sc-save")) $("adm-sc-save").onclick = () => saveOrPublishSchedule(false);
+        if ($("adm-sc-publish")) $("adm-sc-publish").onclick = () => saveOrPublishSchedule(true);
+      } else if (ADM_STATE.tab === "content") {
+        const postContent = async (payload, okMsg) => {
+          const r = await fetch("/api/admin/content", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify(payload)
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.managedContent) {
+            ADM_STATE.contentData = d.managedContent;
+            PORTAL_CONTENT = Object.assign({ loaded: true }, d.managedContent);
+            ADM_STATE.contentMsg = okMsg;
+            rIprAdmin();
+          }
+        };
+        app.querySelectorAll("[data-adm-cv-save]").forEach(b => b.onclick = () => {
+          const ck = b.dataset.admCvSave;
+          const title = ($("adm-cv-title-" + ck) && $("adm-cv-title-" + ck).value.trim()) || "";
+          const url = ($("adm-cv-url-" + ck) && $("adm-cv-url-" + ck).value.trim()) || "";
+          postContent({ action: "override-course-video", course: ck, title, url }, "Course video settings updated ✓");
+        });
+        if ($("adm-add-vid-btn")) $("adm-add-vid-btn").onclick = () => {
+          const course = ($("adm-add-vid-course") && $("adm-add-vid-course").value) || "general";
+          const title = ($("adm-add-vid-title") && $("adm-add-vid-title").value.trim()) || "";
+          const url = ($("adm-add-vid-url") && $("adm-add-vid-url").value.trim()) || "";
+          if (!title || !url) { ADM_STATE.contentMsg = "Enter both video title and URL."; rIprAdmin(); return; }
+          postContent({ action: "add-video", course, title, url }, "Video added ✓");
+        };
+        app.querySelectorAll("[data-adm-vid-del]").forEach(b => b.onclick = () => postContent({ action: "remove-video", id: b.dataset.admVidDel }, "Video removed."));
+        if ($("adm-add-res-btn")) $("adm-add-res-btn").onclick = () => {
+          const course = ($("adm-add-res-course") && $("adm-add-res-course").value) || "general";
+          const title = ($("adm-add-res-title") && $("adm-add-res-title").value.trim()) || "";
+          const url = ($("adm-add-res-url") && $("adm-add-res-url").value.trim()) || "";
+          if (!title || !url) { ADM_STATE.contentMsg = "Enter both resource title and URL."; rIprAdmin(); return; }
+          postContent({ action: "add-resource", course, title, url }, "Resource link added ✓");
+        };
+        app.querySelectorAll("[data-adm-res-del]").forEach(b => b.onclick = () => postContent({ action: "remove-resource", id: b.dataset.admResDel }, "Resource link removed."));
+      } else if (ADM_STATE.tab === "activity") {
+        app.querySelectorAll("[data-stu-acc]").forEach(b => b.onclick = async () => {
+          const email = b.dataset.stuAcc;
+          const lang = b.dataset.stuLang;
+          const val = b.dataset.stuVal === "1";
+          const r = await fetch("/api/admin/student-access", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ email, [lang]: val })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok) {
+            ADM_STATE.actMsg = "Updated " + lang.toUpperCase() + " access for " + email + ".";
+            ADM_STATE.actData = null;
+            loadAdminActivity(true);
+            await syncProgressWithBackend();
           }
         });
       } else if (ADM_STATE.tab === "ipr") {
@@ -6481,6 +7031,13 @@
         if (res.ok && data.ok) {
           PLANNER_STATE.planner = data.planner;
           PLANNER_STATE.summary = data.summary;
+          PLANNER_STATE.showSchedule = data.showSchedule !== false;
+          PLANNER_STATE.publishedSchedule = data.publishedSchedule || null;
+          PORTAL_SETTINGS.showSchedule = PLANNER_STATE.showSchedule;
+          if (P && data.planner && data.planner.linuxWatched) {
+            P.linuxWatched = Object.assign({}, P.linuxWatched || {}, data.planner.linuxWatched);
+            save();
+          }
           PLANNER_STATE.loaded = true;
         } else {
           PLANNER_STATE.err = data.err || "Could not load study planner.";
@@ -6541,15 +7098,20 @@
       }
 
       const stCls = sm.status === "On Track" ? "ok" : sm.status === "Needs Attention" ? "warn" : "bad";
+      const showScheduleFlag = PORTAL_SETTINGS.showSchedule !== false && PLANNER_STATE.showSchedule !== false;
+      if (!showScheduleFlag && PLANNER_STATE.tab === "schedule") PLANNER_STATE.tab = "overview";
       const tabs = [
         ["overview", "Overview & Progress"],
-        ["schedule", "Timetables & Holidays"],
+        ...(showScheduleFlag ? [["schedule", "Timetables & Holidays"]] : []),
         ["tasks", "Tasks & Revisions"],
-        ["linux", "Linux Tamil Videos"]
+        ["linux", "Linux Videos"]
       ];
       const tabBar = '<div class="adm-tabs">' + tabs.map(([k, lbl]) =>
         '<button type="button" class="adm-tab' + (PLANNER_STATE.tab === k ? ' on' : '') + '" data-pln-tab="' + k + '">' + lbl + '</button>'
       ).join("") + '</div>';
+      const scheduleHiddenNotice = !showScheduleFlag
+        ? '<div class="warn" style="margin-bottom:10px" id="pln-sched-hidden-msg">Study Schedule display is currently turned OFF by the administrator. Your saved schedule, timetable, and targets remain preserved.</div>'
+        : '';
 
       let bodyHtml = "";
 
@@ -6639,7 +7201,16 @@
           '</div>'
         ).join("");
 
+        const pubSchedHtml = (PLANNER_STATE.publishedSchedule && PLANNER_STATE.publishedSchedule.publishedAt)
+          ? '<div class="mob-banner" id="pln-pub-sched" style="margin-bottom:12px"><b>Admin Published Schedule (' + esc(PLANNER_STATE.publishedSchedule.startDate || '') + ' → ' + esc(PLANNER_STATE.publishedSchedule.finalTargetDate || '') + ')</b><div style="font-size:12.5px;margin-top:4px">Slot 3 Focus: <b>' + esc((PLANNER_STATE.publishedSchedule.priorities && PLANNER_STATE.publishedSchedule.priorities.thirdSlotSubject) || 'Revision') + '</b> · Published: ' + esc(PLANNER_STATE.publishedSchedule.publishedAt) + '</div>' +
+            ((PLANNER_STATE.publishedSchedule.tasks && PLANNER_STATE.publishedSchedule.tasks.length)
+              ? '<ul style="margin:6px 0 0 18px;font-size:12.5px">' + PLANNER_STATE.publishedSchedule.tasks.map(t => '<li><b>' + esc(t.title) + '</b> (' + esc(t.course) + ' · ' + esc(t.targetDate) + ')</li>').join('') + '</ul>'
+              : '') +
+            '</div>'
+          : '';
+
         bodyHtml =
+          pubSchedHtml +
           '<div class="card"><h2>Three-Course Daily Priorities</h2>' +
           '<div class="pln-row">' +
           '<div><label style="font-size:12px;color:var(--mu)">Aptitude Initial Target Levels (out of 14)</label><input type="number" min="1" max="14" id="pri-apt" value="' + Number(pl.priorities.aptitudeInitialTarget || 4) + '"></div>' +
@@ -6721,7 +7292,6 @@
                 '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
                 '<button type="button" class="btn ' + (isDone ? 'o' : '') + '" style="padding:4px 10px;font-size:12px" data-lin-watch="' + esc(v.videoId) + '">' + (isDone ? 'Watched ✓' : 'Mark Watched') + '</button>' +
                 '<button type="button" class="btn o" style="padding:4px 10px;font-size:12px" data-lin-play="' + esc(v.videoId) + '">Play Here ▶</button>' +
-                '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:4px 10px;font-size:12px">YouTube ↗</a>' +
                 '</div></div>' +
                 '<div id="lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:8px"></div>' +
                 '</div>';
@@ -6765,6 +7335,7 @@
         '<div><h2 style="margin:0">' + esc(pl.targetPackage) + '</h2><div style="font-size:12.5px;color:var(--mu)">Start ' + esc(pl.startDate) + ' · College Plan ' + esc(pl.collegePlanWindow.start) + ' → ' + esc(pl.collegePlanWindow.end) + ' · Final Target ' + esc(pl.finalTargetDate) + '</div></div>' +
         '<button type="button" class="btn o" id="pln-ref">Refresh Progress</button></div>' +
         (pl.sourceDocsNotice ? '<div class="warn" style="margin-bottom:10px">' + esc(pl.sourceDocsNotice) + '</div>' : '') +
+        scheduleHiddenNotice +
         (PLANNER_STATE.msg ? '<div class="mob-banner">' + esc(PLANNER_STATE.msg) + '</div>' : '') +
         (PLANNER_STATE.err ? '<div class="err" style="margin-bottom:10px">' + esc(PLANNER_STATE.err) + '</div>' : '') +
         tabBar + bodyHtml +
@@ -7572,8 +8143,8 @@
             '<button type="button" class="btn o" data-browse-pl="' + esc(extra.id) + '" data-pl-title="' + esc(extra.title) + '" data-tp-name="' + esc(topic.name) + '">Browse</button></div></div>' : '');
       } else if (res.kind === "video") {
         const catInfo = aptMcqCatalogMap[res.id];
-        const canMcq = !catInfo || catInfo.approved;
-        const mcqLbl = catInfo && catInfo.approved ? ("Practice Video MCQs (" + catInfo.questionCount + " Qs · 5 Sets)") : "Practice Video MCQs (30 Qs)";
+        const canMcq = !!(catInfo && catInfo.approved && Number(catInfo.questionCount || 0) > 0);
+        const mcqLbl = canMcq ? ("Practice Video MCQs (" + catInfo.questionCount + " Qs · 5 Sets)") : "";
         content =
           '<div class="apt-prov-name">' + esc(res.title) + '</div>' +
           '<div class="apt-prov-meta">YouTube Video' + (res.duration ? ' · ' + esc(res.duration) : '') + '</div>' +
@@ -7985,7 +8556,7 @@
         const prevVideo = idx > 0 ? list[idx - 1] : null;
         const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
         const plCat = aptMcqCatalogMap[video.videoId];
-        const plCanMcq = !plCat || plCat.approved;
+        const plCanMcq = !!(plCat && plCat.approved && Number(plCat.questionCount || 0) > 0);
 
         app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + list.length + '</span>') +
           '<div id="apt-player-wrap" class="wrap">' +
@@ -8023,7 +8594,7 @@
       const prevVideo = idx > 0 ? list[idx - 1] : null;
       const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
       const vidCat = aptMcqCatalogMap[video.videoId];
-      const vidCanMcq = !vidCat || vidCat.approved;
+      const vidCanMcq = !!(vidCat && vidCat.approved && Number(vidCat.questionCount || 0) > 0);
       const vidKey = "vid:" + video.videoId;
       const vidDone = aptIsKeyWatched(vidKey);
 
@@ -8526,75 +9097,4 @@
           APT_LEVEL_TEST_STATE.result = data;
           st.levelResults[code] = data.savedResult || { score: data.score, max: data.max, pct: data.pct, topicBreakdown: data.topicBreakdown };
           if (Array.isArray(data.levels)) {
-            aptLevelStatusMap = {};
-            data.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
-          }
-          save();
-          rAptLevelTest();
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        } catch (_) {
-          modal("Network error submitting assessment.", [["OK"]]);
-          rAptLevelTest();
-        }
-      };
-    }
-    // ===== start =====
-    applyTheme(getTheme());
-    if (typeof window !== "undefined" && window.addEventListener) {
-      let mobT = null, wasMob = isMobileRestricted();
-      window.addEventListener("resize", () => {
-        clearTimeout(mobT);
-        mobT = setTimeout(() => {
-          const nowMob = isMobileRestricted();
-          if (nowMob !== wasMob) {
-            wasMob = nowMob;
-            if (U && V !== "login") render();
-          }
-        }, 120);
-      });
-    }
-    async function initAuthSession() {
-      try { localStorage.removeItem("gvp_session"); } catch (e) { }
-      if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
-        try {
-          const r = await fetch("/api/auth/me", { credentials: "same-origin" });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.authenticated && d.user) {
-            U = d.user.email;
-            USER_NAME = d.user.name || U;
-            USER_ROLE = d.user.role || "student";
-            load();
-            V = "home";
-            render();
-            return;
-          }
-        } catch (_) { }
-      }
-      U = null; USER_NAME = ""; USER_ROLE = "student"; V = "login";
-      render();
-    }
-    let deferredInstallPrompt = null;
-    if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("beforeinstallprompt", (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        if (U && V === "home") rHome();
-      });
-      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
-        navigator.serviceWorker.register("/sw.js").catch(() => { });
-      }
-    }
-    function triggerPwaInstall() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      deferredInstallPrompt.userChoice.finally(() => {
-        deferredInstallPrompt = null;
-        if (U && V === "home") rHome();
-      });
-    }
-    initAuthSession();
-
-  </script>
-</body>
-
-</html>
+... [truncated for diff preview]

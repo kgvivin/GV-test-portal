@@ -43,7 +43,15 @@ const PROG_TRACKS = {
 };
 
 function readStore() {
-  let base = { users: {}, settings: { unlockPython: false, unlockJava: false, unlockCpp: false } };
+  let base = {
+    users: {},
+    settings: { unlockPython: false, unlockJava: false, unlockCpp: false, showSchedule: true },
+    managedContent: {
+      videos: [],
+      resources: [],
+      courseVideoOverrides: {}
+    }
+  };
   if (fs.existsSync(STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
@@ -55,6 +63,11 @@ function readStore() {
   if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
   if (typeof base.settings.unlockJava !== 'boolean') base.settings.unlockJava = false;
   if (typeof base.settings.unlockCpp !== 'boolean') base.settings.unlockCpp = false;
+  if (typeof base.settings.showSchedule !== 'boolean') base.settings.showSchedule = true;
+  if (!base.managedContent || typeof base.managedContent !== 'object') base.managedContent = {};
+  if (!Array.isArray(base.managedContent.videos)) base.managedContent.videos = [];
+  if (!Array.isArray(base.managedContent.resources)) base.managedContent.resources = [];
+  if (!base.managedContent.courseVideoOverrides || typeof base.managedContent.courseVideoOverrides !== 'object') base.managedContent.courseVideoOverrides = {};
   return base;
 }
 
@@ -78,6 +91,7 @@ function ensureUserRecord(store, rawUser) {
   if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
   if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
   if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
+  if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false };
   return { userKey, u };
 }
 
@@ -131,7 +145,7 @@ function isTrackUnlocked(u, cat, settings) {
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
 
   if (meta.family && ['py', 'java', 'cpp'].includes(meta.family)) {
-    const manual = isFamilyManuallyUnlocked(meta.family, settings);
+    const manual = isFamilyManuallyUnlocked(meta.family, settings) || !!(u.manualUnlocks && u.manualUnlocks[meta.family]);
     const stage2 = isC2C3FullyCompleted(u);
     const fullUnlocked = manual || stage2;
     const trialPassed = !!(u.trialChallenge && u.trialChallenge.passed === true);
@@ -259,7 +273,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp
+          unlockCpp: !!store.settings.unlockCpp,
+          showSchedule: store.settings.showSchedule !== false
         }
       });
       return true;
@@ -269,6 +284,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockPython === 'boolean') store.settings.unlockPython = body.unlockPython;
       if (typeof body.unlockJava === 'boolean') store.settings.unlockJava = body.unlockJava;
       if (typeof body.unlockCpp === 'boolean') store.settings.unlockCpp = body.unlockCpp;
+      if (typeof body.showSchedule === 'boolean') store.settings.showSchedule = body.showSchedule;
       writeStore(store);
       const sessOpt = getAuthSession(req);
       let locks = null;
@@ -281,12 +297,81 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         settings: {
           unlockPython: !!store.settings.unlockPython,
           unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp
+          unlockCpp: !!store.settings.unlockCpp,
+          showSchedule: store.settings.showSchedule !== false
         },
         locks
       });
       return true;
     }
+  }
+
+  if (pathname === '/api/admin/student-access' && req.method === 'POST') {
+    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email) {
+      sendJson(res, 400, { ok: false, err: 'Student email is required.' });
+      return true;
+    }
+    const { u } = ensureUserRecord(store, email);
+    if (typeof body.py === 'boolean') u.manualUnlocks.py = body.py;
+    if (typeof body.java === 'boolean') u.manualUnlocks.java = body.java;
+    if (typeof body.cpp === 'boolean') u.manualUnlocks.cpp = body.cpp;
+    if (body.grantTrial === true) {
+      u.trialChallenge = Object.assign({ qIdx: 0, assignedAt: Date.now() }, u.trialChallenge || {}, { passed: true, passedAt: Date.now() });
+    }
+    writeStore(store);
+    sendJson(res, 200, { ok: true, email, manualUnlocks: u.manualUnlocks, trialPassed: !!(u.trialChallenge && u.trialChallenge.passed) });
+    return true;
+  }
+
+  if (pathname === '/api/admin/content' && req.method === 'POST') {
+    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const action = String(body.action || '');
+    if (action === 'override-course-video') {
+      const courseKey = String(body.courseKey || '').trim().toLowerCase();
+      const title = String(body.title || '').trim().slice(0, 160);
+      const url = String(body.url || '').trim().slice(0, 240);
+      if (!courseKey) { sendJson(res, 400, { ok: false, err: 'courseKey is required.' }); return true; }
+      store.managedContent.courseVideoOverrides[courseKey] = { title, url, updatedAt: Date.now() };
+    } else if (action === 'add-video') {
+      const course = String(body.course || 'General').trim().slice(0, 60);
+      const title = String(body.title || '').trim().slice(0, 160);
+      const url = String(body.url || '').trim().slice(0, 240);
+      if (!title || !url) { sendJson(res, 400, { ok: false, err: 'Video title and URL are required.' }); return true; }
+      store.managedContent.videos.unshift({ id: 'vid_' + Date.now(), course, title, url, addedAt: Date.now() });
+    } else if (action === 'remove-video') {
+      store.managedContent.videos = store.managedContent.videos.filter(v => v.id !== body.id);
+    } else if (action === 'add-resource') {
+      const course = String(body.course || 'General').trim().slice(0, 60);
+      const title = String(body.title || '').trim().slice(0, 160);
+      const url = String(body.url || '').trim().slice(0, 240);
+      if (!title || !/^https?:\/\//i.test(url)) { sendJson(res, 400, { ok: false, err: 'Resource title and valid http(s) URL required.' }); return true; }
+      store.managedContent.resources.unshift({ id: 'res_' + Date.now(), course, title, url, addedAt: Date.now() });
+    } else if (action === 'remove-resource') {
+      store.managedContent.resources = store.managedContent.resources.filter(r => r.id !== body.id);
+    }
+    writeStore(store);
+    sendJson(res, 200, { ok: true, managedContent: store.managedContent });
+    return true;
+  }
+
+  if (pathname === '/api/content' && req.method === 'GET') {
+    const sessOpt = getAuthSession(req);
+    if (!sessOpt && (!isAdminAuthorized || !isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Authentication required.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, managedContent: store.managedContent });
+    return true;
   }
 
   const sess = getAuthSession(req);
@@ -465,7 +550,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp
+        unlockCpp: !!store.settings.unlockCpp,
+        showSchedule: store.settings.showSchedule !== false
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
@@ -508,7 +594,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       settings: {
         unlockPython: !!store.settings.unlockPython,
         unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp
+        unlockCpp: !!store.settings.unlockCpp,
+        showSchedule: store.settings.showSchedule !== false
       },
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),

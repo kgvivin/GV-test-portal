@@ -73,9 +73,9 @@ function createDefaultPlanner() {
       ds: { doneLevels: 0, targetLevels: 5, targetDate: '2027-04-10', title: 'Data Structures' },
       linux: { doneLevels: 0, targetLevels: 3, targetDate: '2027-03-20', title: 'Linux' },
       db: { doneLevels: 0, targetLevels: 3, targetDate: '2027-03-13', title: 'Database Programming' },
-      ml: { doneLevels: 0, targetLevels: 1, targetDate: '2027-04-15', title: 'Machine Learning', prereq: 'Python Level 3' },
-      dl: { doneLevels: 0, targetLevels: 1, targetDate: '2027-04-20', title: 'Deep Learning', prereq: 'Python Level 3' },
-      dsci: { doneLevels: 0, targetLevels: 1, targetDate: '2027-04-25', title: 'Data Science', prereq: 'Python Level 3' },
+      ml: { doneLevels: 0, targetLevels: 2, targetDate: '2027-04-15', title: 'Machine Learning', prereq: 'Python Level 3 -> ML L1; ML L1 -> ML L2' },
+      dl: { doneLevels: 0, targetLevels: 2, targetDate: '2027-04-20', title: 'Deep Learning', prereq: 'Python Level 3 -> DL L1; DL L1 -> DL L2' },
+      dsci: { doneLevels: 0, targetLevels: 2, targetDate: '2027-04-25', title: 'Data Science', prereq: 'Python Level 3 -> DS L1; DS L1 -> DS L2' },
       cse_core: { doneLevels: 0, targetLevels: 1, targetDate: '2027-04-15', title: 'CSE Core Concepts' }
     },
     placementReadiness: {
@@ -126,7 +126,7 @@ function createDefaultPlanner() {
 }
 
 function readPlannerStore() {
-  let base = { users: {} };
+  let base = { users: {}, publishedSchedule: null };
   if (fs.existsSync(PLANNER_STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(PLANNER_STORE_PATH, 'utf8'));
@@ -134,6 +134,7 @@ function readPlannerStore() {
     } catch (_) { }
   }
   if (!base.users || typeof base.users !== 'object') base.users = {};
+  if (base.publishedSchedule !== undefined && base.publishedSchedule !== null && typeof base.publishedSchedule !== 'object') base.publishedSchedule = null;
   return base;
 }
 
@@ -204,7 +205,10 @@ function computeCourseProgress(email, planner) {
   Object.entries(ext).forEach(([id, info]) => {
     let prereqText = info.prereq || 'None';
     if (['ml', 'dl', 'dsci'].includes(id)) {
-      prereqText = py3Done ? 'Python Level 3 Completed ✓' : 'Locked · Complete Python Level 3 first';
+      const doneLv = Math.max(0, Number(info.doneLevels || 0));
+      prereqText = py3Done
+        ? (doneLv >= 1 ? 'Level 1 Unlocked & Completed ✓ · Level 2 Unlocked ✓' : 'Python Level 3 Completed ✓ -> Level 1 Unlocked (Level 2 unlocks after Level 1)')
+        : 'Locked · Complete Python Level 3 first (no Java prerequisite)';
     }
     courses.push({
       id,
@@ -312,9 +316,13 @@ async function handlePlannerRoute(req, reqUrl, res, sendJson) {
   const planner = ensureUserPlanner(store, sess.email);
 
   if (req.method === 'GET' && pathname === '/api/planner') {
+    const pStore = readPortalStore();
+    const showSchedule = !(pStore.settings && pStore.settings.showSchedule === false);
     writePlannerStore(store);
     sendJson(res, 200, {
       ok: true,
+      showSchedule,
+      publishedSchedule: showSchedule ? (store.publishedSchedule || null) : null,
       planner,
       summary: computeCourseProgress(sess.email, planner)
     });
@@ -546,7 +554,80 @@ async function handlePlannerRoute(req, reqUrl, res, sendJson) {
   return false;
 }
 
+async function handleAdminScheduleRoute(req, reqUrl, res, sendJson, isAdminAuthorized) {
+  if (reqUrl.pathname !== '/api/admin/schedule') return false;
+  if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+    sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+    return true;
+  }
+  const store = readPlannerStore();
+  if (!store.publishedSchedule) {
+    const def = createDefaultPlanner();
+    store.publishedSchedule = {
+      startDate: def.startDate,
+      finalTargetDate: def.finalTargetDate,
+      priorities: def.priorities,
+      collegeTimetable: def.collegeTimetable,
+      tasks: def.tasks,
+      savedAt: null,
+      publishedAt: null
+    };
+  }
+  const pStore = readPortalStore();
+  const showSchedule = !(pStore.settings && pStore.settings.showSchedule === false);
+
+  if (req.method === 'GET') {
+    writePlannerStore(store);
+    sendJson(res, 200, { ok: true, showSchedule, schedule: store.publishedSchedule });
+    return true;
+  }
+  if (req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const cur = store.publishedSchedule;
+    if (typeof body.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)) cur.startDate = body.startDate;
+    if (typeof body.finalTargetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.finalTargetDate)) cur.finalTargetDate = body.finalTargetDate;
+    if (body.priorities && typeof body.priorities === 'object') {
+      if (Number.isFinite(Number(body.priorities.aptitudeInitialTarget))) {
+        cur.priorities.aptitudeInitialTarget = Math.max(1, Math.min(14, Number(body.priorities.aptitudeInitialTarget)));
+      }
+      if (typeof body.priorities.thirdSlotSubject === 'string') {
+        cur.priorities.thirdSlotSubject = body.priorities.thirdSlotSubject.trim().slice(0, 60) || 'Revision';
+      }
+    }
+    if (body.collegeTimetable && Array.isArray(body.collegeTimetable.slots)) {
+      cur.collegeTimetable.slots = body.collegeTimetable.slots.slice(0, 12).map((sl, i) => ({
+        id: String(sl.id || `slot_${i}`),
+        start: String(sl.start || '19:00').slice(0, 10),
+        end: String(sl.end || '19:45').slice(0, 10),
+        label: String(sl.label || 'Study Slot').slice(0, 80),
+        course: sl.id === 'slot1' ? 'Aptitude' : String(sl.course || '').slice(0, 60),
+        type: sl.type === 'break' ? 'break' : 'study',
+        lockedSeparate: sl.id === 'slot1' || !!sl.lockedSeparate
+      }));
+    }
+    if (Array.isArray(body.tasks)) {
+      cur.tasks = body.tasks.slice(0, 40).map((t, i) => ({
+        id: String(t.id || `adm_t_${i}`),
+        title: String(t.title || '').trim().slice(0, 160),
+        course: String(t.course || 'C Programming').trim().slice(0, 60),
+        period: ['daily', 'weekly', 'monthly'].includes(t.period) ? t.period : 'daily',
+        targetDate: String(t.targetDate || cur.finalTargetDate).slice(0, 16),
+        completed: !!t.completed
+      })).filter(t => t.title);
+    }
+    cur.savedAt = Date.now();
+    if (body.publish === true) {
+      cur.publishedAt = Date.now();
+    }
+    writePlannerStore(store);
+    sendJson(res, 200, { ok: true, showSchedule, schedule: cur });
+    return true;
+  }
+  return false;
+}
+
 module.exports = {
   handlePlannerRoute,
+  handleAdminScheduleRoute,
   createDefaultPlanner
 };
