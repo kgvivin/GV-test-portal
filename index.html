@@ -1643,10 +1643,10 @@
       }
 
       .mob-pcdp-card {
-        background: #ffffff;
-        color: #1b1830;
-        border: 1px solid #e2dcf5;
-        border-top: 4px solid #6d4aff;
+        background: var(--c1);
+        color: var(--tx);
+        border: 1px solid var(--bd);
+        border-top: 3px solid var(--ac);
         border-radius: 16px;
         padding: 16px;
         box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
@@ -1654,13 +1654,13 @@
       }
 
       .mob-pcdp-card h2 {
-        color: #1b1830;
+        color: var(--tx);
         font-size: 18px;
         margin: 0
       }
 
       .mob-pcdp-card p {
-        color: #5c5678;
+        color: var(--mu);
         margin: 2px 0 8px;
         font-size: 13.5px;
         line-height: 1.45
@@ -1831,10 +1831,10 @@
       }
 
       .mob-pcdp-card {
-        background: #ffffff;
-        color: #1b1830;
-        border: 1px solid #e2dcf5;
-        border-top: 4px solid #6d4aff;
+        background: var(--c1);
+        color: var(--tx);
+        border: 1px solid var(--bd);
+        border-top: 3px solid var(--ac);
         border-radius: 16px;
         padding: 16px;
         box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
@@ -1842,13 +1842,13 @@
       }
 
       .mob-pcdp-card h2 {
-        color: #1b1830;
+        color: var(--tx);
         font-size: 18px;
         margin: 0
       }
 
       .mob-pcdp-card p {
-        color: #5c5678;
+        color: var(--mu);
         margin: 2px 0 8px;
         font-size: 13.5px;
         line-height: 1.45
@@ -2004,10 +2004,10 @@
       }
 
       .mob-pcdp-card {
-        background: #ffffff;
-        color: #1b1830;
-        border: 1px solid #e2dcf5;
-        border-top: 4px solid #6d4aff;
+        background: var(--c1);
+        color: var(--tx);
+        border: 1px solid var(--bd);
+        border-top: 3px solid var(--ac);
         border-radius: 16px;
         padding: 16px;
         box-shadow: 0 6px 18px rgba(109, 74, 255, .08);
@@ -2015,13 +2015,13 @@
       }
 
       .mob-pcdp-card h2 {
-        color: #1b1830;
+        color: var(--tx);
         font-size: 18px;
         margin: 0
       }
 
       .mob-pcdp-card p {
-        color: #5c5678;
+        color: var(--mu);
         margin: 2px 0 8px;
         font-size: 13.5px;
         line-height: 1.45
@@ -2230,7 +2230,9 @@
       font-size: 13.5px;
       font-weight: 700;
       color: var(--tx);
-      text-decoration: none
+      text-decoration: none;
+      cursor: default;
+      user-select: text
     }
 
     .ft-adm {
@@ -2377,52 +2379,6 @@
       min-height: 18px;
       font-size: 13px;
       color: #e4dcff;
-      font-weight: 600
-    }
-
-    .card.dash-card.dash-card-black,
-    .card.dash-card.mob-pcdp-card.dash-card-black {
-      background: #111318;
-      color: #ffffff;
-      border: 1px solid #2e2a44;
-      border-top: 3px solid #8f72ff;
-      box-shadow: 0 10px 26px rgba(17, 19, 24, .18)
-    }
-
-    .card.dash-card.dash-card-black:hover,
-    .card.dash-card.mob-pcdp-card.dash-card-black:hover {
-      border-color: #8f72ff;
-      box-shadow: 0 14px 30px rgba(143, 114, 255, .24)
-    }
-
-    .card.dash-card.dash-card-black h2,
-    .card.dash-card.mob-pcdp-card.dash-card-black h2 {
-      color: #ffffff
-    }
-
-    .card.dash-card.dash-card-black p,
-    .card.dash-card.mob-pcdp-card.dash-card-black p {
-      color: #cbc5e8
-    }
-
-    .card.dash-card.dash-card-black .dash-ico,
-    .card.dash-card.mob-pcdp-card.dash-card-black .dash-ico {
-      background: rgba(143, 114, 255, .18);
-      color: #b49eff;
-      border-color: rgba(143, 114, 255, .44)
-    }
-
-    .card.dash-card.dash-card-black .gvp-img-wrap,
-    .card.dash-card.mob-pcdp-card.dash-card-black .gvp-img-wrap {
-      background: #0e1017;
-      border-color: #2e2a44
-    }
-
-    .card.dash-card.dash-card-black .btn,
-    .card.dash-card.mob-pcdp-card.dash-card-black .btn {
-      background: var(--lav);
-      color: #ffffff;
-      border: 0;
       font-weight: 600
     }
 
@@ -5036,7 +4992,7 @@
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><span class="ft-dev" id="ft-dev-vivin">Developed by Vivin</span><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
     function extractYtId(urlOrId) {
       const s = String(urlOrId || "").trim();
       if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
@@ -5144,39 +5100,10 @@
       } catch (_) { }
       return PORTAL_CONTENT;
     }
-    function openOwnerImageModal() {
-      const candidates = ["assets/images/vivin-owner.jpg", "assets/images/vivin-owner.png", "assets/images/vivin-owner.webp"];
-      const m = document.createElement("div");
-      m.className = "mod";
-      m.innerHTML =
-        '<div class="mbox" style="max-width:560px;width:min(560px,94vw);text-align:center">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
-        '<h3 style="margin:0">Developed by Vivin</h3>' +
-        '<button type="button" class="btn o" id="own-close" style="padding:4px 10px;font-size:12px">Close</button>' +
-        '</div>' +
-        '<div id="own-img-wrap" style="background:var(--c2);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:160px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px">' +
-        '<img id="own-img" src="' + candidates[0] + '" alt="Developed by Vivin" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;object-fit:contain">' +
-        '</div></div>';
-      document.body.appendChild(m);
-      let idx = 0;
-      const img = m.querySelector("#own-img");
-      img.onerror = () => {
-        idx++;
-        if (idx < candidates.length) {
-          img.src = candidates[idx];
-        } else {
-          m.querySelector("#own-img-wrap").innerHTML =
-            '<div class="warn" style="margin:0;text-align:left"><b>Owner Image Not Uploaded Yet:</b> Place the supplied owner image file at <code>assets/images/vivin-owner.jpg</code> (or <code>.png</code> / <code>.webp</code>) in the repository to display it here.</div>';
-        }
-      };
-      m.querySelector("#own-close").onclick = () => m.remove();
-      m.onclick = (e) => { if (e.target === m) m.remove(); };
-    }
     if (app && app.addEventListener) {
       app.addEventListener("click", (e) => {
-        const t = e.target && e.target.closest ? e.target.closest("#ft-dev-vivin, #ft-admin-settings") : null;
+        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings") : null;
         if (!t) return;
-        if (t.id === "ft-dev-vivin") { openOwnerImageModal(); return; }
         if (t.id === "ft-admin-settings") { go("adminlock"); }
       });
     }
@@ -5609,7 +5536,7 @@
         linux: '<svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
         sql: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>'
       };
-      const aptCardHtml = '<div class="card dash-card dash-card-black' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
+      const aptCardHtml = '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '"><div class="gvp-img-wrap"><img src="assets/images/cat-aptitude.jpg" alt="Aptitude"></div><div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>APTITUDE</h2></div><p>Quantitative Aptitude Learning Portal · Topic Lessons &amp; Practice MCQs</p><button type="button" class="btn" id="apt">Explore Aptitude</button></div>';
       const studentFullName = USER_NAME || U || "Student";
       const clk0 = getKolkataGreetingData();
       const welcomeText = clk0.greeting + ", " + esc(studentFullName);
@@ -5624,7 +5551,7 @@
       const linuxWatchedMap = (P && P.linuxWatched) || (LINUX_STATE && LINUX_STATE.linuxWatched) || {};
       const linuxDoneCount = LINUX_COURSE_VIDEOS.filter(v => !!linuxWatchedMap[v.videoId]).length;
       const linuxCourseCardHtml =
-        '<div class="card dash-card dash-card-black' + (mobile ? ' mob-pcdp-card' : '') + '" id="home-linux-card" role="button" tabindex="0" style="cursor:pointer">' +
+        '<div class="card dash-card' + (mobile ? ' mob-pcdp-card' : '') + '" id="home-linux-card" role="button" tabindex="0" style="cursor:pointer">' +
         '<div class="gvp-img-wrap"><img src="assets/images/cat-linux.svg" alt="Linux" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.linux + '</span><h2>LINUX</h2></div>' +
         '<p>Linux Level 1 · Command Line, File Systems &amp; User Administration (' + linuxDoneCount + '/5 Watched)</p>' +
@@ -6983,7 +6910,7 @@
         '<button type="button" class="adm-lock-btn" id="admlock-go">Unlock Admin Settings</button>' +
         '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#1c1d28;color:#ffffff;border-color:#2e2a44">← Back</button>' +
         '</div>' +
-        '<div class="ft" style="color:#94a3b8;margin-top:18px"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin" style="color:#e2e8f0">Developed by Vivin</button></div></div>' +
+        '<div class="ft" style="color:#94a3b8;margin-top:18px"><div class="ft-links"><span class="ft-dev" id="ft-dev-vivin" style="color:#e2e8f0">Developed by Vivin</span></div></div>' +
         '</div>';
 
       applyTheme(getTheme());
