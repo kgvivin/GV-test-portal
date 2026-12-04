@@ -181,13 +181,16 @@ async function migrateExistingJsonStoresOnce() {
 
     if (authData.users && typeof authData.users === 'object') {
       for (const [k, u] of Object.entries(authData.users)) {
-        if (!u || !u.email || !u.passwordHash) continue;
+        if (!u || typeof u !== 'object') continue;
         const email = String(u.email || k).trim().toLowerCase();
+        const passwordHash = String(u.passwordHash || '').trim();
+        if (!email || !passwordHash) continue;
+        const normU = Object.assign({}, u, { email, passwordHash });
         await execSql(
           `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (email) DO NOTHING`,
-          [email, u.name || email, u.passwordHash, u.role || 'student', Number(u.createdAt || now), u.passwordUpdatedAt ? Number(u.passwordUpdatedAt) : null, JSON.stringify(u)]
+          [email, normU.name || email, passwordHash, normU.role || 'student', Number(normU.createdAt || now), normU.passwordUpdatedAt ? Number(normU.passwordUpdatedAt) : null, JSON.stringify(normU)]
         );
       }
     }
@@ -288,6 +291,95 @@ async function migrateExistingJsonStoresOnce() {
       }
     }
   }
+
+  // 5. If running PostgreSQL, non-destructively migrate any existing SQLite records (ON CONFLICT DO NOTHING)
+  if (mode === 'postgres') {
+    const sqliteCandidates = [...new Set([path.join(DATA_DIR, 'gv-portal.sqlite'), path.join(__dirname, 'gv-portal.sqlite')])];
+    for (const sp of sqliteCandidates) {
+      if (!fs.existsSync(sp)) continue;
+      let srcDb = null;
+      try {
+        const { DatabaseSync } = require('node:sqlite');
+        srcDb = new DatabaseSync(sp, { readOnly: true });
+        const hasTable = (tbl) => !!srcDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(tbl);
+        if (hasTable('auth_users')) {
+          for (const r of srcDb.prepare('SELECT email, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users').all()) {
+            const email = String(r.email || '').trim().toLowerCase();
+            if (!email || !r.password_hash) continue;
+            await execSql(
+              `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
+               VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING`,
+              [email, r.name || email, r.password_hash, r.role || 'student', Number(r.created_at || now), r.password_updated_at ? Number(r.password_updated_at) : null, r.payload]
+            );
+          }
+        }
+        if (hasTable('auth_meta')) {
+          for (const r of srcDb.prepare('SELECT key, payload, updated_at FROM auth_meta').all()) {
+            await execSql(
+              `INSERT INTO auth_meta (key, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING`,
+              [r.key, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('portal_users')) {
+          for (const r of srcDb.prepare('SELECT email, payload, updated_at FROM portal_users').all()) {
+            const email = String(r.email || '').trim().toLowerCase();
+            if (!email) continue;
+            await execSql(
+              `INSERT INTO portal_users (email, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
+              [email, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('portal_meta')) {
+          for (const r of srcDb.prepare('SELECT key, payload, updated_at FROM portal_meta').all()) {
+            await execSql(
+              `INSERT INTO portal_meta (key, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING`,
+              [r.key, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('linux_users')) {
+          for (const r of srcDb.prepare('SELECT email, payload, updated_at FROM linux_users').all()) {
+            const email = String(r.email || '').trim().toLowerCase();
+            if (!email) continue;
+            await execSql(
+              `INSERT INTO linux_users (email, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
+              [email, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('ipr_meta')) {
+          for (const r of srcDb.prepare('SELECT key, payload, updated_at FROM ipr_meta').all()) {
+            await execSql(
+              `INSERT INTO ipr_meta (key, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING`,
+              [r.key, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('ipr_attempts')) {
+          for (const r of srcDb.prepare('SELECT id, user_email, created_at, payload FROM ipr_attempts').all()) {
+            await execSql(
+              `INSERT INTO ipr_attempts (id, user_email, created_at, payload) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+              [r.id, String(r.user_email || 'student').trim().toLowerCase(), Number(r.created_at || now), r.payload]
+            );
+          }
+        }
+        if (hasTable('apt_mcq_videos')) {
+          for (const r of srcDb.prepare('SELECT video_id, payload, updated_at FROM apt_mcq_videos').all()) {
+            await execSql(
+              `INSERT INTO apt_mcq_videos (video_id, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (video_id) DO NOTHING`,
+              [r.video_id, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+      } catch (err) {
+        console.error('[DB MIGRATION WARN] SQLite->Postgres migration error:', err.message);
+      } finally {
+        if (srcDb) { try { srcDb.close(); } catch (_) { } }
+      }
+    }
+  }
 }
 
 async function getDbInfoRaw() {
@@ -342,9 +434,28 @@ async function getDbInfo() {
 async function getAuthUser(email) {
   await ensureDbReady();
   const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT payload FROM auth_users WHERE email = $1', [key]);
+  if (!key) return null;
+  const row = await getOne('SELECT email, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
   if (!row) return null;
-  try { return JSON.parse(row.payload); } catch (_) { return null; }
+  try {
+    const parsed = JSON.parse(row.payload);
+    if (parsed && typeof parsed === 'object') {
+      if (!parsed.passwordHash && row.password_hash) parsed.passwordHash = row.password_hash;
+      if (!parsed.email) parsed.email = String(row.email || key).trim().toLowerCase();
+      return parsed;
+    }
+  } catch (_) { }
+  if (row.password_hash) {
+    return {
+      email: String(row.email || key).trim().toLowerCase(),
+      name: row.name || key,
+      passwordHash: row.password_hash,
+      role: row.role || 'student',
+      createdAt: Number(row.created_at || Date.now()),
+      passwordUpdatedAt: row.password_updated_at ? Number(row.password_updated_at) : undefined
+    };
+  }
+  return null;
 }
 
 async function getAllAuthUsers() {
@@ -499,7 +610,7 @@ async function setPortalMeta(key, val) {
 async function getPortalUser(email) {
   await ensureDbReady();
   const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT payload FROM portal_users WHERE email = $1', [key]);
+  const row = await getOne('SELECT payload FROM portal_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
   if (!row) return null;
   try { return JSON.parse(row.payload); } catch (_) { return null; }
 }
@@ -528,7 +639,7 @@ async function getAllPortalUsersMap() {
 async function getLinuxUser(email) {
   await ensureDbReady();
   const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT payload FROM linux_users WHERE email = $1', [key]);
+  const row = await getOne('SELECT payload FROM linux_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
   if (!row) return null;
   try { return JSON.parse(row.payload); } catch (_) { return null; }
 }

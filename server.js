@@ -389,7 +389,10 @@ const server = http.createServer(async (req, res) => {
 initAuthStore()
   .then((authBoot) => {
     server.listen(PORT, () => {
-      console.log(`GV PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, adminConfigured=${authBoot.adminConfigured})`);
+      console.log(`GV PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, persistent=${authBoot.renderPersistentReady}, adminConfigured=${authBoot.adminConfigured})`);
+      if (!authBoot.renderPersistentReady && (process.env.RENDER || process.env.NODE_ENV === 'production')) {
+        console.warn('[STORAGE WARNING] Running with ephemeral container SQLite storage. Set DATABASE_URL (PostgreSQL) or DATA_DIR (Render Persistent Disk) so registered accounts and progress persist across redeploys and restarts.');
+      }
     });
   })
   .catch((err) => {

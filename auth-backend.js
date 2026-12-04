@@ -566,6 +566,13 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       const userRec = await db.getAuthUser(email);
       if (!userRec || !verifyScryptHash(password, userRec.passwordHash)) {
+        const dbMeta = await db.getDbInfo().catch(() => ({}));
+        console.warn('[AUTH LOGIN DENIED]', {
+          reason: !userRec ? 'user_not_found' : 'password_mismatch',
+          driver: dbMeta.driver || 'unknown',
+          usersCount: Number(dbMeta.usersCount || 0),
+          renderPersistentReady: !!dbMeta.renderPersistentReady
+        });
         sendJson(res, 401, { ok: false, err: 'Incorrect email or password.' });
         return true;
       }
