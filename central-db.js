@@ -109,6 +109,11 @@ async function initSchema() {
       token TEXT PRIMARY KEY,
       exp BIGINT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS auth_fp_tokens (
+      token TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      exp BIGINT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS auth_meta (
       key TEXT PRIMARY KEY,
       payload TEXT NOT NULL,
@@ -453,6 +458,27 @@ async function deleteAdminTokenRow(token) {
   await execSql('DELETE FROM auth_admin_tokens WHERE token = $1', [token]);
 }
 
+async function createFpTokenRow(token, email, exp) {
+  await ensureDbReady();
+  await execSql('DELETE FROM auth_fp_tokens WHERE exp < $1', [Date.now()]);
+  await execSql(
+    `INSERT INTO auth_fp_tokens (token, email, exp) VALUES ($1, $2, $3)
+     ON CONFLICT (token) DO UPDATE SET email = EXCLUDED.email, exp = EXCLUDED.exp`,
+    [token, String(email || '').trim().toLowerCase(), Number(exp)]
+  );
+}
+
+async function consumeFpTokenRow(token, email) {
+  await ensureDbReady();
+  if (!token || !email) return false;
+  const key = String(email).trim().toLowerCase();
+  const row = await getOne('SELECT token, email, exp FROM auth_fp_tokens WHERE token = $1', [token]);
+  if (!row) return false;
+  await execSql('DELETE FROM auth_fp_tokens WHERE token = $1', [token]);
+  if (Date.now() > Number(row.exp)) return false;
+  return String(row.email).trim().toLowerCase() === key;
+}
+
 // ===== Portal Repository =====
 async function getPortalMeta(key, defaultVal) {
   await ensureDbReady();
@@ -607,6 +633,8 @@ module.exports = {
   setAdminTokenRow,
   getAdminTokenRow,
   deleteAdminTokenRow,
+  createFpTokenRow,
+  consumeFpTokenRow,
   getPortalMeta,
   setPortalMeta,
   getPortalUser,

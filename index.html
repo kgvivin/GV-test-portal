@@ -5396,12 +5396,16 @@
           '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
           '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Create Account') + '</button>'
           : isForgot
-            ? '<label for="fp-em">Registered Email ID</label><input id="fp-em" type="email" autocomplete="username" placeholder="student@example.com">' +
-            '<label for="fp-sec">Security Word</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter security word"><button id="fp-tg0" type="button">Show</button></div>' +
-            '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password"><button id="fp-tg1" type="button">Show</button></div>' +
-            '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password"><button id="fp-tg2" type="button">Show</button></div>' +
-            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
+            ? ((LOGIN_STATE.fpStep || 1) === 2
+              ? '<div class="mob-banner" style="margin:10px 0 6px;color:#d8ccff;border-color:rgba(143,114,255,.46);background:rgba(143,114,255,.16);font-size:13px">Verified Email: <b>' + esc(LOGIN_STATE.fpEmail || "") + '</b></div>' +
+              '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password" placeholder="Enter new password"><button id="fp-tg1" type="button">Show</button></div>' +
+              '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password" placeholder="Re-enter new password"><button id="fp-tg2" type="button">Show</button></div>' +
+              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+              '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
+              : '<label for="fp-em">Registered Email ID</label><input id="fp-em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.fpEmail || "") + '">' +
+              '<label for="fp-sec">Enter the word bitsathy</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter secret word (lowercase)"><button id="fp-tg0" type="button">Show</button></div>' +
+              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
+              '<button class="btn" id="fp-verify-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Verifying...' : 'Verify & Continue') + '</button>')
             : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="student@example.com" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
             '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="tg" type="button">Show</button></div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
@@ -5469,48 +5473,87 @@
         $("reg-btn").onclick = submitReg;
         $("reg-cpw").onkeydown = e => { if (e.key === "Enter") submitReg(); };
       } else if (isForgot) {
-        wireVis("fp-tg0", "fp-sec");
-        wireVis("fp-tg1", "fp-pw");
-        wireVis("fp-tg2", "fp-cpw");
-        const submitForgot = async () => {
-          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
-          const email = $("fp-em").value.trim().toLowerCase(), securityWord = $("fp-sec").value, newPassword = $("fp-pw").value, confirmNewPassword = $("fp-cpw").value;
-          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid registered email ID."; return; }
-          if (!securityWord.trim()) { $("er").textContent = "Enter the security word."; return; }
-          if (!newPassword || newPassword.length < 6) { $("er").textContent = "New password must be at least 6 characters."; return; }
-          if (newPassword !== confirmNewPassword) { $("er").textContent = "New passwords do not match."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-btn").disabled = true;
-          try {
-            const res = await fetch("/api/auth/forgot-password", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, securityWord, newPassword, confirmNewPassword })
-            });
-            const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
-            if (!res.ok || !data.ok) {
-              $("er").textContent = data.err || ("Password reset failed (HTTP " + res.status + ").");
-              return;
+        if ((LOGIN_STATE.fpStep || 1) === 1) {
+          wireVis("fp-tg0", "fp-sec");
+          const verifyForgotStep = async () => {
+            if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
+            const email = $("fp-em").value.trim().toLowerCase(), securityWord = $("fp-sec").value;
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid registered email ID."; return; }
+            if (!securityWord.trim()) { $("er").textContent = "Enter the required word in lowercase."; return; }
+            if (/[A-Z]/.test(securityWord.trim())) { $("er").textContent = "All letters must be lowercase."; return; }
+            LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-verify-btn").disabled = true;
+            try {
+              const res = await fetch("/api/auth/forgot-password/verify", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, securityWord: securityWord.trim() })
+              });
+              const data = await res.json().catch(() => ({}));
+              LOGIN_STATE.busy = false; if ($("fp-verify-btn")) $("fp-verify-btn").disabled = false;
+              if (!res.ok || !data.ok || !data.resetToken) {
+                $("er").textContent = data.err || ("Verification failed (HTTP " + res.status + ").");
+                return;
+              }
+              LOGIN_STATE = {
+                mode: "forgot",
+                fpStep: 2,
+                fpEmail: email,
+                fpToken: data.resetToken,
+                err: "",
+                msg: "Verified! Enter your new password below.",
+                busy: false
+              };
+              rLogin();
+            } catch (_) {
+              LOGIN_STATE.busy = false; if ($("fp-verify-btn")) $("fp-verify-btn").disabled = false;
+              $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
             }
-            LOGIN_STATE = {
-              mode: "login",
-              err: "",
-              msg: data.message || "Password reset successful! You can now login with your new password.",
-              prefillEmail: email,
-              busy: false
-            };
-            rLogin();
-          } catch (_) {
-            LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
-            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
-          }
-        };
-        $("fp-btn").onclick = submitForgot;
-        $("fp-cpw").onkeydown = e => { if (e.key === "Enter") submitForgot(); };
+          };
+          $("fp-verify-btn").onclick = verifyForgotStep;
+          $("fp-sec").onkeydown = e => { if (e.key === "Enter") verifyForgotStep(); };
+        } else {
+          wireVis("fp-tg1", "fp-pw");
+          wireVis("fp-tg2", "fp-cpw");
+          const submitForgot = async () => {
+            if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
+            const email = LOGIN_STATE.fpEmail || "", resetToken = LOGIN_STATE.fpToken || "";
+            const newPassword = $("fp-pw").value, confirmNewPassword = $("fp-cpw").value;
+            if (!newPassword || newPassword.length < 6) { $("er").textContent = "New password must be at least 6 characters."; return; }
+            if (newPassword !== confirmNewPassword) { $("er").textContent = "New passwords do not match."; return; }
+            LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-btn").disabled = true;
+            try {
+              const res = await fetch("/api/auth/forgot-password", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, resetToken, newPassword, confirmNewPassword })
+              });
+              const data = await res.json().catch(() => ({}));
+              LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
+              if (!res.ok || !data.ok) {
+                $("er").textContent = data.err || ("Password reset failed (HTTP " + res.status + ").");
+                return;
+              }
+              LOGIN_STATE = {
+                mode: "login",
+                err: "",
+                msg: data.message || "Password reset successful! You can now log in with your new password.",
+                prefillEmail: email,
+                busy: false
+              };
+              rLogin();
+            } catch (_) {
+              LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
+              $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+            }
+          };
+          $("fp-btn").onclick = submitForgot;
+          $("fp-cpw").onkeydown = e => { if (e.key === "Enter") submitForgot(); };
+        }
       } else {
         wireVis("tg", "pw");
-        if ($("fp-link")) $("fp-link").onclick = () => { LOGIN_STATE = { mode: "forgot", err: "", msg: "", busy: false }; rLogin(); };
+        if ($("fp-link")) $("fp-link").onclick = () => { LOGIN_STATE = { mode: "forgot", fpStep: 1, fpEmail: "", fpToken: "", err: "", msg: "", busy: false }; rLogin(); };
         const sub = async () => {
           if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to login."; return; }
           const email = $("em").value.trim().toLowerCase(), password = $("pw").value, remember = !!$("rem").checked;

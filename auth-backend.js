@@ -33,10 +33,10 @@ function clearRateLimit(req, bucketName) {
 }
 
 function verifySecurityWord(word) {
-  const clean = String(word || '').trim().toLowerCase();
+  const clean = String(word || '').trim();
   if (!clean) return false;
   const envHash = readEnvSetting('SECURITY_WORD_HASH').trim().toLowerCase();
-  const envPlain = readEnvSetting('SECURITY_WORD').trim().toLowerCase();
+  const envPlain = readEnvSetting('SECURITY_WORD').trim();
   const expectedHash = envHash || (envPlain ? crypto.createHash('sha256').update(envPlain).digest('hex') : DEFAULT_SECURITY_WORD_SHA256);
   const actualHash = crypto.createHash('sha256').update(clean).digest('hex');
   return timingSafeTextEqual(actualHash, expectedHash);
@@ -377,6 +377,46 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     }
   }
 
+  if (req.method === 'POST' && pathname === '/api/auth/forgot-password/verify') {
+    const rl = checkRateLimit(req, 'forgot', 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many verification attempts. Please try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const securityWord = String(body.securityWord || '');
+
+      if (!isValidEmail(email)) {
+        sendJson(res, 400, { ok: false, err: 'Enter a valid registered email address.' });
+        return true;
+      }
+      if (!String(securityWord).trim()) {
+        sendJson(res, 400, { ok: false, err: 'Enter the required word in lowercase.' });
+        return true;
+      }
+
+      const userRec = await db.getAuthUser(email);
+      const wordOk = verifySecurityWord(securityWord);
+      if (!userRec || !wordOk) {
+        // Generic error: never reveal whether the email exists or leak the secret word
+        sendJson(res, 400, { ok: false, err: 'Invalid registered email or secret word.' });
+        return true;
+      }
+
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      await db.createFpTokenRow(resetToken, email, Date.now() + 10 * 60 * 1000);
+      clearRateLimit(req, 'forgot');
+      sendJson(res, 200, { ok: true, verified: true, resetToken, email });
+      return true;
+    } catch (err) {
+      console.error('[FORGOT PASSWORD VERIFY ERROR]', err.message);
+      sendJson(res, 400, { ok: false, err: 'Unable to verify recovery details.' });
+      return true;
+    }
+  }
+
   if (req.method === 'POST' && pathname === '/api/auth/forgot-password') {
     const rl = checkRateLimit(req, 'forgot', 5, 15 * 60 * 1000);
     if (!rl.allowed) {
@@ -386,6 +426,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     try {
       const body = await readJsonBody(req);
       const email = String(body.email || '').trim().toLowerCase();
+      const resetToken = String(body.resetToken || '').trim();
       const securityWord = String(body.securityWord || '');
       const newPassword = String(body.newPassword || '');
       const confirmNewPassword = String(body.confirmNewPassword || '');
@@ -394,8 +435,8 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         sendJson(res, 400, { ok: false, err: 'Enter a valid registered email address.' });
         return true;
       }
-      if (!securityWord.trim()) {
-        sendJson(res, 400, { ok: false, err: 'Enter the security word.' });
+      if (!resetToken && !String(securityWord).trim()) {
+        sendJson(res, 400, { ok: false, err: 'Verify your email and secret word first.' });
         return true;
       }
       if (newPassword.length < 6 || newPassword.length > 128) {
@@ -408,10 +449,17 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       }
 
       const userRec = await db.getAuthUser(email);
-      const wordOk = verifySecurityWord(securityWord);
-      if (!userRec || !wordOk) {
+      let authorized = false;
+      if (userRec) {
+        if (resetToken) {
+          authorized = await db.consumeFpTokenRow(resetToken, email);
+        } else {
+          authorized = verifySecurityWord(securityWord);
+        }
+      }
+      if (!userRec || !authorized) {
         // Never reveal whether an email account exists
-        sendJson(res, 400, { ok: false, err: 'Invalid registered email or security word.' });
+        sendJson(res, 400, { ok: false, err: 'Invalid or expired password recovery verification.' });
         return true;
       }
 
@@ -425,7 +473,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       return true;
     } catch (err) {
       console.error('[FORGOT PASSWORD ERROR]', err.message);
-      sendJson(res, 400, { ok: false, err: err.message || 'Password reset failed.' });
+      sendJson(res, 400, { ok: false, err: 'Password reset failed.' });
       return true;
     }
   }
