@@ -50,7 +50,7 @@ function ask(rl, promptText) {
     rl.close();
   }
 
-  const res = setAdminAccount(email, password);
+  const res = await setAdminAccount(email, password);
   const envHash = hashPassword(password);
   upsertEnvKeys({
     ADMIN_EMAIL: res.email,
@@ -58,7 +58,7 @@ function ask(rl, promptText) {
   });
 
   console.log('Admin account initialized/updated securely for:', res.email);
-  console.log('Salted scrypt ADMIN_PASSWORD_HASH saved to .env and auth-store.json.');
+  console.log('Salted scrypt ADMIN_PASSWORD_HASH saved to .env and central database.');
 })().catch(err => {
   console.error('Failed to update admin credentials:', err.message);
   process.exit(1);

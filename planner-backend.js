@@ -1,11 +1,5 @@
-const fs = require('fs');
-const path = require('path');
 const { getAuthSession } = require('./auth-backend');
-
-const DATA_DIR = (process.env.DATA_DIR && process.env.DATA_DIR.trim())
-  ? path.resolve(process.env.DATA_DIR.trim())
-  : __dirname;
-const PLANNER_STORE_PATH = path.join(DATA_DIR, 'planner-store.json');
+const db = require('./central-db');
 
 const PLACEMENT_PACKAGE_CHOICES = [
   'Regular Placement Package – 5 to 7 LPA',
@@ -72,29 +66,9 @@ function createDefaultGoalRecord() {
   };
 }
 
-function readStore() {
-  let base = { users: {} };
-  if (fs.existsSync(PLANNER_STORE_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(PLANNER_STORE_PATH, 'utf8'));
-      if (parsed && typeof parsed === 'object') base = parsed;
-    } catch (_) { }
-  }
-  if (!base.users || typeof base.users !== 'object') base.users = {};
-  return base;
-}
-
-function writeStore(data) {
-  fs.writeFileSync(PLANNER_STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
-}
-
-function ensureUserRecord(store, email) {
-  const key = String(email || '').trim().toLowerCase();
+function normalizeLinuxUserRecord(rawRec) {
   const def = createDefaultGoalRecord();
-  if (!store.users[key] || typeof store.users[key] !== 'object') {
-    store.users[key] = def;
-  }
-  const u = store.users[key];
+  const u = (rawRec && typeof rawRec === 'object') ? Object.assign({}, rawRec) : def;
   if (!u.targetPackage || typeof u.targetPackage !== 'string') u.targetPackage = def.targetPackage;
   if (typeof u.customGoalNote !== 'string') u.customGoalNote = '';
   if (!u.linuxWatched || typeof u.linuxWatched !== 'object') u.linuxWatched = {};
@@ -123,17 +97,17 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
   if (pathname !== '/api/linux' && pathname !== '/api/linux/watch') {
     return false;
   }
-  const sess = getAuthSession(req);
+  const sess = await getAuthSession(req);
   if (!sess) {
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please log in to continue.' });
     return true;
   }
 
-  const store = readStore();
-  const rec = ensureUserRecord(store, sess.email);
+  const existing = await db.getLinuxUser(sess.email);
+  const rec = normalizeLinuxUserRecord(existing);
 
   if (req.method === 'GET' && pathname === '/api/linux') {
-    writeStore(store);
+    if (!existing) await db.saveLinuxUser(sess.email, rec);
     sendJson(res, 200, {
       ok: true,
       videos: LINUX_VIDEOS,
@@ -154,7 +128,7 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
     const next = typeof body.watched === 'boolean' ? body.watched : !rec.linuxWatched[vid];
     if (next) rec.linuxWatched[vid] = Date.now();
     else delete rec.linuxWatched[vid];
-    writeStore(store);
+    await db.saveLinuxUser(sess.email, rec);
     sendJson(res, 200, {
       ok: true,
       linuxWatched: rec.linuxWatched

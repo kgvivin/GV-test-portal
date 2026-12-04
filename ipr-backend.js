@@ -1,9 +1,7 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const { getAuthSession, verifyAdminPassword } = require('./auth-backend');
+const db = require('./central-db');
 
-const STORE_PATH = path.join(__dirname, 'ipr-store.json');
 const STORE_VERSION = 2;
 const IPR_MAX = 84;
 const IPR_PASS = 50;
@@ -163,58 +161,27 @@ const DEFAULT_ANSWER_KEY = {
   q12_3: { answer: 'GRANTED', accepted: ['GRANTED', 'ACTIVE'], verified: true, source: 'Google Patents CN201510512214.1A' }
 };
 
-const adminTokens = new Map();
 const TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
 
-function readEnvVar(name) {
-  if (process.env[name] && process.env[name].trim()) return process.env[name].trim();
-  const envPath = path.join(__dirname, '.env');
-  if (fs.existsSync(envPath)) {
-    try {
-      const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line || line.startsWith('#')) continue;
-        const eq = line.indexOf('=');
-        if (eq <= 0) continue;
-        const k = line.slice(0, eq).trim();
-        let v = line.slice(eq + 1).trim();
-        if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
-        if (k === name && v) return v;
-      }
-    } catch (_) {
-      return '';
-    }
-  }
-  return '';
-}
-
-function loadStore() {
-  let store = null;
-  if (fs.existsSync(STORE_PATH)) {
-    try {
-      store = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
-    } catch (_) {
-      store = null;
-    }
-  }
-  if (!store || typeof store !== 'object') store = {};
-  if (!Array.isArray(store.attempts)) store.attempts = [];
-  if (store.version !== STORE_VERSION || !store.answerKey || typeof store.answerKey !== 'object') {
-    store.version = STORE_VERSION;
-    store.answerKey = {};
-  }
+async function loadIprStore() {
+  const keyRec = await db.getIprAnswerKeyRecord();
+  const attempts = await db.getAllIprAttempts();
+  const store = {
+    version: STORE_VERSION,
+    answerKey: (keyRec && keyRec.answerKey && typeof keyRec.answerKey === 'object') ? Object.assign({}, keyRec.answerKey) : {},
+    attempts: Array.isArray(attempts) ? attempts : []
+  };
+  let changed = !keyRec || keyRec.version !== STORE_VERSION;
   for (const [k, def] of Object.entries(DEFAULT_ANSWER_KEY)) {
     if (!store.answerKey[k]) {
       store.answerKey[k] = Object.assign({}, def, { accepted: (def.accepted || []).slice() });
+      changed = true;
     }
   }
-  saveStore(store);
+  if (changed) {
+    await db.saveIprAnswerKeyRecord({ version: STORE_VERSION, answerKey: store.answerKey });
+  }
   return store;
-}
-
-function saveStore(store) {
-  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
 }
 
 const norm = {
@@ -357,29 +324,15 @@ function readJsonBody(req) {
   });
 }
 
-function checkAdminAuth(req) {
-  const sess = getAuthSession(req);
+async function checkAdminAuth(req) {
+  const sess = await getAuthSession(req);
   if (sess && sess.role === 'admin') return true;
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return false;
-  const info = adminTokens.get(token);
-  if (!info || Date.now() > info.exp) {
-    adminTokens.delete(token);
-    return false;
-  }
-  return true;
+  const info = await db.getAdminTokenRow(token);
+  return !!info;
 }
-
-function verifyPassword(input, expected) {
-  if (!input || !expected) return false;
-  const a = Buffer.from(String(input), 'utf8');
-  const b = Buffer.from(String(expected), 'utf8');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
-loadStore();
 
 async function handleIprRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
@@ -389,12 +342,32 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'GET' && pathname === '/api/ipr/my') {
+    const sess = await getAuthSession(req);
+    if (!sess) {
+      sendJson(res, 401, { ok: false, err: 'Please sign in to fetch your IPR attempts.' });
+      return true;
+    }
+    const attempts = await db.getIprAttemptsForUser(sess.email);
+    const list = attempts.map(a => ({
+      attemptId: a.id,
+      total: a.total,
+      max: a.max,
+      passMark: a.passMark,
+      status: a.status,
+      at: a.at
+    }));
+    sendJson(res, 200, { ok: true, latest: list[0] || null, attempts: list });
+    return true;
+  }
+
   if (req.method === 'POST' && pathname === '/api/ipr/submit') {
     try {
       const body = await readJsonBody(req);
-      const user = String(body.user || 'student').trim().slice(0, 120);
+      const sess = await getAuthSession(req);
+      const user = String((sess && sess.email) || body.user || 'student').trim().toLowerCase().slice(0, 120);
       const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
-      const store = loadStore();
+      const store = await loadIprStore();
       const evaluated = evaluateAnswers(answers, store);
       const attempt = {
         id: `IPR-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -409,8 +382,7 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
         sectionScores: evaluated.sectionScores,
         questionDetails: evaluated.questionDetails
       };
-      store.attempts.push(attempt);
-      saveStore(store);
+      await db.insertIprAttempt(attempt);
 
       sendJson(res, 200, {
         attemptId: attempt.id,
@@ -429,7 +401,8 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'POST' && pathname === '/api/ipr/admin/login') {
     try {
       const body = await readJsonBody(req);
-      const pwCheck = verifyAdminPassword(body.password || '');
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const pwCheck = verifyAdminPassword(body.password || '', { admin: adminRec });
       if (!pwCheck.configured) {
         sendJson(res, 503, { error: true, message: 'Admin password is not configured on the server (set ADMIN_PASSWORD_HASH, ADMIN_PASSWORD, or IPR_ADMIN_PASSWORD).' });
         return true;
@@ -439,7 +412,7 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
         return true;
       }
       const token = crypto.randomBytes(24).toString('hex');
-      adminTokens.set(token, { exp: Date.now() + TOKEN_TTL_MS });
+      await db.setAdminTokenRow(token, Date.now() + TOKEN_TTL_MS);
       sendJson(res, 200, { ok: true, token });
     } catch (err) {
       sendJson(res, 400, { error: true, message: err.message || 'Bad request' });
@@ -450,17 +423,17 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'POST' && pathname === '/api/ipr/admin/logout') {
     const auth = req.headers.authorization || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-    if (token) adminTokens.delete(token);
+    if (token) await db.deleteAdminTokenRow(token);
     sendJson(res, 200, { ok: true });
     return true;
   }
 
   if (req.method === 'GET' && pathname === '/api/ipr/admin/overview') {
-    if (!checkAdminAuth(req)) {
+    if (!(await checkAdminAuth(req))) {
       sendJson(res, 401, { error: true, message: 'Admin authentication required.' });
       return true;
     }
-    const store = loadStore();
+    const store = await loadIprStore();
     const answerKeys = [];
     for (const sec of ['B', 'C', 'D', 'E']) {
       for (const q of IPR_SECTIONS[sec]) {
@@ -512,7 +485,7 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'POST' && pathname === '/api/ipr/admin/verify') {
-    if (!checkAdminAuth(req)) {
+    if (!(await checkAdminAuth(req))) {
       sendJson(res, 401, { error: true, message: 'Admin authentication required.' });
       return true;
     }
@@ -528,24 +501,25 @@ async function handleIprRoute(req, reqUrl, res, sendJson) {
         ? body.accepted.map((x) => String(x || '').trim()).filter(Boolean)
         : String(body.accepted || '').split('|').map((x) => x.trim()).filter(Boolean);
       const accepted = Array.from(new Set([answer, ...extra]));
-      const store = loadStore();
+      const store = await loadIprStore();
       store.answerKey[fk] = {
         answer,
         accepted,
         verified: true,
         source: String(body.source || 'Verified by Admin').trim()
       };
-      store.attempts = store.attempts.map((att) => {
+      await db.saveIprAnswerKeyRecord({ version: STORE_VERSION, answerKey: store.answerKey });
+      for (const att of store.attempts) {
         const re = evaluateAnswers(att.answers || {}, store);
-        return Object.assign({}, att, {
+        const updated = Object.assign({}, att, {
           total: re.total,
           status: re.status,
           pendingReviewCount: re.pendingReviewCount,
           sectionScores: re.sectionScores,
           questionDetails: re.questionDetails
         });
-      });
-      saveStore(store);
+        await db.insertIprAttempt(updated);
+      }
       sendJson(res, 200, { ok: true, fieldKey: fk, entry: store.answerKey[fk] });
     } catch (err) {
       sendJson(res, 400, { error: true, message: err.message || 'Failed to save verification' });
@@ -566,5 +540,5 @@ module.exports = {
   checkAdminAuth,
   evaluateAnswers,
   getPublicQuestions,
-  loadStore
+  loadStore: loadIprStore
 };

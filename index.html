@@ -4854,6 +4854,17 @@
             if (P[c].done[k] == null || srv.done[k] > P[c].done[k]) P[c].done[k] = srv.done[k];
           });
         }
+        if (Array.isArray(srv.hist) && srv.hist.length) {
+          const existing = Array.isArray(P[c].hist) ? P[c].hist : [];
+          const seen = new Set(existing.map(x => String(x.at || 0) + "_" + String(x.level || 0)));
+          const merged = existing.slice();
+          srv.hist.forEach(item => {
+            const hk = String(item.at || 0) + "_" + String(item.level || 0);
+            if (!seen.has(hk)) { seen.add(hk); merged.push(item); }
+          });
+          merged.sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
+          P[c].hist = merged.slice(-25);
+        }
       });
       save();
     }
@@ -4883,7 +4894,10 @@
             if (data.aptMcq && typeof data.aptMcq === "object" && P && P.apt) {
               P.apt.mcq = P.apt.mcq || {};
               Object.keys(data.aptMcq).forEach(vid => {
-                P.apt.mcq[vid] = Object.assign({}, P.apt.mcq[vid] || {}, data.aptMcq[vid]);
+                const prevVid = P.apt.mcq[vid] || {};
+                const srvVid = data.aptMcq[vid] || {};
+                const mergedRes = Object.assign({}, prevVid.results || {}, srvVid.results || {});
+                P.apt.mcq[vid] = Object.assign({}, prevVid, srvVid, { results: mergedRes });
               });
               save();
             }
@@ -4968,6 +4982,24 @@
       const unl = (P && P[c] && P[c].unlocked) || 1;
       return unit + " " + l + " is locked. Complete " + unit + " " + unl + " first.";
     }
+    async function loadIprMyProgress() {
+      if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return null;
+      try {
+        const res = await fetch("/api/ipr/my", { credentials: "same-origin" });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok && d.ok && P && P.ipr) {
+          if (Array.isArray(d.attempts) && d.attempts.length) {
+            P.ipr.hist = d.attempts.slice().reverse();
+            P.ipr.result = d.latest || P.ipr.hist[P.ipr.hist.length - 1];
+            P.ipr.done = !!P.ipr.result;
+            save();
+            if (V === "home") render();
+          }
+          return d;
+        }
+      } catch (_) { }
+      return null;
+    }
     function load() {
       try { P = JSON.parse(localStorage.getItem(key()) || "null") } catch (e) { P = null }
       P = P || {};
@@ -4992,10 +5024,15 @@
       if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
       if (P.ipr && P.ipr.done && !P.ipr.result) P.ipr.done = false;
       P.last = P.last || null;
-      syncProgressWithBackend(true);
-      loadPortalContent(false);
-      loadLinuxData(false);
-      loadSqlMeta(false);
+      if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
+      return Promise.allSettled([
+        syncProgressWithBackend(true),
+        loadPortalContent(true),
+        loadLinuxData(true),
+        typeof fetchAptLevelStatus === "function" ? fetchAptLevelStatus(true) : Promise.resolve(),
+        loadIprMyProgress(),
+        loadSqlMeta(false)
+      ]);
     }
     function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
     const app = $("app");
@@ -5277,8 +5314,12 @@
         U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {};
         if (HOME_CLOCK_TIMER) { clearInterval(HOME_CLOCK_TIMER); HOME_CLOCK_TIMER = null; }
         PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockSql: false };
+        PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
+        SQL_META_STATE = { loaded: false, loading: false, engine: "", err: "" };
         LINUX_STATE = { loaded: false, loading: false, videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
         TRIAL_STATE = { qIdx: null, passed: false, c2c3Completed: false, code: "", cin: "", out: "", diag: "", errLine: 0, res: null, busy: false, err: "" };
+        if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
+        if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         LOGIN_WELCOME_PLAYED = false;
         NAV_STACK.length = 0;
@@ -5379,12 +5420,12 @@
         if ($(btnId) && $(inpId)) $(btnId).onclick = () => { const p = $(inpId); p.type = p.type === "password" ? "text" : "password"; $(btnId).textContent = p.type === "password" ? "Show" : "Hide"; };
       };
 
-      const finishLogin = (data) => {
+      const finishLogin = async (data) => {
         try { localStorage.setItem("gvp_registered_once", "1"); } catch (_) { }
         U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         LOGIN_WELCOME_PLAYED = false;
-        load(); go("home");
+        await load(); go("home");
       };
 
       if (isReg) {
@@ -7064,6 +7105,7 @@
           try {
             const r = await fetch("/api/ipr/submit", {
               method: "POST",
+              credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ user: U || "student", answers: ans })
             });
@@ -7987,11 +8029,12 @@
         if (localKeys.length) {
           await fetch("/api/aptitude/level/video-complete", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", keys: localKeys })
           }).catch(() => { });
         }
-        const res = await fetch("/api/aptitude/level/status?user=" + encodeURIComponent(U || "student"));
+        const res = await fetch("/api/aptitude/level/status?user=" + encodeURIComponent(U || "student"), { credentials: "same-origin" });
         const d = await res.json().catch(() => ({}));
         if (d && d.ok && Array.isArray(d.levels)) {
           aptLevelStatusMap = {};
@@ -8019,6 +8062,7 @@
         try {
           const res = await fetch("/api/aptitude/level/video-complete", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", keys: [resKey] })
           });
@@ -8062,11 +8106,12 @@
         if (localKeys.length) {
           await fetch("/api/aptitude/level/video-complete", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", keys: localKeys })
           }).catch(() => { });
         }
-        const res = await fetch("/api/aptitude/level/mcq?user=" + encodeURIComponent(U || "student") + "&level=" + encodeURIComponent(code));
+        const res = await fetch("/api/aptitude/level/mcq?user=" + encodeURIComponent(U || "student") + "&level=" + encodeURIComponent(code), { credentials: "same-origin" });
         const d = await res.json().catch(() => ({}));
         APT_LEVEL_TEST_STATE.loading = false;
         if (!res.ok || !d.ok) {
@@ -9140,6 +9185,7 @@
         try {
           const res = await fetch("/api/aptitude/mcq/submit", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", videoId: vid, set: cur, answers: ansObj })
           });
@@ -9274,6 +9320,7 @@
         try {
           const res = await fetch("/api/aptitude/level/submit", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user: U || "student", level: code, answers: draft })
           });
@@ -9323,7 +9370,7 @@
             U = d.user.email;
             USER_NAME = d.user.name || U;
             USER_ROLE = d.user.role || "student";
-            load();
+            await load();
             V = "home";
             render();
             return;

@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "GV Skill Portal - C Assessment & IPR Patent Search Test Portal",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node server.js",
     "admin:setup": "node scripts/reset-admin.js"
@@ -18,6 +21,7 @@
   "dependencies": {
     "java-parser": "^3.0.1",
     "JSCPP": "^2.0.9",
+    "pg": "^8.23.1",
     "pyodide": "^314.0.8"
   }
 }

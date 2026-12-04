@@ -1,15 +1,12 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const { getAuthSession } = require('./auth-backend');
+const db = require('./central-db');
 const {
   APT_LEVEL_DEFS,
   getLevelDef,
   getPublicLevelData,
   gradeLevelSubmission
 } = require('./apt-level-mcq');
-
-const STORE_PATH = path.join(__dirname, 'portal-store.json');
 
 const PROG_TRACKS = {
   c1: { sets: 5, lang: 'c', levelName: 'C Level 1', req: null },
@@ -49,49 +46,32 @@ const PROG_TRACKS = {
   sql7: { sets: 5, lang: 'sql', family: 'sql', level: 7, levelName: 'Database Programming Level 7', req: 'sql6' }
 };
 
-function readStore() {
-  let base = {
-    users: {},
-    settings: { unlockPython: false, unlockJava: false, unlockCpp: false, unlockSql: false },
-    managedContent: {
-      videos: [],
-      resources: [],
-      courseVideoOverrides: {}
-    }
+function normalizeSettings(raw) {
+  const s = (raw && typeof raw === 'object') ? Object.assign({}, raw) : {};
+  return {
+    unlockPython: !!s.unlockPython,
+    unlockJava: !!s.unlockJava,
+    unlockCpp: !!s.unlockCpp,
+    unlockSql: !!s.unlockSql
   };
-  if (fs.existsSync(STORE_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
-      if (parsed && typeof parsed === 'object') base = parsed;
-    } catch (_) { }
-  }
-  if (!base.users || typeof base.users !== 'object') base.users = {};
-  if (!base.settings || typeof base.settings !== 'object') base.settings = {};
-  if (typeof base.settings.unlockPython !== 'boolean') base.settings.unlockPython = false;
-  if (typeof base.settings.unlockJava !== 'boolean') base.settings.unlockJava = false;
-  if (typeof base.settings.unlockCpp !== 'boolean') base.settings.unlockCpp = false;
-  if (typeof base.settings.unlockSql !== 'boolean') base.settings.unlockSql = false;
-  delete base.settings.showSchedule;
-  if (!base.managedContent || typeof base.managedContent !== 'object') base.managedContent = {};
-  if (!Array.isArray(base.managedContent.videos)) base.managedContent.videos = [];
-  if (!Array.isArray(base.managedContent.resources)) base.managedContent.resources = [];
-  if (!base.managedContent.courseVideoOverrides || typeof base.managedContent.courseVideoOverrides !== 'object') base.managedContent.courseVideoOverrides = {};
-  return base;
 }
 
-function writeStore(data) {
-  fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
+function normalizeManagedContent(raw) {
+  const mc = (raw && typeof raw === 'object') ? Object.assign({}, raw) : {};
+  if (!Array.isArray(mc.videos)) mc.videos = [];
+  if (!Array.isArray(mc.resources)) mc.resources = [];
+  if (!mc.courseVideoOverrides || typeof mc.courseVideoOverrides !== 'object') mc.courseVideoOverrides = {};
+  return mc;
 }
 
-function ensureUserRecord(store, rawUser) {
-  const userKey = String(rawUser || 'vivinkg@email.com').trim().toLowerCase() || 'vivinkg@email.com';
-  if (!store.users[userKey]) store.users[userKey] = { prog: {}, aptMcq: {} };
-  const u = store.users[userKey];
+function normalizePortalUserRecord(raw) {
+  const u = (raw && typeof raw === 'object') ? Object.assign({}, raw) : {};
   if (!u.prog || typeof u.prog !== 'object') u.prog = {};
   for (const cat of Object.keys(PROG_TRACKS)) {
-    if (!u.prog[cat]) u.prog[cat] = { unlocked: 1, done: {}, scores: {}, att: null };
+    if (!u.prog[cat]) u.prog[cat] = { unlocked: 1, done: {}, scores: {}, att: null, hist: [] };
     if (!u.prog[cat].done) u.prog[cat].done = {};
     if (!u.prog[cat].scores) u.prog[cat].scores = {};
+    if (!Array.isArray(u.prog[cat].hist)) u.prog[cat].hist = [];
     if (!Number.isFinite(u.prog[cat].unlocked) || u.prog[cat].unlocked < 1) u.prog[cat].unlocked = 1;
   }
   if (!u.aptMcq || typeof u.aptMcq !== 'object') u.aptMcq = {};
@@ -101,7 +81,32 @@ function ensureUserRecord(store, rawUser) {
   if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
   if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false, sql: false };
   if (typeof u.manualUnlocks.sql !== 'boolean') u.manualUnlocks.sql = false;
-  return { userKey, u };
+  return u;
+}
+
+async function loadPortalUser(rawEmail) {
+  const userKey = String(rawEmail || 'vivinkg@email.com').trim().toLowerCase() || 'vivinkg@email.com';
+  const existing = await db.getPortalUser(userKey);
+  const u = normalizePortalUserRecord(existing);
+  return { userKey, u, existed: !!existing };
+}
+
+async function saveAptMcqResult(email, videoId, setNum, resultObj) {
+  if (!email || !videoId) return;
+  const { userKey, u } = await loadPortalUser(email);
+  if (!u.aptMcq[videoId] || typeof u.aptMcq[videoId] !== 'object') u.aptMcq[videoId] = { results: {} };
+  if (!u.aptMcq[videoId].results || typeof u.aptMcq[videoId].results !== 'object') u.aptMcq[videoId].results = {};
+  u.aptMcq[videoId].results[String(setNum)] = {
+    score: Number(resultObj.score || 0),
+    max: Number(resultObj.max || 0),
+    pct: Number(resultObj.pct || 0),
+    at: Number(resultObj.at || Date.now())
+  };
+  await db.savePortalUser(userKey, u);
+}
+
+async function readPortalUsersMap() {
+  return db.getAllPortalUsersMap();
 }
 
 function computeAptLevelStatus(u) {
@@ -240,6 +245,7 @@ function computeLockMap(u, settings) {
     out[cat] = {
       unlocked: tr.unlocked,
       done: tr.done,
+      hist: Array.isArray(tr.hist) ? tr.hist : [],
       levelUnlocked: lvCheck.ok,
       fullUnlocked: !!lvCheck.fullUnlocked,
       trialOnly: !!lvCheck.trialOnly,
@@ -269,55 +275,39 @@ function readJsonBody(req, maxBytes = 128 * 1024) {
 
 async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) {
   const pathname = reqUrl.pathname;
-  const store = readStore();
+  const settings = normalizeSettings(await db.getPortalMeta('settings', {}));
+  const managedContent = normalizeManagedContent(await db.getPortalMeta('managed_content', {}));
 
   // ===== Admin Settings (Protected strictly for Admin role) =====
   if (pathname === '/api/admin/settings') {
-    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
       return true;
     }
     if (req.method === 'GET') {
-      sendJson(res, 200, {
-        ok: true,
-        settings: {
-          unlockPython: !!store.settings.unlockPython,
-          unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp,
-          unlockSql: !!store.settings.unlockSql
-        }
-      });
+      sendJson(res, 200, { ok: true, settings });
       return true;
     }
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
-      if (typeof body.unlockPython === 'boolean') store.settings.unlockPython = body.unlockPython;
-      if (typeof body.unlockJava === 'boolean') store.settings.unlockJava = body.unlockJava;
-      if (typeof body.unlockCpp === 'boolean') store.settings.unlockCpp = body.unlockCpp;
-      if (typeof body.unlockSql === 'boolean') store.settings.unlockSql = body.unlockSql;
-      writeStore(store);
-      const sessOpt = getAuthSession(req);
+      if (typeof body.unlockPython === 'boolean') settings.unlockPython = body.unlockPython;
+      if (typeof body.unlockJava === 'boolean') settings.unlockJava = body.unlockJava;
+      if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
+      if (typeof body.unlockSql === 'boolean') settings.unlockSql = body.unlockSql;
+      await db.setPortalMeta('settings', settings);
+      const sessOpt = await getAuthSession(req);
       let locks = null;
       if (sessOpt) {
-        const { u } = ensureUserRecord(store, sessOpt.email);
-        locks = computeLockMap(u, store.settings);
+        const { u } = await loadPortalUser(sessOpt.email);
+        locks = computeLockMap(u, settings);
       }
-      sendJson(res, 200, {
-        ok: true,
-        settings: {
-          unlockPython: !!store.settings.unlockPython,
-          unlockJava: !!store.settings.unlockJava,
-          unlockCpp: !!store.settings.unlockCpp,
-          unlockSql: !!store.settings.unlockSql
-        },
-        locks
-      });
+      sendJson(res, 200, { ok: true, settings, locks });
       return true;
     }
   }
 
   if (pathname === '/api/admin/student-access' && req.method === 'POST') {
-    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
       return true;
     }
@@ -327,7 +317,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       sendJson(res, 400, { ok: false, err: 'Student email is required.' });
       return true;
     }
-    const { u } = ensureUserRecord(store, email);
+    const { userKey, u } = await loadPortalUser(email);
     if (typeof body.py === 'boolean') u.manualUnlocks.py = body.py;
     if (typeof body.java === 'boolean') u.manualUnlocks.java = body.java;
     if (typeof body.cpp === 'boolean') u.manualUnlocks.cpp = body.cpp;
@@ -335,57 +325,57 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (body.grantTrial === true) {
       u.trialChallenge = Object.assign({ qIdx: 0, assignedAt: Date.now() }, u.trialChallenge || {}, { passed: true, passedAt: Date.now() });
     }
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, { ok: true, email, manualUnlocks: u.manualUnlocks, trialPassed: !!(u.trialChallenge && u.trialChallenge.passed) });
     return true;
   }
 
   if (pathname === '/api/admin/content' && req.method === 'POST') {
-    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
       return true;
     }
     const body = await readJsonBody(req);
     const action = String(body.action || '');
     if (action === 'override-course-video') {
-      const courseKey = String(body.courseKey || '').trim().toLowerCase();
+      const courseKey = String(body.courseKey || body.course || '').trim().toLowerCase();
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
       if (!courseKey) { sendJson(res, 400, { ok: false, err: 'courseKey is required.' }); return true; }
-      store.managedContent.courseVideoOverrides[courseKey] = { title, url, updatedAt: Date.now() };
+      managedContent.courseVideoOverrides[courseKey] = { title, url, updatedAt: Date.now() };
     } else if (action === 'add-video') {
       const course = String(body.course || 'General').trim().slice(0, 60);
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
       if (!title || !url) { sendJson(res, 400, { ok: false, err: 'Video title and URL are required.' }); return true; }
-      store.managedContent.videos.unshift({ id: 'vid_' + Date.now(), course, title, url, addedAt: Date.now() });
+      managedContent.videos.unshift({ id: 'vid_' + Date.now(), course, title, url, addedAt: Date.now() });
     } else if (action === 'remove-video') {
-      store.managedContent.videos = store.managedContent.videos.filter(v => v.id !== body.id);
+      managedContent.videos = managedContent.videos.filter(v => v.id !== body.id);
     } else if (action === 'add-resource') {
       const course = String(body.course || 'General').trim().slice(0, 60);
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
       if (!title || !/^https?:\/\//i.test(url)) { sendJson(res, 400, { ok: false, err: 'Resource title and valid http(s) URL required.' }); return true; }
-      store.managedContent.resources.unshift({ id: 'res_' + Date.now(), course, title, url, addedAt: Date.now() });
+      managedContent.resources.unshift({ id: 'res_' + Date.now(), course, title, url, addedAt: Date.now() });
     } else if (action === 'remove-resource') {
-      store.managedContent.resources = store.managedContent.resources.filter(r => r.id !== body.id);
+      managedContent.resources = managedContent.resources.filter(r => r.id !== body.id);
     }
-    writeStore(store);
-    sendJson(res, 200, { ok: true, managedContent: store.managedContent });
+    await db.setPortalMeta('managed_content', managedContent);
+    sendJson(res, 200, { ok: true, managedContent });
     return true;
   }
 
   if (pathname === '/api/content' && req.method === 'GET') {
-    const sessOpt = getAuthSession(req);
-    if (!sessOpt && (!isAdminAuthorized || !isAdminAuthorized(req))) {
+    const sessOpt = await getAuthSession(req);
+    if (!sessOpt && (!isAdminAuthorized || !(await isAdminAuthorized(req)))) {
       sendJson(res, 401, { ok: false, err: 'Authentication required.' });
       return true;
     }
-    sendJson(res, 200, { ok: true, managedContent: store.managedContent });
+    sendJson(res, 200, { ok: true, managedContent });
     return true;
   }
 
-  const sess = getAuthSession(req);
+  const sess = await getAuthSession(req);
   if (!sess) {
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please sign in to access your portal data.' });
     return true;
@@ -394,8 +384,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   // ===== Aptitude 14-Level Video Gate & 50-MCQ Assessment APIs =====
   if (req.method === 'GET' && pathname === '/api/aptitude/level/status') {
-    const { u } = ensureUserRecord(store, sessionEmail);
-    writeStore(store);
+    const { userKey, u, existed } = await loadPortalUser(sessionEmail);
+    if (!existed) await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
       watched: u.aptLevels.watched,
@@ -406,7 +396,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   if (req.method === 'POST' && pathname === '/api/aptitude/level/video-complete') {
     const body = await readJsonBody(req);
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
     const rawKeys = Array.isArray(body.keys) ? body.keys : (body.key ? [body.key] : []);
     const validKeySet = new Set();
     APT_LEVEL_DEFS.forEach(d => d.requiredVideos.forEach(v => validKeySet.add(v.key)));
@@ -417,7 +407,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         u.aptLevels.watched[k] = now;
       }
     });
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
       watched: u.aptLevels.watched,
@@ -428,7 +418,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   if (req.method === 'GET' && pathname === '/api/aptitude/level/mcq') {
     const levelCode = String(reqUrl.searchParams.get('level') || '').trim().toUpperCase();
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { u } = await loadPortalUser(sessionEmail);
     const statusList = computeAptLevelStatus(u);
     const lvStatus = statusList.find(x => x.code === levelCode);
     if (!lvStatus) {
@@ -452,7 +442,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
   if (req.method === 'POST' && pathname === '/api/aptitude/level/submit') {
     const body = await readJsonBody(req);
     const levelCode = String(body.level || '').trim().toUpperCase();
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
     const statusList = computeAptLevelStatus(u);
     const lvStatus = statusList.find(x => x.code === levelCode);
     if (!lvStatus) {
@@ -478,7 +468,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       topicBreakdown: graded.topicBreakdown,
       at: Date.now()
     };
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
       ...graded,
@@ -490,24 +480,26 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   // ===== Stage 1 Trial Challenge (Random C Level 3 question) =====
   if (req.method === 'GET' && pathname === '/api/trial/challenge') {
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { userKey, u, existed } = await loadPortalUser(sessionEmail);
     if (!u.trialChallenge || !Number.isInteger(u.trialChallenge.qIdx)) {
       const qIdx = crypto.randomInt(0, PROG_TRACKS.c3.sets * 2); // 0..51 across C3
       u.trialChallenge = { qIdx, assignedAt: Date.now(), passed: false, passedAt: null };
-      writeStore(store);
+      await db.savePortalUser(userKey, u);
+    } else if (!existed) {
+      await db.savePortalUser(userKey, u);
     }
     sendJson(res, 200, {
       ok: true,
       trialChallenge: u.trialChallenge,
       c2c3Completed: isC2C3FullyCompleted(u),
-      locks: computeLockMap(u, store.settings)
+      locks: computeLockMap(u, settings)
     });
     return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/trial/submit') {
     const body = await readJsonBody(req);
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
     if (!u.trialChallenge || !Number.isInteger(u.trialChallenge.qIdx)) {
       sendJson(res, 400, { ok: false, err: 'No trial challenge assigned yet. Open the Trial Challenge first.' });
       return true;
@@ -517,7 +509,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         ok: true,
         alreadyPassed: true,
         trialChallenge: u.trialChallenge,
-        locks: computeLockMap(u, store.settings)
+        locks: computeLockMap(u, settings)
       });
       return true;
     }
@@ -528,12 +520,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       u.trialChallenge.lastAttemptAt = Date.now();
       u.trialChallenge.lastPassedCases = passedCases;
       u.trialChallenge.lastTotalCases = totalCases;
-      writeStore(store);
+      await db.savePortalUser(userKey, u);
       sendJson(res, 200, {
         ok: true,
         passed: false,
         trialChallenge: u.trialChallenge,
-        locks: computeLockMap(u, store.settings),
+        locks: computeLockMap(u, settings),
         err: `All ${totalCases || 'required'} test cases must pass to unlock Trial Access (passed ${passedCases}/${totalCases}).`
       });
       return true;
@@ -542,31 +534,26 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     u.trialChallenge.passedAt = Date.now();
     u.trialChallenge.lastPassedCases = passedCases;
     u.trialChallenge.lastTotalCases = totalCases;
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
       passed: true,
       trialChallenge: u.trialChallenge,
-      locks: computeLockMap(u, store.settings)
+      locks: computeLockMap(u, settings)
     });
     return true;
   }
 
   // ===== Progress & Sequential Level Lock APIs =====
   if (req.method === 'GET' && pathname === '/api/progress') {
-    const { u } = ensureUserRecord(store, sessionEmail);
-    writeStore(store);
+    const { userKey, u, existed } = await loadPortalUser(sessionEmail);
+    if (!existed) await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
-      settings: {
-        unlockPython: !!store.settings.unlockPython,
-        unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp,
-        unlockSql: !!store.settings.unlockSql
-      },
+      settings,
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
-      locks: computeLockMap(u, store.settings),
+      locks: computeLockMap(u, settings),
       aptMcq: u.aptMcq
     });
     return true;
@@ -574,7 +561,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   if (req.method === 'POST' && pathname === '/api/progress/sync') {
     const body = await readJsonBody(req);
-    const { u } = ensureUserRecord(store, sessionEmail);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
     // Preserve existing C2/C3 completions safely without allowing illegitimate jumps above verified completions
     if (body.cProg && typeof body.cProg === 'object') {
       for (const cat of ['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']) {
@@ -599,18 +586,13 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         }
       }
     }
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
-      settings: {
-        unlockPython: !!store.settings.unlockPython,
-        unlockJava: !!store.settings.unlockJava,
-        unlockCpp: !!store.settings.unlockCpp,
-        unlockSql: !!store.settings.unlockSql
-      },
+      settings,
       trialChallenge: u.trialChallenge || null,
       c2c3Completed: isC2C3FullyCompleted(u),
-      locks: computeLockMap(u, store.settings),
+      locks: computeLockMap(u, settings),
       aptMcq: u.aptMcq
     });
     return true;
@@ -620,15 +602,15 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const body = await readJsonBody(req);
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
-    const { u } = ensureUserRecord(store, sessionEmail);
-    const access = checkSetAccess(u, cat, setNum, store.settings);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, settings);
     if (!access.ok) {
-      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, store.settings) });
+      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, settings) });
       return true;
     }
     u.prog[cat].att = { setNum, startedAt: Date.now(), qScores: {} };
-    writeStore(store);
-    sendJson(res, 200, { ok: true, cat, setNum, locks: computeLockMap(u, store.settings) });
+    await db.savePortalUser(userKey, u);
+    sendJson(res, 200, { ok: true, cat, setNum, locks: computeLockMap(u, settings) });
     return true;
   }
 
@@ -637,8 +619,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
     const qIdx = Number(body.qIdx);
-    const { u } = ensureUserRecord(store, sessionEmail);
-    const access = checkSetAccess(u, cat, setNum, store.settings, qIdx);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, settings, qIdx);
     if (!access.ok) {
       sendJson(res, 403, { ok: false, code: access.code || 'LEVEL_LOCKED', err: access.reason });
       return true;
@@ -652,7 +634,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (!prev || score >= prev.score) {
       u.prog[cat].att.qScores[qIdx] = { score, completed: completed || !!(prev && prev.completed) };
     }
-    writeStore(store);
+    await db.savePortalUser(userKey, u);
     sendJson(res, 200, { ok: true, recorded: u.prog[cat].att.qScores[qIdx] });
     return true;
   }
@@ -661,10 +643,10 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const body = await readJsonBody(req);
     const cat = String(body.cat || '');
     const setNum = Number(body.setNum || body.level || 1);
-    const { u } = ensureUserRecord(store, sessionEmail);
-    const access = checkSetAccess(u, cat, setNum, store.settings);
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const access = checkSetAccess(u, cat, setNum, settings);
     if (!access.ok) {
-      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, store.settings) });
+      sendJson(res, 403, { ok: false, code: 'LEVEL_LOCKED', err: access.reason, locks: computeLockMap(u, settings) });
       return true;
     }
     const meta = PROG_TRACKS[cat];
@@ -682,9 +664,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       u.prog[cat].done[setNum] = Math.max(u.prog[cat].done[setNum] || 0, avgScore);
       u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, Math.min(meta.sets, setNum + 1));
     }
+    u.prog[cat].hist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
+    u.prog[cat].hist.unshift({ level: setNum, score: avgScore, elig, trialOnly: !!access.trialOnly, at: Date.now() });
+    u.prog[cat].hist = u.prog[cat].hist.slice(0, 25);
     u.prog[cat].att = null;
-    writeStore(store);
-    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c2c3Completed: isC2C3FullyCompleted(u), locks: computeLockMap(u, store.settings) });
+    await db.savePortalUser(userKey, u);
+    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c2c3Completed: isC2C3FullyCompleted(u), locks: computeLockMap(u, settings) });
     return true;
   }
 
@@ -694,5 +679,6 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 module.exports = {
   handlePortalRoute,
   PROG_TRACKS,
-  readStore
+  readPortalUsersMap,
+  saveAptMcqResult
 };

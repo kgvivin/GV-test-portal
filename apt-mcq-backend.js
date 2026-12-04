@@ -2,6 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const { URL } = require('url');
+const db = require('./central-db');
+const { getAuthSession } = require('./auth-backend');
+const { saveAptMcqResult } = require('./portal-backend');
 
 const MCQ_STORE_PATH = path.join(__dirname, 'apt-mcq-store.json');
 
@@ -734,20 +737,28 @@ function buildInitialMcqStore() {
   return { version: 1, videos };
 }
 
-function readMcqStore() {
+function readJsonSeedMcqStore() {
   if (fs.existsSync(MCQ_STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(MCQ_STORE_PATH, 'utf8'));
       if (parsed && parsed.videos && typeof parsed.videos === 'object') return parsed;
     } catch (_) { }
   }
-  const init = buildInitialMcqStore();
-  fs.writeFileSync(MCQ_STORE_PATH, JSON.stringify(init, null, 2), 'utf8');
-  return init;
+  return buildInitialMcqStore();
 }
 
-function writeMcqStore(store) {
-  fs.writeFileSync(MCQ_STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+async function readMcqStore() {
+  let videos = await db.getAllAptMcqVideosMap();
+  if (!Object.keys(videos).length) {
+    const seed = readJsonSeedMcqStore();
+    await db.seedAptMcqVideosIfEmpty(seed.videos || {});
+    videos = await db.getAllAptMcqVideosMap();
+  }
+  return { version: 1, videos };
+}
+
+async function saveMcqVideoRecord(rec) {
+  await db.saveAptMcqVideo(rec.videoId, rec);
 }
 
 function readEnvSetting(name) {
@@ -805,7 +816,7 @@ function verifyTranscriptRelevance(videoRecord, text) {
 
 async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) {
   const pathname = reqUrl.pathname;
-  const store = readMcqStore();
+  const store = await readMcqStore();
 
   // Public student catalog summary (only verification status + published flags, NO answers)
   if (req.method === 'GET' && pathname === '/api/aptitude/mcq/catalog') {
@@ -900,13 +911,20 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         difficulty: q.difficulty
       };
     });
+    const pct = Math.round((score / setQs.length) * 100);
+    const sess = await getAuthSession(req);
+    if (sess && sess.email) {
+      try {
+        await saveAptMcqResult(sess.email, vid, setNum, { score, max: setQs.length, pct, at: Date.now() });
+      } catch (_) { }
+    }
     sendJson(res, 200, {
       ok: true,
       videoId: vid,
       set: setNum,
       score,
       max: setQs.length,
-      pct: Math.round((score / setQs.length) * 100),
+      pct,
       review
     });
     return true;
@@ -914,7 +932,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
 
   // ===== Admin Routes (Review, Verify, Upload Transcript/Notes, Edit, Delete, Regenerate, Approve) =====
   if (pathname.startsWith('/api/admin/aptitude/mcq/')) {
-    if (!isAdminAuthorized(req)) { sendJson(res, 401, { ok: false, err: 'Unauthorized admin request' }); return true; }
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) { sendJson(res, 401, { ok: false, err: 'Unauthorized admin request' }); return true; }
 
     if (req.method === 'GET' && pathname === '/api/admin/aptitude/mcq/videos') {
       const list = Object.values(store.videos).map(v => ({
@@ -954,7 +972,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
           rec.verificationNotes = `YouTube API refreshed: ${meta.timestamps} timestamped chapters found. Admin review recommended.`;
         }
         rec.cachedAt = Date.now();
-        writeMcqStore(store);
+        await saveMcqVideoRecord(rec);
       }
       sendJson(res, 200, { ok: true, record: rec, youtubeMeta: meta });
       return true;
@@ -977,7 +995,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         rec.transcriptWarnings = [];
         rec.verificationNotes = `Admin-supplied transcript/notes verified against topic "${rec.topicName}". Ready to generate & approve.`;
       }
-      writeMcqStore(store);
+      await saveMcqVideoRecord(rec);
       sendJson(res, 200, { ok: true, record: rec });
       return true;
     }
@@ -1006,7 +1024,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         Object.assign({}, entry, { verificationStatus: rec.verificationStatus }),
         rec.manualTranscript ? `Admin Verified Transcript/Notes for ${rec.videoTitle}` : undefined
       );
-      writeMcqStore(store);
+      await saveMcqVideoRecord(rec);
       sendJson(res, 200, { ok: true, record: rec });
       return true;
     }
@@ -1038,7 +1056,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         rec.questions[idx].explanation = fresh.explanation;
         rec.questions[idx].difficulty = fresh.difficulty;
       }
-      writeMcqStore(store);
+      await saveMcqVideoRecord(rec);
       sendJson(res, 200, { ok: true, record: rec });
       return true;
     }
@@ -1053,7 +1071,7 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         return true;
       }
       rec.approved = body.approved !== false;
-      writeMcqStore(store);
+      await saveMcqVideoRecord(rec);
       sendJson(res, 200, { ok: true, record: rec });
       return true;
     }

@@ -4,11 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const { handleIprRoute, checkAdminAuth } = require('./ipr-backend');
 const { handleCodeRoute } = require('./lang-runner');
-const { handlePortalRoute, readStore: readPortalStore } = require('./portal-backend');
+const { handlePortalRoute, readPortalUsersMap } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
 const { handleAuthRoute, handleAdminActivityRoute, initAuthStore } = require('./auth-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 const { handleSqlRoute } = require('./sql-backend');
+const { getDbInfo } = require('./central-db');
 
 const PORT = process.env.PORT || 3000;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
@@ -285,6 +286,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
+      const info = await getDbInfo();
+      sendJson(res, 200, { ok: true, db: info });
+      return;
+    }
     if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/playlist') {
       handlePlaylistApi(reqUrl, res);
       return;
@@ -306,7 +312,7 @@ const server = http.createServer(async (req, res) => {
       if (handled) return;
     }
     if (reqUrl.pathname === '/api/admin/activity') {
-      const handled = handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalStore);
+      const handled = await handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalUsersMap);
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/code/')) {
@@ -322,15 +328,15 @@ const server = http.createServer(async (req, res) => {
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/ipr/')) {
-      handleIprRoute(req, reqUrl, res, sendJson);
-      return;
+      const handled = await handleIprRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
     }
 
     let reqPath = reqUrl.pathname;
     if (reqPath === '/') reqPath = '/index.html';
 
     const baseName = path.basename(reqPath);
-    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName.endsWith('.sqlite') || baseName.endsWith('.sqlite-wal') || baseName.endsWith('.sqlite-shm') || baseName === 'central-db.js' || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('403 Forbidden');
       return;
@@ -380,7 +386,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const authBoot = initAuthStore();
-server.listen(PORT, () => {
-  console.log(`GV PORTAL server running at http://localhost:${PORT} (users=${authBoot.usersCount}, adminConfigured=${authBoot.adminConfigured})`);
-});
+initAuthStore()
+  .then((authBoot) => {
+    server.listen(PORT, () => {
+      console.log(`GV PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, adminConfigured=${authBoot.adminConfigured})`);
+    });
+  })
+  .catch((err) => {
+    console.error('[BOOT ERROR] Failed to initialize central database:', err);
+    process.exit(1);
+  });

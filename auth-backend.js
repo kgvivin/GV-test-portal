@@ -1,11 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-
-const DATA_DIR = (process.env.DATA_DIR && process.env.DATA_DIR.trim())
-  ? path.resolve(process.env.DATA_DIR.trim())
-  : __dirname;
-const AUTH_STORE_PATH = path.join(DATA_DIR, 'auth-store.json');
+const db = require('./central-db');
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = 'gvp_sid';
@@ -73,44 +69,16 @@ function readEnvSetting(key) {
   return '';
 }
 
-function readAuthStore() {
-  let data = { users: {}, sessions: {}, admin: null, registrationNotifications: [], loginActivity: [] };
-  if (fs.existsSync(AUTH_STORE_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(AUTH_STORE_PATH, 'utf8'));
-      if (parsed && typeof parsed === 'object') data = parsed;
-    } catch (err) {
-      console.error('[AUTH STORE] Failed to parse auth-store.json:', err.message);
-    }
-  }
-  if (!data.users || typeof data.users !== 'object') data.users = {};
-  if (!data.sessions || typeof data.sessions !== 'object') data.sessions = {};
-  if (data.admin !== undefined && data.admin !== null && typeof data.admin !== 'object') data.admin = null;
-  if (!Array.isArray(data.registrationNotifications)) data.registrationNotifications = [];
-  if (!Array.isArray(data.loginActivity)) data.loginActivity = [];
-  const now = Date.now();
-  for (const [sid, s] of Object.entries(data.sessions)) {
-    if (!s || !Number.isFinite(s.exp) || s.exp < now) delete data.sessions[sid];
-  }
-  return data;
-}
-
-function writeAuthStore(data) {
-  fs.mkdirSync(path.dirname(AUTH_STORE_PATH), { recursive: true });
-  const tmpPath = `${AUTH_STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpPath, AUTH_STORE_PATH);
-}
-
-function initAuthStore() {
-  const store = readAuthStore();
-  if (!fs.existsSync(AUTH_STORE_PATH)) {
-    writeAuthStore(store);
-  }
-  const admStatus = getAdminConfigStatus(store);
+async function initAuthStore() {
+  const info = await db.initCentralDb();
+  await db.pruneExpiredSessions();
+  const adminRec = await db.getAuthMeta('admin_account', null);
+  const admStatus = getAdminConfigStatus({ admin: adminRec });
   return {
-    storePath: AUTH_STORE_PATH,
-    usersCount: Object.keys(store.users).length,
+    driver: info.driver,
+    storePath: info.sqlitePath || 'postgres',
+    renderPersistentReady: info.renderPersistentReady,
+    usersCount: info.usersCount,
     adminConfigured: admStatus.configured,
     hasAdminEmail: admStatus.hasEmail
   };
@@ -178,7 +146,7 @@ function verifyAdminPassword(password, storeObj) {
 }
 
 function verifyAdminCredentials(email, password, opts = {}) {
-  const store = opts.store || readAuthStore();
+  const store = opts.store || { admin: null };
   const cfg = getAdminConfigStatus(store);
   if (!cfg.configured) return { ok: false, reason: 'NOT_CONFIGURED' };
 
@@ -233,29 +201,29 @@ function buildCookieHeader(sid, remember, req, clear = false) {
   return parts.join('; ');
 }
 
-function createSession(store, userObj, remember) {
+async function createSession(userObj, remember) {
   const sid = crypto.randomBytes(32).toString('hex');
   const ttl = remember ? REMEMBER_TTL_MS : SESSION_TTL_MS;
-  store.sessions[sid] = {
+  const sessObj = {
+    sid,
     email: userObj.email,
     name: userObj.name,
     role: userObj.role === 'admin' ? 'admin' : 'student',
     remember: !!remember,
     exp: Date.now() + ttl
   };
+  await db.createSessionRow(sessObj);
   return sid;
 }
 
-function getAuthSession(req) {
+async function getAuthSession(req) {
   const cookies = parseCookies(req);
   const sid = cookies[COOKIE_NAME];
   if (!sid) return null;
-  const store = readAuthStore();
-  const s = store.sessions[sid];
+  const s = await db.getSessionRow(sid);
   if (!s || Date.now() > s.exp) {
     if (s) {
-      delete store.sessions[sid];
-      try { writeAuthStore(store); } catch (_) { }
+      try { await db.deleteSessionRow(sid); } catch (_) { }
     }
     return null;
   }
@@ -272,14 +240,12 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
 }
 
-function setAdminAccount(email, plainPassword) {
+async function setAdminAccount(email, plainPassword) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!isValidEmail(cleanEmail)) throw new Error('A valid admin email address is required.');
   if (!plainPassword || String(plainPassword).length < 6) throw new Error('Admin password must be at least 6 characters.');
-  const store = readAuthStore();
   const passwordHash = hashPassword(String(plainPassword));
-  store.admin = { email: cleanEmail, passwordHash, updatedAt: Date.now() };
-  writeAuthStore(store);
+  await db.setAuthMeta('admin_account', { email: cleanEmail, passwordHash, updatedAt: Date.now() });
   return { email: cleanEmail, passwordHash };
 }
 
@@ -314,11 +280,11 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
   if (req.method === 'GET' && pathname === '/api/auth/health') {
     try {
-      const info = initAuthStore();
+      const info = await initAuthStore();
       const smtpConfigured = !!(readEnvSetting('SMTP_HOST') && readEnvSetting('SMTP_USER'));
       sendJson(res, 200, {
         ok: true,
-        storage: { driver: 'json-file', writable: true, usersCount: info.usersCount },
+        storage: { driver: info.driver, renderPersistentReady: info.renderPersistentReady, writable: true, usersCount: info.usersCount },
         adminConfigured: info.adminConfigured,
         adminEmailConfigured: info.hasAdminEmail,
         emailVerification: {
@@ -335,7 +301,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'GET' && pathname === '/api/auth/me') {
-    const sess = getAuthSession(req);
+    const sess = await getAuthSession(req);
     sendJson(res, 200, {
       ok: true,
       authenticated: !!sess,
@@ -351,7 +317,6 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       const confirmPassword = String(body.confirmPassword || '');
-      const remember = !!body.remember;
 
       if (name.length < 2 || name.length > 80) {
         sendJson(res, 400, { ok: false, err: 'Enter your full name (at least 2 characters).' });
@@ -370,9 +335,10 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const store = readAuthStore();
-      const admCfg = getAdminConfigStatus(store);
-      if ((admCfg.email && email === admCfg.email) || store.users[email]) {
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const admCfg = getAdminConfigStatus({ admin: adminRec });
+      const existingUser = await db.getAuthUser(email);
+      if ((admCfg.email && email === admCfg.email) || existingUser) {
         sendJson(res, 409, { ok: false, err: 'An account with this email already exists. Please sign in instead.' });
         return true;
       }
@@ -385,15 +351,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         emailVerificationMode: 'direct_registration',
         createdAt: Date.now()
       };
-      store.users[email] = rec;
-      store.registrationNotifications.unshift({
+      await db.upsertAuthUser(rec);
+      const regNotes = await db.getAuthMeta('registration_notifications', []);
+      regNotes.unshift({
         id: 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: rec.name,
         email: rec.email,
         at: rec.createdAt
       });
-      store.registrationNotifications = store.registrationNotifications.slice(0, 200);
-      writeAuthStore(store);
+      await db.setAuthMeta('registration_notifications', regNotes.slice(0, 200));
 
       sendJson(res, 201, {
         ok: true,
@@ -441,8 +407,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const store = readAuthStore();
-      const userRec = store.users[email];
+      const userRec = await db.getAuthUser(email);
       const wordOk = verifySecurityWord(securityWord);
       if (!userRec || !wordOk) {
         // Never reveal whether an email account exists
@@ -452,10 +417,8 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       userRec.passwordHash = hashPassword(newPassword);
       userRec.passwordUpdatedAt = Date.now();
-      for (const [sid, sessObj] of Object.entries(store.sessions)) {
-        if (sessObj && sessObj.email === email) delete store.sessions[sid];
-      }
-      writeAuthStore(store);
+      await db.upsertAuthUser(userRec);
+      await db.deleteSessionsForEmail(email);
       clearRateLimit(req, 'forgot');
 
       sendJson(res, 200, { ok: true, message: 'Password reset successful! You can now sign in with your new password.' });
@@ -479,7 +442,8 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const password = String(body.password || '');
       const remember = !!body.remember;
 
-      const store = readAuthStore();
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const store = { admin: adminRec };
       const cfg = getAdminConfigStatus(store);
       if (!cfg.configured) {
         sendJson(res, 503, {
@@ -505,8 +469,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       clearRateLimit(req, 'admin-login');
       const admUser = { email: check.email, name: 'Portal Admin', role: 'admin' };
-      const sid = createSession(store, admUser, remember);
-      writeAuthStore(store);
+      const sid = await createSession(admUser, remember);
       sendJsonWithCookie(
         res,
         200,
@@ -538,13 +501,12 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const store = readAuthStore();
-      const admCheck = verifyAdminCredentials(email, password, { store, allowUnsetEmail: false });
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const admCheck = verifyAdminCredentials(email, password, { store: { admin: adminRec }, allowUnsetEmail: false });
       if (admCheck.ok) {
         clearRateLimit(req, 'login');
         const admUser = { email: admCheck.email, name: 'Portal Admin', role: 'admin' };
-        const sid = createSession(store, admUser, remember);
-        writeAuthStore(store);
+        const sid = await createSession(admUser, remember);
         sendJsonWithCookie(
           res,
           200,
@@ -554,22 +516,22 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const userRec = store.users[email];
+      const userRec = await db.getAuthUser(email);
       if (!userRec || !verifyScryptHash(password, userRec.passwordHash)) {
         sendJson(res, 401, { ok: false, err: 'Incorrect email or password.' });
         return true;
       }
 
       clearRateLimit(req, 'login');
-      const sid = createSession(store, userRec, remember);
-      store.loginActivity.unshift({
+      const sid = await createSession(userRec, remember);
+      const logs = await db.getAuthMeta('login_activity', []);
+      logs.unshift({
         id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: userRec.name,
         email: userRec.email,
         at: Date.now()
       });
-      store.loginActivity = store.loginActivity.slice(0, 200);
-      writeAuthStore(store);
+      await db.setAuthMeta('login_activity', logs.slice(0, 200));
       sendJsonWithCookie(
         res,
         200,
@@ -588,11 +550,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     const cookies = parseCookies(req);
     const sid = cookies[COOKIE_NAME];
     if (sid) {
-      const store = readAuthStore();
-      if (store.sessions[sid]) {
-        delete store.sessions[sid];
-        try { writeAuthStore(store); } catch (_) { }
-      }
+      try { await db.deleteSessionRow(sid); } catch (_) { }
     }
     sendJsonWithCookie(res, 200, { ok: true }, buildCookieHeader('', false, req, true));
     return true;
@@ -614,31 +572,32 @@ function formatKolkataTime(ts) {
   }
 }
 
-function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAuthorized, readPortalStoreFn) {
+async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAuthorized, readPortalUsersMapFn) {
   if (req.method === 'GET' && reqUrl.pathname === '/api/admin/activity') {
-    if (!isAdminAuthorized || !isAdminAuthorized(req)) {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
       return true;
     }
-    const store = readAuthStore();
-    const pStore = typeof readPortalStoreFn === 'function' ? readPortalStoreFn() : { users: {}, settings: {} };
-    const pUsers = (pStore && pStore.users) || {};
+    const allUsers = await db.getAllAuthUsers();
+    const rawReg = await db.getAuthMeta('registration_notifications', []);
+    const rawLogins = await db.getAuthMeta('login_activity', []);
+    const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
 
-    const registrationNotifications = (store.registrationNotifications || []).map(r => ({
+    const registrationNotifications = (rawReg || []).map(r => ({
       id: r.id,
       name: r.name,
       email: r.email,
       at: r.at,
       istTime: formatKolkataTime(r.at)
     }));
-    const loginActivity = (store.loginActivity || []).map(l => ({
+    const loginActivity = (rawLogins || []).map(l => ({
       id: l.id,
       name: l.name,
       email: l.email,
       at: l.at,
       istTime: formatKolkataTime(l.at)
     }));
-    const students = Object.values(store.users || {}).map(u => {
+    const students = allUsers.map(u => {
       const pu = pUsers[u.email] || {};
       const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
       const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
