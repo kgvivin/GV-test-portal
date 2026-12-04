@@ -6041,7 +6041,7 @@
       for (let l = 1; l <= n; l++) {
         if (!ready(c, l)) continue;
         const s = lvStatus(c, l);
-        const btnTxt = (trialOnly && l === 1 && s !== "In Progress") ? "Start Trial (Q1)" : (s === "In Progress" ? "Continue" : s === "Completed" ? "Retry" : "Start");
+        const btnTxt = (trialOnly && l === 1 && s !== "In Progress") ? "Start Trial (Q1)" : (s === "In Progress" ? "Continue" : "Start");
         h += '<div class="lc"><b>' + unit + ' ' + l + '</b><br>';
         if (s === "Locked") h += '<button class="btn" disabled style="margin-top:8px">Locked</button>';
         else h += '<button class="btn" style="margin-top:8px" data-l="' + l + '">' + btnTxt + '</button>';
@@ -6843,7 +6843,7 @@
     function rResult() {
       const R = P.last, c = R.c, cat = CATS[c] || {}, unit = cat.unit || "Level";
       const rev = R.score === 90 ? '<h3 style="margin-top:16px">Test Case Summary</h3>' + R.progs.map(p => '<div class="tc"><b>' + esc(p.t) + '</b><br>Open Test Case: ' + (p.opOk ? '<span class="p">Passed ✓</span>' : '<span class="f">Failed ✗</span>') + ' · Hidden Test Cases: <b>' + p.hp + '/5 Passed</b>' + (p.cerr ? '<br><span class="f">Compilation error' + (p.cerr > 0 ? " (line " + p.cerr + ")" : "") + "</span>" : "") + (p.openFail ? '<div style="margin-top:6px">Open Test Case Input:<pre>' + esc(p.openFail.input) + "</pre>Expected Output:<pre>" + esc(p.openFail.exp) + "</pre>Your Output:<pre>" + esc(p.openFail.got || "(no output)") + "</pre></div>" : "") + "</div>").join("") : "";
-      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Review Eligible: ' + (R.elig ? "YES" : "NO") + "</p><p>Score: <b>" + R.score + " / 100</b></p>" + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Retry ' + unit + '</button>' + ((cat.langKey || cat.sqlCourse) ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
+      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Review Eligible: ' + (R.elig ? "YES" : "NO") + "</p><p>Score: <b>" + R.score + " / 100</b></p>" + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Start ' + unit + '</button>' + ((cat.langKey || cat.sqlCourse) ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
       wireTop(); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
     }
     // ===== IPR Patent Search Level 1 (Server-Evaluated, Answer Keys Protected) =====
@@ -9091,7 +9091,7 @@
 
         const summaryBanner = resultSet
           ? '<div class="mob-banner" style="margin-top:12px"><b>Set ' + curSet + ' Result:</b> Score <b>' + resultSet.score + ' / ' + resultSet.max + '</b> (' + resultSet.pct + '%) · Explanations revealed below.' +
-          ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Retry Set ' + curSet + '</button></div>'
+          ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Start Set ' + curSet + '</button></div>'
           : '';
 
         body =
