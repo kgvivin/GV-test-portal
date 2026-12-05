@@ -1,0 +1,35 @@
+databases:
+  - name: gv-portal-db
+    databaseName: gvportal
+    user: gvportal
+    plan: free
+
+services:
+  - type: web
+    name: gv-skill-portal
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/auth/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gv-portal-db
+          property: connectionString
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: STUDENT_EMAIL
+        sync: false
+      - key: STUDENT_NAME
+        sync: false
+      - key: STUDENT_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: YOUTUBE_API_KEY
+        sync: false

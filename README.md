@@ -1,9 +1,10 @@
 # GV Skill Portal
 
-**GV Skill Portal** is an online learning, examination, and assessment portal featuring:
-- **C Level 2 Assessment**: 56 comprehensive programming questions with in-browser compilation & execution using JSCPP, public/hidden test cases, custom input runner, code editor with syntax autocompletion and bracket matching, timer, score calculation, and level unlocking.
-- **C Level 3 Assessment (Arrays)**: 52 array algorithm challenges with automated test case evaluation.
-- **IPR Patent Search Assessment**: Multi-section patent search assessment (Sections A–E) referencing Google Patents, Espacenet, and WIPO PATENTSCOPE, with question generators and response saving.
+**GV Skill Portal** (Growth Vision) is a personal learning and assessment portal featuring **7 core courses**:
+- **Aptitude**: 14 structured levels (1A–1N) with video lessons, 50-question randomized practice tests, and topic MCQs.
+- **C Programming, C++, Python, Java**: Multi-level programming assessments with real code execution, compiler diagnostics, and test case validation.
+- **Linux**: Command line & administration video lessons (unlocked after C Level 3 or Admin unlock).
+- **Data Structures & Algorithms (DSA)**: 8 structured coding levels with video lessons and programming challenges.
 
 ---
 

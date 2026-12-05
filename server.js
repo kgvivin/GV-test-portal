@@ -2,13 +2,12 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const { handleIprRoute, checkAdminAuth } = require('./ipr-backend');
 const { handleCodeRoute } = require('./lang-runner');
 const { handlePortalRoute, readPortalUsersMap } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
-const { handleAuthRoute, handleAdminActivityRoute, initAuthStore } = require('./auth-backend');
+const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, handleAdminCoreRoute, checkAdminAuth, initAuthStore } = require('./auth-backend');
+const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
-const { handleSqlRoute } = require('./sql-backend');
 const { getDbInfo } = require('./central-db');
 
 const PORT = process.env.PORT || 3000;
@@ -307,12 +306,20 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/sql/')) {
-      const handled = await handleSqlRoute(req, reqUrl, res, sendJson);
+    if (reqUrl.pathname === '/api/admin/login' || reqUrl.pathname === '/api/admin/logout' || reqUrl.pathname === '/api/admin/overview') {
+      const handled = await handleAdminCoreRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/admin/activity') {
+    if (reqUrl.pathname === '/api/admin/activity' || reqUrl.pathname === '/api/admin/clear-activity') {
       const handled = await handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalUsersMap);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/dsa/') || reqUrl.pathname === '/api/courses/meta' || reqUrl.pathname === '/api/admin/courses/customize' || reqUrl.pathname === '/api/admin/dsa/curriculum') {
+      const handled = await handleDsaAndCourseRoute(req, reqUrl, res, sendJson, checkAdminAuth);
+      if (handled) return;
+    }
+    if (reqUrl.pathname === '/api/admin/password') {
+      const handled = await handleAdminPasswordRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/code/')) {
@@ -327,16 +334,12 @@ const server = http.createServer(async (req, res) => {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/ipr/')) {
-      const handled = await handleIprRoute(req, reqUrl, res, sendJson);
-      if (handled) return;
-    }
 
     let reqPath = reqUrl.pathname;
     if (reqPath === '/') reqPath = '/index.html';
 
     const baseName = path.basename(reqPath);
-    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName.endsWith('.sqlite') || baseName.endsWith('.sqlite-wal') || baseName.endsWith('.sqlite-shm') || baseName === 'central-db.js' || baseName === 'ipr-backend.js' || baseName === 'ipr-store.json' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName.endsWith('.sqlite') || baseName.endsWith('.sqlite-wal') || baseName.endsWith('.sqlite-shm') || baseName === 'central-db.js' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'notifications-backend.js' || baseName === 'study-backend.js' || baseName === 'dsa-backend.js' || baseName === 'teacher-backend.js' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('403 Forbidden');
       return;
@@ -369,7 +372,7 @@ const server = http.createServer(async (req, res) => {
         };
         if (reqUrl.pathname === '/sw.js') {
           headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-        } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html') {
+        } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html' || reqUrl.pathname.startsWith('/assets/js/')) {
           headers['Cache-Control'] = 'no-cache';
         }
         res.writeHead(200, headers);

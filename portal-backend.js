@@ -11,7 +11,7 @@ const {
 const PROG_TRACKS = {
   c1: { sets: 5, lang: 'c', levelName: 'C Level 1', req: null },
   c2: { sets: 28, lang: 'c', levelName: 'C Level 2', req: null },
-  c3: { sets: 26, lang: 'c', levelName: 'C Level 3A', req: null },
+  c3: { sets: 26, lang: 'c', levelName: 'C Level 3A', req: 'c2' },
   c3b: { sets: 5, lang: 'c', levelName: 'C Level 3B', req: 'c3' },
   c4: { sets: 5, lang: 'c', levelName: 'C Level 4', req: 'c3' },
   c5: { sets: 5, lang: 'c', levelName: 'C Level 5', req: 'c4' },
@@ -36,14 +36,7 @@ const PROG_TRACKS = {
   cpp7: { sets: 0, lang: 'cpp', family: 'cpp', level: 7, req: 'cpp6', blocked: true, blockedReason: 'C++ Level 7 (File Handling) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
   cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: 'cpp7', blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) is blocked: JSCPP C++ parser does not support class inheritance/virtual dispatch and g++ is not installed.' },
   cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: 'cpp8', blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
-  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' },
-  sql1: { sets: 5, lang: 'sql', family: 'sql', level: 1, levelName: 'Database Programming Level 1', req: 'c3' },
-  sql2: { sets: 5, lang: 'sql', family: 'sql', level: 2, levelName: 'Database Programming Level 2', req: 'sql1' },
-  sql3: { sets: 5, lang: 'sql', family: 'sql', level: 3, levelName: 'Database Programming Level 3', req: 'sql2' },
-  sql4: { sets: 5, lang: 'sql', family: 'sql', level: 4, levelName: 'Database Programming Level 4', req: 'sql3' },
-  sql5: { sets: 5, lang: 'sql', family: 'sql', level: 5, levelName: 'Database Programming Level 5', req: 'sql4' },
-  sql6: { sets: 5, lang: 'sql', family: 'sql', level: 6, levelName: 'Database Programming Level 6', req: 'sql5' },
-  sql7: { sets: 5, lang: 'sql', family: 'sql', level: 7, levelName: 'Database Programming Level 7', req: 'sql6' }
+  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' }
 };
 
 function normalizeSettings(raw) {
@@ -52,7 +45,7 @@ function normalizeSettings(raw) {
     unlockPython: !!s.unlockPython,
     unlockJava: !!s.unlockJava,
     unlockCpp: !!s.unlockCpp,
-    unlockSql: !!s.unlockSql
+    unlockDsa: !!s.unlockDsa
   };
 }
 
@@ -79,8 +72,7 @@ function normalizePortalUserRecord(raw) {
   if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
   if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
   if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
-  if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false, sql: false };
-  if (typeof u.manualUnlocks.sql !== 'boolean') u.manualUnlocks.sql = false;
+  if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false, dsa: false };
   return u;
 }
 
@@ -131,27 +123,34 @@ function computeAptLevelStatus(u) {
   });
 }
 
-function isC2C3FullyCompleted(u) {
+function isC3Completed(u) {
   if (!u || !u.prog) return false;
-  const c2 = u.prog.c2 && u.prog.c2.done;
   const c3 = u.prog.c3 && u.prog.c3.done;
-  if (!c2 || !c3) return false;
-  for (let s = 1; s <= PROG_TRACKS.c2.sets; s++) {
-    if (c2[s] == null || Number(c2[s]) < 90) return false;
-  }
+  if (!c3) return false;
   for (let s = 1; s <= PROG_TRACKS.c3.sets; s++) {
     if (c3[s] == null || Number(c3[s]) < 90) return false;
   }
   return true;
 }
 
-function isFamilyManuallyUnlocked(family, settings) {
-  if (!settings) return false;
-  if (family === 'py') return !!settings.unlockPython;
-  if (family === 'java') return !!settings.unlockJava;
-  if (family === 'cpp') return !!settings.unlockCpp;
-  if (family === 'sql') return !!settings.unlockSql;
-  return false;
+function isFamilyManuallyUnlocked(family, settings, u = null) {
+  const sOk = settings ? (
+    (family === 'py' && !!settings.unlockPython) ||
+    (family === 'java' && !!settings.unlockJava) ||
+    (family === 'cpp' && !!settings.unlockCpp) ||
+    (family === 'dsa' && !!settings.unlockDsa)
+  ) : false;
+  const uOk = !!(u && u.manualUnlocks && u.manualUnlocks[family]);
+  return sOk || uOk;
+}
+
+function computeLinuxLockStatus(u) {
+  return {
+    unlocked: true,
+    manualUnlock: false,
+    c3Completed: isC3Completed(u),
+    lockReason: ''
+  };
 }
 
 function isTrackUnlocked(u, cat, settings) {
@@ -159,33 +158,19 @@ function isTrackUnlocked(u, cat, settings) {
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
 
-  if (meta.family && ['py', 'java', 'cpp', 'sql'].includes(meta.family)) {
-    const manual = isFamilyManuallyUnlocked(meta.family, settings) || !!(u.manualUnlocks && u.manualUnlocks[meta.family]);
-    const stage2 = isC2C3FullyCompleted(u);
-    const fullUnlocked = manual || stage2;
-    const trialPassed = !!(u.trialChallenge && u.trialChallenge.passed === true);
+  if (meta.family && ['py', 'java', 'cpp'].includes(meta.family)) {
+    const manual = isFamilyManuallyUnlocked(meta.family, settings, u);
+    const c3Done = isC3Completed(u);
+    const fullUnlocked = manual || c3Done;
 
-    if (meta.level === 1) {
-      if (fullUnlocked) {
-        return { ok: true, fullUnlocked: true, trialOnly: false, adminOverride: manual };
-      }
-      if (trialPassed) {
-        return { ok: true, fullUnlocked: false, trialOnly: true, allowedSet: 1, allowedQIdx: 0 };
-      }
-      return {
-        ok: false,
-        needsTrial: true,
-        reason: 'Locked: Pass the 1-question C Level 3 Trial Challenge for Set 1 · Question 1 access, or pass all C Level 2 & Level 3 programs for full course unlock.'
-      };
-    }
-
-    // Levels 2+ require full course unlock AND previous level completed
     if (!fullUnlocked) {
       return {
         ok: false,
-        trialRestricted: trialPassed,
-        reason: `Level ${meta.level} requires completing all C Programming Level 2 & Level 3 programs (full course unlock).`
+        reason: `${meta.family === 'py' ? 'Python' : meta.family === 'java' ? 'Java' : 'C++'} requires completing C Programming Level 3 first (or Admin unlock).`
       };
+    }
+    if (meta.level === 1) {
+      return { ok: true, fullUnlocked: true, trialOnly: false, adminOverride: manual };
     }
   }
 
@@ -196,10 +181,10 @@ function isTrackUnlocked(u, cat, settings) {
   const prevLabel = prevMeta.levelName || (prevMeta.level ? `Level ${prevMeta.level}` : meta.req);
   const curLabel = meta.levelName || (meta.level ? `Level ${meta.level}` : cat);
   for (let s = 1; s <= reqSets; s++) {
-    if (prev.done[s] == null) {
+    if (!prev || !prev.done || prev.done[s] == null) {
       return {
         ok: false,
-        reason: `${curLabel} is locked. Complete all ${reqSets} ${(prevMeta.family || prevMeta.lang === 'sql') ? 'sets' : 'levels'} of ${prevLabel} first.`
+        reason: `${curLabel} is locked. Complete all ${reqSets} ${prevMeta.family ? 'sets' : 'levels'} of ${prevLabel} first.`
       };
     }
   }
@@ -293,15 +278,17 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockPython === 'boolean') settings.unlockPython = body.unlockPython;
       if (typeof body.unlockJava === 'boolean') settings.unlockJava = body.unlockJava;
       if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
-      if (typeof body.unlockSql === 'boolean') settings.unlockSql = body.unlockSql;
+      if (typeof body.unlockDsa === 'boolean') settings.unlockDsa = body.unlockDsa;
       await db.setPortalMeta('settings', settings);
       const sessOpt = await getAuthSession(req);
       let locks = null;
+      let linuxStatus = { unlocked: true, manualUnlock: false, c3Completed: false, lockReason: '' };
       if (sessOpt) {
         const { u } = await loadPortalUser(sessOpt.email);
         locks = computeLockMap(u, settings);
+        linuxStatus = computeLinuxLockStatus(u);
       }
-      sendJson(res, 200, { ok: true, settings, locks });
+      sendJson(res, 200, { ok: true, settings, locks, linuxStatus });
       return true;
     }
   }
@@ -321,7 +308,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (typeof body.py === 'boolean') u.manualUnlocks.py = body.py;
     if (typeof body.java === 'boolean') u.manualUnlocks.java = body.java;
     if (typeof body.cpp === 'boolean') u.manualUnlocks.cpp = body.cpp;
-    if (typeof body.sql === 'boolean') u.manualUnlocks.sql = body.sql;
+    if (typeof body.dsa === 'boolean') u.manualUnlocks.dsa = body.dsa;
     if (body.grantTrial === true) {
       u.trialChallenge = Object.assign({ qIdx: 0, assignedAt: Date.now() }, u.trialChallenge || {}, { passed: true, passedAt: Date.now() });
     }
@@ -551,8 +538,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     sendJson(res, 200, {
       ok: true,
       settings,
-      trialChallenge: u.trialChallenge || null,
-      c2c3Completed: isC2C3FullyCompleted(u),
+      c3Completed: isC3Completed(u),
+      linuxStatus: computeLinuxLockStatus(u, settings),
       locks: computeLockMap(u, settings),
       aptMcq: u.aptMcq
     });
@@ -590,8 +577,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     sendJson(res, 200, {
       ok: true,
       settings,
-      trialChallenge: u.trialChallenge || null,
-      c2c3Completed: isC2C3FullyCompleted(u),
+      c3Completed: isC3Completed(u),
+      linuxStatus: computeLinuxLockStatus(u, settings),
       locks: computeLockMap(u, settings),
       aptMcq: u.aptMcq
     });
@@ -669,7 +656,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     u.prog[cat].hist = u.prog[cat].hist.slice(0, 25);
     u.prog[cat].att = null;
     await db.savePortalUser(userKey, u);
-    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c2c3Completed: isC2C3FullyCompleted(u), locks: computeLockMap(u, settings) });
+    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c3Completed: isC3Completed(u), linuxStatus: computeLinuxLockStatus(u, settings), locks: computeLockMap(u, settings) });
     return true;
   }
 
@@ -680,5 +667,11 @@ module.exports = {
   handlePortalRoute,
   PROG_TRACKS,
   readPortalUsersMap,
-  saveAptMcqResult
+  saveAptMcqResult,
+  loadPortalUser,
+  computeLockMap,
+  computeLinuxLockStatus,
+  isC3Completed,
+  isFamilyManuallyUnlocked,
+  normalizeSettings
 };

@@ -226,10 +226,22 @@ function getLevelQuestions(levelCode) {
   }));
 }
 
-function getPublicLevelData(levelCode) {
+function shuffleArray(arr) {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+function getPublicLevelData(levelCode, randomize = true) {
   const def = getLevelDef(levelCode);
   if (!def) return null;
-  const qs = getLevelQuestions(def.code);
+  const rawQs = getLevelQuestions(def.code);
+  const qs = randomize ? shuffleArray(rawQs) : rawQs;
   return {
     code: def.code,
     name: def.name,
@@ -293,6 +305,7 @@ function gradeLevelSubmission(levelCode, answers) {
 module.exports = {
   APT_LEVEL_DEFS,
   getLevelDef,
+  getLevelQuestions,
   getPublicLevelData,
   gradeLevelSubmission
 };

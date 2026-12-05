@@ -1,4 +1,5 @@
 const { getAuthSession } = require('./auth-backend');
+const { loadPortalUser, isC3Completed } = require('./portal-backend');
 const db = require('./central-db');
 
 const PLACEMENT_PACKAGE_CHOICES = [
@@ -105,11 +106,16 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
 
   const existing = await db.getLinuxUser(sess.email);
   const rec = normalizeLinuxUserRecord(existing);
+  const { u } = await loadPortalUser(sess.email);
 
   if (req.method === 'GET' && pathname === '/api/linux') {
     if (!existing) await db.saveLinuxUser(sess.email, rec);
     sendJson(res, 200, {
       ok: true,
+      unlocked: true,
+      manualUnlock: false,
+      c3Completed: isC3Completed(u),
+      lockReason: '',
       videos: LINUX_VIDEOS,
       linuxWatched: rec.linuxWatched,
       linuxResources: rec.linuxResources

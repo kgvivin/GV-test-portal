@@ -1,19 +1,20 @@
 {
   "name": "gv-skill-portal",
   "version": "1.0.0",
-  "description": "GV Skill Portal - C Assessment & IPR Patent Search Test Portal",
+  "description": "GV Skill Portal - Personal Technical & Aptitude Learning Portal",
   "main": "server.js",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
     "start": "node server.js",
-    "admin:setup": "node scripts/reset-admin.js"
+    "admin:setup": "node scripts/reset-admin.js",
+    "student:setup": "node scripts/setup-student.js"
   },
   "keywords": [
+    "aptitude",
     "c-programming",
-    "assessment",
-    "patent-search",
+    "dsa",
     "gv-skill-portal"
   ],
   "author": "Vivin",

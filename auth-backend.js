@@ -69,16 +69,68 @@ function readEnvSetting(key) {
   return '';
 }
 
+async function setupOwnerStudentAccount({ email, name, password, passwordHash, force = false } = {}) {
+  await db.initCentralDb();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!isValidEmail(cleanEmail) || cleanEmail.length > 120) {
+    throw new Error('A valid student email address is required.');
+  }
+  const existing = await db.getAuthUser(cleanEmail);
+  if (existing && !force) {
+    return { created: false, preserved: true, email: existing.email, name: existing.name };
+  }
+  let finalHash = String(passwordHash || '').trim();
+  if (!finalHash) {
+    const pw = String(password || '');
+    if (pw.length < 6 || pw.length > 128) {
+      throw new Error('Student password must be between 6 and 128 characters.');
+    }
+    finalHash = hashPassword(pw);
+  }
+  const cleanName = String(name || (existing && existing.name) || 'Vivin').trim().slice(0, 80) || 'Vivin';
+  const rec = Object.assign({}, existing || {}, {
+    email: cleanEmail,
+    name: cleanName,
+    passwordHash: finalHash,
+    role: 'student',
+    emailVerificationMode: 'owner_setup',
+    createdAt: (existing && existing.createdAt) || Date.now(),
+    passwordUpdatedAt: existing ? Date.now() : ((existing && existing.passwordUpdatedAt) || undefined)
+  });
+  await db.upsertAuthUser(rec);
+  return { created: !existing, preserved: false, email: rec.email, name: rec.name };
+}
+
 async function initAuthStore() {
   const info = await db.initCentralDb();
   await db.pruneExpiredSessions();
+
+  // Optional one-time initial owner student bootstrap from environment variables (never overwrites existing record)
+  const envStudentEmail = readEnvSetting('STUDENT_EMAIL').trim().toLowerCase();
+  const envStudentHash = readEnvSetting('STUDENT_PASSWORD_HASH').trim();
+  const envStudentPass = readEnvSetting('STUDENT_PASSWORD');
+  const envStudentName = readEnvSetting('STUDENT_NAME').trim() || 'Vivin';
+  if (envStudentEmail && (envStudentHash || envStudentPass)) {
+    const existingOwner = await db.getAuthUser(envStudentEmail);
+    if (!existingOwner) {
+      await setupOwnerStudentAccount({
+        email: envStudentEmail,
+        name: envStudentName,
+        password: envStudentPass,
+        passwordHash: envStudentHash,
+        force: false
+      });
+    }
+  }
+
+  const finalInfo = await db.getDbInfo();
   const adminRec = await db.getAuthMeta('admin_account', null);
   const admStatus = getAdminConfigStatus({ admin: adminRec });
   return {
-    driver: info.driver,
-    storePath: info.sqlitePath || 'postgres',
-    renderPersistentReady: info.renderPersistentReady,
-    usersCount: info.usersCount,
+    driver: finalInfo.driver,
+    storePath: finalInfo.sqlitePath || 'postgres',
+    renderPersistentReady: finalInfo.renderPersistentReady,
+    usersCount: finalInfo.usersCount,
     adminConfigured: admStatus.configured,
     hasAdminEmail: admStatus.hasEmail
   };
@@ -139,7 +191,8 @@ function verifyAdminPassword(password, storeObj) {
   }
   const pass = String(password || '');
   if (!pass) return { configured: true, ok: false };
-  if (storeHash && verifyScryptHash(pass, storeHash)) return { configured: true, ok: true };
+  // Once an admin password hash is stored in the central DB (e.g. via Admin Settings), it is authoritative
+  if (storeHash) return { configured: true, ok: verifyScryptHash(pass, storeHash) };
   if (hashEnv && verifyScryptHash(pass, hashEnv)) return { configured: true, ok: true };
   if (plainEnv && timingSafeTextEqual(pass, plainEnv)) return { configured: true, ok: true };
   return { configured: true, ok: false };
@@ -281,9 +334,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'GET' && pathname === '/api/auth/health') {
     try {
       const info = await initAuthStore();
+      const regSt = await db.getRegistrationStatus();
       const smtpConfigured = !!(readEnvSetting('SMTP_HOST') && readEnvSetting('SMTP_USER'));
       sendJson(res, 200, {
         ok: true,
+        personalMode: true,
+        singleStudentMode: true,
+        registrationOpen: !!regSt.registrationOpen,
+        registrationLocked: !!regSt.locked,
+        publicRegistrationEnabled: !!regSt.registrationOpen,
         storage: { driver: info.driver, renderPersistentReady: info.renderPersistentReady, writable: true, usersCount: info.usersCount },
         adminConfigured: info.adminConfigured,
         adminEmailConfigured: info.hasAdminEmail,
@@ -300,18 +359,52 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'GET' && pathname === '/api/auth/registration-status') {
+    try {
+      const regSt = await db.getRegistrationStatus();
+      sendJson(res, 200, {
+        ok: true,
+        singleStudentMode: true,
+        registrationOpen: !!regSt.registrationOpen,
+        registrationLocked: !!regSt.locked,
+        studentExists: regSt.studentCount > 0
+      });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, err: 'Unable to check registration availability.' });
+    }
+    return true;
+  }
+
   if (req.method === 'GET' && pathname === '/api/auth/me') {
     const sess = await getAuthSession(req);
+    const regSt = await db.getRegistrationStatus().catch(() => ({ registrationOpen: false, locked: true }));
     sendJson(res, 200, {
       ok: true,
       authenticated: !!sess,
+      registrationOpen: !!regSt.registrationOpen,
+      registrationLocked: !!regSt.locked,
       user: sess ? { email: sess.email, name: sess.name, role: sess.role, remember: sess.remember } : null
     });
     return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/register') {
+    const rl = checkRateLimit(req, 'register', 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many registration attempts. Please try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
     try {
+      const preCheck = await db.getRegistrationStatus();
+      if (!preCheck.registrationOpen) {
+        sendJson(res, 403, {
+          ok: false,
+          code: 'REGISTRATION_CLOSED',
+          err: 'Student registration is closed. Only one personal student account is allowed.'
+        });
+        return true;
+      }
+
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim().toLowerCase();
@@ -323,7 +416,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
       if (!isValidEmail(email) || email.length > 120) {
-        sendJson(res, 400, { ok: false, err: 'Enter a valid student email address.' });
+        sendJson(res, 400, { ok: false, err: 'Enter a valid Email ID.' });
         return true;
       }
       if (password.length < 6 || password.length > 128) {
@@ -337,9 +430,8 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       const adminRec = await db.getAuthMeta('admin_account', null);
       const admCfg = getAdminConfigStatus({ admin: adminRec });
-      const existingUser = await db.getAuthUser(email);
-      if ((admCfg.email && email === admCfg.email) || existingUser) {
-        sendJson(res, 409, { ok: false, err: 'An account with this email already exists. Please sign in instead.' });
+      if (admCfg.email && email === admCfg.email) {
+        sendJson(res, 409, { ok: false, err: 'Please use your student email ID rather than the Admin email.' });
         return true;
       }
 
@@ -348,23 +440,26 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         name,
         passwordHash: hashPassword(password),
         role: 'student',
-        emailVerificationMode: 'direct_registration',
+        emailVerificationMode: 'single_student_owner_setup',
         createdAt: Date.now()
       };
-      await db.upsertAuthUser(rec);
-      const regNotes = await db.getAuthMeta('registration_notifications', []);
-      regNotes.unshift({
-        id: 'reg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: rec.name,
-        email: rec.email,
-        at: rec.createdAt
-      });
-      await db.setAuthMeta('registration_notifications', regNotes.slice(0, 200));
 
+      const atomicRes = await db.registerFirstStudentAtomic(rec);
+      if (!atomicRes.ok) {
+        sendJson(res, 403, {
+          ok: false,
+          code: 'REGISTRATION_CLOSED',
+          err: 'Student registration is closed. Only one personal student account is allowed.'
+        });
+        return true;
+      }
+
+      clearRateLimit(req, 'register');
       sendJson(res, 201, {
         ok: true,
-        emailVerificationMode: 'direct_registration',
-        message: 'Account successfully created! Please log in.',
+        registrationOpen: false,
+        registrationLocked: true,
+        message: 'Student account registered! Registration is now permanently closed. Please log in.',
         email: rec.email,
         name: rec.name
       });
@@ -372,7 +467,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     } catch (err) {
       console.error('[AUTH REGISTER ERROR]', err.message);
       const status = /Invalid JSON|too large/i.test(err.message) ? 400 : 500;
-      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to save new account on server.' });
+      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to save student account on server.' });
       return true;
     }
   }
@@ -579,14 +674,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       clearRateLimit(req, 'login');
       const sid = await createSession(userRec, remember);
-      const logs = await db.getAuthMeta('login_activity', []);
-      logs.unshift({
-        id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: userRec.name,
-        email: userRec.email,
-        at: Date.now()
-      });
-      await db.setAuthMeta('login_activity', logs.slice(0, 200));
+      await db.setAuthMeta('single_student_meta', { email: userRec.email, lastLoginAt: Date.now() });
       sendJsonWithCookie(
         res,
         200,
@@ -634,51 +722,203 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
       return true;
     }
     const allUsers = await db.getAllAuthUsers();
+    const regSt = await db.getRegistrationStatus();
+    const stuMeta = await db.getAuthMeta('single_student_meta', null);
     const rawReg = await db.getAuthMeta('registration_notifications', []);
     const rawLogins = await db.getAuthMeta('login_activity', []);
     const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
 
-    const registrationNotifications = (rawReg || []).map(r => ({
-      id: r.id,
-      name: r.name,
-      email: r.email,
-      at: r.at,
-      istTime: formatKolkataTime(r.at)
-    }));
-    const loginActivity = (rawLogins || []).map(l => ({
-      id: l.id,
-      name: l.name,
-      email: l.email,
-      at: l.at,
-      istTime: formatKolkataTime(l.at)
-    }));
-    const students = allUsers.map(u => {
-      const pu = pUsers[u.email] || {};
+    const firstStudent = allUsers.find(u => (u.role || 'student') === 'student') || allUsers[0] || null;
+    let student = null;
+    if (firstStudent) {
+      const pu = pUsers[firstStudent.email] || {};
+      const c1Done = Object.keys((pu.prog && pu.prog.c1 && pu.prog.c1.done) || {}).length;
       const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
       const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
-      return {
-        email: u.email,
-        name: u.name,
-        createdAt: u.createdAt,
-        createdIst: formatKolkataTime(u.createdAt),
+      const lastLoginAt = (stuMeta && stuMeta.email === firstStudent.email && stuMeta.lastLoginAt) ? stuMeta.lastLoginAt : null;
+      student = {
+        email: firstStudent.email,
+        name: firstStudent.name,
+        createdAt: firstStudent.createdAt,
+        createdIst: formatKolkataTime(firstStudent.createdAt),
+        lastLoginAt,
+        lastLoginIst: lastLoginAt ? formatKolkataTime(lastLoginAt) : '',
         trialPassed: !!(pu.trialChallenge && pu.trialChallenge.passed),
+        c1Done,
         c2Done,
         c3Done,
-        manualUnlocks: Object.assign({ py: false, java: false, cpp: false, sql: false }, pu.manualUnlocks || {})
+        manualUnlocks: Object.assign({ py: false, java: false, cpp: false, dsa: false }, pu.manualUnlocks || {})
       };
+    }
+    const historicalActivityCount = (Array.isArray(rawReg) ? rawReg.length : 0) + (Array.isArray(rawLogins) ? rawLogins.length : 0);
+    sendJson(res, 200, {
+      ok: true,
+      student,
+      registrationStatus: regSt,
+      historicalActivityCount
     });
-    sendJson(res, 200, { ok: true, registrationNotifications, loginActivity, students });
     return true;
   }
+
+  if (req.method === 'POST' && reqUrl.pathname === '/api/admin/clear-activity') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const rawReg = await db.getAuthMeta('registration_notifications', []);
+    const rawLogins = await db.getAuthMeta('login_activity', []);
+    const clearedCount = (Array.isArray(rawReg) ? rawReg.length : 0) + (Array.isArray(rawLogins) ? rawLogins.length : 0);
+    await db.clearHistoricalActivityMeta();
+
+    // Also clear legacy JSON activity arrays if auth-store.json exists, without touching users/admin
+    const authJsonPath = path.join(db.DATA_DIR || __dirname, 'auth-store.json');
+    if (fs.existsSync(authJsonPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(authJsonPath, 'utf8'));
+        if (parsed && typeof parsed === 'object') {
+          parsed.registrationNotifications = [];
+          parsed.loginActivity = [];
+          fs.writeFileSync(authJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
+        }
+      } catch (_) { }
+    }
+
+    sendJson(res, 200, {
+      ok: true,
+      clearedCount,
+      message: clearedCount > 0
+        ? `Cleared ${clearedCount} historical student activity log record(s). Course content, Admin account, and Student account were preserved.`
+        : 'No historical activity records remained. Course content, Admin account, and Student account were preserved.'
+    });
+    return true;
+  }
+  return false;
+}
+
+async function handleAdminPasswordRoute(req, reqUrl, res, sendJson, isAdminAuthorized) {
+  if (req.method !== 'POST' || reqUrl.pathname !== '/api/admin/password') {
+    return false;
+  }
+  if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+    sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+    return true;
+  }
+  try {
+    const body = await readJsonBody(req);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    const confirmNewPassword = String(body.confirmNewPassword || '');
+
+    const adminRec = await db.getAuthMeta('admin_account', null);
+    const pwCheck = verifyAdminPassword(currentPassword, { admin: adminRec });
+    if (!pwCheck.configured) {
+      sendJson(res, 503, { ok: false, err: 'Admin password is not configured on the server.' });
+      return true;
+    }
+    if (!pwCheck.ok) {
+      sendJson(res, 401, { ok: false, err: 'Current admin password is incorrect.' });
+      return true;
+    }
+    if (!newPassword || newPassword.length < 6 || newPassword.length > 128) {
+      sendJson(res, 400, { ok: false, err: 'New admin password must be between 6 and 128 characters.' });
+      return true;
+    }
+    if (newPassword !== confirmNewPassword) {
+      sendJson(res, 400, { ok: false, err: 'New admin passwords do not match.' });
+      return true;
+    }
+
+    const cfg = getAdminConfigStatus({ admin: adminRec });
+    const adminEmail = cfg.email || 'vivinkg@email.com';
+    // Updates only auth_meta['admin_account'] — never alters student accounts or student passwords
+    await setAdminAccount(adminEmail, newPassword);
+
+    const newToken = crypto.randomBytes(24).toString('hex');
+    await db.setAdminTokenRow(newToken, Date.now() + 24 * 60 * 60 * 1000);
+    await db.deleteAllAdminTokensExcept(newToken);
+
+    sendJson(res, 200, {
+      ok: true,
+      token: newToken,
+      message: 'Admin password updated securely. Your student account password remains unchanged.'
+    });
+    return true;
+  } catch (err) {
+    sendJson(res, 400, { ok: false, err: err.message || 'Unable to update admin password.' });
+    return true;
+  }
+}
+
+async function checkAdminAuth(req) {
+  const sess = await getAuthSession(req);
+  if (sess && sess.role === 'admin') return true;
+  const auth = (req && req.headers && req.headers.authorization) || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return false;
+  const info = await db.getAdminTokenRow(token);
+  return !!info;
+}
+
+async function handleAdminCoreRoute(req, reqUrl, res, sendJson) {
+  const pathname = reqUrl.pathname;
+  if (req.method === 'POST' && pathname === '/api/admin/login') {
+    const rl = checkRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, message: `Too many attempts. Try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const pwCheck = verifyAdminPassword(body.password || '', { admin: adminRec });
+      if (!pwCheck.configured) {
+        sendJson(res, 503, { error: true, message: 'Admin password is not configured on the server.' });
+        return true;
+      }
+      if (!pwCheck.ok) {
+        sendJson(res, 401, { error: true, message: 'Incorrect Admin Password.' });
+        return true;
+      }
+      clearRateLimit(req, 'admin-login');
+      const token = crypto.randomBytes(24).toString('hex');
+      await db.setAdminTokenRow(token, Date.now() + 24 * 60 * 60 * 1000);
+      sendJson(res, 200, { ok: true, token });
+    } catch (err) {
+      sendJson(res, 400, { error: true, message: err.message || 'Bad request' });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/logout') {
+    const auth = req.headers.authorization || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (token) await db.deleteAdminTokenRow(token);
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/overview') {
+    if (!(await checkAdminAuth(req))) {
+      sendJson(res, 401, { error: true, message: 'Admin authentication required.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, adminConfigured: true });
+    return true;
+  }
+
   return false;
 }
 
 module.exports = {
   handleAuthRoute,
   handleAdminActivityRoute,
+  handleAdminPasswordRoute,
+  handleAdminCoreRoute,
+  checkAdminAuth,
   getAuthSession,
   readEnvSetting,
   initAuthStore,
+  setupOwnerStudentAccount,
   verifyAdminPassword,
   hashPassword,
   verifyScryptHash,

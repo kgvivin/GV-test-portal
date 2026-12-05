@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="dsaBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#11131c"/>
+      <stop offset="100%" stop-color="#1f1838"/>
+    </linearGradient>
+    <linearGradient id="dsaAcc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8f72ff"/>
+      <stop offset="100%" stop-color="#b49eff"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="18" fill="url(#dsaBg)"/>
+  <g stroke="#8f72ff" stroke-opacity="0.35" stroke-width="3" fill="none">
+    <line x1="320" y1="86" x2="210" y2="168"/>
+    <line x1="320" y1="86" x2="430" y2="168"/>
+    <line x1="210" y1="168" x2="150" y2="250"/>
+    <line x1="210" y1="168" x2="265" y2="250"/>
+    <line x1="430" y1="168" x2="375" y2="250"/>
+    <line x1="430" y1="168" x2="490" y2="250"/>
+  </g>
+  <g fill="url(#dsaAcc)" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2">
+    <circle cx="320" cy="86" r="24"/>
+    <circle cx="210" cy="168" r="21"/>
+    <circle cx="430" cy="168" r="21"/>
+    <circle cx="150" cy="250" r="18"/>
+    <circle cx="265" cy="250" r="18"/>
+    <circle cx="375" cy="250" r="18"/>
+    <circle cx="490" cy="250" r="18"/>
+  </g>
+  <g fill="#ffffff" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="14" text-anchor="middle">
+    <text x="320" y="91">DSA</text>
+    <text x="210" y="173">L</text>
+    <text x="430" y="173">R</text>
+  </g>
+  <text x="320" y="316" fill="#d8ccff" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="18" text-anchor="middle" letter-spacing="1.5">DATA STRUCTURES &amp; ALGORITHMS</text>
+</svg>

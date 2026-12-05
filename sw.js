@@ -1,8 +1,9 @@
-const CACHE_NAME = 'gv-skill-portal-v2';
+const CACHE_NAME = 'gv-skill-portal-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/assets/js/dsa-ui.js',
   '/assets/images/icon-192.png',
   '/assets/images/icon-512.png',
   '/assets/images/icon-maskable-512.png',
@@ -62,7 +63,8 @@ self.addEventListener('fetch', (event) => {
     req.mode === 'navigate' ||
     url.pathname === '/' ||
     url.pathname === '/index.html' ||
-    url.pathname === '/manifest.json';
+    url.pathname === '/manifest.json' ||
+    url.pathname.startsWith('/assets/js/');
 
   if (isAppShell) {
     event.respondWith(
