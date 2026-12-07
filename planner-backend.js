@@ -104,12 +104,13 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
-  const existing = await db.getLinuxUser(sess.email);
+  const studentKey = sess.uid || sess.username || sess.email;
+  const existing = await db.getLinuxUser(studentKey);
   const rec = normalizeLinuxUserRecord(existing);
-  const { u } = await loadPortalUser(sess.email);
+  const { u } = await loadPortalUser(studentKey);
 
   if (req.method === 'GET' && pathname === '/api/linux') {
-    if (!existing) await db.saveLinuxUser(sess.email, rec);
+    if (!existing) await db.saveLinuxUser(studentKey, rec);
     sendJson(res, 200, {
       ok: true,
       unlocked: true,
@@ -134,7 +135,7 @@ async function handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson) {
     const next = typeof body.watched === 'boolean' ? body.watched : !rec.linuxWatched[vid];
     if (next) rec.linuxWatched[vid] = Date.now();
     else delete rec.linuxWatched[vid];
-    await db.saveLinuxUser(sess.email, rec);
+    await db.saveLinuxUser(studentKey, rec);
     sendJson(res, 200, {
       ok: true,
       linuxWatched: rec.linuxWatched

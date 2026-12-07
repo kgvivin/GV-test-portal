@@ -298,6 +298,30 @@ const server = http.createServer(async (req, res) => {
       handleVideoApi(reqUrl, res);
       return;
     }
+    if (req.method === 'GET' && reqUrl.pathname === '/api/auth/firebase-config') {
+      try {
+        const cfgPath = path.join(__dirname, 'firebase-client-config.json');
+        const raw = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')) : null;
+        if (!raw || !raw.apiKey || !raw.authDomain || !raw.projectId || !raw.appId) {
+          sendJson(res, 503, { ok: false, err: 'Firebase client configuration is missing.' });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          config: {
+            apiKey: String(raw.apiKey),
+            authDomain: String(raw.authDomain),
+            projectId: String(raw.projectId),
+            storageBucket: String(raw.storageBucket || ''),
+            messagingSenderId: String(raw.messagingSenderId || ''),
+            appId: String(raw.appId)
+          }
+        });
+      } catch (err) {
+        sendJson(res, 500, { ok: false, err: 'Unable to read Firebase client configuration.' });
+      }
+      return;
+    }
     if (reqUrl.pathname.startsWith('/api/auth/')) {
       const handled = await handleAuthRoute(req, reqUrl, res, sendJson);
       if (handled) return;
@@ -338,16 +362,37 @@ const server = http.createServer(async (req, res) => {
     let reqPath = reqUrl.pathname;
     if (reqPath === '/') reqPath = '/index.html';
 
-    const baseName = path.basename(reqPath);
-    if (reqPath.startsWith('/scripts/') || baseName.startsWith('.env') || baseName.endsWith('.sqlite') || baseName.endsWith('.sqlite-wal') || baseName.endsWith('.sqlite-shm') || baseName === 'central-db.js' || baseName === 'portal-backend.js' || baseName === 'portal-store.json' || baseName === 'auth-backend.js' || baseName === 'auth-store.json' || baseName === 'notifications-backend.js' || baseName === 'study-backend.js' || baseName === 'dsa-backend.js' || baseName === 'teacher-backend.js' || baseName === 'planner-backend.js' || baseName === 'planner-store.json' || baseName === 'apt-mcq-backend.js' || baseName === 'apt-mcq-store.json' || baseName === 'apt-level-mcq.js' || baseName === 'apt-level-mcq-a.js' || baseName === 'apt-level-mcq-b.js' || baseName === 'sql-backend.js' || baseName === 'sql-questions.js' || baseName === 'lang-runner.js' || baseName === 'lang-worker.js' || baseName === 'lang-java.js') {
+    const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
+    const filePath = path.join(__dirname, safePath);
+    if (!filePath.startsWith(__dirname)) {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('403 Forbidden');
       return;
     }
 
-    const safePath = path.normalize(reqPath).replace(/^(\.\.[\/\\])+/, '');
-    const filePath = path.join(__dirname, safePath);
-    if (!filePath.startsWith(__dirname)) {
+    const relNorm = path.relative(__dirname, filePath).replace(/\\/g, '/').toLowerCase();
+    const baseName = path.basename(filePath);
+    const baseLower = baseName.toLowerCase();
+    const blockedBases = new Set([
+      '.firebaserc', 'firebase.json', 'firestore.rules', 'firestore.indexes.json', 'firebase-client-config.json',
+      'package.json', 'package-lock.json',
+      'central-db.js', 'portal-backend.js', 'portal-store.json', 'auth-backend.js', 'auth-store.json',
+      'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
+      'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
+      'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js',
+      'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
+    ]);
+    if (
+      relNorm.startsWith('scripts/') ||
+      relNorm.startsWith('backups/') ||
+      relNorm.startsWith('.git/') ||
+      baseLower.startsWith('.env') ||
+      baseLower.endsWith('.sqlite') ||
+      baseLower.endsWith('.sqlite-wal') ||
+      baseLower.endsWith('.sqlite-shm') ||
+      /service-account|firebase-adminsdk/i.test(baseLower) ||
+      blockedBases.has(baseLower)
+    ) {
       res.writeHead(403, { 'Content-Type': 'text/plain' });
       res.end('403 Forbidden');
       return;
@@ -368,8 +413,12 @@ const server = http.createServer(async (req, res) => {
         const headers = {
           'Content-Type': reqUrl.pathname === '/manifest.json'
             ? 'application/manifest+json; charset=utf-8'
-            : (MIME_TYPES[ext] || 'application/octet-stream')
+            : (MIME_TYPES[ext] || 'application/octet-stream'),
+          'X-Content-Type-Options': 'nosniff'
         };
+        if (ext === '.html' || reqPath === '/index.html') {
+          headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups';
+        }
         if (reqUrl.pathname === '/sw.js') {
           headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
         } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html' || reqUrl.pathname.startsWith('/assets/js/')) {

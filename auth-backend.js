@@ -1,12 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const https = require('https');
 const db = require('./central-db');
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = 'gvp_sid';
+const DEFAULT_ADMIN_USERNAME = 'vivin101';
+const DEFAULT_FIREBASE_PROJECT_ID = 'gv-skill-portal';
+const GOOGLE_SECURE_TOKEN_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const DEFAULT_SECURITY_WORD_SHA256 = '8ceecc79821e5fd841a1f04e50df3a1ae037cfb4d66a1fb83889e358003687c1';
 const rateBuckets = new Map();
+let firebaseCertCache = { certs: null, expiresAt: 0 };
+let customFirebaseCertFetcher = null;
 
 function getClientIp(req) {
   const xf = req && req.headers && req.headers['x-forwarded-for'];
@@ -132,6 +138,7 @@ async function initAuthStore() {
     renderPersistentReady: finalInfo.renderPersistentReady,
     usersCount: finalInfo.usersCount,
     adminConfigured: admStatus.configured,
+    hasUsername: admStatus.hasUsername,
     hasAdminEmail: admStatus.hasEmail
   };
 }
@@ -168,7 +175,10 @@ function timingSafeTextEqual(aStr, bStr) {
 }
 
 function getAdminConfigStatus(storeObj) {
-  const st = storeObj || readAuthStore();
+  const st = storeObj || { admin: null };
+  const envUsername = readEnvSetting('ADMIN_USERNAME').trim().toLowerCase();
+  const storeUsername = (st.admin && st.admin.username) ? String(st.admin.username).trim().toLowerCase() : '';
+  const username = envUsername || storeUsername || DEFAULT_ADMIN_USERNAME;
   const envEmail = readEnvSetting('ADMIN_EMAIL').trim().toLowerCase();
   const storeEmail = (st.admin && st.admin.email) ? String(st.admin.email).trim().toLowerCase() : '';
   const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
@@ -176,13 +186,15 @@ function getAdminConfigStatus(storeObj) {
   const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
   return {
     configured: !!(storeHash || hashEnv || plainEnv),
+    hasUsername: !!username,
+    username,
     hasEmail: !!(envEmail || storeEmail),
     email: envEmail || storeEmail || ''
   };
 }
 
 function verifyAdminPassword(password, storeObj) {
-  const st = storeObj || readAuthStore();
+  const st = storeObj || { admin: null };
   const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
   const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
   const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
@@ -198,24 +210,19 @@ function verifyAdminPassword(password, storeObj) {
   return { configured: true, ok: false };
 }
 
-function verifyAdminCredentials(email, password, opts = {}) {
+function verifyAdminCredentials(username, password, opts = {}) {
   const store = opts.store || { admin: null };
   const cfg = getAdminConfigStatus(store);
   if (!cfg.configured) return { ok: false, reason: 'NOT_CONFIGURED' };
 
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (cfg.email) {
-    if (!cleanEmail || cleanEmail !== cfg.email) {
-      return { ok: false, reason: 'INVALID_CREDENTIALS' };
-    }
-  } else if (!opts.allowUnsetEmail) {
-    // General login form requires configured ADMIN_EMAIL so arbitrary emails cannot probe admin passwords
+  const cleanUsername = String(username || '').trim().toLowerCase();
+  if (!cleanUsername || !cfg.username || !timingSafeTextEqual(cleanUsername, cfg.username)) {
     return { ok: false, reason: 'INVALID_CREDENTIALS' };
   }
 
   const pwCheck = verifyAdminPassword(password, store);
   if (!pwCheck.ok) return { ok: false, reason: 'INVALID_CREDENTIALS' };
-  return { ok: true, email: cfg.email || cleanEmail || 'admin@gvskillportal.com' };
+  return { ok: true, username: cfg.username };
 }
 
 function parseCookies(req) {
@@ -254,13 +261,194 @@ function buildCookieHeader(sid, remember, req, clear = false) {
   return parts.join('; ');
 }
 
+function getFirebaseProjectId() {
+  const fromEnv = readEnvSetting('FIREBASE_PROJECT_ID').trim();
+  if (fromEnv) return fromEnv;
+  const cfgPath = path.join(__dirname, 'firebase-client-config.json');
+  if (fs.existsSync(cfgPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      if (parsed && parsed.projectId) return String(parsed.projectId).trim();
+    } catch (_) { }
+  }
+  return DEFAULT_FIREBASE_PROJECT_ID;
+}
+
+function decodeBase64UrlJson(seg) {
+  const normalized = String(seg || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (normalized.length % 4)) % 4;
+  const padded = normalized + '='.repeat(padLen);
+  return JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+}
+
+function decodeBase64UrlBuffer(seg) {
+  const normalized = String(seg || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (normalized.length % 4)) % 4;
+  return Buffer.from(normalized + '='.repeat(padLen), 'base64');
+}
+
+function parseMaxAgeMs(cacheControlHeader) {
+  const match = /max-age=(\d+)/i.exec(String(cacheControlHeader || ''));
+  const sec = match ? Number(match[1]) : 3600;
+  return Math.max(60, Number.isFinite(sec) ? sec : 3600) * 1000;
+}
+
+function fetchGoogleCertsFromNetwork() {
+  return new Promise((resolve, reject) => {
+    const req = https.get(GOOGLE_SECURE_TOKEN_CERTS_URL, { timeout: 10000 }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`Unable to fetch Google public certificates (HTTP ${res.statusCode}).`));
+          return;
+        }
+        try {
+          const certs = JSON.parse(body);
+          if (!certs || typeof certs !== 'object') throw new Error('Invalid certificate map');
+          resolve({ certs, ttlMs: parseMaxAgeMs(res.headers && res.headers['cache-control']) });
+        } catch (err) {
+          reject(new Error('Invalid Google public certificate payload.'));
+        }
+      });
+    });
+    req.on('timeout', () => { req.destroy(new Error('Google public certificate fetch timed out.')); });
+    req.on('error', reject);
+  });
+}
+
+async function getGoogleSecureTokenCerts(forceRefresh = false, certFetcher = null) {
+  if (typeof certFetcher === 'function') {
+    const res = await certFetcher();
+    return (res && res.certs) ? res.certs : res;
+  }
+  if (typeof customFirebaseCertFetcher === 'function') {
+    const res = await customFirebaseCertFetcher();
+    return (res && res.certs) ? res.certs : res;
+  }
+  const now = Date.now();
+  if (!forceRefresh && firebaseCertCache.certs && now < firebaseCertCache.expiresAt) {
+    return firebaseCertCache.certs;
+  }
+  const fetched = await fetchGoogleCertsFromNetwork();
+  firebaseCertCache = {
+    certs: fetched.certs,
+    expiresAt: now + (fetched.ttlMs || 3600000)
+  };
+  return firebaseCertCache.certs;
+}
+
+function setFirebaseCertFetcherForTest(fn) {
+  customFirebaseCertFetcher = typeof fn === 'function' ? fn : null;
+  firebaseCertCache = { certs: null, expiresAt: 0 };
+}
+
+/**
+ * Cryptographically verifies a Firebase Authentication ID token (RS256)
+ * against Google Secure Token public X.509 certificates and strict claim checks.
+ */
+async function verifyFirebaseIdToken(idToken, opts = {}) {
+  const token = String(idToken || '').trim();
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    throw new Error('Malformed Firebase ID token.');
+  }
+
+  let header;
+  let payload;
+  try {
+    header = decodeBase64UrlJson(parts[0]);
+    payload = decodeBase64UrlJson(parts[1]);
+  } catch (_) {
+    throw new Error('Unable to decode Firebase ID token.');
+  }
+
+  if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid.trim()) {
+    throw new Error('Unsupported or missing Firebase token signing header.');
+  }
+
+  let certs = await getGoogleSecureTokenCerts(false, opts.certFetcher);
+  let certPem = certs && certs[header.kid];
+  if (!certPem) {
+    certs = await getGoogleSecureTokenCerts(true, opts.certFetcher);
+    certPem = certs && certs[header.kid];
+  }
+  if (!certPem) {
+    throw new Error('Unknown Firebase signing key ID.');
+  }
+
+  const signingInput = `${parts[0]}.${parts[1]}`;
+  const sigBuf = decodeBase64UrlBuffer(parts[2]);
+  const verified = crypto.createVerify('RSA-SHA256').update(signingInput).verify(certPem, sigBuf);
+  if (!verified) {
+    throw new Error('Invalid Firebase ID token signature.');
+  }
+
+  const projectId = String(opts.expectedProjectId || getFirebaseProjectId()).trim();
+  const expectedIssuer = `https://securetoken.google.com/${projectId}`;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const clockSkewSec = 300;
+
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Invalid Firebase ID token payload.');
+  }
+  if (payload.aud !== projectId) {
+    throw new Error('Firebase token audience mismatch.');
+  }
+  if (payload.iss !== expectedIssuer) {
+    throw new Error('Firebase token issuer mismatch.');
+  }
+  if (typeof payload.sub !== 'string' || !payload.sub.trim() || payload.sub.length > 128) {
+    throw new Error('Firebase token subject (UID) is invalid.');
+  }
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= nowSec) {
+    throw new Error('Firebase token has expired.');
+  }
+  if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || payload.iat > nowSec + clockSkewSec) {
+    throw new Error('Firebase token issued-at timestamp is invalid.');
+  }
+  if (typeof payload.auth_time !== 'number' || !Number.isFinite(payload.auth_time) || payload.auth_time > nowSec + clockSkewSec) {
+    throw new Error('Firebase token auth_time timestamp is invalid.');
+  }
+
+  const signInProvider = payload.firebase && payload.firebase.sign_in_provider;
+  if (signInProvider !== 'google.com') {
+    throw new Error('Only Google Sign-In is permitted for student accounts.');
+  }
+
+  const cleanEmail = String(payload.email || '').trim().toLowerCase();
+  if (payload.email_verified !== true) {
+    const err = new Error('Google email address must be verified.');
+    err.code = 'EMAIL_NOT_VERIFIED';
+    err.httpStatus = 403;
+    throw err;
+  }
+  if (!isExactPersonalGmail(cleanEmail)) {
+    const err = new Error(GMAIL_ONLY_ERROR_MESSAGE);
+    err.code = 'GMAIL_ONLY';
+    err.httpStatus = 403;
+    throw err;
+  }
+
+  const uid = payload.sub.trim();
+
+  return {
+    uid,
+    email: cleanEmail,
+    emailVerified: true,
+    signInProvider,
+    authTime: payload.auth_time
+  };
+}
+
 async function createSession(userObj, remember) {
   const sid = crypto.randomBytes(32).toString('hex');
   const ttl = remember ? REMEMBER_TTL_MS : SESSION_TTL_MS;
   const sessObj = {
     sid,
+    uid: userObj.uid ? String(userObj.uid).trim() : null,
     email: userObj.email,
-    name: userObj.name,
+    name: userObj.name || 'Student',
     role: userObj.role === 'admin' ? 'admin' : 'student',
     remember: !!remember,
     exp: Date.now() + ttl
@@ -272,34 +460,102 @@ async function createSession(userObj, remember) {
 async function getAuthSession(req) {
   const cookies = parseCookies(req);
   const sid = cookies[COOKIE_NAME];
-  if (!sid) return null;
-  const s = await db.getSessionRow(sid);
-  if (!s || Date.now() > s.exp) {
+  if (sid) {
+    const s = await db.getSessionRow(sid);
+    if (s && Date.now() <= s.exp) {
+      const role = s.role === 'admin' ? 'admin' : 'student';
+      let uid = s.uid ? String(s.uid).trim() : null;
+      if (role === 'student') {
+        if (!isExactPersonalGmail(s.email)) {
+          try { await db.deleteSessionRow(sid); } catch (_) { }
+          return null;
+        }
+        if (!uid && s.email) {
+          const uRec = await db.getAuthUser(s.email).catch(() => null);
+          if (uRec && uRec.uid) uid = String(uRec.uid).trim();
+        }
+        if (uid) {
+          const byUid = await db.getAuthUserByUid(uid).catch(() => null);
+          if (byUid && !isExactPersonalGmail(byUid.email)) {
+            try { await db.deleteSessionRow(sid); } catch (_) { }
+            return null;
+          }
+        }
+      }
+      return {
+        sid,
+        uid: uid || null,
+        email: role === 'admin' ? '' : s.email,
+        username: role === 'admin' ? (readEnvSetting('ADMIN_USERNAME').trim().toLowerCase() || s.email || DEFAULT_ADMIN_USERNAME) : undefined,
+        name: s.name,
+        role,
+        remember: !!s.remember
+      };
+    }
     if (s) {
       try { await db.deleteSessionRow(sid); } catch (_) { }
     }
-    return null;
   }
-  return {
-    sid,
-    email: s.email,
-    name: s.name,
-    role: s.role === 'admin' ? 'admin' : 'student',
-    remember: !!s.remember
-  };
+
+  const authHeader = (req && req.headers && req.headers.authorization) || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer && bearer.includes('.')) {
+      try {
+        const verified = await verifyFirebaseIdToken(bearer);
+        const existing = await db.getAuthUserByUid(verified.uid);
+        if (existing && !isExactPersonalGmail(existing.email)) {
+          return null;
+        }
+        return {
+          sid: null,
+          uid: verified.uid,
+          email: (existing && existing.email) || verified.email,
+          name: (existing && existing.name) || 'Student',
+          role: 'student',
+          remember: false
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+  return null;
 }
+
+const GMAIL_ONLY_ERROR_MESSAGE = 'Please sign in using your personal Gmail account.';
 
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
 }
 
-async function setAdminAccount(email, plainPassword) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!isValidEmail(cleanEmail)) throw new Error('A valid admin email address is required.');
+function isExactPersonalGmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean || clean.length > 120) return false;
+  const parts = clean.split('@');
+  if (parts.length !== 2) return false;
+  const local = parts[0];
+  const domain = parts[1];
+  if (!local || domain !== 'gmail.com') return false;
+  if (/\s/.test(local)) return false;
+  return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
+}
+
+async function setAdminAccount(identifier, plainPassword, opts = {}) {
+  const raw = String(identifier || '').trim().toLowerCase();
+  const cleanEmail = opts.email !== undefined
+    ? String(opts.email || '').trim().toLowerCase()
+    : (isValidEmail(raw) ? raw : '');
+  const cleanUsername = String(
+    opts.username || (!isValidEmail(raw) && raw ? raw : (readEnvSetting('ADMIN_USERNAME').trim() || DEFAULT_ADMIN_USERNAME))
+  ).trim().toLowerCase();
+  if (!cleanUsername || !/^[a-z0-9._@-]{3,64}$/.test(cleanUsername)) {
+    throw new Error('A valid admin username is required.');
+  }
   if (!plainPassword || String(plainPassword).length < 6) throw new Error('Admin password must be at least 6 characters.');
   const passwordHash = hashPassword(String(plainPassword));
-  await db.setAuthMeta('admin_account', { email: cleanEmail, passwordHash, updatedAt: Date.now() });
-  return { email: cleanEmail, passwordHash };
+  await db.setAuthMeta('admin_account', { username: cleanUsername, email: cleanEmail, passwordHash, updatedAt: Date.now() });
+  return { username: cleanUsername, email: cleanEmail, passwordHash };
 }
 
 function readJsonBody(req, maxBytes = 64 * 1024) {
@@ -335,21 +591,25 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     try {
       const info = await initAuthStore();
       const regSt = await db.getRegistrationStatus();
-      const smtpConfigured = !!(readEnvSetting('SMTP_HOST') && readEnvSetting('SMTP_USER'));
       sendJson(res, 200, {
         ok: true,
-        personalMode: true,
-        singleStudentMode: true,
-        registrationOpen: !!regSt.registrationOpen,
-        registrationLocked: !!regSt.locked,
-        publicRegistrationEnabled: !!regSt.registrationOpen,
+        multiUserMode: true,
+        personalMode: false,
+        singleStudentMode: false,
+        authMode: 'firebase_google',
+        firebaseProjectId: getFirebaseProjectId(),
+        registrationOpen: true,
+        registrationLocked: false,
+        publicRegistrationEnabled: true,
         storage: { driver: info.driver, renderPersistentReady: info.renderPersistentReady, writable: true, usersCount: info.usersCount },
+        studentCount: Number(regSt.studentCount || 0),
         adminConfigured: info.adminConfigured,
-        adminEmailConfigured: info.hasAdminEmail,
+        adminUsernameConfigured: info.hasUsername,
+        adminEmailConfigured: info.hasEmail,
         emailVerification: {
-          configured: smtpConfigured,
-          required: false,
-          mode: smtpConfigured ? 'smtp_configured' : 'direct_registration'
+          configured: true,
+          required: true,
+          mode: 'firebase_google_verified'
         }
       });
     } catch (err) {
@@ -364,9 +624,12 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const regSt = await db.getRegistrationStatus();
       sendJson(res, 200, {
         ok: true,
-        singleStudentMode: true,
-        registrationOpen: !!regSt.registrationOpen,
-        registrationLocked: !!regSt.locked,
+        multiUserMode: true,
+        singleStudentMode: false,
+        authMode: 'firebase_google',
+        registrationOpen: true,
+        registrationLocked: false,
+        studentCount: regSt.studentCount,
         studentExists: regSt.studentCount > 0
       });
     } catch (err) {
@@ -377,200 +640,184 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
   if (req.method === 'GET' && pathname === '/api/auth/me') {
     const sess = await getAuthSession(req);
-    const regSt = await db.getRegistrationStatus().catch(() => ({ registrationOpen: false, locked: true }));
     sendJson(res, 200, {
       ok: true,
       authenticated: !!sess,
-      registrationOpen: !!regSt.registrationOpen,
-      registrationLocked: !!regSt.locked,
-      user: sess ? { email: sess.email, name: sess.name, role: sess.role, remember: sess.remember } : null
+      multiUserMode: true,
+      registrationOpen: true,
+      registrationLocked: false,
+      user: sess
+        ? (sess.role === 'admin'
+          ? { uid: null, username: sess.username, name: sess.name, role: 'admin', remember: sess.remember }
+          : { uid: sess.uid || null, email: sess.email, name: sess.name, role: sess.role, remember: sess.remember })
+        : null
     });
     return true;
   }
 
-  if (req.method === 'POST' && pathname === '/api/auth/register') {
-    const rl = checkRateLimit(req, 'register', 10, 15 * 60 * 1000);
+  if (req.method === 'POST' && pathname === '/api/auth/firebase') {
+    const rl = checkRateLimit(req, 'firebase_login', 30, 15 * 60 * 1000);
     if (!rl.allowed) {
-      sendJson(res, 429, { ok: false, err: `Too many registration attempts. Please try again in ${rl.retryAfterSec} seconds.` });
+      sendJson(res, 429, { ok: false, err: `Too many sign-in attempts. Please try again in ${rl.retryAfterSec} seconds.` });
       return true;
     }
     try {
-      const preCheck = await db.getRegistrationStatus();
-      if (!preCheck.registrationOpen) {
-        sendJson(res, 403, {
+      const body = await readJsonBody(req);
+      const authHeader = (req && req.headers && req.headers.authorization) || '';
+      const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const idToken = String(body.idToken || headerToken || '').trim();
+      const remember = body.remember === undefined ? true : !!body.remember;
+      if (!idToken) {
+        sendJson(res, 400, { ok: false, err: 'Firebase ID token is required.' });
+        return true;
+      }
+
+      let verified;
+      try {
+        verified = await verifyFirebaseIdToken(idToken);
+      } catch (vErr) {
+        console.warn('[FIREBASE AUTH REJECTED]', vErr.code || 'TOKEN_INVALID', vErr.message);
+        const status = Number(vErr && vErr.httpStatus) || 401;
+        sendJson(res, status, {
           ok: false,
-          code: 'REGISTRATION_CLOSED',
-          err: 'Student registration is closed. Only one personal student account is allowed.'
+          code: (vErr && vErr.code) || 'TOKEN_INVALID',
+          err: (vErr && vErr.message) || 'Invalid Firebase authentication token.'
         });
         return true;
       }
 
-      const body = await readJsonBody(req);
-      const name = String(body.name || '').trim();
-      const email = String(body.email || '').trim().toLowerCase();
-      const password = String(body.password || '');
-      const confirmPassword = String(body.confirmPassword || '');
-
-      if (name.length < 2 || name.length > 80) {
-        sendJson(res, 400, { ok: false, err: 'Enter your full name (at least 2 characters).' });
+      if (!verified.emailVerified) {
+        sendJson(res, 403, { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Google email address must be verified.' });
         return true;
       }
-      if (!isValidEmail(email) || email.length > 120) {
-        sendJson(res, 400, { ok: false, err: 'Enter a valid Email ID.' });
-        return true;
-      }
-      if (password.length < 6 || password.length > 128) {
-        sendJson(res, 400, { ok: false, err: 'Password must be at least 6 characters.' });
-        return true;
-      }
-      if (password !== confirmPassword) {
-        sendJson(res, 400, { ok: false, err: 'Passwords do not match.' });
+      if (!isExactPersonalGmail(verified.email)) {
+        sendJson(res, 403, { ok: false, code: 'GMAIL_ONLY', err: GMAIL_ONLY_ERROR_MESSAGE });
         return true;
       }
 
       const adminRec = await db.getAuthMeta('admin_account', null);
       const admCfg = getAdminConfigStatus({ admin: adminRec });
-      if (admCfg.email && email === admCfg.email) {
-        sendJson(res, 409, { ok: false, err: 'Please use your student email ID rather than the Admin email.' });
+      if (admCfg.email && verified.email === admCfg.email) {
+        sendJson(res, 409, { ok: false, err: 'Please sign in with a personal Gmail student account rather than the Admin email.' });
         return true;
       }
 
-      const rec = {
-        email,
-        name,
-        passwordHash: hashPassword(password),
-        role: 'student',
-        emailVerificationMode: 'single_student_owner_setup',
-        createdAt: Date.now()
-      };
+      let userRec = await db.getAuthUserByUid(verified.uid);
+      let isFirstTime = false;
+      let isReturning = false;
+      let migration = { migrated: false, portalMigrated: false, linuxMigrated: false, dsaMigrated: 0 };
 
-      const atomicRes = await db.registerFirstStudentAtomic(rec);
-      if (!atomicRes.ok) {
-        sendJson(res, 403, {
-          ok: false,
-          code: 'REGISTRATION_CLOSED',
-          err: 'Student registration is closed. Only one personal student account is allowed.'
-        });
-        return true;
-      }
-
-      clearRateLimit(req, 'register');
-      sendJson(res, 201, {
-        ok: true,
-        registrationOpen: false,
-        registrationLocked: true,
-        message: 'Student account registered! Registration is now permanently closed. Please log in.',
-        email: rec.email,
-        name: rec.name
-      });
-      return true;
-    } catch (err) {
-      console.error('[AUTH REGISTER ERROR]', err.message);
-      const status = /Invalid JSON|too large/i.test(err.message) ? 400 : 500;
-      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to save student account on server.' });
-      return true;
-    }
-  }
-
-  if (req.method === 'POST' && pathname === '/api/auth/forgot-password/verify') {
-    const rl = checkRateLimit(req, 'forgot', 5, 15 * 60 * 1000);
-    if (!rl.allowed) {
-      sendJson(res, 429, { ok: false, err: `Too many verification attempts. Please try again in ${rl.retryAfterSec} seconds.` });
-      return true;
-    }
-    try {
-      const body = await readJsonBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
-      const securityWord = String(body.securityWord || '');
-
-      if (!isValidEmail(email)) {
-        sendJson(res, 400, { ok: false, err: 'Enter a valid registered email address.' });
-        return true;
-      }
-      if (!String(securityWord).trim()) {
-        sendJson(res, 400, { ok: false, err: 'Enter the required word in lowercase.' });
-        return true;
-      }
-
-      const userRec = await db.getAuthUser(email);
-      const wordOk = verifySecurityWord(securityWord);
-      if (!userRec || !wordOk) {
-        // Generic error: never reveal whether the email exists or leak the secret word
-        sendJson(res, 400, { ok: false, err: 'Invalid registered email or secret word.' });
-        return true;
-      }
-
-      const resetToken = crypto.randomBytes(32).toString('hex');
-      await db.createFpTokenRow(resetToken, email, Date.now() + 10 * 60 * 1000);
-      clearRateLimit(req, 'forgot');
-      sendJson(res, 200, { ok: true, verified: true, resetToken, email });
-      return true;
-    } catch (err) {
-      console.error('[FORGOT PASSWORD VERIFY ERROR]', err.message);
-      sendJson(res, 400, { ok: false, err: 'Unable to verify recovery details.' });
-      return true;
-    }
-  }
-
-  if (req.method === 'POST' && pathname === '/api/auth/forgot-password') {
-    const rl = checkRateLimit(req, 'forgot', 5, 15 * 60 * 1000);
-    if (!rl.allowed) {
-      sendJson(res, 429, { ok: false, err: `Too many password reset attempts. Please try again in ${rl.retryAfterSec} seconds.` });
-      return true;
-    }
-    try {
-      const body = await readJsonBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
-      const resetToken = String(body.resetToken || '').trim();
-      const securityWord = String(body.securityWord || '');
-      const newPassword = String(body.newPassword || '');
-      const confirmNewPassword = String(body.confirmNewPassword || '');
-
-      if (!isValidEmail(email)) {
-        sendJson(res, 400, { ok: false, err: 'Enter a valid registered email address.' });
-        return true;
-      }
-      if (!resetToken && !String(securityWord).trim()) {
-        sendJson(res, 400, { ok: false, err: 'Verify your email and secret word first.' });
-        return true;
-      }
-      if (newPassword.length < 6 || newPassword.length > 128) {
-        sendJson(res, 400, { ok: false, err: 'New password must be at least 6 characters.' });
-        return true;
-      }
-      if (newPassword !== confirmNewPassword) {
-        sendJson(res, 400, { ok: false, err: 'New passwords do not match.' });
-        return true;
-      }
-
-      const userRec = await db.getAuthUser(email);
-      let authorized = false;
       if (userRec) {
-        if (resetToken) {
-          authorized = await db.consumeFpTokenRow(resetToken, email);
-        } else {
-          authorized = verifySecurityWord(securityWord);
+        isReturning = true;
+        const cleanRec = {
+          uid: verified.uid,
+          email: verified.email,
+          name: userRec.name || 'Student',
+          passwordHash: userRec.passwordHash || '',
+          role: 'student',
+          authProvider: 'google.com',
+          emailVerificationMode: 'firebase_gmail_verified',
+          createdAt: userRec.createdAt || Date.now(),
+          lastLoginAt: Date.now()
+        };
+        if (userRec.passwordUpdatedAt) cleanRec.passwordUpdatedAt = userRec.passwordUpdatedAt;
+        userRec = cleanRec;
+        await db.upsertAuthUser(userRec);
+        const legacyPortal = await db.getPortalUser(verified.email).catch(() => null);
+        if (legacyPortal && !legacyPortal.migratedToUid) {
+          migration = await db.migrateStudentRecordsToUid(verified.email, verified.uid);
         }
-      }
-      if (!userRec || !authorized) {
-        // Never reveal whether an email account exists
-        sendJson(res, 400, { ok: false, err: 'Invalid or expired password recovery verification.' });
-        return true;
+      } else {
+        const byEmail = await db.getAuthUser(verified.email);
+        if (byEmail) {
+          if (byEmail.uid && byEmail.uid !== verified.uid) {
+            sendJson(res, 409, { ok: false, err: 'This Gmail account is already linked to another Google UID.' });
+            return true;
+          }
+          isReturning = true;
+          const cleanRec = {
+            uid: verified.uid,
+            email: verified.email,
+            name: byEmail.name || 'Student',
+            passwordHash: byEmail.passwordHash || '',
+            role: 'student',
+            authProvider: 'google.com',
+            emailVerificationMode: 'firebase_gmail_verified',
+            createdAt: byEmail.createdAt || Date.now(),
+            lastLoginAt: Date.now()
+          };
+          if (byEmail.passwordUpdatedAt) cleanRec.passwordUpdatedAt = byEmail.passwordUpdatedAt;
+          userRec = cleanRec;
+          await db.upsertAuthUser(userRec);
+        } else {
+          isFirstTime = true;
+          userRec = {
+            uid: verified.uid,
+            email: verified.email,
+            name: 'Student',
+            passwordHash: '',
+            role: 'student',
+            authProvider: 'google.com',
+            emailVerificationMode: 'firebase_gmail_verified',
+            createdAt: Date.now(),
+            lastLoginAt: Date.now()
+          };
+          await db.upsertAuthUser(userRec);
+        }
+        migration = await db.migrateStudentRecordsToUid(verified.email, verified.uid);
       }
 
-      userRec.passwordHash = hashPassword(newPassword);
-      userRec.passwordUpdatedAt = Date.now();
-      await db.upsertAuthUser(userRec);
-      await db.deleteSessionsForEmail(email);
-      clearRateLimit(req, 'forgot');
+      clearRateLimit(req, 'firebase_login');
+      const sid = await createSession({
+        uid: verified.uid,
+        email: userRec.email,
+        name: userRec.name,
+        role: 'student'
+      }, remember);
 
-      sendJson(res, 200, { ok: true, message: 'Password reset successful! You can now sign in with your new password.' });
-      return true;
+      sendJsonWithCookie(
+        res,
+        200,
+        {
+          ok: true,
+          isFirstTime,
+          isReturning,
+          migration,
+          user: {
+            uid: verified.uid,
+            email: userRec.email,
+            name: userRec.name,
+            role: 'student',
+            authProvider: 'google.com',
+            remember
+          }
+        },
+        buildCookieHeader(sid, remember, req, false)
+      );
     } catch (err) {
-      console.error('[FORGOT PASSWORD ERROR]', err.message);
-      sendJson(res, 400, { ok: false, err: 'Password reset failed.' });
-      return true;
+      console.error('[FIREBASE AUTH ERROR]', err.message);
+      const status = /Invalid JSON|too large/i.test(err.message) ? 400 : 500;
+      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to complete Google sign-in.' });
     }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/register') {
+    sendJson(res, 410, {
+      ok: false,
+      code: 'USE_GOOGLE_SIGN_IN',
+      err: 'Email/password registration has been retired. Use Continue with Google instead.'
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/auth/forgot-password/verify' || pathname === '/api/auth/forgot-password')) {
+    sendJson(res, 410, {
+      ok: false,
+      code: 'USE_GOOGLE_SIGN_IN',
+      err: 'Student password reset is no longer required. Sign in securely with Google.'
+    });
+    return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/admin-login') {
@@ -581,7 +828,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     }
     try {
       const body = await readJsonBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
+      const username = String(body.username !== undefined ? body.username : (body.identifier || '')).trim().toLowerCase();
       const password = String(body.password || '');
       const remember = !!body.remember;
 
@@ -591,12 +838,12 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       if (!cfg.configured) {
         sendJson(res, 503, {
           ok: false,
-          err: 'Admin login is not configured on the server. Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH (or IPR_ADMIN_PASSWORD) or run npm run admin:setup.'
+          err: 'Admin login is not configured on the server.'
         });
         return true;
       }
-      if (cfg.email && !isValidEmail(email)) {
-        sendJson(res, 400, { ok: false, err: 'Enter the configured Admin email address.' });
+      if (!username) {
+        sendJson(res, 400, { ok: false, err: 'Enter the Admin username.' });
         return true;
       }
       if (!password) {
@@ -604,19 +851,19 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const check = verifyAdminCredentials(email, password, { store, allowUnsetEmail: !cfg.email });
+      const check = verifyAdminCredentials(username, password, { store });
       if (!check.ok) {
-        sendJson(res, 401, { ok: false, err: 'Incorrect Admin Email or Password.' });
+        sendJson(res, 401, { ok: false, err: 'Incorrect Admin Username or Password.' });
         return true;
       }
 
       clearRateLimit(req, 'admin-login');
-      const admUser = { email: check.email, name: 'Portal Admin', role: 'admin' };
+      const admUser = { email: check.username, name: 'Portal Admin', role: 'admin' };
       const sid = await createSession(admUser, remember);
       sendJsonWithCookie(
         res,
         200,
-        { ok: true, user: { email: admUser.email, name: admUser.name, role: 'admin', remember } },
+        { ok: true, user: { username: check.username, name: admUser.name, role: 'admin', remember } },
         buildCookieHeader(sid, remember, req, false)
       );
       return true;
@@ -635,52 +882,35 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     }
     try {
       const body = await readJsonBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
+      const identifier = String(body.username !== undefined ? body.username : (body.email || '')).trim().toLowerCase();
       const password = String(body.password || '');
       const remember = !!body.remember;
 
-      if (!isValidEmail(email) || !password) {
-        sendJson(res, 400, { ok: false, err: 'Enter your email address and password.' });
+      if (!identifier || !password) {
+        sendJson(res, 400, { ok: false, err: 'Enter your username and password.' });
         return true;
       }
 
       const adminRec = await db.getAuthMeta('admin_account', null);
-      const admCheck = verifyAdminCredentials(email, password, { store: { admin: adminRec }, allowUnsetEmail: false });
+      const admCheck = verifyAdminCredentials(identifier, password, { store: { admin: adminRec } });
       if (admCheck.ok) {
         clearRateLimit(req, 'login');
-        const admUser = { email: admCheck.email, name: 'Portal Admin', role: 'admin' };
+        const admUser = { email: admCheck.username, name: 'Portal Admin', role: 'admin' };
         const sid = await createSession(admUser, remember);
         sendJsonWithCookie(
           res,
           200,
-          { ok: true, user: { email: admUser.email, name: admUser.name, role: 'admin', remember } },
+          { ok: true, user: { username: admCheck.username, name: admUser.name, role: 'admin', remember } },
           buildCookieHeader(sid, remember, req, false)
         );
         return true;
       }
 
-      const userRec = await db.getAuthUser(email);
-      if (!userRec || !verifyScryptHash(password, userRec.passwordHash)) {
-        const dbMeta = await db.getDbInfo().catch(() => ({}));
-        console.warn('[AUTH LOGIN DENIED]', {
-          reason: !userRec ? 'user_not_found' : 'password_mismatch',
-          driver: dbMeta.driver || 'unknown',
-          usersCount: Number(dbMeta.usersCount || 0),
-          renderPersistentReady: !!dbMeta.renderPersistentReady
-        });
-        sendJson(res, 401, { ok: false, err: 'Incorrect email or password.' });
-        return true;
-      }
-
-      clearRateLimit(req, 'login');
-      const sid = await createSession(userRec, remember);
-      await db.setAuthMeta('single_student_meta', { email: userRec.email, lastLoginAt: Date.now() });
-      sendJsonWithCookie(
-        res,
-        200,
-        { ok: true, user: { email: userRec.email, name: userRec.name, role: 'student', remember } },
-        buildCookieHeader(sid, remember, req, false)
-      );
+      sendJson(res, 403, {
+        ok: false,
+        code: 'USE_GOOGLE_SIGN_IN',
+        err: 'Student password login has been replaced with Continue with Google.'
+      });
       return true;
     } catch (err) {
       console.error('[AUTH LOGIN ERROR]', err.message);
@@ -728,19 +958,21 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
     const rawLogins = await db.getAuthMeta('login_activity', []);
     const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
 
-    const firstStudent = allUsers.find(u => (u.role || 'student') === 'student') || allUsers[0] || null;
-    let student = null;
-    if (firstStudent) {
-      const pu = pUsers[firstStudent.email] || {};
+    const studentUsers = allUsers.filter(u => (u.role || 'student') === 'student');
+    const students = studentUsers.map((stu) => {
+      const pu = (stu.uid && pUsers[stu.uid]) || pUsers[stu.email] || {};
       const c1Done = Object.keys((pu.prog && pu.prog.c1 && pu.prog.c1.done) || {}).length;
       const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
       const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
-      const lastLoginAt = (stuMeta && stuMeta.email === firstStudent.email && stuMeta.lastLoginAt) ? stuMeta.lastLoginAt : null;
-      student = {
-        email: firstStudent.email,
-        name: firstStudent.name,
-        createdAt: firstStudent.createdAt,
-        createdIst: formatKolkataTime(firstStudent.createdAt),
+      const lastLoginAt = stu.lastLoginAt || ((stuMeta && stuMeta.email === stu.email && stuMeta.lastLoginAt) ? stuMeta.lastLoginAt : null);
+      return {
+        uid: stu.uid || null,
+        storageKey: stu.uid || stu.email,
+        email: stu.email,
+        name: stu.name || 'Student',
+        authProvider: stu.authProvider || (stu.uid ? 'google.com' : 'legacy_password'),
+        createdAt: stu.createdAt,
+        createdIst: formatKolkataTime(stu.createdAt),
         lastLoginAt,
         lastLoginIst: lastLoginAt ? formatKolkataTime(lastLoginAt) : '',
         trialPassed: !!(pu.trialChallenge && pu.trialChallenge.passed),
@@ -749,11 +981,14 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
         c3Done,
         manualUnlocks: Object.assign({ py: false, java: false, cpp: false, dsa: false }, pu.manualUnlocks || {})
       };
-    }
+    });
+    const student = students[0] || null;
     const historicalActivityCount = (Array.isArray(rawReg) ? rawReg.length : 0) + (Array.isArray(rawLogins) ? rawLogins.length : 0);
     sendJson(res, 200, {
       ok: true,
+      students,
       student,
+      studentCount: students.length,
       registrationStatus: regSt,
       historicalActivityCount
     });
@@ -829,9 +1064,11 @@ async function handleAdminPasswordRoute(req, reqUrl, res, sendJson, isAdminAutho
     }
 
     const cfg = getAdminConfigStatus({ admin: adminRec });
-    const adminEmail = cfg.email || 'vivinkg@email.com';
     // Updates only auth_meta['admin_account'] — never alters student accounts or student passwords
-    await setAdminAccount(adminEmail, newPassword);
+    await setAdminAccount(cfg.username || DEFAULT_ADMIN_USERNAME, newPassword, {
+      username: cfg.username || DEFAULT_ADMIN_USERNAME,
+      email: cfg.email || ''
+    });
 
     const newToken = crypto.randomBytes(24).toString('hex');
     await db.setAdminTokenRow(newToken, Date.now() + 24 * 60 * 60 * 1000);
@@ -922,5 +1159,10 @@ module.exports = {
   verifyAdminPassword,
   hashPassword,
   verifyScryptHash,
-  setAdminAccount
+  setAdminAccount,
+  getFirebaseProjectId,
+  verifyFirebaseIdToken,
+  setFirebaseCertFetcherForTest,
+  isExactPersonalGmail,
+  GMAIL_ONLY_ERROR_MESSAGE
 };

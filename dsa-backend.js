@@ -466,16 +466,17 @@ function normalizeLevelProblems(lv, fallbackIdx) {
   return def ? def.codingProblems : [];
 }
 
-async function getDsaCurriculumState(email) {
+async function getDsaCurriculumState(studentKey) {
   const saved = (await db.getPortalMeta('dsa_curriculum', null)) || {};
   const settings = (await db.getPortalMeta('settings', {})) || {};
   const levelsRaw = Array.isArray(saved.levels) && saved.levels.length ? saved.levels : DEFAULT_DSA_LEVELS;
   const prereqMode = ['open', 'c2', 'c3', 'c2c3'].includes(saved.prereqMode) ? saved.prereqMode : 'open';
-  const manualUnlock = !!settings.unlockDsa;
 
-  const [progMap, portalRec] = email
-    ? await Promise.all([db.getDsaProgressMap(email), db.getPortalUser(email)])
+  const [progMap, portalRec] = studentKey
+    ? await Promise.all([db.getDsaProgressMap(studentKey), db.getPortalUser(studentKey)])
     : [{}, null];
+
+  const manualUnlock = !!settings.unlockDsa || !!(portalRec && portalRec.manualUnlocks && portalRec.manualUnlocks.dsa);
 
   const cFlags = isC2C3DoneForDsa(portalRec);
   let rootUnlocked = true;
@@ -631,8 +632,8 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
 
   if (req.method === 'GET' && pathname === '/api/dsa/curriculum') {
     const sess = await getAuthSession(req);
-    const email = sess ? sess.email : '';
-    const state = await getDsaCurriculumState(email);
+    const studentKey = sess ? (sess.uid || sess.username || sess.email) : '';
+    const state = await getDsaCurriculumState(studentKey);
     sendJson(res, 200, Object.assign({ ok: true }, state));
     return true;
   }
@@ -712,8 +713,9 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
       return true;
     }
     const body = await readJsonBody(req);
+    const studentKey = sess.uid || sess.username || sess.email;
     const levelId = String(body.levelId || '').trim();
-    const state = await getDsaCurriculumState(sess.email);
+    const state = await getDsaCurriculumState(studentKey);
     const lv = state.levels.find(l => l.id === levelId);
     if (!lv) {
       sendJson(res, 404, { ok: false, err: 'DSA level not found.' });
@@ -724,16 +726,16 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
       return true;
     }
 
-    const curMap = await db.getDsaProgressMap(sess.email);
+    const curMap = await db.getDsaProgressMap(studentKey);
     const rec = Object.assign({ videosWatched: {}, problemsPassed: {}, codingPassed: false, assessment: null }, curMap[levelId] || {});
     delete rec.mcqScore;
 
     if (pathname === '/api/dsa/video-watch') {
       if (body.videoId) {
         rec.videosWatched[String(body.videoId)] = Date.now();
-        await db.saveDsaLevelProgress(sess.email, levelId, rec);
+        await db.saveDsaLevelProgress(studentKey, levelId, rec);
       }
-      const updated = await getDsaCurriculumState(sess.email);
+      const updated = await getDsaCurriculumState(studentKey);
       sendJson(res, 200, Object.assign({ ok: true }, updated));
       return true;
     }
@@ -763,9 +765,9 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
       rec.codingPassed = levelPassed;
       const pct = totalProblems > 0 ? Math.round((passedProblems / totalProblems) * 100) : 0;
       rec.assessment = { earned: passedProblems, total: totalProblems, pct, passed: levelPassed, at: Date.now() };
-      await db.saveDsaLevelProgress(sess.email, levelId, rec);
+      await db.saveDsaLevelProgress(studentKey, levelId, rec);
 
-      const updated = await getDsaCurriculumState(sess.email);
+      const updated = await getDsaCurriculumState(studentKey);
       sendJson(res, 200, Object.assign({
         ok: true,
         problemId: prob.id,

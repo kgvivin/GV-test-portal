@@ -5,3 +5,6 @@ auth-store.json
 planner-store.json
 *.sqlite*
 node_modules/
+backups/
+*service-account*.json
+*firebase-adminsdk*.json

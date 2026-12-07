@@ -1,9 +1,10 @@
-const CACHE_NAME = 'gv-skill-portal-v5';
+const CACHE_NAME = 'gv-skill-portal-v7';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/assets/js/dsa-ui.js',
+  '/assets/js/firebase-portal.js',
   '/assets/images/icon-192.png',
   '/assets/images/icon-512.png',
   '/assets/images/icon-maskable-512.png',

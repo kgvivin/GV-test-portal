@@ -421,8 +421,8 @@
 
     @media (prefers-reduced-motion: no-preference) {
       .gvp-word {
-        animation: gvpWordIn 0.85s cubic-bezier(.22, .61, .36, 1) both;
-        animation-delay: calc(var(--i, 0) * 0.42s);
+        animation: gvpWordIn 0.38s cubic-bezier(.22, .61, .36, 1) both;
+        animation-delay: calc(var(--i, 0) * 0.065s);
         will-change: opacity, transform
       }
     }
@@ -2317,155 +2317,303 @@
     }
 
     .gvp-login-screen {
+      position: relative;
+      overflow-x: hidden;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 28px 16px;
-      background: radial-gradient(circle at top, #1d1836 0%, #0e1017 52%, #07080d 100%);
-      color: #ffffff
+      justify-content: flex-start;
+      padding: 18px 16px 14px;
+      background: #07080d;
+      color: #ffffff;
+      isolation: isolate
+    }
+
+    .gvp-login-screen::before {
+      content: "";
+      position: fixed;
+      inset: -25%;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(62% 50% at 50% 8%, rgba(143, 114, 255, .24) 0%, rgba(109, 74, 255, .08) 42%, transparent 72%),
+        radial-gradient(45% 40% at 82% 78%, rgba(143, 114, 255, .14) 0%, transparent 70%),
+        radial-gradient(42% 38% at 15% 75%, rgba(91, 63, 217, .12) 0%, transparent 70%);
+      will-change: transform, opacity
+    }
+
+    .gvp-login-particles {
+      position: fixed;
+      inset: -64px;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 14% 22%, rgba(196, 181, 253, .55) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 78% 18%, rgba(167, 139, 250, .48) 50%, transparent 100%),
+        radial-gradient(1px 1px at 36% 64%, rgba(221, 214, 254, .42) 50%, transparent 100%),
+        radial-gradient(2px 2px at 62% 48%, rgba(143, 114, 255, .45) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 88% 72%, rgba(196, 181, 253, .42) 50%, transparent 100%),
+        radial-gradient(1px 1px at 22% 84%, rgba(167, 139, 250, .48) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 48% 14%, rgba(237, 233, 254, .42) 50%, transparent 100%),
+        radial-gradient(1px 1px at 8% 46%, rgba(196, 181, 253, .4) 50%, transparent 100%);
+      background-size: 320px 320px;
+      opacity: .72;
+      will-change: transform
+    }
+
+    @keyframes gvpBgDrift {
+      0% { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: .88 }
+      100% { transform: translate3d(1.5%, 1.5%, 0) scale(1.06); opacity: 1 }
+    }
+
+    @keyframes gvpParticlesFloat {
+      0% { transform: translate3d(0, 0, 0) }
+      50% { transform: translate3d(-18px, -28px, 0) }
+      100% { transform: translate3d(12px, -56px, 0) }
+    }
+
+    @keyframes gvpCardIn {
+      from { opacity: 0; transform: scale(.965) translateY(12px) }
+      to { opacity: 1; transform: scale(1) translateY(0) }
+    }
+
+    @keyframes gvpFadeUp {
+      from { opacity: 0; transform: translateY(8px) }
+      to { opacity: 1; transform: translateY(0) }
+    }
+
+    @keyframes gvpFadeSoft {
+      from { opacity: 0 }
+      to { opacity: 1 }
+    }
+
+    @keyframes gvpLineReveal {
+      from { transform: scaleX(0); opacity: .2 }
+      to { transform: scaleX(1); opacity: 1 }
     }
 
     .gvp-login-screen .login {
+      position: relative;
+      z-index: 1;
+      display: block;
       width: 100%;
-      max-width: 380px;
-      margin: 0 auto;
-      padding: 30px;
+      max-width: 416px;
+      margin: auto auto 0;
+      padding: 22px 26px 18px;
       height: auto;
-      background: #111318;
-      border: 1px solid #2e2a44;
+      background: rgba(16, 18, 28, .82);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(143, 114, 255, .24);
       border-top: 3px solid #8f72ff;
-      border-radius: 16px;
-      box-shadow: 0 22px 60px rgba(0, 0, 0, .68), 0 0 0 1px rgba(143, 114, 255, .14);
+      border-radius: 18px;
+      box-shadow: 0 26px 70px rgba(0, 0, 0, .74), 0 0 44px rgba(143, 114, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .05);
       color: #ffffff
     }
 
     .gvp-login-screen .gvp-brand-eyebrow {
-      color: #b49eff
+      color: #b49eff;
+      letter-spacing: 1.4px;
+      font-size: 11.5px;
+      font-weight: 800
     }
 
     .gvp-login-screen .login h1 {
-      color: #ffffff
+      color: #ffffff;
+      margin: 4px 0 0
     }
 
     .gvp-login-screen .gvp-tagline {
-      color: #d6d1ee
+      color: #d6d1ee;
+      font-size: 13px
     }
 
-    .gvp-login-screen .gvp-login-sub {
-      color: #b8b3d1
+    @media (prefers-reduced-motion: no-preference) {
+      .gvp-login-screen::before {
+        animation: gvpBgDrift 18s ease-in-out infinite alternate
+      }
+
+      .gvp-login-particles {
+        animation: gvpParticlesFloat 28s linear infinite alternate
+      }
+
+      .gvp-login-anim .login {
+        animation: gvpCardIn .42s cubic-bezier(.16, 1, .3, 1) both
+      }
+
+      .gvp-login-anim .gvp-brand-eyebrow {
+        animation: gvpFadeUp .36s cubic-bezier(.22, .61, .36, 1) both
+      }
+
+      .gvp-login-anim .gvp-tagline {
+        animation: gvpFadeSoft .42s ease-out .28s both
+      }
+
+      .gvp-login-anim .gvp-or-divider::before,
+      .gvp-login-anim .gvp-or-divider::after {
+        animation: gvpLineReveal .42s cubic-bezier(.22, .61, .36, 1) .18s both
+      }
     }
 
-    .gvp-login-screen .auth-tabs {
-      margin: 14px 0 10px
+    .gvp-login-screen #adm-login-form {
+      margin-top: 14px
     }
 
-    .gvp-login-screen .auth-tab {
-      background: #181a24;
-      border-color: #2e2a44;
-      color: #c0bbd8;
-      transition: border-color .16s ease, color .16s ease, background .16s ease
-    }
-
-    .gvp-login-screen .auth-tab:hover:not(.on) {
-      border-color: #8f72ff;
-      color: #ffffff
-    }
-
-    .gvp-login-screen .auth-tab.on {
-      background: #8f72ff;
-      border-color: #8f72ff;
-      color: #ffffff
-    }
-
-    .gvp-login-screen .login label {
-      color: #b49eff;
+    .gvp-login-screen .login label:not(.auth-chk) {
+      display: block;
+      margin: 8px 0 4px;
+      font-size: 12.5px;
+      color: #c4b5fd;
       font-weight: 600
     }
 
     .gvp-login-screen .login input:not([type="checkbox"]) {
-      background: #0b0c12;
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: max(1rem, 15px);
+      background: rgba(10, 11, 18, .92);
       color: #ffffff;
-      border: 1.5px solid #2e2a44;
-      border-radius: 8px;
+      border: 1.5px solid #2b2742;
+      border-radius: 10px;
       outline: none;
-      transition: border-color .16s ease, box-shadow .16s ease
+      transition: border-color .22s ease, box-shadow .24s ease, background-color .22s ease
+    }
+
+    .gvp-login-screen .pw input:not([type="checkbox"]) {
+      padding-right: 62px
     }
 
     .gvp-login-screen .login input:not([type="checkbox"])::placeholder {
       color: #7c7799
     }
 
-    .gvp-login-screen .login input:not([type="checkbox"]):focus {
+    .gvp-login-screen .login input:not([type="checkbox"]):hover:not(:focus) {
+      border-color: rgba(143, 114, 255, .52)
+    }
+
+    .gvp-login-screen .login input:not([type="checkbox"]):focus,
+    .gvp-login-screen .login input:not([type="checkbox"]):focus-visible {
       border-color: #8f72ff;
-      box-shadow: 0 0 0 3px rgba(143, 114, 255, .24)
+      background: rgba(14, 15, 24, .98);
+      box-shadow: 0 0 0 3px rgba(143, 114, 255, .24), 0 0 20px rgba(143, 114, 255, .18)
     }
 
     .gvp-login-screen .pw button {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 7px;
       color: #b49eff;
-      font-weight: 600
+      font-size: 12px;
+      font-weight: 600;
+      transition: color .18s ease, background-color .18s ease
     }
 
     .gvp-login-screen .pw button:hover {
-      color: #ffffff
+      color: #ffffff;
+      background: rgba(143, 114, 255, .16)
+    }
+
+    .gvp-login-screen .pw button:focus-visible {
+      outline: 2px solid #8f72ff;
+      outline-offset: 1px
+    }
+
+    .gvp-adm-btn {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 11px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #8f72ff 0%, #6d4aff 100%);
+      color: #ffffff;
+      font: 700 14.5px/1.2 inherit;
+      letter-spacing: .2px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(109, 74, 255, .32);
+      transition: transform .22s cubic-bezier(.22, .61, .36, 1), box-shadow .24s ease, filter .2s ease
+    }
+
+    .gvp-adm-btn:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+      filter: brightness(1.07);
+      box-shadow: 0 8px 24px rgba(143, 114, 255, .42)
+    }
+
+    .gvp-adm-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(.988);
+      box-shadow: 0 2px 10px rgba(109, 74, 255, .28)
+    }
+
+    .gvp-adm-btn:focus-visible {
+      outline: 3px solid #c4b5fd;
+      outline-offset: 2px
+    }
+
+    .gvp-adm-btn:disabled {
+      opacity: .68;
+      cursor: wait;
+      transform: none
+    }
+
+    .gvp-or-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 13px 0 11px;
+      color: #b4adc9;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase
+    }
+
+    .gvp-or-divider::before,
+    .gvp-or-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(143, 114, 255, .42), transparent)
+    }
+
+    .gvp-or-divider::before {
+      transform-origin: right center
+    }
+
+    .gvp-or-divider::after {
+      transform-origin: left center
     }
 
     .gvp-login-screen .auth-chk {
-      color: #e4e0f7 !important
+      color: #d6d1ee !important;
+      font-size: 12.5px
     }
 
     .gvp-login-screen .auth-chk input[type="checkbox"] {
       accent-color: #8f72ff
     }
 
-    .gvp-login-screen .gvp-fp-link {
-      background: none;
-      border: 0;
-      color: #b49eff;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 0;
-      text-decoration: underline;
-      text-underline-offset: 3px
-    }
-
-    .gvp-login-screen .gvp-fp-link:hover {
-      color: #ffffff
-    }
-
     .gvp-login-screen .err {
-      color: #d6caff;
-      font-weight: 600
-    }
-
-    .gvp-login-screen .login .btn:not(.o) {
-      background: #8f72ff;
-      color: #ffffff;
-      border: 0;
-      border-radius: 9px;
-      font-weight: 700
-    }
-
-    .gvp-login-screen .login .btn:not(.o):hover:not(:disabled) {
-      filter: brightness(1.08)
-    }
-
-    .gvp-login-screen .login .btn.o {
-      background: #181a24;
-      color: #b49eff;
-      border: 1px solid #3c3560;
-      border-radius: 8px
-    }
-
-    .gvp-login-screen .login .btn.o:hover:not(:disabled) {
-      border-color: #8f72ff;
-      color: #ffffff
+      color: #fca5a5;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-top: 8px;
+      min-height: 16px
     }
 
     .gvp-login-screen .ft {
-      padding: 20px 16px 8px;
+      position: relative;
+      z-index: 1;
+      margin: 0 auto auto;
+      padding: 14px 16px 6px;
       color: #b8b3d1
     }
 
@@ -2475,23 +2623,257 @@
 
     .gvp-login-screen .ft-adm {
       color: #d6ccff;
-      background: #141622;
-      border-color: #3a335c
+      background: rgba(20, 22, 34, .88);
+      border-color: #3a335c;
+      transition: transform .2s ease, border-color .2s ease, color .2s ease, background-color .2s ease
     }
 
     .gvp-login-screen .ft-adm:hover {
       color: #ffffff;
       border-color: #8f72ff;
+      background: #1c1830;
+      transform: translateY(-1px)
+    }
+
+    .gvp-google-btn {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #1f2937;
+      font: 600 15px/1.2 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      cursor: pointer;
+      opacity: 1;
+      visibility: visible;
+      flex-shrink: 0;
+      transition: transform .22s cubic-bezier(.22, .61, .36, 1), box-shadow .24s ease, background-color .2s ease;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, .32)
+    }
+
+    .gvp-google-btn svg {
+      flex-shrink: 0
+    }
+
+    .gvp-google-btn:hover:not(:disabled) {
+      background: #f8faff;
+      box-shadow: 0 8px 24px rgba(143, 114, 255, .32), 0 0 0 1px rgba(143, 114, 255, .28);
+      transform: translateY(-1.5px)
+    }
+
+    .gvp-google-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(.988);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .24)
+    }
+
+    .gvp-google-btn:focus-visible {
+      outline: 3px solid #8f72ff;
+      outline-offset: 2px
+    }
+
+    .gvp-google-btn:disabled {
+      opacity: .68;
+      cursor: wait;
+      transform: none
+    }
+
+    .gvp-login-note {
+      margin: 10px 0 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #b8b3d1;
+      text-align: center
+    }
+
+    .gvp-privacy-link {
+      background: none;
+      border: 0;
+      padding: 4px 8px;
+      margin-top: 4px;
+      color: #b49eff;
+      font: 600 12.5px/1.4 inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 6px;
+      transition: color .18s ease, background-color .18s ease
+    }
+
+    .gvp-privacy-link:hover {
+      color: #ffffff;
+      background: rgba(143, 114, 255, .12)
+    }
+
+    .gvp-privacy-link:focus-visible {
+      outline: 2px solid #8f72ff;
+      outline-offset: 2px
+    }
+
+    dialog.gvp-privacy-dialog {
+      padding: 0;
+      margin: auto;
+      width: min(440px, calc(100vw - 28px));
+      max-height: calc(100dvh - 32px);
+      border: 1px solid rgba(143, 114, 255, .32);
+      border-top: 3px solid #8f72ff;
+      border-radius: 18px;
+      background: rgba(17, 19, 28, .96);
+      color: #ffffff;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, .86), 0 0 36px rgba(143, 114, 255, .16);
+      opacity: 0;
+      transition-property: opacity, transform, display, overlay;
+      transition-duration: .26s;
+      transition-timing-function: cubic-bezier(.16, 1, .3, 1);
+      transition-behavior: allow-discrete
+    }
+
+    dialog.gvp-privacy-dialog:modal {
+      overscroll-behavior: contain
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      dialog.gvp-privacy-dialog {
+        transform: scale(.94) translateY(8px)
+      }
+    }
+
+    dialog.gvp-privacy-dialog[open]:where(:not([data-closing])) {
+      opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      dialog.gvp-privacy-dialog[open]:where(:not([data-closing])) {
+        transform: scale(1) translateY(0);
+        @starting-style {
+          transform: scale(.94) translateY(8px);
+        }
+      }
+    }
+
+    dialog.gvp-privacy-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background-color: rgba(7, 8, 13, 0);
+      backdrop-filter: blur(0px);
+      transition-property: background-color, backdrop-filter, display, overlay;
+      transition-duration: .26s;
+      transition-timing-function: ease-out;
+      transition-behavior: allow-discrete
+    }
+
+    dialog.gvp-privacy-dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: rgba(7, 8, 13, .78);
+      backdrop-filter: blur(5px);
+      @starting-style {
+        background-color: rgba(7, 8, 13, 0);
+        backdrop-filter: blur(0px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      dialog.gvp-privacy-dialog,
+      dialog.gvp-privacy-dialog::backdrop {
+        transition-duration: .08s
+      }
+
+      .gvp-adm-btn,
+      .gvp-google-btn,
+      .gvp-login-screen .ft-adm {
+        transition: background-color .12s ease, border-color .12s ease, color .12s ease
+      }
+
+      .gvp-adm-btn:hover,
+      .gvp-google-btn:hover,
+      .gvp-login-screen .ft-adm:hover {
+        transform: none
+      }
+    }
+
+    .gvp-privacy-card {
+      padding: 22px 22px 20px
+    }
+
+    .gvp-privacy-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px
+    }
+
+    .gvp-privacy-hd h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+      color: #ffffff
+    }
+
+    .gvp-privacy-x {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid #2e2a44;
+      background: #181a24;
+      color: #d6d1ee;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color .18s ease, color .18s ease, background-color .18s ease
+    }
+
+    .gvp-privacy-x:hover {
+      border-color: #8f72ff;
+      color: #ffffff;
       background: #1c1830
+    }
+
+    .gvp-privacy-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 9px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #d6d1ee
+    }
+
+    .gvp-privacy-list li strong {
+      color: #f3efff
+    }
+
+    .gvp-privacy-ft {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px
     }
 
     @media (max-width: 480px) {
       .gvp-login-screen {
-        padding: 20px 14px
+        padding: 14px 12px
       }
 
       .gvp-login-screen .login {
-        padding: 24px 20px
+        padding: 20px 18px 18px;
+        border-radius: 16px
+      }
+
+      .gvp-privacy-card {
+        padding: 18px 16px 16px
       }
     }
 
@@ -2943,6 +3325,7 @@
   <div id="app"></div>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
+  <script src="/assets/js/firebase-portal.js"></script>
   <script>
     const num = s => s.trim().split(/\s+/).map(Number);
     const rd = x => { let r = 0; while (x > 9) { r = 0; while (x > 0) { r += x % 10; x = Math.floor(x / 10) } x = r } return x };
@@ -5058,11 +5441,13 @@
     }
     const errLine = r => r.line || +((String(r.err).match(/line\s*(\d+)/i) || [])[1]) || 0;
     // ===== users / storage =====
-    let U = null, USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
+    let U = null, USER_EMAIL = "", USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     let C3_COMPLETED = false;
     let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false };
     let COURSE_CATALOG_OVERRIDES = {};
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
+    let CLOUD_SAVE_TIMER = null;
+    let SUPPRESS_CLOUD_SAVE = false;
     const LINUX_COURSE_VIDEOS = [
       { order: 1, videoId: "YHFzr-akOas", url: "https://youtu.be/YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
       { order: 2, videoId: "rFwdniyo0CM", url: "https://youtu.be/rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
@@ -5134,7 +5519,51 @@
             if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
             LINUX_STATE.unlocked = true;
             LINUX_STATE.lockReason = "";
+            if (data.prog && typeof data.prog === "object" && P) {
+              ALL_ASSESS_KEYS.forEach(c => {
+                const srvTr = data.prog[c];
+                if (!srvTr || !P[c]) return;
+                P[c].unlocked = Math.max(Number(P[c].unlocked || 1), Number(srvTr.unlocked || 1));
+                if (srvTr.done && typeof srvTr.done === "object") {
+                  Object.keys(srvTr.done).forEach(k => {
+                    if (P[c].done[k] == null || srvTr.done[k] > P[c].done[k]) P[c].done[k] = srvTr.done[k];
+                  });
+                }
+                if (srvTr.scores && typeof srvTr.scores === "object") {
+                  P[c].scores = P[c].scores || {};
+                  Object.keys(srvTr.scores).forEach(k => {
+                    if (P[c].scores[k] == null || srvTr.scores[k] > P[c].scores[k]) P[c].scores[k] = srvTr.scores[k];
+                  });
+                }
+                if (Array.isArray(srvTr.hist) && srvTr.hist.length) {
+                  const existing = Array.isArray(P[c].hist) ? P[c].hist : [];
+                  const seen = new Set(existing.map(x => String(x.at || 0) + "_" + String(x.level || 0)));
+                  const merged = existing.slice();
+                  srvTr.hist.forEach(item => {
+                    const hk = String(item.at || 0) + "_" + String(item.level || 0);
+                    if (!seen.has(hk)) { seen.add(hk); merged.push(item); }
+                  });
+                  merged.sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
+                  P[c].hist = merged.slice(-25);
+                }
+              });
+            }
             applyBackendLockMap(data.locks);
+            if (data.aptLevels && typeof data.aptLevels === "object" && P) {
+              const st = aptEnsureStore();
+              if (data.aptLevels.watched && typeof data.aptLevels.watched === "object") {
+                Object.entries(data.aptLevels.watched).forEach(([k, ts]) => {
+                  if (ts && !st.watched[k]) st.watched[k] = ts;
+                });
+              }
+              if (data.aptLevels.results && typeof data.aptLevels.results === "object") {
+                Object.entries(data.aptLevels.results).forEach(([code, r]) => {
+                  if (r && (!st.levelResults[code] || Number(r.bestScore || r.score || 0) > Number(st.levelResults[code].bestScore || st.levelResults[code].score || 0))) {
+                    st.levelResults[code] = r;
+                  }
+                });
+              }
+            }
             if (data.aptMcq && typeof data.aptMcq === "object" && P && P.apt) {
               P.apt.mcq = P.apt.mcq || {};
               Object.keys(data.aptMcq).forEach(vid => {
@@ -5143,8 +5572,8 @@
                 const mergedRes = Object.assign({}, prevVid.results || {}, srvVid.results || {});
                 P.apt.mcq[vid] = Object.assign({}, prevVid, srvVid, { results: mergedRes });
               });
-              save();
             }
+            saveLocalOnly();
             if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
             return data;
           }
@@ -5230,8 +5659,183 @@
       } catch (_) { }
       return COURSE_CATALOG_OVERRIDES;
     }
+    function buildLocalCloudSnapshot() {
+      const progOut = {};
+      if (P) {
+        ALL_ASSESS_KEYS.forEach(c => {
+          if (P[c]) progOut[c] = P[c];
+        });
+      }
+      const st = (typeof aptEnsureStore === "function") ? aptEnsureStore() : ((P && P.apt) || {});
+      return {
+        prog: progOut,
+        aptLevels: {
+          watched: Object.assign({}, st.watched || {}),
+          results: Object.assign({}, st.levelResults || {})
+        },
+        aptMcq: Object.assign({}, (P && P.apt && P.apt.mcq) || {}),
+        linuxWatched: Object.assign({}, (P && P.linuxWatched) || LINUX_STATE.linuxWatched || {}),
+        dsa: (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {},
+        last: (P && P.last) || null,
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyCloudSnapshotToLocal(cloudDoc) {
+      if (!cloudDoc || typeof cloudDoc !== "object" || !P) return false;
+      const merged = (typeof GvpFirebase !== "undefined" && GvpFirebase.mergeProgressSnapshots)
+        ? GvpFirebase.mergeProgressSnapshots(buildLocalCloudSnapshot(), cloudDoc)
+        : cloudDoc;
+
+      if (merged.prog && typeof merged.prog === "object") {
+        ALL_ASSESS_KEYS.forEach(c => {
+          const mTr = merged.prog[c];
+          if (!mTr || !P[c]) return;
+          P[c].unlocked = Math.max(Number(P[c].unlocked || 1), Number(mTr.unlocked || 1));
+          if (mTr.done && typeof mTr.done === "object") {
+            Object.keys(mTr.done).forEach(k => {
+              if (P[c].done[k] == null || Number(mTr.done[k]) > Number(P[c].done[k])) {
+                P[c].done[k] = mTr.done[k];
+              }
+            });
+          }
+          if (mTr.scores && typeof mTr.scores === "object") {
+            P[c].scores = P[c].scores || {};
+            Object.keys(mTr.scores).forEach(k => {
+              if (P[c].scores[k] == null || Number(mTr.scores[k]) > Number(P[c].scores[k])) {
+                P[c].scores[k] = mTr.scores[k];
+              }
+            });
+          }
+          if (Array.isArray(mTr.hist) && mTr.hist.length) {
+            P[c].hist = mTr.hist.slice(-25);
+          }
+        });
+      }
+      const st = aptEnsureStore();
+      if (merged.aptLevels && typeof merged.aptLevels === "object") {
+        if (merged.aptLevels.watched) {
+          Object.entries(merged.aptLevels.watched).forEach(([k, ts]) => {
+            if (ts && !st.watched[k]) st.watched[k] = ts;
+          });
+        }
+        if (merged.aptLevels.results) {
+          Object.entries(merged.aptLevels.results).forEach(([code, r]) => {
+            if (!r) return;
+            const prev = st.levelResults[code];
+            if (!prev || Number(r.bestScore || r.score || 0) >= Number(prev.bestScore || prev.score || 0)) {
+              st.levelResults[code] = r;
+              if (aptLevelStatusMap[code]) aptLevelStatusMap[code].result = r;
+            }
+          });
+        }
+      }
+      if (merged.aptMcq && typeof merged.aptMcq === "object") {
+        P.apt.mcq = Object.assign({}, P.apt.mcq || {}, merged.aptMcq);
+      }
+      if (merged.linuxWatched && typeof merged.linuxWatched === "object") {
+        P.linuxWatched = Object.assign({}, merged.linuxWatched, P.linuxWatched || {});
+        LINUX_STATE.linuxWatched = Object.assign({}, P.linuxWatched);
+      }
+      if (merged.last && (!P.last || Number(merged.last.at || 0) > Number(P.last.at || 0))) {
+        P.last = merged.last;
+      }
+      if (merged.dsa && typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.applyCloudDsaMap === "function") {
+        GvpDsaUI.applyCloudDsaMap(merged.dsa);
+      }
+      saveLocalOnly();
+      return true;
+    }
+
+    async function pushCloudMergeToBackend(cloudDoc) {
+      if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      try {
+        const src = (cloudDoc && typeof cloudDoc === "object") ? cloudDoc : buildLocalCloudSnapshot();
+        const safePayload = {
+          prog: src.prog || {},
+          aptLevels: src.aptLevels || { watched: {}, results: {} },
+          aptMcq: src.aptMcq || {},
+          linuxWatched: src.linuxWatched || {},
+          dsa: src.dsa || {},
+          last: src.last || null,
+          updatedAt: Number(src.updatedAt || Date.now())
+        };
+        const res = await fetch("/api/progress/cloud-merge", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(safePayload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
+          if (data.locks) {
+            SUPPRESS_CLOUD_SAVE = true;
+            try { applyBackendLockMap(data.locks); } finally { SUPPRESS_CLOUD_SAVE = false; }
+          }
+          if (data.linuxWatched) {
+            LINUX_STATE.linuxWatched = Object.assign({}, data.linuxWatched);
+            if (P) P.linuxWatched = Object.assign({}, data.linuxWatched);
+            saveLocalOnly();
+          }
+        }
+      } catch (_) { }
+    }
+
+    function scheduleCloudSave(immediate = false) {
+      if (SUPPRESS_CLOUD_SAVE || !U || USER_ROLE !== "student" || typeof GvpFirebase === "undefined") return;
+      if (typeof location !== "undefined" && location.protocol === "file:") return;
+      if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
+      const run = () => {
+        if (!U || USER_ROLE !== "student") return;
+        GvpFirebase.saveStudentProgress(
+          { uid: U },
+          buildLocalCloudSnapshot()
+        ).catch(() => { });
+      };
+      if (immediate) run();
+      else CLOUD_SAVE_TIMER = setTimeout(run, 700);
+    }
+
+    async function syncCloudProgressAfterBoot() {
+      if (!U || USER_ROLE !== "student" || typeof GvpFirebase === "undefined") return;
+      if (typeof location !== "undefined" && location.protocol === "file:") return;
+      try {
+        const cloudRes = await GvpFirebase.loadStudentProgress(U);
+        if (cloudRes && cloudRes.ok && cloudRes.exists && cloudRes.data) {
+          applyCloudSnapshotToLocal(cloudRes.data);
+          await pushCloudMergeToBackend(cloudRes.data);
+        }
+        // Push local/migrated state back if Firestore doc was empty or missing any migrated progress
+        await GvpFirebase.saveStudentProgress(
+          { uid: U },
+          buildLocalCloudSnapshot()
+        );
+        await GvpFirebase.startCloudSync(U, async (cloudData, meta) => {
+          if (!U || !cloudData || (meta && meta.fromSameDevice)) return;
+          applyCloudSnapshotToLocal(cloudData);
+          await pushCloudMergeToBackend(cloudData);
+          if (V !== "exam" && V !== "login" && V !== "admin" && V !== "adminpanel") render();
+        });
+      } catch (_) { }
+    }
+
+    function saveLocalOnly() {
+      try { if (U && P) localStorage.setItem(key(), JSON.stringify(P)); } catch (e) { }
+    }
+
     function load() {
-      try { P = JSON.parse(localStorage.getItem(key()) || "null") } catch (e) { P = null }
+      try {
+        let raw = localStorage.getItem(key());
+        if (!raw && USER_EMAIL && ("gvp_" + USER_EMAIL) !== key()) {
+          const legacyRaw = localStorage.getItem("gvp_" + USER_EMAIL);
+          if (legacyRaw) {
+            raw = legacyRaw;
+            try { localStorage.setItem(key(), legacyRaw); } catch (_) { }
+          }
+        }
+        P = JSON.parse(raw || "null");
+      } catch (e) { P = null; }
       P = P || {};
       ALL_ASSESS_KEYS.forEach(c => {
         P[c] = P[c] || { unlocked: 1, done: {}, att: null, hist: [] };
@@ -5242,10 +5846,13 @@
         while (seq < nLv(c) && P[c].done[seq] != null) seq++;
         P[c].unlocked = Math.max(P[c].unlocked, seq);
       });
-      P.apt = P.apt || { topics: {}, overrides: {}, mcq: {} };
+      P.apt = P.apt || { topics: {}, overrides: {}, mcq: {}, watched: {}, levelDrafts: {}, levelResults: {} };
       if (!P.apt.topics || typeof P.apt.topics !== "object") P.apt.topics = {};
       if (!P.apt.overrides || typeof P.apt.overrides !== "object") P.apt.overrides = {};
       if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
+      if (!P.apt.watched || typeof P.apt.watched !== "object") P.apt.watched = {};
+      if (!P.apt.levelDrafts || typeof P.apt.levelDrafts !== "object") P.apt.levelDrafts = {};
+      if (!P.apt.levelResults || typeof P.apt.levelResults !== "object") P.apt.levelResults = {};
       if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
       P.last = P.last || null;
       if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
@@ -5257,11 +5864,15 @@
         loadLinuxData(true),
         typeof fetchAptLevelStatus === "function" ? fetchAptLevelStatus(true) : Promise.resolve(),
         typeof GvpDsaUI !== "undefined" ? GvpDsaUI.loadDsaCurriculum(true) : Promise.resolve()
-      ]).finally(() => { BATCH_LOADING = false; });
+      ]).then(() => syncCloudProgressAfterBoot()).finally(() => { BATCH_LOADING = false; });
     }
-    function save() { try { localStorage.setItem(key(), JSON.stringify(P)) } catch (e) { } }
+    function save() {
+      saveLocalOnly();
+      scheduleCloudSave(false);
+    }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin 🖤</button><button type="button" class="ft-link" id="ft-about-us">About Us</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
+    const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
     function extractYtId(urlOrId) {
       const s = String(urlOrId || "").trim();
       if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
@@ -5462,9 +6073,10 @@
       const showBack = U && V !== "login" && V !== "home";
       const displayName = USER_NAME || U || "";
       const isAdmin = USER_ROLE === "admin";
+      const showAdminNav = isAdmin || (typeof portalAdminToken !== "undefined" && !!portalAdminToken);
       const gearSvg = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
       const profilePill = U
-        ? '<span class="prof-pill" title="' + esc(U) + '"><span class="prof-av">' + esc(displayName ? String(displayName).trim()[0].toUpperCase() : "G") + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span>'
+        ? '<span class="prof-pill" title="' + esc(USER_EMAIL || U) + '"><span class="prof-av">' + esc(displayName ? String(displayName).trim()[0].toUpperCase() : "G") + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span>'
         : '';
       const navLinks = U
         ? '<nav class="gvp-top-nav top-desk-only" aria-label="Main Navigation">' +
@@ -5486,7 +6098,7 @@
         navLinks +
         '<div class="sp"></div>' +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
-        '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' +
+        (showAdminNav ? '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' : '') +
         profilePill +
         (U ? '<button type="button" class="btn o top-desk-only" id="lo">Logout</button>' : '') +
         '</div>' +
@@ -5496,31 +6108,30 @@
           '<button type="button" class="btn o" id="mob-nav-courses" style="text-align:left">Courses</button>' +
           '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude</button>' +
           '<button type="button" class="btn o" id="mob-nav-linux" style="text-align:left">Linux</button>' +
-          '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' +
+          (showAdminNav ? '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' : '') +
           '<button type="button" class="btn o" id="mob-nav-about" style="text-align:left">About Us</button>' +
           '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
     }
     const doLogoutAction = async () => {
+      if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
+      if (typeof GvpFirebase !== "undefined") {
+        try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+      }
       try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (e) { }
       try { localStorage.removeItem("gvp_session"); } catch (e) { }
       if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
       if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
       portalAdminData = null;
-      U = null; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false;
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false;
       PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false };
       PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
       LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
       if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
       if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
       if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
-      try {
-        const rs = await fetch("/api/auth/registration-status", { credentials: "same-origin" });
-        const ds = await rs.json().catch(() => ({}));
-        if (rs.ok && typeof ds.registrationOpen === "boolean") REGISTRATION_OPEN = ds.registrationOpen;
-      } catch (_) { }
-      LOGIN_STATE = { mode: REGISTRATION_OPEN ? "register" : "login", err: "", msg: "", busy: false };
+      LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
       LOGIN_WELCOME_PLAYED = false;
       NAV_STACK.length = 0;
       go("login");
@@ -5536,7 +6147,8 @@
         wireTop: () => wireTop(),
         runC: (code, input) => runC(code, input),
         runLangCode: (lang, code, input) => runLangCode(lang, code, input),
-        testLangCode: (lang, code, inputs) => testLangCode(lang, code, inputs)
+        testLangCode: (lang, code, inputs) => testLangCode(lang, code, inputs),
+        onDsaChanged: () => scheduleCloudSave(true)
       });
     }
     function wireTop() {
@@ -5554,7 +6166,7 @@
       if ($("top-nav-courses")) $("top-nav-courses").onclick = () => go("courses");
       if ($("top-nav-apt")) $("top-nav-apt").onclick = () => go("aptitude");
       if ($("top-nav-linux")) $("top-nav-linux").onclick = () => go("linux");
-      if ($("top-nav-settings")) $("top-nav-settings").onclick = () => go("admin");
+      if ($("top-nav-settings")) $("top-nav-settings").onclick = () => openAdminPanelModal();
       const mb = $("mob-menu-btn"), md = $("mob-drawer");
       if (mb && md) {
         mb.onclick = () => {
@@ -5566,7 +6178,7 @@
       if ($("mob-nav-courses")) $("mob-nav-courses").onclick = () => { if (md) md.classList.remove("open"); go("courses"); };
       if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
       if ($("mob-nav-linux")) $("mob-nav-linux").onclick = () => { if (md) md.classList.remove("open"); go("linux"); };
-      if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); go("admin"); };
+      if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); openAdminPanelModal(); };
       if ($("mob-nav-about")) $("mob-nav-about").onclick = () => { if (md) md.classList.remove("open"); go("about"); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
       if ($("mob-lo")) $("mob-lo").onclick = doLogoutAction;
@@ -5605,22 +6217,7 @@
       (views[V] || rHome)();
     }
     function rLogin() {
-      const regAllowed = !!REGISTRATION_OPEN;
-      const mode = LOGIN_STATE.mode === "forgot"
-        ? "forgot"
-        : (LOGIN_STATE.mode === "register" && regAllowed ? "register" : "login");
-      const isForgot = mode === "forgot";
-      const isReg = mode === "register";
       const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
-      const subtitle = isReg
-        ? "First-time setup · Create your personal student account"
-        : isForgot
-          ? "Reset your student password"
-          : "Login to access your courses & skills";
-
-      const backRow = isForgot
-        ? '<button type="button" class="btn o" id="auth-back" style="margin-bottom:10px;padding:6px 12px;font-size:12.5px">← Back to Login</button>'
-        : '';
 
       const animWord = !LOGIN_WELCOME_PLAYED;
       LOGIN_WELCOME_PLAYED = true;
@@ -5631,219 +6228,278 @@
         wSpan("Welcome", 0) + " " + wSpan("to", 1) + " " + wSpan("the", 2) + "<br>" +
         wSpan("Growth", 3) + " " + wSpan("Vision", 4) + " " + wSpan("Skill", 5) + " " + wSpan("Portal", 6);
 
+      const googleSvg = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.58-5.15 3.58-8.84z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3.01c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28v-3.1H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1C6.22 6.86 8.87 4.75 12 4.75z"/></svg>';
+
       app.innerHTML =
-        '<div class="gvp-login-screen">' +
+        '<div class="gvp-login-screen' + (animWord ? ' gvp-login-anim' : '') + '">' +
+        '<div class="gvp-login-particles" aria-hidden="true"></div>' +
         '<div class="card login">' +
-        backRow +
-        '<div class="gvp-brand-eyebrow" style="text-align:center">GV Skill Portal</div>' +
-        '<h1 style="letter-spacing:0.6px;font-size:21px;line-height:1.25;text-align:center">' + welcomeHtml + '</h1>' +
-        '<p class="gvp-tagline" style="text-align:center;margin:6px 0 4px">Learn. Practice. Improve. Achieve.</p>' +
-        '<p class="gvp-login-sub" style="margin:6px 0 14px;text-align:center">' + subtitle + '</p>' +
-        (isFileProto ? '<div class="warn" style="margin:10px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Login to work.</div>' : '') +
-        (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:10px;color:var(--lav-tx);border-color:var(--lav-bd);background:var(--lav-bg)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
-        (isReg
-          ? '<label for="reg-name">Full Name</label><input id="reg-name" type="text" autocomplete="name" placeholder="Enter your full name" value="' + esc(LOGIN_STATE.regName || "") + '">' +
-          '<label for="reg-em">Email ID</label><input id="reg-em" type="email" autocomplete="username" placeholder="Enter your email ID" value="' + esc(LOGIN_STATE.regEmail || "") + '">' +
-          '<label for="reg-pw">Password (min 6 chars)</label><div class="pw"><input id="reg-pw" type="password" autocomplete="new-password" placeholder="Create password"><button id="reg-tg1" type="button">Show</button></div>' +
-          '<label for="reg-cpw">Confirm Password</label><div class="pw"><input id="reg-cpw" type="password" autocomplete="new-password" placeholder="Confirm password"><button id="reg-tg2" type="button">Show</button></div>' +
-          '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-          '<button class="btn" id="reg-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Creating Account...' : 'Register Student Account') + '</button>' +
-          '<div style="display:flex;justify-content:center;margin-top:10px"><button type="button" id="reg-to-login" class="gvp-fp-link">Already registered? Login</button></div>'
-          : isForgot
-            ? ((LOGIN_STATE.fpStep || 1) === 2
-              ? '<div class="mob-banner" style="margin:10px 0 6px;color:#d8ccff;border-color:rgba(143,114,255,.46);background:rgba(143,114,255,.16);font-size:13px">Verified Email: <b>' + esc(LOGIN_STATE.fpEmail || "") + '</b></div>' +
-              '<label for="fp-pw">New Password (min 6 chars)</label><div class="pw"><input id="fp-pw" type="password" autocomplete="new-password" placeholder="Enter new password"><button id="fp-tg1" type="button">Show</button></div>' +
-              '<label for="fp-cpw">Confirm New Password</label><div class="pw"><input id="fp-cpw" type="password" autocomplete="new-password" placeholder="Re-enter new password"><button id="fp-tg2" type="button">Show</button></div>' +
-              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="fp-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Resetting Password...' : 'Reset Password') + '</button>'
-              : '<label for="fp-em">Registered Email ID</label><input id="fp-em" type="email" autocomplete="username" placeholder="Enter your email ID" value="' + esc(LOGIN_STATE.fpEmail || "") + '">' +
-              '<label for="fp-sec">Enter the word bitsathy</label><div class="pw"><input id="fp-sec" type="password" autocomplete="off" placeholder="Enter secret word (lowercase)"><button id="fp-tg0" type="button">Show</button></div>' +
-              '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-              '<button class="btn" id="fp-verify-btn" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Verifying...' : 'Verify & Continue') + '</button>')
-            : '<label for="em">Registered Email ID</label><input id="em" type="email" autocomplete="username" placeholder="Enter your email ID" value="' + esc(LOGIN_STATE.prefillEmail || "") + '">' +
-            '<label for="pw">Password</label><div class="pw"><input id="pw" type="password" autocomplete="current-password" placeholder="Enter your password"><button id="tg" type="button">Show</button></div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">' +
-            '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem"> Remember me</label>' +
-            '<button type="button" id="fp-link" class="gvp-fp-link">Forgot Password?</button>' +
-            '</div>' +
-            '<div class="err" id="er">' + esc(LOGIN_STATE.err || "") + '</div>' +
-            '<button class="btn" id="si" style="width:100%;margin-top:8px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' + (LOGIN_STATE.busy ? 'Logging in...' : 'Login') + '</button>' +
-            (regAllowed ? '<div style="display:flex;justify-content:center;margin-top:10px"><button type="button" id="login-to-reg" class="gvp-fp-link">First-time setup? Register Student Account</button></div>' : '')) +
-        '</div>' + foot + '</div>';
+        '<div class="gvp-brand-eyebrow" style="text-align:center">GV SKILL PORTAL</div>' +
+        '<h1 style="letter-spacing:0.5px;font-size:20px;line-height:1.22;text-align:center">' + welcomeHtml + '</h1>' +
+        '<p class="gvp-tagline" style="text-align:center;margin:4px 0 0">Learn. Practice. Improve. Achieve.</p>' +
+        (isFileProto ? '<div class="warn" style="margin:12px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Sign-In to work.</div>' : '') +
+        (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:12px;color:#e5dcff;border-color:rgba(143,114,255,.46);background:rgba(143,114,255,.16)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
+        '<form id="adm-login-form" novalidate>' +
+        '<label for="adm-user">Username</label>' +
+        '<input id="adm-user" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="Enter admin username" value="' + esc(LOGIN_STATE.admUser || "") + '" required>' +
+        '<label for="adm-pw">Password</label>' +
+        '<div class="pw">' +
+        '<input id="adm-pw" name="password" type="password" autocomplete="current-password" enterkeyhint="done" placeholder="Enter admin password" required>' +
+        '<button type="button" id="adm-tg" aria-pressed="false" aria-label="Show admin password">Show</button>' +
+        '</div>' +
+        '<button type="submit" class="gvp-adm-btn" id="adm-login-btn">Admin Login</button>' +
+        '</form>' +
+        '<div class="gvp-or-divider" role="separator" aria-label="or">OR</div>' +
+        '<button type="button" class="gvp-google-btn" id="google-signin-btn"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>' +
+        googleSvg +
+        '<span>' + (LOGIN_STATE.busy ? 'Signing in with Google...' : 'Continue with Google') + '</span>' +
+        '</button>' +
+        '<div style="display:flex;justify-content:center;align-items:center;margin-top:9px">' +
+        '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem" checked> Keep me signed in on this device</label>' +
+        '</div>' +
+        '<div class="err" id="er" role="alert" aria-live="polite" style="text-align:center">' + esc(LOGIN_STATE.err || "") + '</div>' +
+        '<p class="gvp-login-note" style="margin-top:6px">Personal Gmail sign-in only. Your learning progress syncs securely across devices.</p>' +
+        '<div style="display:flex;justify-content:center;margin-top:4px">' +
+        '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
+        '</div>' +
+        '</div>' + loginFoot +
+        '<dialog id="privacy-dialog" class="gvp-privacy-dialog" closedby="any" aria-labelledby="privacy-dialog-title">' +
+        '<div class="gvp-privacy-card">' +
+        '<div class="gvp-privacy-hd">' +
+        '<h1 id="privacy-dialog-title">Privacy Details</h1>' +
+        '<button type="button" class="gvp-privacy-x" id="privacy-dialog-x" aria-label="Close privacy details">✕</button>' +
+        '</div>' +
+        '<ul class="gvp-privacy-list">' +
+        '<li><strong>Authentication &amp; Identity:</strong> Verified Gmail and Firebase UID are used for authentication and account management.</li>' +
+        '<li><strong>Firestore Progress Storage:</strong> Learning progress is stored in Cloud Firestore under the student\'s Firebase UID.</li>' +
+        '<li><strong>Backend Account Retention:</strong> The portal backend retains the verified Gmail address for account, progress migration, and session management.</li>' +
+        '<li><strong>No Extra Google OAuth Permissions:</strong> The application does not request Gmail inbox, Google Contacts, Drive, or Calendar access.</li>' +
+        '<li><strong>Minimal Personal Information:</strong> Phone number, address, and date of birth are not collected or stored.</li>' +
+        '</ul>' +
+        '<form method="dialog" class="gvp-privacy-ft">' +
+        '<button type="submit" class="btn" id="privacy-dialog-close" autofocus style="background:#8f72ff;color:#ffffff;border:0;border-radius:9px;padding:8px 18px;font-weight:700;cursor:pointer">Close</button>' +
+        '</form>' +
+        '</div>' +
+        '</dialog>' +
+        '</div>';
 
-      if ($("auth-back")) $("auth-back").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
-      if ($("reg-to-login")) $("reg-to-login").onclick = () => { LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false }; rLogin(); };
-      if ($("login-to-reg")) $("login-to-reg").onclick = () => { LOGIN_STATE = { mode: "register", err: "", msg: "", busy: false }; rLogin(); };
+      const setLoginBusy = (busy, labelMode) => {
+        LOGIN_STATE.busy = !!busy;
+        if ($("adm-login-btn")) {
+          $("adm-login-btn").disabled = !!busy;
+          $("adm-login-btn").textContent = (busy && labelMode === "admin") ? "Signing in..." : "Admin Login";
+        }
+        if ($("google-signin-btn")) {
+          $("google-signin-btn").disabled = !!busy;
+          const sp = $("google-signin-btn").querySelector("span");
+          if (sp) sp.textContent = (busy && labelMode === "google") ? "Signing in with Google..." : "Continue with Google";
+        }
+      };
 
-      const wireVis = (btnId, inpId) => {
-        if ($(btnId) && $(inpId)) $(btnId).onclick = () => { const p = $(inpId); p.type = p.type === "password" ? "text" : "password"; $(btnId).textContent = p.type === "password" ? "Show" : "Hide"; };
+      const setLoginErr = (msg) => {
+        LOGIN_STATE.err = msg || "";
+        if ($("er")) $("er").textContent = LOGIN_STATE.err;
+      };
+
+      // Smooth modal open/close transitions (with graceful top-layer fallback)
+      const privacyDlg = $("privacy-dialog");
+      const privacyBtn = $("privacy-details-btn");
+      const privacyX = $("privacy-dialog-x");
+      const privacyCloseBtn = $("privacy-dialog-close");
+      let supportsDisplayAnim;
+      const canAnimateTopLayerExit = () => {
+        if (supportsDisplayAnim !== undefined) return supportsDisplayAnim;
+        if (!window.CSS || typeof CSS.supports !== "function" || !CSS.supports("overlay", "auto") || !CSS.supports("transition-behavior", "allow-discrete") || !document.body) {
+          supportsDisplayAnim = false;
+          return false;
+        }
+        const p = document.createElement("div");
+        p.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+        document.body.appendChild(p);
+        getComputedStyle(p).display;
+        p.style.display = "none";
+        supportsDisplayAnim = getComputedStyle(p).display === "block";
+        p.remove();
+        return supportsDisplayAnim;
+      };
+      const closePrivacyModal = async (reason = "close") => {
+        if (!privacyDlg || !privacyDlg.open) return;
+        if (!canAnimateTopLayerExit()) {
+          privacyDlg.setAttribute("data-closing", "");
+          const anims = typeof privacyDlg.getAnimations === "function" ? privacyDlg.getAnimations({ subtree: true }) : [];
+          if (anims.length > 0) {
+            await Promise.race([
+              Promise.allSettled(anims.map(a => a.finished)),
+              new Promise(r => setTimeout(r, 400))
+            ]);
+          }
+          if (!privacyDlg.hasAttribute("data-closing")) return;
+          privacyDlg.removeAttribute("data-closing");
+        }
+        privacyDlg.close(reason);
+      };
+
+      if (privacyBtn && privacyDlg) {
+        privacyBtn.onclick = () => {
+          privacyDlg.removeAttribute("data-closing");
+          if (typeof privacyDlg.showModal === "function") privacyDlg.showModal();
+        };
+        if (privacyX) privacyX.onclick = () => closePrivacyModal("close");
+        if (privacyCloseBtn) {
+          privacyCloseBtn.onclick = (ev) => {
+            if (!canAnimateTopLayerExit()) {
+              ev.preventDefault();
+              closePrivacyModal("close");
+            }
+          };
+        }
+        privacyDlg.addEventListener("cancel", (ev) => {
+          if (!canAnimateTopLayerExit()) {
+            ev.preventDefault();
+            closePrivacyModal("cancel");
+          }
+        });
+        privacyDlg.addEventListener("close", () => {
+          privacyDlg.removeAttribute("data-closing");
+          privacyDlg.returnValue = "";
+        });
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          const isOutsideDlg = (ev) => {
+            const r = privacyDlg.getBoundingClientRect();
+            return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+          };
+          let pressedOutside = false;
+          privacyDlg.addEventListener("pointerdown", (ev) => { pressedOutside = isOutsideDlg(ev); });
+          privacyDlg.addEventListener("pointerup", (ev) => {
+            if (pressedOutside && isOutsideDlg(ev)) closePrivacyModal("backdrop");
+            pressedOutside = false;
+          });
+        }
+      }
+
+      if ($("adm-tg") && $("adm-pw")) {
+        $("adm-tg").onclick = () => {
+          const inp = $("adm-pw");
+          const showing = inp.type === "password";
+          inp.type = showing ? "text" : "password";
+          $("adm-tg").textContent = showing ? "Hide" : "Show";
+          $("adm-tg").setAttribute("aria-pressed", showing ? "true" : "false");
+          $("adm-tg").setAttribute("aria-label", showing ? "Hide admin password" : "Show admin password");
+        };
+      }
+      if ($("adm-user")) $("adm-user").oninput = () => { LOGIN_STATE.admUser = $("adm-user").value; if ($("er") && $("er").textContent) setLoginErr(""); };
+      if ($("adm-pw")) $("adm-pw").oninput = () => { if ($("er") && $("er").textContent) setLoginErr(""); };
+
+      const deriveLabel = (user) => {
+        if (!user) return "";
+        if (user.name && user.name !== "Student") return user.name;
+        if (user.username) return String(user.username);
+        if (user.email) return String(user.email).split("@")[0];
+        return "Student";
       };
 
       const finishLogin = async (data) => {
-        U = data.user.email; USER_NAME = data.user.name || U; USER_ROLE = data.user.role || "student";
+        U = data.user.uid || data.user.username || data.user.email;
+        USER_EMAIL = data.user.email || "";
+        USER_NAME = deriveLabel(data.user) || U;
+        USER_ROLE = data.user.role || "student";
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         LOGIN_WELCOME_PLAYED = false;
-        await load(); go("home");
+        await load();
+        go(USER_ROLE === "admin" ? "adminpanel" : "home");
       };
 
-      if (isReg) {
-        wireVis("reg-tg1", "reg-pw");
-        wireVis("reg-tg2", "reg-cpw");
-        const submitReg = async () => {
-          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to register."; return; }
-          const name = $("reg-name").value.trim();
-          const email = $("reg-em").value.trim().toLowerCase();
-          const password = $("reg-pw").value;
-          const confirmPassword = $("reg-cpw").value;
-          if (!name || name.length < 2) { $("er").textContent = "Enter your full name (at least 2 characters)."; return; }
-          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid email ID."; return; }
-          if (!password || password.length < 6) { $("er").textContent = "Password must be at least 6 characters."; return; }
-          if (password !== confirmPassword) { $("er").textContent = "Passwords do not match."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = ""; $("reg-btn").disabled = true;
-          try {
-            const res = await fetch("/api/auth/register", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name, email, password, confirmPassword })
-            });
-            const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
-            if (res.status === 403 || data.code === "REGISTRATION_CLOSED") {
-              REGISTRATION_OPEN = false;
-              LOGIN_STATE = { mode: "login", err: data.err || "Registration is closed. Please sign in with your registered student account.", msg: "", prefillEmail: email, busy: false };
-              rLogin();
-              return;
-            }
-            if (!res.ok || !data.ok) {
-              $("er").textContent = data.err || ("Registration failed (HTTP " + res.status + ").");
-              return;
-            }
-            REGISTRATION_OPEN = false;
-            LOGIN_STATE = {
-              mode: "login",
-              err: "",
-              msg: data.message || "Registration complete! Registration is now permanently locked. Please log in.",
-              prefillEmail: data.email || email,
-              busy: false
-            };
-            rLogin();
-          } catch (_) {
-            LOGIN_STATE.busy = false; if ($("reg-btn")) $("reg-btn").disabled = false;
-            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+      if ($("adm-login-form")) {
+        $("adm-login-form").onsubmit = async (ev) => {
+          ev.preventDefault();
+          if (isFileProto) {
+            setLoginErr("Start the backend server (npm start) and open http://localhost:3000 to sign in.");
+            return;
           }
-        };
-        $("reg-btn").onclick = submitReg;
-        $("reg-cpw").onkeydown = e => { if (e.key === "Enter") submitReg(); };
-      } else if (isForgot) {
-        if ((LOGIN_STATE.fpStep || 1) === 1) {
-          wireVis("fp-tg0", "fp-sec");
-          const verifyForgotStep = async () => {
-            if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
-            const email = $("fp-em").value.trim().toLowerCase(), securityWord = $("fp-sec").value;
-            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("er").textContent = "Enter a valid registered email ID."; return; }
-            if (!securityWord.trim()) { $("er").textContent = "Enter the required word in lowercase."; return; }
-            if (/[A-Z]/.test(securityWord.trim())) { $("er").textContent = "All letters must be lowercase."; return; }
-            LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-verify-btn").disabled = true;
-            try {
-              const res = await fetch("/api/auth/forgot-password/verify", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, securityWord: securityWord.trim() })
-              });
-              const data = await res.json().catch(() => ({}));
-              LOGIN_STATE.busy = false; if ($("fp-verify-btn")) $("fp-verify-btn").disabled = false;
-              if (!res.ok || !data.ok || !data.resetToken) {
-                $("er").textContent = data.err || ("Verification failed (HTTP " + res.status + ").");
-                return;
-              }
-              LOGIN_STATE = {
-                mode: "forgot",
-                fpStep: 2,
-                fpEmail: email,
-                fpToken: data.resetToken,
-                err: "",
-                msg: "Verified! Enter your new password below.",
-                busy: false
-              };
-              rLogin();
-            } catch (_) {
-              LOGIN_STATE.busy = false; if ($("fp-verify-btn")) $("fp-verify-btn").disabled = false;
-              $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
-            }
-          };
-          $("fp-verify-btn").onclick = verifyForgotStep;
-          $("fp-sec").onkeydown = e => { if (e.key === "Enter") verifyForgotStep(); };
-        } else {
-          wireVis("fp-tg1", "fp-pw");
-          wireVis("fp-tg2", "fp-cpw");
-          const submitForgot = async () => {
-            if (isFileProto) { $("er").textContent = "Start the backend server (npm start) to reset your password."; return; }
-            const email = LOGIN_STATE.fpEmail || "", resetToken = LOGIN_STATE.fpToken || "";
-            const newPassword = $("fp-pw").value, confirmNewPassword = $("fp-cpw").value;
-            if (!newPassword || newPassword.length < 6) { $("er").textContent = "New password must be at least 6 characters."; return; }
-            if (newPassword !== confirmNewPassword) { $("er").textContent = "New passwords do not match."; return; }
-            LOGIN_STATE.busy = true; $("er").textContent = ""; $("fp-btn").disabled = true;
-            try {
-              const res = await fetch("/api/auth/forgot-password", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, resetToken, newPassword, confirmNewPassword })
-              });
-              const data = await res.json().catch(() => ({}));
-              LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
-              if (!res.ok || !data.ok) {
-                $("er").textContent = data.err || ("Password reset failed (HTTP " + res.status + ").");
-                return;
-              }
-              LOGIN_STATE = {
-                mode: "login",
-                err: "",
-                msg: data.message || "Password reset successful! You can now log in with your new password.",
-                prefillEmail: email,
-                busy: false
-              };
-              rLogin();
-            } catch (_) {
-              LOGIN_STATE.busy = false; if ($("fp-btn")) $("fp-btn").disabled = false;
-              $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
-            }
-          };
-          $("fp-btn").onclick = submitForgot;
-          $("fp-cpw").onkeydown = e => { if (e.key === "Enter") submitForgot(); };
-        }
-      } else {
-        wireVis("tg", "pw");
-        if ($("fp-link")) $("fp-link").onclick = () => { LOGIN_STATE = { mode: "forgot", fpStep: 1, fpEmail: "", fpToken: "", err: "", msg: "", busy: false }; rLogin(); };
-        const sub = async () => {
-          if (isFileProto) { $("er").textContent = "Start the backend server (npm start) and open http://localhost:3000 to login."; return; }
-          const email = $("em").value.trim().toLowerCase(), password = $("pw").value, remember = !!$("rem").checked;
-          if (!email || !password) { $("er").textContent = "Enter your email and password."; return; }
-          LOGIN_STATE.busy = true; $("er").textContent = ""; $("si").disabled = true;
+          const username = ($("adm-user") ? $("adm-user").value : "").trim();
+          const password = $("adm-pw") ? $("adm-pw").value : "";
+          const remember = !$("rem") || !!$("rem").checked;
+          LOGIN_STATE.admUser = username;
+          if (!username) {
+            setLoginErr("Enter admin username.");
+            if ($("adm-user")) $("adm-user").focus();
+            return;
+          }
+          if (!password) {
+            setLoginErr("Enter admin password.");
+            if ($("adm-pw")) $("adm-pw").focus();
+            return;
+          }
+          setLoginErr("");
+          setLoginBusy(true, "admin");
           try {
-            const res = await fetch("/api/auth/login", {
+            const res = await fetch("/api/auth/admin-login", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, password, remember })
+              body: JSON.stringify({ username, password, remember })
             });
             const data = await res.json().catch(() => ({}));
-            LOGIN_STATE.busy = false; if ($("si")) $("si").disabled = false;
             if (!res.ok || !data.ok || !data.user) {
-              $("er").textContent = data.err || ("Login Failed (HTTP " + res.status + ").");
+              setLoginBusy(false);
+              setLoginErr(data.err || ("Admin sign-in failed (HTTP " + res.status + ")."));
               return;
             }
-            finishLogin(data);
+            await finishLogin(data);
           } catch (_) {
-            LOGIN_STATE.busy = false; if ($("si")) $("si").disabled = false;
-            $("er").textContent = "Unable to reach GV Skill Portal server (run npm start).";
+            setLoginBusy(false);
+            setLoginErr("Unable to reach GV Skill Portal server (run npm start).");
           }
         };
-        $("si").onclick = sub;
-        $("pw").onkeydown = e => { if (e.key === "Enter") sub(); };
       }
+
+      const startGoogleSignIn = async () => {
+        if (isFileProto) {
+          setLoginErr("Start the backend server (npm start) and open http://localhost:3000 to sign in.");
+          return;
+        }
+        if (typeof GvpFirebase === "undefined") {
+          setLoginErr("Firebase Sign-In script failed to load. Refresh the page and try again.");
+          return;
+        }
+        const remember = !$("rem") || !!$("rem").checked;
+        setLoginErr("");
+        setLoginBusy(true, "google");
+        try {
+          const gRes = await GvpFirebase.signInWithGoogle();
+          if (gRes && gRes.redirected) {
+            setLoginErr("");
+            if ($("google-signin-btn") && $("google-signin-btn").querySelector("span")) {
+              $("google-signin-btn").querySelector("span").textContent = "Redirecting to Google Sign-In...";
+            }
+            return;
+          }
+          if (!gRes || !gRes.ok || !gRes.idToken) {
+            setLoginBusy(false);
+            setLoginErr((gRes && gRes.err) || "Google Sign-In did not complete.");
+            return;
+          }
+          const res = await fetch("/api/auth/firebase", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken: gRes.idToken, remember })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok || !data.user) {
+            try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+            setLoginBusy(false);
+            setLoginErr(data.err || ("Sign-In verification failed (HTTP " + res.status + ")."));
+            return;
+          }
+          await finishLogin(data);
+        } catch (_) {
+          setLoginBusy(false);
+          setLoginErr("Unable to connect to Google Sign-In or GV Skill Portal server.");
+        }
+      };
+
+      if ($("google-signin-btn")) $("google-signin-btn").onclick = startGoogleSignIn;
     }
     function cprog(c) {
       const p = P[c], d = Object.keys(p.done).length, cat = CATS[c] || {};
@@ -6759,7 +7415,8 @@
       if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
       const hp = hd.filter(Boolean).length, score = (opOk ? 10 : 0) + hp * 18, pr = att.res[qi], best = !pr || score >= pr.score;
       att.res[qi] = { score: best ? score : pr.score, completed: !!(pr && pr.completed) || hp === T.hd.length, op: [opOk], hd, hp, cerr, openFail: best ? openFail : pr.openFail };
-      save();
+      saveLocalOnly();
+      scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         fetch("/api/assess/submit", {
           method: "POST",
@@ -6781,7 +7438,7 @@
       const comp = att.qs.every(i => R0(i).completed), elig = comp && score >= 90;
       const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: (CATS[c].qs[i] && (CATS[c].qs[i].title || CATS[c].qs[i].t)) || ("Q" + (i + 1)), score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
       if (elig) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
-      P[c].hist.push(R); P[c].att = null; P.last = R; save();
+      P[c].hist.push(R); P[c].att = null; P.last = R; saveLocalOnly(); scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         fetch("/api/assess/finish", {
           method: "POST",
@@ -6789,7 +7446,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs })
         }).then(r => r.json().catch(() => null)).then(data => {
-          if (data && data.locks) applyBackendLockMap(data.locks);
+          if (data && data.locks) { applyBackendLockMap(data.locks); scheduleCloudSave(true); }
         }).catch(() => { });
       }
       go("result", c);
@@ -7156,35 +7813,39 @@
         if (!ADM_STATE.actData && !ADM_STATE.actLoading) loadAdminActivity(true);
         const ad = ADM_STATE.actData;
         if (!ad) {
-          tabBody = '<div class="card"><p style="margin:0">Loading Single-Student Account Status...</p></div>';
+          tabBody = '<div class="card"><p style="margin:0">Loading Registered Student Accounts...</p></div>';
         } else {
-          const st = ad.student || null;
-          const regSt = ad.registrationStatus || {};
+          const stuList = Array.isArray(ad.students) ? ad.students : (ad.student ? [ad.student] : []);
           const histCnt = Number(ad.historicalActivityCount || 0);
-          const studentCardHtml = st
-            ? '<div class="tc" style="margin-top:8px">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-            '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') <span class="tag Completed">Single Student Locked ✓</span>' +
-            '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
-            '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L1: ' + Number(st.c1Done || 0) + '/5 · C L2: ' + Number(st.c2Done || 0) + '/5 · C L3: ' + Number(st.c3Done || 0) + '/5</div></div>' +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-            '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(st.email) + '" data-stu-lang="py" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.py ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
-            '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(st.email) + '" data-stu-lang="java" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.java ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
-            '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(st.email) + '" data-stu-lang="cpp" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.cpp ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
-            '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(st.email) + '" data-stu-lang="dsa" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.dsa ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'DSA: Unlocked ✓' : 'Unlock DSA') + '</button>' +
-            '</div></div></div>'
-            : '<div class="tc" style="margin-top:8px"><b>No student registered yet.</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">' +
-            (regSt.registrationOpen ? 'First-time student registration is currently OPEN for the owner account (will auto-lock permanently once created).' : 'Single-student registration is closed.') +
-            '</div></div>';
+          const studentCardHtml = stuList.length
+            ? stuList.map(st => {
+                const accKey = st.storageKey || st.uid || st.email;
+                const badge = st.authProvider === 'google.com'
+                  ? '<span class="tag Completed">Google Sign-In ✓</span>'
+                  : '<span class="tag InProgress">Legacy Account</span>';
+                return '<div class="tc" style="margin-top:8px">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+                  '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge +
+                  (st.uid ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Firebase UID: <code>' + esc(st.uid) + '</code></div>' : '') +
+                  '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
+                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L1: ' + Number(st.c1Done || 0) + '/5 · C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div></div>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="py" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.py ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
+                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="java" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.java ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
+                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="cpp" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.cpp ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
+                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="dsa" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.dsa ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'DSA: Unlocked ✓' : 'Unlock DSA') + '</button>' +
+                  '</div></div></div>';
+              }).join('')
+            : '<div class="tc" style="margin-top:8px"><b>No students signed in yet.</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Students are created automatically when they sign in with Google.</div></div>';
 
           tabBody =
             (ADM_STATE.actMsg ? '<div class="mob-banner" id="adm-act-msg">' + esc(ADM_STATE.actMsg) + '</div>' : '') +
-            '<div class="card"><h2>Single-Student Personal Account &amp; Access Control</h2>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Personal portal mode: one Administrator (Vivin) and at most one Student account synced across all devices.</p>' +
+            '<div class="card"><h2>Multi-Student Google Accounts &amp; Manual Access Control (' + stuList.length + ')</h2>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Students sign in with Google (isolated per Firebase UID). Toggle per-student manual unlocks below or use Global Unlocks in Settings.</p>' +
             studentCardHtml +
             '</div>' +
             '<div class="card" style="margin-top:14px"><h2>Student Activity Logs Cleanup</h2>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Repeated student login and registration activity feeds are disabled. Historical legacy log entries remaining in metadata: <b id="adm-hist-count">' + histCnt + '</b>.</p>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Historical legacy log entries remaining in metadata: <b id="adm-hist-count">' + histCnt + '</b>.</p>' +
             '<button type="button" class="btn r" id="adm-clear-act-btn"' + (!histCnt ? ' disabled' : '') + '>Clear Historical Student Activity Records</button>' +
             '</div>';
         }
@@ -7431,14 +8092,16 @@
         app.querySelectorAll("[data-adm-res-del]").forEach(b => b.onclick = () => postContent({ action: "remove-resource", id: b.dataset.admResDel }, "Resource link removed."));
       } else if (ADM_STATE.tab === "activity") {
         app.querySelectorAll("[data-stu-acc]").forEach(b => b.onclick = async () => {
-          const email = b.dataset.stuAcc;
+          const storageKey = b.dataset.stuAcc;
+          const uid = b.dataset.stuUid || undefined;
+          const email = b.dataset.stuEmail || storageKey;
           const lang = b.dataset.stuLang;
           const val = b.dataset.stuVal === "1";
           const r = await fetch("/api/admin/student-access", {
             method: "POST",
             credentials: "same-origin",
             headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ email, [lang]: val })
+            body: JSON.stringify({ uid, storageKey, email, [lang]: val })
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.ok) {
@@ -7526,7 +8189,8 @@
       if (!LINUX_STATE.linuxWatched) LINUX_STATE.linuxWatched = {};
       if (next) LINUX_STATE.linuxWatched[videoId] = P.linuxWatched[videoId];
       else delete LINUX_STATE.linuxWatched[videoId];
-      save();
+      saveLocalOnly();
+      scheduleCloudSave(true);
       if (U && typeof fetch === "function" && location.protocol !== "file:") {
         try {
           const r = await fetch("/api/linux/watch", {
@@ -7539,7 +8203,8 @@
           if (r.ok && d.ok && d.linuxWatched) {
             LINUX_STATE.linuxWatched = d.linuxWatched;
             P.linuxWatched = Object.assign({}, d.linuxWatched);
-            save();
+            saveLocalOnly();
+            scheduleCloudSave(true);
           }
         } catch (_) { }
       }
@@ -7977,7 +8642,8 @@
       const st = aptEnsureStore();
       if (!st.watched[resKey]) {
         st.watched[resKey] = Date.now();
-        save();
+        saveLocalOnly();
+        scheduleCloudSave(true);
       }
       if (typeof fetch === "function" && (!location || location.protocol !== "file:")) {
         try {
@@ -9117,7 +9783,8 @@
             return;
           }
           storeVid.results[cur] = { score: data.score, max: data.max, pct: data.pct, review: data.review, at: Date.now() };
-          save();
+          saveLocalOnly();
+          scheduleCloudSave(true);
           rAptMcq();
         } catch (_) {
           modal("Network error submitting MCQ set.", [["OK"]]);
@@ -9257,7 +9924,8 @@
             aptLevelStatusMap = {};
             data.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
           }
-          save();
+          saveLocalOnly();
+          scheduleCloudSave(true);
           rAptLevelTest();
           window.scrollTo({ top: 0, behavior: "smooth" });
         } catch (_) {
@@ -9295,29 +9963,65 @@
           '<p class="gvp-tagline" style="margin:4px 0">Loading GV Skill Portal...</p>' +
           '</div></div>';
       }
+      const applyBootUser = async (usr) => {
+        U = usr.uid || usr.username || usr.email;
+        USER_EMAIL = usr.email || "";
+        USER_NAME = (usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student")));
+        USER_ROLE = usr.role || "student";
+        await load();
+        V = "home";
+        render();
+      };
+      let bootErr = "";
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
+          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
+            const redir = await GvpFirebase.consumeRedirectResult();
+            if (redir && redir.ok && redir.idToken) {
+              const fbRes = await fetch("/api/auth/firebase", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idToken: redir.idToken, remember: true })
+              });
+              const fbData = await fbRes.json().catch(() => ({}));
+              if (fbRes.ok && fbData.ok && fbData.user) {
+                await applyBootUser(fbData.user);
+                return;
+              }
+              bootErr = fbData.err || "";
+            } else if (redir && !redir.none && redir.err) {
+              bootErr = redir.err;
+            }
+          }
+
           const r = await fetch("/api/auth/me", { credentials: "same-origin" });
           const d = await r.json().catch(() => ({}));
-          if (typeof d.registrationOpen === "boolean") REGISTRATION_OPEN = d.registrationOpen;
           if (r.ok && d.authenticated && d.user) {
-            U = d.user.email;
-            USER_NAME = d.user.name || U;
-            USER_ROLE = d.user.role || "student";
-            await load();
-            V = "home";
-            render();
+            await applyBootUser(d.user);
             return;
           }
-          if (typeof d.registrationOpen !== "boolean") {
-            const rs = await fetch("/api/auth/registration-status", { credentials: "same-origin" });
-            const ds = await rs.json().catch(() => ({}));
-            if (rs.ok && typeof ds.registrationOpen === "boolean") REGISTRATION_OPEN = ds.registrationOpen;
+
+          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
+            const idToken = await GvpFirebase.getCurrentIdToken(false);
+            if (idToken) {
+              const fbRes = await fetch("/api/auth/firebase", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idToken, remember: true })
+              });
+              const fbData = await fbRes.json().catch(() => ({}));
+              if (fbRes.ok && fbData.ok && fbData.user) {
+                await applyBootUser(fbData.user);
+                return;
+              }
+            }
           }
         } catch (_) { }
       }
-      U = null; USER_NAME = ""; USER_ROLE = "student"; V = "login";
-      LOGIN_STATE = { mode: REGISTRATION_OPEN ? "register" : "login", err: "", msg: "", busy: false };
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
+      LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };
       render();
     }
     let deferredInstallPrompt = null;

@@ -19,15 +19,11 @@ services:
         fromDatabase:
           name: gv-portal-db
           property: connectionString
-      - key: ADMIN_EMAIL
+      - key: FIREBASE_PROJECT_ID
+        value: gv-skill-portal
+      - key: ADMIN_USERNAME
         sync: false
       - key: ADMIN_PASSWORD_HASH
-        sync: false
-      - key: STUDENT_EMAIL
-        sync: false
-      - key: STUDENT_NAME
-        sync: false
-      - key: STUDENT_PASSWORD_HASH
         sync: false
       - key: SESSION_SECRET
         generateValue: true

@@ -90,6 +90,7 @@ async function initSchema() {
   const ddl = [
     `CREATE TABLE IF NOT EXISTS auth_users (
       email TEXT PRIMARY KEY,
+      uid TEXT,
       name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'student',
@@ -99,6 +100,7 @@ async function initSchema() {
     )`,
     `CREATE TABLE IF NOT EXISTS auth_sessions (
       sid TEXT PRIMARY KEY,
+      uid TEXT,
       email TEXT NOT NULL,
       name TEXT NOT NULL,
       role TEXT NOT NULL,
@@ -139,53 +141,6 @@ async function initSchema() {
       payload TEXT NOT NULL,
       updated_at BIGINT NOT NULL
     )`,
-    `CREATE TABLE IF NOT EXISTS portal_notifications (
-      id TEXT PRIMARY KEY,
-      user_email TEXT NOT NULL,
-      category TEXT NOT NULL,
-      dedup_key TEXT,
-      title TEXT NOT NULL,
-      body TEXT NOT NULL,
-      meta TEXT,
-      created_at BIGINT NOT NULL,
-      due_at BIGINT,
-      read_at BIGINT,
-      dismissed_at BIGINT
-    )`,
-    `CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_user_dedup ON portal_notifications (user_email, dedup_key)`,
-    `CREATE INDEX IF NOT EXISTS idx_notif_user_read_created ON portal_notifications (user_email, read_at, created_at)`,
-    `CREATE TABLE IF NOT EXISTS portal_reminder_prefs (
-      user_email TEXT PRIMARY KEY,
-      payload TEXT NOT NULL,
-      updated_at BIGINT NOT NULL
-    )`,
-    `CREATE TABLE IF NOT EXISTS study_targets (
-      id TEXT PRIMARY KEY,
-      user_email TEXT NOT NULL,
-      title TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      track_type TEXT NOT NULL DEFAULT 'personal',
-      level_topic TEXT NOT NULL DEFAULT '',
-      unit_type TEXT NOT NULL DEFAULT 'tasks',
-      planned_qty REAL NOT NULL DEFAULT 1,
-      completed_qty REAL NOT NULL DEFAULT 0,
-      carry_forward_qty REAL NOT NULL DEFAULT 0,
-      new_planned_qty REAL NOT NULL DEFAULT 1,
-      time_spent_min INTEGER NOT NULL DEFAULT 0,
-      start_date TEXT NOT NULL DEFAULT '',
-      end_date TEXT NOT NULL DEFAULT '',
-      target_date TEXT NOT NULL DEFAULT '',
-      original_date TEXT NOT NULL DEFAULT '',
-      completed_date TEXT NOT NULL DEFAULT '',
-      priority TEXT NOT NULL DEFAULT 'medium',
-      status TEXT NOT NULL DEFAULT 'not_started',
-      remarks TEXT NOT NULL DEFAULT '',
-      meta TEXT,
-      created_at BIGINT NOT NULL,
-      updated_at BIGINT NOT NULL
-    )`,
-    `CREATE INDEX IF NOT EXISTS idx_study_targets_user_date ON study_targets (user_email, target_date)`,
-    `CREATE INDEX IF NOT EXISTS idx_study_targets_user_status ON study_targets (user_email, status)`,
     `CREATE TABLE IF NOT EXISTS study_subjects (
       id TEXT PRIMARY KEY,
       user_email TEXT NOT NULL,
@@ -194,46 +149,12 @@ async function initSchema() {
       created_at BIGINT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_study_subjects_user ON study_subjects (user_email)`,
-    `CREATE TABLE IF NOT EXISTS study_roadmap_items (
-      id TEXT PRIMARY KEY,
-      user_email TEXT NOT NULL,
-      section TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      target_label TEXT NOT NULL,
-      official_deadline TEXT NOT NULL,
-      personal_deadline TEXT NOT NULL DEFAULT '',
-      conflict_note TEXT NOT NULL DEFAULT '',
-      applicable INTEGER NOT NULL DEFAULT 1,
-      status TEXT NOT NULL DEFAULT 'not_started',
-      progress_pct INTEGER NOT NULL DEFAULT 0,
-      notes TEXT NOT NULL DEFAULT '',
-      completed_date TEXT NOT NULL DEFAULT '',
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      updated_at BIGINT NOT NULL
-    )`,
-    `CREATE INDEX IF NOT EXISTS idx_study_roadmap_user_sec ON study_roadmap_items (user_email, section, official_deadline)`,
     `CREATE TABLE IF NOT EXISTS dsa_progress (
       user_email TEXT NOT NULL,
       level_id TEXT NOT NULL,
       payload TEXT NOT NULL,
       updated_at BIGINT NOT NULL,
       PRIMARY KEY (user_email, level_id)
-    )`,
-    `CREATE TABLE IF NOT EXISTS trainer_daily_logs (
-      id TEXT PRIMARY KEY,
-      user_email TEXT NOT NULL,
-      date_key TEXT NOT NULL,
-      payload TEXT NOT NULL,
-      updated_at BIGINT NOT NULL
-    )`,
-    `CREATE UNIQUE INDEX IF NOT EXISTS idx_trainer_user_date ON trainer_daily_logs (user_email, date_key)`,
-    `CREATE TABLE IF NOT EXISTS trainer_solved_questions (
-      user_email TEXT NOT NULL,
-      topic_key TEXT NOT NULL,
-      question_key TEXT NOT NULL,
-      correct INTEGER NOT NULL DEFAULT 0,
-      attempted_at BIGINT NOT NULL,
-      PRIMARY KEY (user_email, topic_key, question_key)
     )`
   ];
   for (const stmt of ddl) {
@@ -243,8 +164,17 @@ async function initSchema() {
       sqliteDb.exec(stmt);
     }
   }
-  // Remove deprecated IPR database tables after pre-removal backup
-  const cleanupStmts = ['DROP TABLE IF EXISTS ipr_attempts', 'DROP TABLE IF EXISTS ipr_meta'];
+  // Remove deprecated IPR and legacy planner/notification/trainer database tables after pre-removal backup
+  const cleanupStmts = [
+    'DROP TABLE IF EXISTS ipr_attempts',
+    'DROP TABLE IF EXISTS ipr_meta',
+    'DROP TABLE IF EXISTS portal_notifications',
+    'DROP TABLE IF EXISTS portal_reminder_prefs',
+    'DROP TABLE IF EXISTS study_targets',
+    'DROP TABLE IF EXISTS study_roadmap_items',
+    'DROP TABLE IF EXISTS trainer_daily_logs',
+    'DROP TABLE IF EXISTS trainer_solved_questions'
+  ];
   for (const stmt of cleanupStmts) {
     if (mode === 'postgres') {
       await pgPool.query(stmt);
@@ -252,14 +182,17 @@ async function initSchema() {
       sqliteDb.exec(stmt);
     }
   }
-  // Safe additive migration on pre-existing portal_notifications tables
+  // Safe additive column migrations for pre-existing auth_users / auth_sessions tables
   if (mode === 'postgres') {
-    await pgPool.query('ALTER TABLE portal_notifications ADD COLUMN IF NOT EXISTS dismissed_at BIGINT');
+    await pgPool.query('ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS uid TEXT');
+    await pgPool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_uid ON auth_users (uid)');
+    await pgPool.query('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS uid TEXT');
   } else {
-    const cols = sqliteDb.prepare("PRAGMA table_info('portal_notifications')").all().map(c => c.name);
-    if (!cols.includes('dismissed_at')) {
-      sqliteDb.exec('ALTER TABLE portal_notifications ADD COLUMN dismissed_at BIGINT');
-    }
+    const auCols = sqliteDb.prepare("PRAGMA table_info('auth_users')").all().map(c => c.name);
+    if (!auCols.includes('uid')) sqliteDb.exec('ALTER TABLE auth_users ADD COLUMN uid TEXT');
+    sqliteDb.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_uid ON auth_users (uid)');
+    const asCols = sqliteDb.prepare("PRAGMA table_info('auth_sessions')").all().map(c => c.name);
+    if (!asCols.includes('uid')) sqliteDb.exec('ALTER TABLE auth_sessions ADD COLUMN uid TEXT');
   }
 }
 
@@ -384,13 +317,18 @@ async function migrateExistingJsonStoresOnce() {
         srcDb = new DatabaseSync(sp, { readOnly: true });
         const hasTable = (tbl) => !!srcDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(tbl);
         if (hasTable('auth_users')) {
-          for (const r of srcDb.prepare('SELECT email, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users').all()) {
+          const auCols = srcDb.prepare("PRAGMA table_info('auth_users')").all().map(c => c.name);
+          const hasUidCol = auCols.includes('uid');
+          const selSql = hasUidCol
+            ? 'SELECT email, uid, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users'
+            : 'SELECT email, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users';
+          for (const r of srcDb.prepare(selSql).all()) {
             const email = String(r.email || '').trim().toLowerCase();
-            if (!email || !r.password_hash) continue;
+            if (!email) continue;
             await execSql(
-              `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
-               VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING`,
-              [email, r.name || email, r.password_hash, r.role || 'student', Number(r.created_at || now), r.password_updated_at ? Number(r.password_updated_at) : null, r.payload]
+              `INSERT INTO auth_users (email, uid, name, password_hash, role, created_at, password_updated_at, payload)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (email) DO NOTHING`,
+              [email, r.uid || null, r.name || email, r.password_hash || '', r.role || 'student', Number(r.created_at || now), r.password_updated_at ? Number(r.password_updated_at) : null, r.payload]
             );
           }
         }
@@ -404,11 +342,11 @@ async function migrateExistingJsonStoresOnce() {
         }
         if (hasTable('portal_users')) {
           for (const r of srcDb.prepare('SELECT email, payload, updated_at FROM portal_users').all()) {
-            const email = String(r.email || '').trim().toLowerCase();
-            if (!email) continue;
+            const key = normalizeStorageKey(r.email);
+            if (!key) continue;
             await execSql(
               `INSERT INTO portal_users (email, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
-              [email, r.payload, Number(r.updated_at || now)]
+              [key, r.payload, Number(r.updated_at || now)]
             );
           }
         }
@@ -422,11 +360,21 @@ async function migrateExistingJsonStoresOnce() {
         }
         if (hasTable('linux_users')) {
           for (const r of srcDb.prepare('SELECT email, payload, updated_at FROM linux_users').all()) {
-            const email = String(r.email || '').trim().toLowerCase();
-            if (!email) continue;
+            const key = normalizeStorageKey(r.email);
+            if (!key) continue;
             await execSql(
               `INSERT INTO linux_users (email, payload, updated_at) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
-              [email, r.payload, Number(r.updated_at || now)]
+              [key, r.payload, Number(r.updated_at || now)]
+            );
+          }
+        }
+        if (hasTable('dsa_progress')) {
+          for (const r of srcDb.prepare('SELECT user_email, level_id, payload, updated_at FROM dsa_progress').all()) {
+            const key = normalizeStorageKey(r.user_email);
+            if (!key || !r.level_id) continue;
+            await execSql(
+              `INSERT INTO dsa_progress (user_email, level_id, payload, updated_at) VALUES ($1, $2, $3, $4) ON CONFLICT (user_email, level_id) DO NOTHING`,
+              [key, String(r.level_id), r.payload, Number(r.updated_at || now)]
             );
           }
         }
@@ -496,155 +444,275 @@ async function getDbInfo() {
 }
 
 // ===== Auth Repository =====
-async function getAuthUser(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  if (!key) return null;
-  const row = await getOne('SELECT email, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
+function normalizeStorageKey(rawKey) {
+  const s = String(rawKey || '').trim();
+  if (!s) return '';
+  return s.includes('@') ? s.toLowerCase() : s;
+}
+
+function hydrateAuthUserRow(row, fallbackKey = '') {
   if (!row) return null;
   try {
     const parsed = JSON.parse(row.payload);
     if (parsed && typeof parsed === 'object') {
       if (!parsed.passwordHash && row.password_hash) parsed.passwordHash = row.password_hash;
-      if (!parsed.email) parsed.email = String(row.email || key).trim().toLowerCase();
+      if (!parsed.uid && row.uid) parsed.uid = String(row.uid).trim();
+      if (!parsed.email) parsed.email = String(row.email || fallbackKey).trim().toLowerCase();
       return parsed;
     }
   } catch (_) { }
-  if (row.password_hash) {
-    return {
-      email: String(row.email || key).trim().toLowerCase(),
-      name: row.name || key,
-      passwordHash: row.password_hash,
-      role: row.role || 'student',
-      createdAt: Number(row.created_at || Date.now()),
-      passwordUpdatedAt: row.password_updated_at ? Number(row.password_updated_at) : undefined
-    };
+  return {
+    uid: row.uid ? String(row.uid).trim() : undefined,
+    email: String(row.email || fallbackKey).trim().toLowerCase(),
+    name: row.name || fallbackKey,
+    passwordHash: row.password_hash || '',
+    role: row.role || 'student',
+    createdAt: Number(row.created_at || Date.now()),
+    passwordUpdatedAt: row.password_updated_at ? Number(row.password_updated_at) : undefined
+  };
+}
+
+async function getAuthUserByUid(uid) {
+  await ensureDbReady();
+  const cleanUid = String(uid || '').trim();
+  if (!cleanUid) return null;
+  const row = await getOne(
+    'SELECT email, uid, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users WHERE uid = $1 LIMIT 1',
+    [cleanUid]
+  );
+  return hydrateAuthUserRow(row, cleanUid);
+}
+
+async function getAuthUser(emailOrUid) {
+  await ensureDbReady();
+  const raw = String(emailOrUid || '').trim();
+  if (!raw) return null;
+  if (!raw.includes('@')) {
+    const byUid = await getAuthUserByUid(raw);
+    if (byUid) return byUid;
   }
-  return null;
+  const key = raw.toLowerCase();
+  const row = await getOne(
+    'SELECT email, uid, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+    [key]
+  );
+  return hydrateAuthUserRow(row, key);
 }
 
 async function getAllAuthUsers() {
   await ensureDbReady();
-  const rows = await getAll('SELECT payload FROM auth_users ORDER BY created_at DESC');
-  return rows.map(r => { try { return JSON.parse(r.payload); } catch (_) { return null; } }).filter(Boolean);
+  const rows = await getAll('SELECT email, uid, name, password_hash, role, created_at, password_updated_at, payload FROM auth_users ORDER BY created_at DESC');
+  return rows.map(r => hydrateAuthUserRow(r)).filter(Boolean);
 }
 
 async function upsertAuthUser(userRec) {
   await ensureDbReady();
   const email = String(userRec.email || '').trim().toLowerCase();
-  const normRec = Object.assign({}, userRec, { email });
+  const uid = userRec.uid ? String(userRec.uid).trim() : null;
+  const pwHash = String(userRec.passwordHash || '');
+  const createdAt = Number(userRec.createdAt || Date.now());
+  const pwUpdAt = userRec.passwordUpdatedAt ? Number(userRec.passwordUpdatedAt) : null;
+  const normRec = Object.assign({}, userRec, { email, passwordHash: pwHash, createdAt });
+  if (uid) normRec.uid = uid;
+  const payloadStr = JSON.stringify(normRec);
+
+  if (uid) {
+    const byUid = await getOne('SELECT email FROM auth_users WHERE uid = $1 LIMIT 1', [uid]);
+    if (byUid) {
+      await execSql(
+        `UPDATE auth_users
+         SET email = $1, name = $2, password_hash = $3, role = $4, password_updated_at = $5, payload = $6
+         WHERE uid = $7`,
+        [email, normRec.name || email, pwHash, normRec.role || 'student', pwUpdAt, payloadStr, uid]
+      );
+      return normRec;
+    }
+    const byEmail = await getOne('SELECT email, uid FROM auth_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [email]);
+    if (byEmail && !byEmail.uid) {
+      await execSql(
+        `UPDATE auth_users
+         SET uid = $1, name = $2, password_hash = $3, role = $4, password_updated_at = $5, payload = $6
+         WHERE LOWER(TRIM(email)) = $7`,
+        [uid, normRec.name || email, pwHash, normRec.role || 'student', pwUpdAt, payloadStr, email]
+      );
+      return normRec;
+    }
+  }
+
   await execSql(
-    `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO auth_users (email, uid, name, password_hash, role, created_at, password_updated_at, payload)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (email) DO UPDATE SET
+       uid = COALESCE(EXCLUDED.uid, auth_users.uid),
        name = EXCLUDED.name,
        password_hash = EXCLUDED.password_hash,
        role = EXCLUDED.role,
        password_updated_at = EXCLUDED.password_updated_at,
        payload = EXCLUDED.payload`,
-    [email, normRec.name || email, normRec.passwordHash, normRec.role || 'student', Number(normRec.createdAt || Date.now()), normRec.passwordUpdatedAt ? Number(normRec.passwordUpdatedAt) : null, JSON.stringify(normRec)]
+    [email, uid, normRec.name || email, pwHash, normRec.role || 'student', createdAt, pwUpdAt, payloadStr]
   );
-  if ((normRec.role || 'student') === 'student') {
-    await setAuthMeta('single_student_lock', {
-      locked: true,
-      email,
-      name: normRec.name || email,
-      registeredAt: Number(normRec.createdAt || Date.now())
-    });
-  }
   return normRec;
+}
+
+async function resolveStudentStorageKey(identifier) {
+  await ensureDbReady();
+  const clean = String(identifier || '').trim();
+  if (!clean) return '';
+  const user = await getAuthUser(clean);
+  if (user && user.uid) return String(user.uid).trim();
+  return normalizeStorageKey(clean);
+}
+
+function mergePortalPayloadSafe(targetRaw, sourceRaw, legacyEmail, targetUid) {
+  const dst = (targetRaw && typeof targetRaw === 'object') ? JSON.parse(JSON.stringify(targetRaw)) : {};
+  const src = (sourceRaw && typeof sourceRaw === 'object') ? sourceRaw : {};
+  dst.prog = (dst.prog && typeof dst.prog === 'object') ? dst.prog : {};
+  if (src.prog && typeof src.prog === 'object') {
+    for (const [cat, sTr] of Object.entries(src.prog)) {
+      if (!sTr || typeof sTr !== 'object') continue;
+      const dTr = dst.prog[cat] || { unlocked: 1, done: {}, scores: {}, att: null, hist: [] };
+      dTr.unlocked = Math.max(Number(dTr.unlocked || 1), Number(sTr.unlocked || 1));
+      dTr.done = (dTr.done && typeof dTr.done === 'object') ? dTr.done : {};
+      if (sTr.done && typeof sTr.done === 'object') {
+        for (const [lvl, sc] of Object.entries(sTr.done)) {
+          if (dTr.done[lvl] == null || Number(sc) > Number(dTr.done[lvl])) dTr.done[lvl] = sc;
+        }
+      }
+      dTr.scores = Object.assign({}, sTr.scores || {}, dTr.scores || {});
+      const existingHist = Array.isArray(dTr.hist) ? dTr.hist : [];
+      const seen = new Set(existingHist.map(h => `${h && h.at || 0}_${h && h.level || 0}`));
+      const mergedHist = existingHist.slice();
+      for (const h of (Array.isArray(sTr.hist) ? sTr.hist : [])) {
+        const hk = `${h && h.at || 0}_${h && h.level || 0}`;
+        if (!seen.has(hk)) { seen.add(hk); mergedHist.push(h); }
+      }
+      mergedHist.sort((a, b) => Number(a && a.at || 0) - Number(b && b.at || 0));
+      dTr.hist = mergedHist.slice(-25);
+      if (!dTr.att && sTr.att) dTr.att = sTr.att;
+      dst.prog[cat] = dTr;
+    }
+  }
+  dst.aptMcq = (dst.aptMcq && typeof dst.aptMcq === 'object') ? dst.aptMcq : {};
+  if (src.aptMcq && typeof src.aptMcq === 'object') {
+    for (const [vid, sObj] of Object.entries(src.aptMcq)) {
+      const dObj = dst.aptMcq[vid] || { results: {} };
+      dObj.results = (dObj.results && typeof dObj.results === 'object') ? dObj.results : {};
+      if (sObj && sObj.results && typeof sObj.results === 'object') {
+        for (const [sn, res] of Object.entries(sObj.results)) {
+          const prev = dObj.results[sn];
+          if (!prev || Number(res && res.score || 0) > Number(prev.score || 0) || Number(res && res.at || 0) > Number(prev.at || 0)) {
+            dObj.results[sn] = res;
+          }
+        }
+      }
+      dst.aptMcq[vid] = dObj;
+    }
+  }
+  dst.aptLevels = (dst.aptLevels && typeof dst.aptLevels === 'object') ? dst.aptLevels : { watched: {}, results: {} };
+  dst.aptLevels.watched = Object.assign({}, (src.aptLevels && src.aptLevels.watched) || {}, dst.aptLevels.watched || {});
+  dst.aptLevels.results = (dst.aptLevels.results && typeof dst.aptLevels.results === 'object') ? dst.aptLevels.results : {};
+  if (src.aptLevels && src.aptLevels.results && typeof src.aptLevels.results === 'object') {
+    for (const [code, sRes] of Object.entries(src.aptLevels.results)) {
+      const dRes = dst.aptLevels.results[code];
+      if (!dRes || Number(sRes && sRes.bestScore || sRes && sRes.score || 0) > Number(dRes.bestScore || dRes.score || 0)) {
+        dst.aptLevels.results[code] = sRes;
+      }
+    }
+  }
+  if (src.trialChallenge && (!dst.trialChallenge || (src.trialChallenge.passed && !dst.trialChallenge.passed))) {
+    dst.trialChallenge = Object.assign({}, src.trialChallenge);
+  }
+  const dMan = (dst.manualUnlocks && typeof dst.manualUnlocks === 'object') ? dst.manualUnlocks : {};
+  const sMan = (src.manualUnlocks && typeof src.manualUnlocks === 'object') ? src.manualUnlocks : {};
+  dst.manualUnlocks = {
+    py: !!(dMan.py || sMan.py),
+    java: !!(dMan.java || sMan.java),
+    cpp: !!(dMan.cpp || sMan.cpp),
+    dsa: !!(dMan.dsa || sMan.dsa)
+  };
+  dst.migratedFromEmail = legacyEmail;
+  dst.uid = targetUid;
+  dst.migratedAt = dst.migratedAt || Date.now();
+  return dst;
+}
+
+async function migrateStudentRecordsToUid(legacyEmail, uid) {
+  await ensureDbReady();
+  const legacyKey = String(legacyEmail || '').trim().toLowerCase();
+  const targetUid = String(uid || '').trim();
+  if (!legacyKey || !targetUid || legacyKey === targetUid) {
+    return { migrated: false, portalMigrated: false, linuxMigrated: false, dsaMigrated: 0 };
+  }
+
+  let portalMigrated = false;
+  let linuxMigrated = false;
+  let dsaMigrated = 0;
+
+  // 1. Migrate portal_users non-destructively
+  const srcPortal = await getPortalUser(legacyKey);
+  if (srcPortal && typeof srcPortal === 'object') {
+    const dstPortal = await getPortalUser(targetUid);
+    const mergedPortal = mergePortalPayloadSafe(dstPortal, srcPortal, legacyKey, targetUid);
+    await savePortalUser(targetUid, mergedPortal);
+    if (!srcPortal.migratedToUid) {
+      await savePortalUser(legacyKey, Object.assign({}, srcPortal, { migratedToUid: targetUid, migratedAt: Date.now() }));
+    }
+    portalMigrated = true;
+  }
+
+  // 2. Migrate linux_users non-destructively
+  const srcLinux = await getLinuxUser(legacyKey);
+  if (srcLinux && typeof srcLinux === 'object') {
+    const dstLinux = (await getLinuxUser(targetUid)) || {};
+    const mergedLinux = Object.assign({}, srcLinux, dstLinux, {
+      linuxWatched: Object.assign({}, srcLinux.linuxWatched || {}, dstLinux.linuxWatched || {}),
+      linuxResources: Array.isArray(dstLinux.linuxResources) && dstLinux.linuxResources.length ? dstLinux.linuxResources : (srcLinux.linuxResources || []),
+      migratedFromEmail: legacyKey,
+      uid: targetUid
+    });
+    await saveLinuxUser(targetUid, mergedLinux);
+    linuxMigrated = true;
+  }
+
+  // 3. Migrate dsa_progress rows non-destructively
+  const srcDsa = await getDsaProgressMap(legacyKey);
+  const dstDsa = await getDsaProgressMap(targetUid);
+  for (const [levelId, sRec] of Object.entries(srcDsa || {})) {
+    const dRec = dstDsa[levelId] || {};
+    const mergedProb = Object.assign({}, sRec.problemsPassed || {}, dRec.problemsPassed || {});
+    const mergedVid = Object.assign({}, sRec.videosWatched || {}, dRec.videosWatched || {});
+    const codingPassed = !!(dRec.codingPassed || sRec.codingPassed);
+    let assessment = dRec.assessment || null;
+    if (sRec.assessment && (!assessment || (sRec.assessment.passed && !assessment.passed) || Number(sRec.assessment.earned || 0) > Number(assessment.earned || 0))) {
+      assessment = sRec.assessment;
+    }
+    await saveDsaLevelProgress(targetUid, levelId, {
+      videosWatched: mergedVid,
+      problemsPassed: mergedProb,
+      codingPassed,
+      assessment
+    });
+    dsaMigrated++;
+  }
+
+  return { migrated: portalMigrated || linuxMigrated || dsaMigrated > 0, portalMigrated, linuxMigrated, dsaMigrated };
 }
 
 async function getRegistrationStatus() {
   await ensureDbReady();
   const cntRow = await getOne("SELECT COUNT(*) AS cnt FROM auth_users WHERE LOWER(role) = 'student'");
-  const firstRow = await getOne("SELECT email, name, created_at FROM auth_users WHERE LOWER(role) = 'student' ORDER BY created_at ASC LIMIT 1");
-  const lockMeta = await getAuthMeta('single_student_lock', null);
   const studentCount = Number((cntRow && cntRow.cnt) || 0);
-  const locked = !!(lockMeta && lockMeta.locked) || studentCount >= 1;
   return {
-    registrationOpen: !locked && studentCount === 0,
-    locked,
-    studentCount,
-    singleStudentEmail: (firstRow && String(firstRow.email).trim().toLowerCase()) || (lockMeta && lockMeta.email) || ''
+    registrationOpen: true,
+    locked: false,
+    multiUserMode: true,
+    singleStudentMode: false,
+    studentCount
   };
 }
 
-async function registerFirstStudentAtomic(userRec) {
-  await ensureDbReady();
-  const email = String(userRec.email || '').trim().toLowerCase();
-  const createdAt = Number(userRec.createdAt || Date.now());
-  const normRec = Object.assign({}, userRec, { email, role: 'student', createdAt });
-  const lockPayload = JSON.stringify({ locked: true, email, name: normRec.name || email, registeredAt: createdAt });
-  const userPayload = JSON.stringify(normRec);
-
-  if (mode === 'postgres') {
-    const client = await pgPool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('SELECT pg_advisory_xact_lock(9172601)');
-      const lockRes = await client.query("SELECT payload FROM auth_meta WHERE key = 'single_student_lock'");
-      let metaLocked = false;
-      if (lockRes.rows[0]) {
-        try { metaLocked = !!JSON.parse(lockRes.rows[0].payload).locked; } catch (_) { metaLocked = true; }
-      }
-      const cntRes = await client.query("SELECT COUNT(*) AS cnt FROM auth_users WHERE LOWER(role) = 'student'");
-      const studentCount = Number((cntRes.rows[0] && cntRes.rows[0].cnt) || 0);
-      if (metaLocked || studentCount > 0) {
-        await client.query('ROLLBACK');
-        return { ok: false, code: 'REGISTRATION_CLOSED' };
-      }
-      await client.query(
-        `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [email, normRec.name || email, normRec.passwordHash, 'student', createdAt, null, userPayload]
-      );
-      await client.query(
-        `INSERT INTO auth_meta (key, payload, updated_at) VALUES ($1, $2, $3)
-         ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
-        ['single_student_lock', lockPayload, createdAt]
-      );
-      await client.query('COMMIT');
-      return { ok: true, user: normRec };
-    } catch (err) {
-      try { await client.query('ROLLBACK'); } catch (_) { }
-      if (err && err.code === '23505') return { ok: false, code: 'REGISTRATION_CLOSED' };
-      throw err;
-    } finally {
-      client.release();
-    }
-  }
-
-  sqliteDb.exec('BEGIN IMMEDIATE');
-  try {
-    const lockRow = sqliteDb.prepare("SELECT payload FROM auth_meta WHERE key = 'single_student_lock'").get();
-    let metaLocked = false;
-    if (lockRow) {
-      try { metaLocked = !!JSON.parse(lockRow.payload).locked; } catch (_) { metaLocked = true; }
-    }
-    const cntRow = sqliteDb.prepare("SELECT COUNT(*) AS cnt FROM auth_users WHERE LOWER(role) = 'student'").get();
-    const studentCount = Number((cntRow && cntRow.cnt) || 0);
-    if (metaLocked || studentCount > 0) {
-      sqliteDb.exec('ROLLBACK');
-      return { ok: false, code: 'REGISTRATION_CLOSED' };
-    }
-    sqliteDb.prepare(
-      `INSERT INTO auth_users (email, name, password_hash, role, created_at, password_updated_at, payload)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(email, normRec.name || email, normRec.passwordHash, 'student', createdAt, null, userPayload);
-    sqliteDb.prepare(
-      `INSERT INTO auth_meta (key, payload, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`
-    ).run('single_student_lock', lockPayload, createdAt);
-    sqliteDb.exec('COMMIT');
-    return { ok: true, user: normRec };
-  } catch (err) {
-    try { sqliteDb.exec('ROLLBACK'); } catch (_) { }
-    if (err && /CONSTRAINT|UNIQUE/i.test(String(err.message || ''))) {
-      return { ok: false, code: 'REGISTRATION_CLOSED' };
-    }
-    throw err;
-  }
+async function registerFirstStudentAtomic() {
+  return { ok: false, code: 'GOOGLE_SIGNIN_REQUIRED' };
 }
 
 async function clearHistoricalActivityMeta() {
@@ -655,10 +723,11 @@ async function clearHistoricalActivityMeta() {
 async function getSessionRow(sid) {
   await ensureDbReady();
   if (!sid) return null;
-  const row = await getOne('SELECT sid, email, name, role, remember, exp FROM auth_sessions WHERE sid = $1', [sid]);
+  const row = await getOne('SELECT sid, uid, email, name, role, remember, exp FROM auth_sessions WHERE sid = $1', [sid]);
   if (!row) return null;
   return {
     sid: row.sid,
+    uid: row.uid ? String(row.uid).trim() : '',
     email: row.email,
     name: row.name,
     role: row.role,
@@ -670,10 +739,10 @@ async function getSessionRow(sid) {
 async function createSessionRow(sessObj) {
   await ensureDbReady();
   await execSql(
-    `INSERT INTO auth_sessions (sid, email, name, role, remember, exp)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (sid) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, role = EXCLUDED.role, remember = EXCLUDED.remember, exp = EXCLUDED.exp`,
-    [sessObj.sid, String(sessObj.email).toLowerCase(), sessObj.name, sessObj.role, sessObj.remember ? 1 : 0, Number(sessObj.exp)]
+    `INSERT INTO auth_sessions (sid, uid, email, name, role, remember, exp)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (sid) DO UPDATE SET uid = EXCLUDED.uid, email = EXCLUDED.email, name = EXCLUDED.name, role = EXCLUDED.role, remember = EXCLUDED.remember, exp = EXCLUDED.exp`,
+    [sessObj.sid, sessObj.uid ? String(sessObj.uid).trim() : null, String(sessObj.email).toLowerCase(), sessObj.name, sessObj.role, sessObj.remember ? 1 : 0, Number(sessObj.exp)]
   );
 }
 
@@ -786,17 +855,21 @@ async function setPortalMeta(key, val) {
   );
 }
 
-async function getPortalUser(email) {
+async function getPortalUser(userKey) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT payload FROM portal_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
+  const key = normalizeStorageKey(userKey);
+  if (!key) return null;
+  const row = key.includes('@')
+    ? await getOne('SELECT payload FROM portal_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key])
+    : await getOne('SELECT payload FROM portal_users WHERE email = $1 LIMIT 1', [key]);
   if (!row) return null;
   try { return JSON.parse(row.payload); } catch (_) { return null; }
 }
 
-async function savePortalUser(email, payload) {
+async function savePortalUser(userKey, payload) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
+  const key = normalizeStorageKey(userKey);
+  if (!key) return;
   await execSql(
     `INSERT INTO portal_users (email, payload, updated_at) VALUES ($1, $2, $3)
      ON CONFLICT (email) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
@@ -815,17 +888,21 @@ async function getAllPortalUsersMap() {
 }
 
 // ===== Linux / Planner Repository =====
-async function getLinuxUser(email) {
+async function getLinuxUser(userKey) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT payload FROM linux_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key]);
+  const key = normalizeStorageKey(userKey);
+  if (!key) return null;
+  const row = key.includes('@')
+    ? await getOne('SELECT payload FROM linux_users WHERE LOWER(TRIM(email)) = $1 LIMIT 1', [key])
+    : await getOne('SELECT payload FROM linux_users WHERE email = $1 LIMIT 1', [key]);
   if (!row) return null;
   try { return JSON.parse(row.payload); } catch (_) { return null; }
 }
 
-async function saveLinuxUser(email, payload) {
+async function saveLinuxUser(userKey, payload) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
+  const key = normalizeStorageKey(userKey);
+  if (!key) return;
   await execSql(
     `INSERT INTO linux_users (email, payload, updated_at) VALUES ($1, $2, $3)
      ON CONFLICT (email) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
@@ -833,12 +910,14 @@ async function saveLinuxUser(email, payload) {
   );
 }
 
-// ===== DSA Progress & Personal AI Teacher Repositories =====
-async function getDsaProgressMap(email) {
+// ===== DSA Progress Repositories =====
+async function getDsaProgressMap(userKey) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
+  const key = normalizeStorageKey(userKey);
   if (!key) return {};
-  const rows = await getAll('SELECT level_id, payload FROM dsa_progress WHERE LOWER(TRIM(user_email)) = $1', [key]);
+  const rows = key.includes('@')
+    ? await getAll('SELECT level_id, payload FROM dsa_progress WHERE LOWER(TRIM(user_email)) = $1', [key])
+    : await getAll('SELECT level_id, payload FROM dsa_progress WHERE user_email = $1', [key]);
   const out = {};
   for (const r of rows) {
     try { out[r.level_id] = JSON.parse(r.payload); } catch (_) { }
@@ -846,69 +925,15 @@ async function getDsaProgressMap(email) {
   return out;
 }
 
-async function saveDsaLevelProgress(email, levelId, payload) {
+async function saveDsaLevelProgress(userKey, levelId, payload) {
   await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
+  const key = normalizeStorageKey(userKey);
+  if (!key) return;
   await execSql(
     `INSERT INTO dsa_progress (user_email, level_id, payload, updated_at) VALUES ($1, $2, $3, $4)
      ON CONFLICT (user_email, level_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
     [key, String(levelId), JSON.stringify(payload), Date.now()]
   );
-}
-
-async function getTrainerDailyLog(email, dateKey) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const row = await getOne('SELECT id, payload FROM trainer_daily_logs WHERE LOWER(TRIM(user_email)) = $1 AND date_key = $2 LIMIT 1', [key, String(dateKey)]);
-  if (!row) return null;
-  try { return JSON.parse(row.payload); } catch (_) { return null; }
-}
-
-async function saveTrainerDailyLog(email, dateKey, payload) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const dk = String(dateKey);
-  const id = `trl_${key}_${dk}`;
-  await execSql(
-    `INSERT INTO trainer_daily_logs (id, user_email, date_key, payload, updated_at) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (user_email, date_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
-    [id, key, dk, JSON.stringify(payload), Date.now()]
-  );
-  return payload;
-}
-
-async function getTrainerDailyLogsRange(email, limit = 60) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const rows = await getAll(
-    `SELECT date_key, payload FROM trainer_daily_logs WHERE LOWER(TRIM(user_email)) = $1 ORDER BY date_key DESC LIMIT $2`,
-    [key, Number(limit || 60)]
-  );
-  return rows.map(r => { try { return JSON.parse(r.payload); } catch (_) { return null; } }).filter(Boolean);
-}
-
-async function getTrainerSolvedQuestions(email, topicKey) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const rows = topicKey
-    ? await getAll('SELECT topic_key, question_key, correct, attempted_at FROM trainer_solved_questions WHERE LOWER(TRIM(user_email)) = $1 AND topic_key = $2', [key, String(topicKey)])
-    : await getAll('SELECT topic_key, question_key, correct, attempted_at FROM trainer_solved_questions WHERE LOWER(TRIM(user_email)) = $1', [key]);
-  return rows.map(r => ({ topicKey: r.topic_key, questionKey: r.question_key, correct: !!r.correct, attemptedAt: Number(r.attempted_at || 0) }));
-}
-
-async function markTrainerQuestionsSolved(email, topicKey, entries) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const now = Date.now();
-  for (const ent of (entries || [])) {
-    if (!ent || !ent.questionKey) continue;
-    await execSql(
-      `INSERT INTO trainer_solved_questions (user_email, topic_key, question_key, correct, attempted_at)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (user_email, topic_key, question_key) DO UPDATE SET correct = EXCLUDED.correct, attempted_at = EXCLUDED.attempted_at`,
-      [key, String(topicKey), String(ent.questionKey), ent.correct ? 1 : 0, now]
-    );
-  }
 }
 
 // ===== Aptitude Video MCQ Repository =====
@@ -944,250 +969,6 @@ async function seedAptMcqVideosIfEmpty(videosObj) {
   }
 }
 
-// ===== Notifications & Reminders Repository =====
-async function upsertNotificationRow({ id, userEmail, category, dedupKey = null, title, body, meta = null, createdAt = Date.now(), dueAt = null, updateIfPresent = false }) {
-  await ensureDbReady();
-  const email = String(userEmail || '').trim().toLowerCase();
-  if (!email || !title) return null;
-  const nid = String(id);
-  const metaStr = meta ? JSON.stringify(meta) : null;
-  if (dedupKey) {
-    if (updateIfPresent) {
-      await execSql(
-        `INSERT INTO portal_notifications (id, user_email, category, dedup_key, title, body, meta, created_at, due_at, read_at, dismissed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, NULL)
-         ON CONFLICT (user_email, dedup_key) DO UPDATE SET
-           category = EXCLUDED.category,
-           title = EXCLUDED.title,
-           body = EXCLUDED.body,
-           meta = EXCLUDED.meta,
-           due_at = EXCLUDED.due_at
-         WHERE portal_notifications.dismissed_at IS NULL`,
-        [nid, email, String(category || 'reminder'), String(dedupKey), String(title), String(body || ''), metaStr, Number(createdAt), dueAt ? Number(dueAt) : null]
-      );
-    } else {
-      await execSql(
-        `INSERT INTO portal_notifications (id, user_email, category, dedup_key, title, body, meta, created_at, due_at, read_at, dismissed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, NULL)
-         ON CONFLICT (user_email, dedup_key) DO NOTHING`,
-        [nid, email, String(category || 'reminder'), String(dedupKey), String(title), String(body || ''), metaStr, Number(createdAt), dueAt ? Number(dueAt) : null]
-      );
-    }
-  } else {
-    await execSql(
-      `INSERT INTO portal_notifications (id, user_email, category, dedup_key, title, body, meta, created_at, due_at, read_at, dismissed_at)
-       VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, NULL, NULL)`,
-      [nid, email, String(category || 'reminder'), String(title), String(body || ''), metaStr, Number(createdAt), dueAt ? Number(dueAt) : null]
-    );
-  }
-  return nid;
-}
-
-async function getNotificationsForUser(email, limit = 100) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  if (!key) return [];
-  const rows = await getAll(
-    `SELECT id, user_email, category, dedup_key, title, body, meta, created_at, due_at, read_at
-     FROM portal_notifications
-     WHERE LOWER(TRIM(user_email)) = $1 AND dismissed_at IS NULL
-     ORDER BY created_at DESC
-     LIMIT $2`,
-    [key, Number(limit || 100)]
-  );
-  return rows.map(r => {
-    let parsedMeta = null;
-    if (r.meta) { try { parsedMeta = JSON.parse(r.meta); } catch (_) { } }
-    return {
-      id: r.id,
-      userEmail: r.user_email,
-      category: r.category,
-      dedupKey: r.dedup_key || null,
-      title: r.title,
-      body: r.body,
-      meta: parsedMeta,
-      createdAt: Number(r.created_at),
-      dueAt: r.due_at ? Number(r.due_at) : null,
-      readAt: r.read_at ? Number(r.read_at) : null,
-      read: !!r.read_at
-    };
-  });
-}
-
-async function markNotificationRead(email, id) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  await execSql(
-    `UPDATE portal_notifications SET read_at = $1 WHERE LOWER(TRIM(user_email)) = $2 AND id = $3 AND read_at IS NULL`,
-    [Date.now(), key, String(id)]
-  );
-}
-
-async function markAllNotificationsRead(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  await execSql(
-    `UPDATE portal_notifications SET read_at = $1 WHERE LOWER(TRIM(user_email)) = $2 AND read_at IS NULL AND dismissed_at IS NULL`,
-    [Date.now(), key]
-  );
-}
-
-async function dismissNotificationById(email, id) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const now = Date.now();
-  await execSql(
-    `UPDATE portal_notifications SET dismissed_at = $1, read_at = COALESCE(read_at, $2) WHERE LOWER(TRIM(user_email)) = $3 AND id = $4`,
-    [now, now, key, String(id)]
-  );
-}
-
-async function dismissAllNotifications(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const now = Date.now();
-  await execSql(
-    `UPDATE portal_notifications SET dismissed_at = $1, read_at = COALESCE(read_at, $2) WHERE LOWER(TRIM(user_email)) = $3 AND dismissed_at IS NULL`,
-    [now, now, key]
-  );
-}
-
-async function deleteNotificationsByDedupKeys(email, dedupKeys = []) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  for (const dk of dedupKeys) {
-    if (!dk) continue;
-    await execSql(
-      `DELETE FROM portal_notifications WHERE LOWER(TRIM(user_email)) = $1 AND dedup_key = $2`,
-      [key, String(dk)]
-    );
-  }
-}
-
-async function deleteNotificationById(id) {
-  await ensureDbReady();
-  await execSql('DELETE FROM portal_notifications WHERE id = $1', [String(id)]);
-}
-
-// ===== Study Process Tracker, Calendar & Roadmap Repository =====
-function mapStudyTargetRow(r) {
-  if (!r) return null;
-  let parsedMeta = {};
-  if (r.meta) { try { parsedMeta = JSON.parse(r.meta) || {}; } catch (_) { parsedMeta = {}; } }
-  return {
-    id: r.id,
-    userEmail: r.user_email,
-    title: r.title,
-    subject: r.subject,
-    trackType: r.track_type || 'personal',
-    levelTopic: r.level_topic || '',
-    unitType: r.unit_type || 'tasks',
-    plannedQty: Number(r.planned_qty || 0),
-    completedQty: Number(r.completed_qty || 0),
-    carryForwardQty: Number(r.carry_forward_qty || 0),
-    newPlannedQty: Number(r.new_planned_qty || 0),
-    timeSpentMin: Number(r.time_spent_min || 0),
-    startDate: r.start_date || '',
-    endDate: r.end_date || '',
-    targetDate: r.target_date || '',
-    originalDate: r.original_date || '',
-    completedDate: r.completed_date || '',
-    priority: r.priority || 'medium',
-    status: r.status || 'not_started',
-    remarks: r.remarks || '',
-    meta: parsedMeta,
-    createdAt: Number(r.created_at || 0),
-    updatedAt: Number(r.updated_at || 0)
-  };
-}
-
-async function getStudyTargetsForUser(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  if (!key) return [];
-  const rows = await getAll(
-    `SELECT * FROM study_targets WHERE LOWER(TRIM(user_email)) = $1 ORDER BY target_date ASC, created_at ASC`,
-    [key]
-  );
-  return rows.map(mapStudyTargetRow);
-}
-
-async function getStudyTargetById(email, id) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const row = await getOne(
-    `SELECT * FROM study_targets WHERE LOWER(TRIM(user_email)) = $1 AND id = $2 LIMIT 1`,
-    [key, String(id)]
-  );
-  return mapStudyTargetRow(row);
-}
-
-async function upsertStudyTarget(t) {
-  await ensureDbReady();
-  const now = Date.now();
-  await execSql(
-    `INSERT INTO study_targets (
-       id, user_email, title, subject, track_type, level_topic, unit_type,
-       planned_qty, completed_qty, carry_forward_qty, new_planned_qty, time_spent_min,
-       start_date, end_date, target_date, original_date, completed_date,
-       priority, status, remarks, meta, created_at, updated_at
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
-     ON CONFLICT (id) DO UPDATE SET
-       title = EXCLUDED.title,
-       subject = EXCLUDED.subject,
-       track_type = EXCLUDED.track_type,
-       level_topic = EXCLUDED.level_topic,
-       unit_type = EXCLUDED.unit_type,
-       planned_qty = EXCLUDED.planned_qty,
-       completed_qty = EXCLUDED.completed_qty,
-       carry_forward_qty = EXCLUDED.carry_forward_qty,
-       new_planned_qty = EXCLUDED.new_planned_qty,
-       time_spent_min = EXCLUDED.time_spent_min,
-       start_date = EXCLUDED.start_date,
-       end_date = EXCLUDED.end_date,
-       target_date = EXCLUDED.target_date,
-       original_date = EXCLUDED.original_date,
-       completed_date = EXCLUDED.completed_date,
-       priority = EXCLUDED.priority,
-       status = EXCLUDED.status,
-       remarks = EXCLUDED.remarks,
-       meta = EXCLUDED.meta,
-       updated_at = EXCLUDED.updated_at`,
-    [
-      String(t.id),
-      String(t.userEmail || '').trim().toLowerCase(),
-      String(t.title || ''),
-      String(t.subject || 'General'),
-      String(t.trackType || 'personal'),
-      String(t.levelTopic || ''),
-      String(t.unitType || 'tasks'),
-      Number(t.plannedQty || 0),
-      Number(t.completedQty || 0),
-      Number(t.carryForwardQty || 0),
-      Number(t.newPlannedQty || 0),
-      Math.max(0, Math.round(Number(t.timeSpentMin || 0))),
-      String(t.startDate || ''),
-      String(t.endDate || ''),
-      String(t.targetDate || ''),
-      String(t.originalDate || t.targetDate || ''),
-      String(t.completedDate || ''),
-      String(t.priority || 'medium'),
-      String(t.status || 'not_started'),
-      String(t.remarks || ''),
-      JSON.stringify(t.meta || {}),
-      Number(t.createdAt || now),
-      now
-    ]
-  );
-  return getStudyTargetById(t.userEmail, t.id);
-}
-
-async function deleteStudyTarget(email, id) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  await execSql('DELETE FROM study_targets WHERE LOWER(TRIM(user_email)) = $1 AND id = $2', [key, String(id)]);
-}
-
 async function getStudySubjectsForUser(email) {
   await ensureDbReady();
   const key = String(email || '').trim().toLowerCase();
@@ -1209,117 +990,19 @@ async function upsertStudySubject(email, subj) {
   );
 }
 
-async function getStudyRoadmapForUser(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const rows = await getAll(
-    `SELECT * FROM study_roadmap_items WHERE LOWER(TRIM(user_email)) = $1 ORDER BY sort_order ASC, official_deadline ASC`,
-    [key]
-  );
-  return rows.map(r => ({
-    id: r.id,
-    userEmail: r.user_email,
-    section: r.section,
-    subject: r.subject,
-    targetLabel: r.target_label,
-    officialDeadline: r.official_deadline,
-    personalDeadline: r.personal_deadline || '',
-    conflictNote: r.conflict_note || '',
-    applicable: !!r.applicable,
-    status: r.status || 'not_started',
-    progressPct: Number(r.progress_pct || 0),
-    notes: r.notes || '',
-    completedDate: r.completed_date || '',
-    sortOrder: Number(r.sort_order || 0),
-    updatedAt: Number(r.updated_at || 0)
-  }));
-}
-
-async function seedStudyRoadmapRows(rows) {
-  await ensureDbReady();
-  const now = Date.now();
-  for (const r of rows) {
-    await execSql(
-      `INSERT INTO study_roadmap_items (
-         id, user_email, section, subject, target_label, official_deadline, personal_deadline,
-         conflict_note, applicable, status, progress_pct, notes, completed_date, sort_order, updated_at
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       ON CONFLICT (id) DO NOTHING`,
-      [
-        String(r.id),
-        String(r.userEmail).trim().toLowerCase(),
-        String(r.section),
-        String(r.subject),
-        String(r.targetLabel),
-        String(r.officialDeadline),
-        String(r.personalDeadline || ''),
-        String(r.conflictNote || ''),
-        r.applicable ? 1 : 0,
-        String(r.status || 'not_started'),
-        Number(r.progressPct || 0),
-        String(r.notes || ''),
-        String(r.completedDate || ''),
-        Number(r.sortOrder || 0),
-        now
-      ]
-    );
-  }
-}
-
-async function updateStudyRoadmapItem(email, id, patch) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  const cur = await getOne(
-    `SELECT * FROM study_roadmap_items WHERE LOWER(TRIM(user_email)) = $1 AND id = $2 LIMIT 1`,
-    [key, String(id)]
-  );
-  if (!cur) return null;
-  const nextStatus = patch.status != null ? String(patch.status) : cur.status;
-  const nextPct = patch.progressPct != null ? Math.max(0, Math.min(100, Number(patch.progressPct) || 0)) : Number(cur.progress_pct || 0);
-  const nextPersonalDeadline = patch.personalDeadline != null ? String(patch.personalDeadline) : (cur.personal_deadline || '');
-  const nextApplicable = typeof patch.applicable === 'boolean' ? (patch.applicable ? 1 : 0) : Number(cur.applicable);
-  const nextNotes = patch.notes != null ? String(patch.notes) : (cur.notes || '');
-  const nextCompletedDate = patch.completedDate != null
-    ? String(patch.completedDate)
-    : (nextStatus === 'completed' && !cur.completed_date ? new Date().toISOString().slice(0, 10) : (nextStatus !== 'completed' ? '' : (cur.completed_date || '')));
-
-  await execSql(
-    `UPDATE study_roadmap_items
-     SET personal_deadline = $1, applicable = $2, status = $3, progress_pct = $4, notes = $5, completed_date = $6, updated_at = $7
-     WHERE LOWER(TRIM(user_email)) = $8 AND id = $9`,
-    [nextPersonalDeadline, nextApplicable, nextStatus, nextPct, nextNotes, nextCompletedDate, Date.now(), key, String(id)]
-  );
-  const rows = await getStudyRoadmapForUser(key);
-  return rows.find(x => x.id === String(id)) || null;
-}
-
-async function getReminderPrefs(email) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  if (!key) return null;
-  const row = await getOne('SELECT payload FROM portal_reminder_prefs WHERE LOWER(TRIM(user_email)) = $1 LIMIT 1', [key]);
-  if (!row) return null;
-  try { return JSON.parse(row.payload); } catch (_) { return null; }
-}
-
-async function saveReminderPrefs(email, prefs) {
-  await ensureDbReady();
-  const key = String(email || '').trim().toLowerCase();
-  await execSql(
-    `INSERT INTO portal_reminder_prefs (user_email, payload, updated_at) VALUES ($1, $2, $3)
-     ON CONFLICT (user_email) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
-    [key, JSON.stringify(prefs), Date.now()]
-  );
-}
-
 module.exports = {
   DATA_DIR,
   SQLITE_PATH,
   initCentralDb,
   getDbInfo,
+  normalizeStorageKey,
   getAuthUser,
+  getAuthUserByUid,
   getAllAuthUsers,
   upsertAuthUser,
+  resolveStudentStorageKey,
+  migrateStudentRecordsToUid,
+  mergePortalPayloadSafe,
   getRegistrationStatus,
   registerFirstStudentAtomic,
   clearHistoricalActivityMeta,
@@ -1345,31 +1028,9 @@ module.exports = {
   saveLinuxUser,
   getDsaProgressMap,
   saveDsaLevelProgress,
-  getTrainerDailyLog,
-  saveTrainerDailyLog,
-  getTrainerDailyLogsRange,
-  getTrainerSolvedQuestions,
-  markTrainerQuestionsSolved,
   getAllAptMcqVideosMap,
   saveAptMcqVideo,
   seedAptMcqVideosIfEmpty,
-  upsertNotificationRow,
-  getNotificationsForUser,
-  markNotificationRead,
-  markAllNotificationsRead,
-  dismissNotificationById,
-  dismissAllNotifications,
-  deleteNotificationsByDedupKeys,
-  deleteNotificationById,
-  getReminderPrefs,
-  saveReminderPrefs,
-  getStudyTargetsForUser,
-  getStudyTargetById,
-  upsertStudyTarget,
-  deleteStudyTarget,
   getStudySubjectsForUser,
-  upsertStudySubject,
-  getStudyRoadmapForUser,
-  seedStudyRoadmapRows,
-  updateStudyRoadmapItem
+  upsertStudySubject
 };

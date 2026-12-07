@@ -243,7 +243,11 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ levelId: selLv.id, videoId: b.dataset.dsaWatch })
         });
-        if (res.ok && res.data.levels) { state.dsa.levels = res.data.levels; renderDsaScreen(); }
+        if (res.ok && res.data.levels) {
+          state.dsa.levels = res.data.levels;
+          renderDsaScreen();
+          if (host && typeof host.onDsaChanged === 'function') host.onDsaChanged(getProgressSnapshot());
+        }
       });
       app.querySelectorAll('[data-dsa-prob]').forEach(b => b.onclick = () => {
         state.dsa.problemIdx = Number(b.dataset.dsaProb || 0);
@@ -330,6 +334,7 @@
         if (res.ok && res.data && res.data.ok) {
           state.dsa.levels = res.data.levels || state.dsa.levels;
           state.dsa.submitRes = res.data;
+          if (host && typeof host.onDsaChanged === 'function') host.onDsaChanged(getProgressSnapshot());
         } else {
           state.dsa.submitRes = {
             problemId: prob.id,
@@ -427,11 +432,65 @@
     if (bk) bk.onclick = () => host.go(host.getUser() ? 'home' : 'login');
   }
 
+  function getProgressSnapshot() {
+    const snap = {};
+    (state.dsa.levels || []).forEach(lv => {
+      if (!lv || !lv.id) return;
+      const p = lv.progress || {};
+      snap[String(lv.id)] = {
+        videosWatched: Object.assign({}, p.videosWatched || {}),
+        problemsPassed: Object.assign({}, p.problemsPassed || {}),
+        codingPassed: !!p.codingPassed,
+        assessment: p.assessment ? Object.assign({}, p.assessment) : null
+      };
+    });
+    return snap;
+  }
+
+  function applyCloudDsaMap(cloudMap) {
+    if (!cloudMap || typeof cloudMap !== 'object' || !Array.isArray(state.dsa.levels)) return;
+    let changed = false;
+    state.dsa.levels = state.dsa.levels.map((lv, idx) => {
+      const inc = cloudMap[lv.id];
+      if (!inc || typeof inc !== 'object') return lv;
+      const p = lv.progress || {};
+      const videosWatched = Object.assign({}, inc.videosWatched || {}, p.videosWatched || {});
+      const problemsPassed = Object.assign({}, inc.problemsPassed || {}, p.problemsPassed || {});
+      const codingPassed = !!(p.codingPassed || inc.codingPassed);
+      let assessment = p.assessment || null;
+      if (inc.assessment && typeof inc.assessment === 'object') {
+        if (!assessment || (inc.assessment.passed && !assessment.passed) || Number(inc.assessment.earned || 0) > Number(assessment.earned || 0)) {
+          assessment = Object.assign({}, inc.assessment);
+        }
+      }
+      const totalProblems = Array.isArray(lv.codingProblems) ? lv.codingProblems.length : (p.totalProblems || 0);
+      const passedCount = Array.isArray(lv.codingProblems)
+        ? lv.codingProblems.filter(pr => !!problemsPassed[pr.id]).length
+        : Object.keys(problemsPassed).filter(k => !!problemsPassed[k]).length;
+      changed = true;
+      return Object.assign({}, lv, {
+        progress: {
+          videosWatched,
+          problemsPassed,
+          passedCount,
+          totalProblems,
+          codingPassed: totalProblems > 0 ? passedCount >= totalProblems : codingPassed,
+          assessment
+        }
+      });
+    });
+    if (changed && host && typeof host.getView === 'function' && host.getView() === 'dsa') {
+      renderDsaScreen();
+    }
+  }
+
   global.GvpDsaUI = {
     init,
     resetState,
     loadDsaCurriculum,
     renderDsaScreen,
-    renderAboutScreen
+    renderAboutScreen,
+    getProgressSnapshot,
+    applyCloudDsaMap
   };
 })(window);

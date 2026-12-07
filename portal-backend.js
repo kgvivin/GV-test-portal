@@ -76,8 +76,11 @@ function normalizePortalUserRecord(raw) {
   return u;
 }
 
-async function loadPortalUser(rawEmail) {
-  const userKey = String(rawEmail || 'vivinkg@email.com').trim().toLowerCase() || 'vivinkg@email.com';
+async function loadPortalUser(rawKey) {
+  const userKey = db.normalizeStorageKey(rawKey);
+  if (!userKey) {
+    throw new Error('Student identity key is required.');
+  }
   const existing = await db.getPortalUser(userKey);
   const u = normalizePortalUserRecord(existing);
   return { userKey, u, existed: !!existing };
@@ -131,6 +134,16 @@ function isC3Completed(u) {
     if (c3[s] == null || Number(c3[s]) < 90) return false;
   }
   return true;
+}
+
+function isC2C3FullyCompleted(u) {
+  if (!u || !u.prog) return false;
+  const c2 = u.prog.c2 && u.prog.c2.done;
+  if (!c2) return false;
+  for (let s = 1; s <= PROG_TRACKS.c2.sets; s++) {
+    if (c2[s] == null || Number(c2[s]) < 90) return false;
+  }
+  return isC3Completed(u);
 }
 
 function isFamilyManuallyUnlocked(family, settings, u = null) {
@@ -284,9 +297,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       let locks = null;
       let linuxStatus = { unlocked: true, manualUnlock: false, c3Completed: false, lockReason: '' };
       if (sessOpt) {
-        const { u } = await loadPortalUser(sessOpt.email);
-        locks = computeLockMap(u, settings);
-        linuxStatus = computeLinuxLockStatus(u);
+        const studentKey = sessOpt.uid || sessOpt.username || sessOpt.email;
+        if (studentKey) {
+          const { u } = await loadPortalUser(studentKey);
+          locks = computeLockMap(u, settings);
+          linuxStatus = computeLinuxLockStatus(u);
+        }
       }
       sendJson(res, 200, { ok: true, settings, locks, linuxStatus });
       return true;
@@ -299,12 +315,13 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       return true;
     }
     const body = await readJsonBody(req);
-    const email = String(body.email || '').trim().toLowerCase();
-    if (!email) {
-      sendJson(res, 400, { ok: false, err: 'Student email is required.' });
+    const identifier = String(body.uid || body.storageKey || body.email || '').trim();
+    if (!identifier) {
+      sendJson(res, 400, { ok: false, err: 'Student UID or email is required.' });
       return true;
     }
-    const { userKey, u } = await loadPortalUser(email);
+    const resolvedKey = await db.resolveStudentStorageKey(identifier);
+    const { userKey, u } = await loadPortalUser(resolvedKey || identifier);
     if (typeof body.py === 'boolean') u.manualUnlocks.py = body.py;
     if (typeof body.java === 'boolean') u.manualUnlocks.java = body.java;
     if (typeof body.cpp === 'boolean') u.manualUnlocks.cpp = body.cpp;
@@ -313,7 +330,15 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       u.trialChallenge = Object.assign({ qIdx: 0, assignedAt: Date.now() }, u.trialChallenge || {}, { passed: true, passedAt: Date.now() });
     }
     await db.savePortalUser(userKey, u);
-    sendJson(res, 200, { ok: true, email, manualUnlocks: u.manualUnlocks, trialPassed: !!(u.trialChallenge && u.trialChallenge.passed) });
+    const authUser = await db.getAuthUser(userKey).catch(() => null);
+    sendJson(res, 200, {
+      ok: true,
+      uid: (authUser && authUser.uid) || (userKey.includes('@') ? null : userKey),
+      storageKey: userKey,
+      email: (authUser && authUser.email) || (userKey.includes('@') ? userKey : ''),
+      manualUnlocks: u.manualUnlocks,
+      trialPassed: !!(u.trialChallenge && u.trialChallenge.passed)
+    });
     return true;
   }
 
@@ -367,7 +392,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please sign in to access your portal data.' });
     return true;
   }
-  const sessionEmail = sess.email;
+  const sessionEmail = sess.uid || sess.username || sess.email;
 
   // ===== Aptitude 14-Level Video Gate & 50-MCQ Assessment APIs =====
   if (req.method === 'GET' && pathname === '/api/aptitude/level/status') {
@@ -537,11 +562,16 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (!existed) await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
+      uid: sess.uid || null,
+      email: sess.email,
       settings,
       c3Completed: isC3Completed(u),
       linuxStatus: computeLinuxLockStatus(u, settings),
       locks: computeLockMap(u, settings),
-      aptMcq: u.aptMcq
+      prog: u.prog,
+      aptLevels: u.aptLevels,
+      aptMcq: u.aptMcq,
+      manualUnlocks: u.manualUnlocks
     });
     return true;
   }
@@ -576,11 +606,251 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     await db.savePortalUser(userKey, u);
     sendJson(res, 200, {
       ok: true,
+      uid: sess.uid || null,
+      email: sess.email,
       settings,
       c3Completed: isC3Completed(u),
       linuxStatus: computeLinuxLockStatus(u, settings),
       locks: computeLockMap(u, settings),
-      aptMcq: u.aptMcq
+      prog: u.prog,
+      aptLevels: u.aptLevels,
+      aptMcq: u.aptMcq,
+      manualUnlocks: u.manualUnlocks
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/progress/cloud-merge') {
+    const body = await readJsonBody(req, 512 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_CLOUD_PAYLOAD', err: 'Cloud progress payload must be a JSON object.' });
+      return true;
+    }
+
+    // Parity with firestore.rules: enforce UID ownership, immutable identity fields, allow-listed keys, and map bounds
+    const ALLOWED_CLOUD_KEYS = new Set([
+      'uid', 'role', 'authProvider', 'prog', 'aptLevels', 'aptMcq',
+      'linuxWatched', 'dsa', 'last', 'deviceId', 'createdAt', 'updatedAt'
+    ]);
+    for (const k of Object.keys(body)) {
+      if (!ALLOWED_CLOUD_KEYS.has(k)) {
+        sendJson(res, 403, { ok: false, code: 'DISALLOWED_FIELD', err: `Disallowed or personal field in cloud payload: ${k}` });
+        return true;
+      }
+    }
+    if (body.uid !== undefined) {
+      if (typeof body.uid !== 'string' || !body.uid.trim() || body.uid.length > 128 || !sess.uid || body.uid.trim() !== sess.uid) {
+        sendJson(res, 403, { ok: false, code: 'UID_MISMATCH', err: 'Cloud payload UID does not match authenticated Firebase UID.' });
+        return true;
+      }
+    }
+    if (body.role !== undefined && body.role !== 'student') {
+      sendJson(res, 403, { ok: false, code: 'ROLE_FORBIDDEN', err: 'Student role cannot be escalated.' });
+      return true;
+    }
+    if (body.authProvider !== undefined && body.authProvider !== 'google.com') {
+      sendJson(res, 403, { ok: false, code: 'PROVIDER_FORBIDDEN', err: 'Only verified Google Sign-In provider is permitted.' });
+      return true;
+    }
+    if (body.prog !== undefined && (typeof body.prog !== 'object' || Array.isArray(body.prog) || Object.keys(body.prog).length > 30)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'Invalid or oversized prog map.' });
+      return true;
+    }
+    if (body.aptLevels !== undefined) {
+      if (!body.aptLevels || typeof body.aptLevels !== 'object' || Array.isArray(body.aptLevels)) {
+        sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'Invalid aptLevels map.' });
+        return true;
+      }
+      for (const ak of Object.keys(body.aptLevels)) {
+        if (ak !== 'watched' && ak !== 'results') {
+          sendJson(res, 403, { ok: false, code: 'DISALLOWED_FIELD', err: `Unexpected key in aptLevels: ${ak}` });
+          return true;
+        }
+      }
+      if (body.aptLevels.watched && Object.keys(body.aptLevels.watched).length > 200) {
+        sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'aptLevels.watched exceeds 200 entries.' });
+        return true;
+      }
+      if (body.aptLevels.results && Object.keys(body.aptLevels.results).length > 50) {
+        sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'aptLevels.results exceeds 50 entries.' });
+        return true;
+      }
+    }
+    if (body.aptMcq !== undefined && (typeof body.aptMcq !== 'object' || Array.isArray(body.aptMcq) || Object.keys(body.aptMcq).length > 200)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'aptMcq exceeds 200 entries.' });
+      return true;
+    }
+    if (body.linuxWatched !== undefined && (typeof body.linuxWatched !== 'object' || Array.isArray(body.linuxWatched) || Object.keys(body.linuxWatched).length > 200)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'linuxWatched exceeds 200 entries.' });
+      return true;
+    }
+    if (body.dsa !== undefined && (typeof body.dsa !== 'object' || Array.isArray(body.dsa) || Object.keys(body.dsa).length > 50)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_BOUNDS', err: 'dsa exceeds 50 entries.' });
+      return true;
+    }
+
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+
+    // 1. Merge programming track completions safely (never overwrite higher progress, never trust manualUnlocks)
+    if (body.prog && typeof body.prog === 'object') {
+      for (const [cat, meta] of Object.entries(PROG_TRACKS)) {
+        if (!meta || meta.blocked || meta.sets <= 0) continue;
+        const inc = body.prog[cat];
+        if (!inc || typeof inc !== 'object') continue;
+        if (inc.done && typeof inc.done === 'object') {
+          for (const [k, rawSc] of Object.entries(inc.done)) {
+            const lvl = Number(k);
+            const sc = Number(rawSc);
+            if (Number.isInteger(lvl) && lvl >= 1 && lvl <= meta.sets && Number.isFinite(sc) && sc >= 0 && sc <= 100) {
+              u.prog[cat].done[lvl] = Math.max(Number(u.prog[cat].done[lvl] || 0), sc);
+            }
+          }
+        }
+        if (inc.scores && typeof inc.scores === 'object') {
+          for (const [qk, rawQsc] of Object.entries(inc.scores)) {
+            const qsc = Number(rawQsc);
+            if (qk && Number.isFinite(qsc) && qsc >= 0 && qsc <= 100) {
+              u.prog[cat].scores[String(qk)] = Math.max(Number(u.prog[cat].scores[String(qk)] || 0), qsc);
+            }
+          }
+        }
+        if (Array.isArray(inc.hist) && inc.hist.length) {
+          const curHist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
+          const seen = new Set(curHist.map(h => `${Number(h && h.at || 0)}_${Number(h && h.level || 0)}`));
+          const combined = curHist.slice();
+          for (const h of inc.hist) {
+            if (!h || typeof h !== 'object') continue;
+            const at = Number(h.at || 0);
+            const level = Number(h.level || 0);
+            const hk = `${at}_${level}`;
+            if (seen.has(hk)) continue;
+            seen.add(hk);
+            combined.push({
+              level,
+              score: Math.max(0, Math.min(100, Number(h.score || 0))),
+              elig: !!h.elig,
+              trialOnly: !!h.trialOnly,
+              at: at || Date.now()
+            });
+          }
+          combined.sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
+          u.prog[cat].hist = combined.slice(-25);
+        }
+        let maxSeq = 1;
+        while (maxSeq < meta.sets && u.prog[cat].done[maxSeq] != null) maxSeq++;
+        u.prog[cat].unlocked = Math.max(Number(u.prog[cat].unlocked || 1), maxSeq);
+      }
+    }
+
+    // 2. Merge Aptitude watched videos and level MCQ assessment scores
+    if (body.aptLevels && typeof body.aptLevels === 'object') {
+      const validKeySet = new Set();
+      APT_LEVEL_DEFS.forEach(d => d.requiredVideos.forEach(v => validKeySet.add(v.key)));
+      if (body.aptLevels.watched && typeof body.aptLevels.watched === 'object') {
+        for (const [k, rawTs] of Object.entries(body.aptLevels.watched)) {
+          if (validKeySet.has(k) && rawTs) {
+            const ts = Number(rawTs) || Date.now();
+            if (!u.aptLevels.watched[k] || ts < Number(u.aptLevels.watched[k])) {
+              u.aptLevels.watched[k] = ts;
+            }
+          }
+        }
+      }
+      if (body.aptLevels.results && typeof body.aptLevels.results === 'object') {
+        for (const [code, sRes] of Object.entries(body.aptLevels.results)) {
+          if (!getLevelDef(code) || !sRes || typeof sRes !== 'object') continue;
+          const prev = u.aptLevels.results[code];
+          const prevBest = Number((prev && (prev.bestScore || prev.score)) || 0);
+          const incBest = Number(sRes.bestScore || sRes.score || 0);
+          if (!prev || incBest > prevBest || Number(sRes.at || 0) > Number(prev.at || 0)) {
+            u.aptLevels.results[code] = {
+              score: Number(sRes.score || 0),
+              max: Number(sRes.max || 50),
+              pct: Number(sRes.pct || 0),
+              bestScore: Math.max(prevBest, incBest),
+              topicBreakdown: sRes.topicBreakdown || (prev && prev.topicBreakdown) || {},
+              at: Number(sRes.at || Date.now())
+            };
+          }
+        }
+      }
+    }
+
+    // 3. Merge per-video Aptitude MCQs
+    if (body.aptMcq && typeof body.aptMcq === 'object') {
+      for (const [vid, sObj] of Object.entries(body.aptMcq)) {
+        if (!vid || !sObj || !sObj.results || typeof sObj.results !== 'object') continue;
+        if (!u.aptMcq[vid] || typeof u.aptMcq[vid] !== 'object') u.aptMcq[vid] = { results: {} };
+        if (!u.aptMcq[vid].results || typeof u.aptMcq[vid].results !== 'object') u.aptMcq[vid].results = {};
+        for (const [sn, sRes] of Object.entries(sObj.results)) {
+          if (!sRes || typeof sRes !== 'object') continue;
+          const prev = u.aptMcq[vid].results[sn];
+          if (!prev || Number(sRes.score || 0) > Number(prev.score || 0) || Number(sRes.at || 0) > Number(prev.at || 0)) {
+            u.aptMcq[vid].results[String(sn)] = {
+              score: Number(sRes.score || 0),
+              max: Number(sRes.max || 0),
+              pct: Number(sRes.pct || 0),
+              at: Number(sRes.at || Date.now())
+            };
+          }
+        }
+      }
+    }
+
+    await db.savePortalUser(userKey, u);
+
+    // 4. Merge Linux watched videos non-destructively
+    const existingLinux = await db.getLinuxUser(userKey);
+    const linuxRec = (existingLinux && typeof existingLinux === 'object') ? Object.assign({}, existingLinux) : { linuxWatched: {}, linuxResources: [] };
+    if (!linuxRec.linuxWatched || typeof linuxRec.linuxWatched !== 'object') linuxRec.linuxWatched = {};
+    if (body.linuxWatched && typeof body.linuxWatched === 'object') {
+      for (const [vid, rawTs] of Object.entries(body.linuxWatched)) {
+        if (vid && rawTs && !linuxRec.linuxWatched[vid]) {
+          linuxRec.linuxWatched[String(vid)] = Number(rawTs) || Date.now();
+        }
+      }
+      await db.saveLinuxUser(userKey, linuxRec);
+    }
+
+    // 5. Merge DSA progress per level non-destructively
+    if (body.dsa && typeof body.dsa === 'object') {
+      const curDsa = await db.getDsaProgressMap(userKey);
+      for (const [lid, sDsa] of Object.entries(body.dsa)) {
+        if (!lid || !sDsa || typeof sDsa !== 'object') continue;
+        const dRec = curDsa[lid] || { videosWatched: {}, problemsPassed: {}, codingPassed: false, assessment: null };
+        const mergedVid = Object.assign({}, sDsa.videosWatched || {}, dRec.videosWatched || {});
+        const mergedProb = Object.assign({}, sDsa.problemsPassed || {}, dRec.problemsPassed || {});
+        const codingPassed = !!(dRec.codingPassed || sDsa.codingPassed);
+        let assessment = dRec.assessment || null;
+        if (sDsa.assessment && typeof sDsa.assessment === 'object') {
+          if (!assessment || (sDsa.assessment.passed && !assessment.passed) || Number(sDsa.assessment.earned || 0) > Number(assessment.earned || 0)) {
+            assessment = sDsa.assessment;
+          }
+        }
+        await db.saveDsaLevelProgress(userKey, lid, {
+          videosWatched: mergedVid,
+          problemsPassed: mergedProb,
+          codingPassed,
+          assessment
+        });
+      }
+    }
+    const finalDsa = await db.getDsaProgressMap(userKey);
+
+    sendJson(res, 200, {
+      ok: true,
+      uid: sess.uid || null,
+      email: sess.email,
+      settings,
+      c3Completed: isC3Completed(u),
+      linuxStatus: computeLinuxLockStatus(u, settings),
+      locks: computeLockMap(u, settings),
+      prog: u.prog,
+      aptLevels: u.aptLevels,
+      aptMcq: u.aptMcq,
+      linuxWatched: linuxRec.linuxWatched,
+      dsa: finalDsa,
+      manualUnlocks: u.manualUnlocks
     });
     return true;
   }

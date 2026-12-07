@@ -913,9 +913,10 @@ async function handleAptMcqRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     });
     const pct = Math.round((score / setQs.length) * 100);
     const sess = await getAuthSession(req);
-    if (sess && sess.email) {
+    const studentKey = sess ? (sess.uid || sess.username || sess.email) : '';
+    if (studentKey) {
       try {
-        await saveAptMcqResult(sess.email, vid, setNum, { score, max: setQs.length, pct, at: Date.now() });
+        await saveAptMcqResult(studentKey, vid, setNum, { score, max: setQs.length, pct, at: Date.now() });
       } catch (_) { }
     }
     sendJson(res, 200, {

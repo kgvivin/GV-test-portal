@@ -34,30 +34,31 @@ function ask(rl, promptText) {
 
 (async () => {
   const args = process.argv.slice(2);
-  let email = '';
+  let username = '';
   let password = '';
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--email' && args[i + 1]) email = args[++i].trim();
+    if ((args[i] === '--username' || args[i] === '--email') && args[i + 1]) username = args[++i].trim();
     else if (args[i] === '--password' && args[i + 1]) password = args[++i];
   }
-  if (!email && process.env.ADMIN_NEW_EMAIL) email = process.env.ADMIN_NEW_EMAIL.trim();
+  if (!username && process.env.ADMIN_NEW_USERNAME) username = process.env.ADMIN_NEW_USERNAME.trim();
+  if (!username && process.env.ADMIN_NEW_EMAIL) username = process.env.ADMIN_NEW_EMAIL.trim();
   if (!password && process.env.ADMIN_NEW_PASSWORD) password = process.env.ADMIN_NEW_PASSWORD;
 
-  if (!email || !password) {
+  if (!username || !password) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    if (!email) email = await ask(rl, 'Enter Admin Email: ');
+    if (!username) username = await ask(rl, 'Enter Admin Username: ');
     if (!password) password = await ask(rl, 'Enter New Admin Password (min 6 chars): ');
     rl.close();
   }
 
-  const res = await setAdminAccount(email, password);
+  const res = await setAdminAccount(username, password);
   const envHash = hashPassword(password);
   upsertEnvKeys({
-    ADMIN_EMAIL: res.email,
+    ADMIN_USERNAME: res.username,
     ADMIN_PASSWORD_HASH: envHash
   });
 
-  console.log('Admin account initialized/updated securely for:', res.email);
+  console.log('Admin account initialized/updated securely for username:', res.username);
   console.log('Salted scrypt ADMIN_PASSWORD_HASH saved to .env and central database.');
 })().catch(err => {
   console.error('Failed to update admin credentials:', err.message);

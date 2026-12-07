@@ -8,8 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "admin:setup": "node scripts/reset-admin.js",
-    "student:setup": "node scripts/setup-student.js"
+    "admin:setup": "node scripts/reset-admin.js"
   },
   "keywords": [
     "aptitude",
