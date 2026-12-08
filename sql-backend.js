@@ -1,6 +1,7 @@
 const { DatabaseSync } = require('node:sqlite');
 const { getAuthSession } = require('./auth-backend');
 const { SQL_LEVEL_DEFS } = require('./sql-questions');
+const Scoring = require('./assets/js/scoring');
 
 const QUESTION_MAP = new Map();
 for (const lv of SQL_LEVEL_DEFS) {
@@ -300,7 +301,7 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
-  const sess = getAuthSession(req);
+  const sess = await getAuthSession(req);
   if (!sess) {
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please log in to run or submit SQL queries.' });
     return true;
@@ -319,16 +320,23 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
     }
     const guardErr = validateStudentSql(body.code);
     if (guardErr) {
+      const failHd = [false, false, false, false, false];
+      const failEval = Scoring.evaluateQuestionSubmission({ hd: failHd, opOk: false });
       sendJson(res, 200, {
         ok: false,
         err: guardErr,
         columns: [],
         rows: [],
         op: [false],
-        hd: [false, false, false, false, false],
+        hd: failHd,
         hp: 0,
-        score: 0,
-        completed: false
+        passedCases: failEval.passedCases,
+        totalCases: failEval.totalCases,
+        marksPerTestCase: failEval.marksPerCase,
+        maxScore: failEval.maxScore,
+        score: failEval.score,
+        status: failEval.status,
+        completed: failEval.completed
       });
       return true;
     }
@@ -350,7 +358,7 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
       return true;
     }
 
-    // /api/sql/test: 1 open test case + 5 hidden test cases (identical 10 + 5*18 = 100 C Level 3 scoring)
+    // /api/sql/test: 1 sample open test case + 5 hidden test cases scored universally (10 marks per passed test case)
     const openSeed = q.datasets[0] || '';
     const openAct = executeSingleCase(q, openSeed, body.code, false);
     const openExp = executeSingleCase(q, openSeed, q.oracleSql, true);
@@ -365,17 +373,20 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
       if (!act.ok && !firstErr) firstErr = act.err;
       hd.push(tablesMatch(act, exp, q.ordered !== false));
     }
-    const hp = hd.filter(Boolean).length;
-    const score = (opOk ? 10 : 0) + hp * 18;
-    const completed = hp === hd.length;
+    const qEval = Scoring.evaluateQuestionSubmission({ hd, opOk });
     sendJson(res, 200, {
       ok: true,
       err: firstErr,
       op: [opOk],
       hd,
-      hp,
-      score,
-      completed,
+      hp: qEval.passedCases,
+      passedCases: qEval.passedCases,
+      totalCases: qEval.totalCases,
+      marksPerTestCase: qEval.marksPerCase,
+      maxScore: qEval.maxScore,
+      score: qEval.score,
+      status: qEval.status,
+      completed: qEval.completed,
       columns: openAct.columns || [],
       rows: openAct.rows || [],
       expectedColumns: openExp.columns || [],
@@ -387,10 +398,15 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
   return false;
 }
 
+function evaluateSqlSet(questionResults) {
+  return Scoring.evaluateAssessment(questionResults);
+}
+
 module.exports = {
   handleSqlRoute,
   executeSingleCase,
   tablesMatch,
+  evaluateSqlSet,
   PUBLIC_SQL_LEVELS,
   SQL_LEVEL_DEFS
 };

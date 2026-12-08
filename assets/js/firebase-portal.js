@@ -104,13 +104,23 @@
         }
       }
       const hist = Array.isArray(tr.hist)
-        ? tr.hist.filter(h => h && typeof h === 'object').slice(-25).map(h => ({
-            level: Number(h.level || 0),
-            score: Math.max(0, Math.min(100, Number(h.score || 0))),
-            elig: !!h.elig,
-            trialOnly: !!h.trialOnly,
-            at: Number(h.at || 0) || Date.now()
-          }))
+        ? tr.hist.filter(h => h && typeof h === 'object').slice(-25).map(h => {
+            const sc = Math.max(0, Math.min(100, Number(h.score || 0)));
+            const hMax = Number(h.maxScore || 100) || 100;
+            const Scorer = global.GvpScoring;
+            const passed = Scorer ? Scorer.isPassingScore(sc, hMax) : (sc >= 90);
+            return {
+              level: Number(h.level || 0),
+              score: sc,
+              maxScore: hMax,
+              passedCases: h.passedCases != null ? Number(h.passedCases) : Math.floor(sc / 10),
+              totalCases: h.totalCases != null ? Number(h.totalCases) : Math.round(hMax / 10),
+              elig: passed,
+              status: Scorer ? Scorer.getResultStatus(sc, hMax) : (passed ? 'PASS' : 'NOT PASS'),
+              trialOnly: !!h.trialOnly,
+              at: Number(h.at || 0) || Date.now()
+            };
+          })
         : [];
       let maxSeq = 1;
       while (maxSeq < maxSets && done[String(maxSeq)] != null) maxSeq++;

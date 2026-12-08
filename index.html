@@ -3324,6 +3324,7 @@
 <body>
   <div id="app"></div>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
+  <script src="/assets/js/scoring.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
   <script src="/assets/js/firebase-portal.js"></script>
   <script>
@@ -5587,7 +5588,11 @@
     function isClientC3Completed() {
       if (C3_COMPLETED) return true;
       if (!P || !P.c3 || !P.c3.done) return false;
-      for (let s = 1; s <= nLv("c3"); s++) { if (P.c3.done[s] == null || Number(P.c3.done[s]) < 90) return false; }
+      const Scorer = window.GvpScoring;
+      for (let s = 1; s <= nLv("c3"); s++) {
+        const sc = P.c3.done[s];
+        if (sc == null || !(Scorer ? Scorer.isPassingScore(sc, 100) : Number(sc) >= 90)) return false;
+      }
       return true;
     }
     function isLangKeyManuallyUnlocked(langKey) {
@@ -7286,15 +7291,22 @@
     function resBox(r) {
       const st = p => p == null ? "" : ': <span class="' + (p ? "p" : "f") + '">' + (p ? "Passed ✓" : "Failed ✗") + "</span>";
       const op = r && r.op ? r.op[0] : null, hd = r && r.hd ? r.hd : [null, null, null, null, null];
+      const totalHd = (r && r.totalHd) || hd.length || 5;
+      const Scorer = window.GvpScoring;
+      const qEval = (r && Scorer) ? Scorer.evaluateQuestionSubmission({ hd, passedCount: r.hp, totalCount: totalHd, opOk: !!op }) : null;
+      const dispScore = r ? (qEval ? qEval.score : Number(r.hp || 0) * 10) : 0;
+      const dispMax = r ? (qEval ? qEval.maxScore : totalHd * 10) : (totalHd * 10);
+      const dispHp = r ? (qEval ? qEval.passedCases : Number(r.hp || 0)) : 0;
+      const dispStatus = r ? (qEval ? qEval.status : (r.completed ? "PASS" : "NOT PASS")) : "";
       const diff = (r && r.openFail)
         ? '<div class="given" style="margin:6px 0;font-size:12.5px"><b>Expected vs Actual Output:</b>' +
         '<div style="margin-top:4px;color:var(--mu)">Expected Output:</div><pre style="margin:2px 0 6px">' + esc(r.openFail.exp || "") + '</pre>' +
         '<div style="color:var(--mu)">Your Output:</div><pre style="margin:2px 0 0">' + esc(r.openFail.got || "(no output)") + '</pre></div>'
         : "";
-      return '<div class="tc">Open Test Case' + st(op) + "</div>" +
+      return '<div class="tc">Open Test Case (Sample)' + st(op) + "</div>" +
         diff +
         hd.map((p, i) => '<div class="tc">Hidden Test Case ' + (i + 1) + st(p) + "</div>").join("") +
-        (r ? '<div class="tc">Score: <b>' + r.score + " / 100</b>" + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
+        (r ? '<div class="tc">Score: <b>' + dispScore + " / " + dispMax + '</b> · ' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
     }
     function rExam() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att;
@@ -7413,8 +7425,22 @@
         }
       }
       if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
-      const hp = hd.filter(Boolean).length, score = (opOk ? 10 : 0) + hp * 18, pr = att.res[qi], best = !pr || score >= pr.score;
-      att.res[qi] = { score: best ? score : pr.score, completed: !!(pr && pr.completed) || hp === T.hd.length, op: [opOk], hd, hp, cerr, openFail: best ? openFail : pr.openFail };
+      const qEval = window.GvpScoring.evaluateQuestionSubmission({ hd, opOk });
+      const pr = att.res[qi];
+      const prHp = pr ? (pr.hp != null ? pr.hp : Math.floor(Number(pr.score || 0) / window.GvpScoring.MARKS_PER_TEST_CASE)) : -1;
+      const best = !pr || qEval.passedCases >= prHp;
+      att.res[qi] = {
+        score: best ? qEval.score : pr.score,
+        maxScore: qEval.maxScore,
+        completed: !!(pr && pr.completed) || qEval.completed,
+        status: best ? qEval.status : (pr.status || window.GvpScoring.getResultStatus(pr.score, pr.maxScore || qEval.maxScore, { requireAll: true })),
+        op: [opOk],
+        hd,
+        hp: best ? qEval.passedCases : prHp,
+        totalHd: qEval.totalCases,
+        cerr,
+        openFail: best ? openFail : pr.openFail
+      };
       saveLocalOnly();
       scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
@@ -7422,7 +7448,18 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user: U, cat: c, setNum: att.l, qIdx: qi, score: att.res[qi].score, completed: att.res[qi].completed })
+          body: JSON.stringify({
+            user: U,
+            cat: c,
+            setNum: att.l,
+            qIdx: qi,
+            passedCount: att.res[qi].hp,
+            totalCount: qEval.totalCases,
+            hd,
+            opOk: !!(att.res[qi].op && att.res[qi].op[0]),
+            score: att.res[qi].score,
+            completed: att.res[qi].completed
+          })
         }).catch(() => { });
       }
       $("rs").innerHTML = resBox(att.res[qi]);
@@ -7434,10 +7471,62 @@
       const att = P && P[c] && P[c].att; if (!att || att._finishing) return;
       att._finishing = true;
       clearInterval(tick);
-      const R0 = i => att.res[i] || {}, sc = att.qs.map(i => R0(i).score || 0), score = Math.round(sum(sc) / att.qs.length);
-      const comp = att.qs.every(i => R0(i).completed), elig = comp && score >= 90;
-      const R = { c, l: att.l, score, elig, at: Date.now(), progs: att.qs.map(i => ({ t: (CATS[c].qs[i] && (CATS[c].qs[i].title || CATS[c].qs[i].t)) || ("Q" + (i + 1)), score: R0(i).score || 0, opOk: !!(R0(i).op && R0(i).op[0]), hp: R0(i).hp || 0, cerr: R0(i).cerr || 0, completed: !!R0(i).completed, openFail: R0(i).openFail || null })) };
-      if (elig) { P[c].done[att.l] = score; P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1)) }
+      const R0 = i => att.res[i] || {};
+      const qEntries = att.qs.map(i => {
+        const r = R0(i);
+        const qDef = CATS[c] && CATS[c].qs && CATS[c].qs[i];
+        const qTotal = (qDef && Array.isArray(qDef.h) && qDef.h.length) || window.GvpScoring.DEFAULT_CASES_PER_QUESTION;
+        return {
+          passedCount: r.hp != null ? r.hp : (Array.isArray(r.hd) ? r.hd.filter(Boolean).length : 0),
+          totalCount: r.totalHd || qTotal,
+          hd: Array.isArray(r.hd) ? r.hd : undefined,
+          opOk: !!(r.op && r.op[0])
+        };
+      });
+      const setEval = window.GvpScoring.evaluateAssessment(qEntries);
+      const score = setEval.score, elig = setEval.elig;
+      const R = {
+        c,
+        l: att.l,
+        score,
+        maxScore: setEval.maxScore,
+        passedCases: setEval.passedCases,
+        totalCases: setEval.totalCases,
+        status: setEval.status,
+        elig,
+        at: Date.now(),
+        progs: att.qs.map((i, idx) => {
+          const r = R0(i);
+          const qDef = CATS[c] && CATS[c].qs && CATS[c].qs[i];
+          const qTotal = r.totalHd || (qDef && Array.isArray(qDef.h) && qDef.h.length) || window.GvpScoring.DEFAULT_CASES_PER_QUESTION;
+          const qEval = window.GvpScoring.evaluateQuestionSubmission({
+            hd: Array.isArray(r.hd) ? r.hd : undefined,
+            passedCount: r.hp != null ? r.hp : 0,
+            totalCount: qTotal,
+            opOk: !!(r.op && r.op[0])
+          });
+          return {
+            t: (qDef && (qDef.title || qDef.t)) || ("Q" + (idx + 1)),
+            score: qEval.score,
+            maxScore: qEval.maxScore,
+            status: qEval.status,
+            opOk: !!(r.op && r.op[0]),
+            hp: qEval.passedCases,
+            totalHd: qEval.totalCases,
+            cerr: r.cerr || 0,
+            completed: qEval.completed,
+            openFail: r.openFail || null
+          };
+        })
+      };
+      if (elig) {
+        P[c].done[att.l] = Math.max(Number(P[c].done[att.l] || 0), score);
+        P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1));
+      }
+      P[c].scores = P[c].scores || {};
+      att.qs.forEach((qi, idx) => {
+        if (R.progs[idx]) P[c].scores[String(qi)] = Math.max(Number(P[c].scores[String(qi)] || 0), R.progs[idx].score);
+      });
       P[c].hist.push(R); P[c].att = null; P.last = R; saveLocalOnly(); scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         fetch("/api/assess/finish", {
@@ -7453,8 +7542,18 @@
     }
     function rResult() {
       const R = P.last, c = R.c, cat = CATS[c] || {}, unit = cat.unit || "Level";
-      const rev = (R.progs && R.progs.length) ? '<h3 style="margin-top:16px">Test Case Summary</h3>' + R.progs.map(p => '<div class="tc"><b>' + esc(p.t) + '</b><br>Open Test Case: ' + (p.opOk ? '<span class="p">Passed ✓</span>' : '<span class="f">Failed ✗</span>') + ' · Hidden Test Cases: <b>' + p.hp + '/5 Passed</b>' + (p.cerr ? '<br><span class="f">Compilation error' + (p.cerr > 0 ? " (line " + p.cerr + ")" : "") + "</span>" : "") + (p.openFail ? '<div style="margin-top:6px">Open Test Case Input:<pre>' + esc(p.openFail.input) + "</pre>Expected Output:<pre>" + esc(p.openFail.exp) + "</pre>Your Output:<pre>" + esc(p.openFail.got || "(no output)") + "</pre></div>" : "") + "</div>").join("") : "";
-      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Review Eligible: ' + (R.elig ? "YES" : "NO") + "</p><p>Score: <b>" + R.score + " / 100</b></p>" + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Start ' + unit + '</button>' + (cat.langKey ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
+      const Scorer = window.GvpScoring;
+      const maxScore = R.maxScore || 100;
+      const passedCases = R.passedCases != null ? R.passedCases : (Scorer ? Math.floor(Number(R.score || 0) / Scorer.MARKS_PER_TEST_CASE) : Math.floor(Number(R.score || 0) / 10));
+      const totalCases = R.totalCases != null ? R.totalCases : Math.round(maxScore / 10);
+      const status = R.status || (Scorer ? Scorer.getResultStatus(R.score, maxScore) : (R.elig ? "PASS" : "NOT PASS"));
+      const rev = (R.progs && R.progs.length) ? '<h3 style="margin-top:16px">Test Case Summary</h3>' + R.progs.map(p => {
+        const pTotal = p.totalHd || 5;
+        const pMax = p.maxScore || (pTotal * 10);
+        const pScore = p.score != null ? p.score : (Number(p.hp || 0) * 10);
+        return '<div class="tc"><b>' + esc(p.t) + '</b><br>Open Test Case (Sample): ' + (p.opOk ? '<span class="p">Passed ✓</span>' : '<span class="f">Failed ✗</span>') + ' · Hidden Test Cases: <b>' + Number(p.hp || 0) + '/' + pTotal + ' Passed</b> · Marks: <b>' + pScore + ' / ' + pMax + '</b>' + (p.cerr ? '<br><span class="f">Compilation error' + (p.cerr > 0 ? " (line " + p.cerr + ")" : "") + "</span>" : "") + (p.openFail ? '<div style="margin-top:6px">Open Test Case Input:<pre>' + esc(p.openFail.input) + "</pre>Expected Output:<pre>" + esc(p.openFail.exp) + "</pre>Your Output:<pre>" + esc(p.openFail.got || "(no output)") + "</pre></div>" : "") + "</div>";
+      }).join("") : "";
+      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Result: ' + esc(status) + ' (Review Eligible: ' + (R.elig ? "YES" : "NO") + ')</p><p>Score: <b>' + R.score + " / " + maxScore + '</b> (' + passedCases + ' / ' + totalCases + ' Test Cases Passed)</p>' + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Start ' + unit + '</button>' + (cat.langKey ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
       wireTop(); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
     }
     // ===== Portal Admin Panel (Course Controls, DSA Curriculum, Content & MCQs) =====
@@ -7828,7 +7927,11 @@
                   '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge +
                   (st.uid ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Firebase UID: <code>' + esc(st.uid) + '</code></div>' : '') +
                   '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
-                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L1: ' + Number(st.c1Done || 0) + '/5 · C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div></div>' +
+                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L1: ' + Number(st.c1Done || 0) + '/5 · C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div>' +
+                  ((Array.isArray(st.recentAssessments) && st.recentAssessments.length)
+                    ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Recent Scores: ' + st.recentAssessments.map(a => esc(String(a.cat || '').toUpperCase()) + ' #' + Number(a.level || 0) + ': <b>' + Number(a.score || 0) + '/' + Number(a.maxScore || 100) + '</b> ' + esc(a.status || (a.elig ? 'PASS' : 'NOT PASS'))).join(' · ') + '</div>'
+                    : '') +
+                  '</div>' +
                   '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
                   '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="py" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.py ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
                   '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="java" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.java ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +

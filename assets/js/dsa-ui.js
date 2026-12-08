@@ -168,10 +168,17 @@
               '<pre style="margin:6px 0 0">' + esc(state.dsa.runOut.out || '(no stdout output)') + '</pre></div>'
             : '';
 
+          const srEval = (sr && typeof window !== 'undefined' && window.GvpScoring)
+            ? window.GvpScoring.scoreTestCases(sr.passedCount, sr.totalCount, { requireAll: true })
+            : null;
+          const srScore = sr ? (sr.score != null ? sr.score : (srEval ? srEval.score : Number(sr.passedCount || 0) * 10)) : 0;
+          const srMax = sr ? (sr.maxScore != null ? sr.maxScore : (srEval ? srEval.maxScore : Number(sr.totalCount || 0) * 10)) : 0;
+          const srStatus = sr ? (sr.status || (sr.allPassed ? 'PASS' : 'NOT PASS')) : 'NOT PASS';
+
           const testResHtml = sr
             ? '<div class="given" style="margin-top:12px;border-left:4px solid ' + (sr.allPassed ? 'var(--ok)' : 'var(--bad)') + '">' +
-              '<div class="gvp-bar-between"><b>' + (sr.allPassed ? 'All Test Cases Passed ✓ (' + sr.passedCount + '/' + sr.totalCount + ')' : 'Validation Failed (' + sr.passedCount + '/' + sr.totalCount + ' Passed)') + '</b>' +
-              '<span class="tag ' + (sr.allPassed ? 'Completed' : 'InProgress') + '" style="margin:0">' + (sr.allPassed ? 'PASSED ✓' : 'FAILED ✗') + '</span></div>' +
+              '<div class="gvp-bar-between"><b>' + (sr.allPassed ? 'All Test Cases Passed ✓ (' + sr.passedCount + '/' + sr.totalCount + ')' : 'Validation Failed (' + sr.passedCount + '/' + sr.totalCount + ' Passed)') + ' · Score: ' + srScore + ' / ' + srMax + '</b>' +
+              '<span class="tag ' + (sr.allPassed ? 'Completed' : 'InProgress') + '" style="margin:0">' + esc(srStatus) + (sr.allPassed ? ' ✓' : ' ✗') + '</span></div>' +
               '<div style="display:grid;gap:8px;margin-top:10px">' +
               (sr.testResults || []).map(tr =>
                 '<div class="tc" style="margin:0;border-left:3px solid ' + (tr.passed ? 'var(--ok)' : 'var(--bad)') + '">' +
@@ -336,11 +343,15 @@
           state.dsa.submitRes = res.data;
           if (host && typeof host.onDsaChanged === 'function') host.onDsaChanged(getProgressSnapshot());
         } else {
+          const errTotal = 1 + (prob.hiddenTests || []).length;
           state.dsa.submitRes = {
             problemId: prob.id,
             allPassed: false,
             passedCount: 0,
-            totalCount: 1 + (prob.hiddenTests || []).length,
+            totalCount: errTotal,
+            score: 0,
+            maxScore: errTotal * 10,
+            status: 'NOT PASS',
             testResults: [{ name: 'Submission Error', isHidden: false, input: '', expected: '', actual: (res.data && res.data.err) || 'Validation failed.', passed: false }]
           };
         }

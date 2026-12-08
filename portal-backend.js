@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { getAuthSession } = require('./auth-backend');
 const db = require('./central-db');
+const Scoring = require('./assets/js/scoring');
 const {
   APT_LEVEL_DEFS,
   getLevelDef,
@@ -131,7 +132,7 @@ function isC3Completed(u) {
   const c3 = u.prog.c3 && u.prog.c3.done;
   if (!c3) return false;
   for (let s = 1; s <= PROG_TRACKS.c3.sets; s++) {
-    if (c3[s] == null || Number(c3[s]) < 90) return false;
+    if (c3[s] == null || !Scoring.isPassingScore(c3[s], 100)) return false;
   }
   return true;
 }
@@ -141,7 +142,7 @@ function isC2C3FullyCompleted(u) {
   const c2 = u.prog.c2 && u.prog.c2.done;
   if (!c2) return false;
   for (let s = 1; s <= PROG_TRACKS.c2.sets; s++) {
-    if (c2[s] == null || Number(c2[s]) < 90) return false;
+    if (c2[s] == null || !Scoring.isPassingScore(c2[s], 100)) return false;
   }
   return isC3Completed(u);
 }
@@ -725,10 +726,16 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
             const hk = `${at}_${level}`;
             if (seen.has(hk)) continue;
             seen.add(hk);
+            const sc = Math.max(0, Math.min(100, Number(h.score || 0)));
+            const hMax = Number(h.maxScore || 100) || 100;
             combined.push({
               level,
-              score: Math.max(0, Math.min(100, Number(h.score || 0))),
-              elig: !!h.elig,
+              score: sc,
+              maxScore: hMax,
+              passedCases: h.passedCases != null ? Number(h.passedCases) : Math.floor(sc / Scoring.MARKS_PER_TEST_CASE),
+              totalCases: h.totalCases != null ? Number(h.totalCases) : Math.round(hMax / Scoring.MARKS_PER_TEST_CASE),
+              elig: Scoring.isPassingScore(sc, hMax),
+              status: Scoring.getResultStatus(sc, hMax),
               trialOnly: !!h.trialOnly,
               at: at || Date.now()
             });
@@ -885,14 +892,47 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     if (!u.prog[cat].att || u.prog[cat].att.setNum !== setNum) {
       u.prog[cat].att = { setNum, startedAt: Date.now(), qScores: {} };
     }
-    const score = Math.max(0, Math.min(100, Number(body.score || 0)));
-    const completed = !!body.completed;
-    const prev = u.prog[cat].att.qScores[qIdx];
-    if (!prev || score >= prev.score) {
-      u.prog[cat].att.qScores[qIdx] = { score, completed: completed || !!(prev && prev.completed) };
+    const hasCaseBreakdown = body.passedCount != null || body.hp != null || Array.isArray(body.hd);
+    const totalCountRaw = body.totalCount != null ? body.totalCount : (body.totalHd != null ? body.totalHd : (Array.isArray(body.hd) ? body.hd.length : Scoring.DEFAULT_CASES_PER_QUESTION));
+    const totalCount = Math.max(1, Math.trunc(Number(totalCountRaw) || Scoring.DEFAULT_CASES_PER_QUESTION));
+    let qEval;
+    if (hasCaseBreakdown) {
+      qEval = Scoring.evaluateQuestionSubmission({
+        hd: body.hd,
+        passedCount: body.passedCount != null ? body.passedCount : body.hp,
+        totalCount,
+        opOk: !!body.opOk
+      });
+    } else {
+      const submittedScore = Number(body.score || 0);
+      const maxQScore = totalCount * Scoring.MARKS_PER_TEST_CASE;
+      if (!Scoring.isValidScore(submittedScore, maxQScore)) {
+        sendJson(res, 400, { ok: false, err: `Invalid score ${submittedScore}: expected multiple of ${Scoring.MARKS_PER_TEST_CASE} up to ${maxQScore}.` });
+        return true;
+      }
+      qEval = Scoring.evaluateQuestionSubmission({
+        passedCount: Math.trunc(submittedScore / Scoring.MARKS_PER_TEST_CASE),
+        totalCount,
+        opOk: !!body.opOk
+      });
     }
+    const prev = u.prog[cat].att.qScores[qIdx];
+    const prevPassed = prev ? (prev.passedCount != null ? Number(prev.passedCount) : Math.floor(Number(prev.score || 0) / Scoring.MARKS_PER_TEST_CASE)) : -1;
+    if (!prev || qEval.passedCases >= prevPassed) {
+      u.prog[cat].att.qScores[qIdx] = {
+        passedCount: qEval.passedCases,
+        hp: qEval.passedCases,
+        totalCount: qEval.totalCases,
+        score: qEval.score,
+        maxScore: qEval.maxScore,
+        completed: qEval.completed || !!(prev && prev.completed),
+        opOk: qEval.opOk,
+        status: qEval.status
+      };
+    }
+    u.prog[cat].scores[String(qIdx)] = Math.max(Number(u.prog[cat].scores[String(qIdx)] || 0), u.prog[cat].att.qScores[qIdx].score);
     await db.savePortalUser(userKey, u);
-    sendJson(res, 200, { ok: true, recorded: u.prog[cat].att.qScores[qIdx] });
+    sendJson(res, 200, { ok: true, recorded: u.prog[cat].att.qScores[qIdx], eval: qEval });
     return true;
   }
 
@@ -909,24 +949,44 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const meta = PROG_TRACKS[cat];
     const att = u.prog[cat].att;
     const qIds = Array.isArray(body.qIndices) ? body.qIndices : [2 * setNum - 2, 2 * setNum - 1];
-    // Use server-recorded submission scores if present, or verify payload consistency
-    const scores = qIds.map(qi => {
+    const questionResults = qIds.map(qi => {
       const srv = att && att.qScores && att.qScores[qi];
-      return srv ? srv : { score: 0, completed: false };
+      return srv ? srv : { passedCount: 0, totalCount: Scoring.DEFAULT_CASES_PER_QUESTION, score: 0, completed: false };
     });
-    const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b.score, 0) / scores.length) : 0;
-    const allCompleted = scores.length > 0 && scores.every(x => x.completed);
-    const elig = allCompleted && avgScore >= 90;
+    const setEval = Scoring.evaluateAssessment(questionResults);
+    const elig = setEval.elig;
     if (elig && !access.trialOnly) {
-      u.prog[cat].done[setNum] = Math.max(u.prog[cat].done[setNum] || 0, avgScore);
+      u.prog[cat].done[setNum] = Math.max(Number(u.prog[cat].done[setNum] || 0), setEval.score);
       u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, Math.min(meta.sets, setNum + 1));
     }
     u.prog[cat].hist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
-    u.prog[cat].hist.unshift({ level: setNum, score: avgScore, elig, trialOnly: !!access.trialOnly, at: Date.now() });
+    u.prog[cat].hist.unshift({
+      level: setNum,
+      score: setEval.score,
+      maxScore: setEval.maxScore,
+      passedCases: setEval.passedCases,
+      totalCases: setEval.totalCases,
+      elig,
+      status: setEval.status,
+      trialOnly: !!access.trialOnly,
+      at: Date.now()
+    });
     u.prog[cat].hist = u.prog[cat].hist.slice(0, 25);
     u.prog[cat].att = null;
     await db.savePortalUser(userKey, u);
-    sendJson(res, 200, { ok: true, score: avgScore, elig, trialOnly: !!access.trialOnly, c3Completed: isC3Completed(u), linuxStatus: computeLinuxLockStatus(u, settings), locks: computeLockMap(u, settings) });
+    sendJson(res, 200, {
+      ok: true,
+      score: setEval.score,
+      maxScore: setEval.maxScore,
+      passedCases: setEval.passedCases,
+      totalCases: setEval.totalCases,
+      status: setEval.status,
+      elig,
+      trialOnly: !!access.trialOnly,
+      c3Completed: isC3Completed(u),
+      linuxStatus: computeLinuxLockStatus(u, settings),
+      locks: computeLockMap(u, settings)
+    });
     return true;
   }
 

@@ -1,6 +1,7 @@
 const { getAuthSession } = require('./auth-backend');
 const { dispatchToWorker, SUPPORTED_LANGS } = require('./lang-runner');
 const db = require('./central-db');
+const Scoring = require('./assets/js/scoring');
 
 function makeProblem(id, title, difficulty, description, inputFormat, outputFormat, constraints, sampleInput, expectedOutput, hiddenTests, templates, hint) {
   return {
@@ -435,9 +436,9 @@ function isC2C3DoneForDsa(portalRec) {
   const c2 = (prog.c2 && prog.c2.done) || {};
   const c3 = (prog.c3 && prog.c3.done) || {};
   let c2Ok = true;
-  for (let s = 1; s <= 28; s++) if (c2[s] == null || Number(c2[s]) < 90) { c2Ok = false; break; }
+  for (let s = 1; s <= 28; s++) if (c2[s] == null || !Scoring.isPassingScore(c2[s], 100)) { c2Ok = false; break; }
   let c3Ok = true;
-  for (let s = 1; s <= 26; s++) if (c3[s] == null || Number(c3[s]) < 90) { c3Ok = false; break; }
+  for (let s = 1; s <= 26; s++) if (c3[s] == null || !Scoring.isPassingScore(c3[s], 100)) { c3Ok = false; break; }
   return { c2Ok, c3Ok, c2c3Ok: c2Ok && c3Ok };
 }
 
@@ -590,11 +591,17 @@ async function evaluateProblemSubmission(problem, lang, code, clientResults) {
     };
   });
 
+  const evalScore = Scoring.scoreTestCases(passedCount, cases.length, { requireAll: true });
+
   return {
     ok: true,
-    allPassed: passedCount === cases.length && cases.length > 0,
-    passedCount,
-    totalCount: cases.length,
+    allPassed: evalScore.passed,
+    passedCount: evalScore.passedCases,
+    totalCount: evalScore.totalCases,
+    marksPerTestCase: evalScore.marksPerCase,
+    score: evalScore.score,
+    maxScore: evalScore.maxScore,
+    status: evalScore.status,
     testResults
   };
 }
@@ -755,16 +762,46 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
       }
 
       if (!rec.problemsPassed || typeof rec.problemsPassed !== 'object') rec.problemsPassed = {};
+      if (!rec.problemScores || typeof rec.problemScores !== 'object') rec.problemScores = {};
+      const prevProb = rec.problemScores[prob.id];
+      if (!prevProb || evalRes.passedCount >= Number(prevProb.passedCount || 0)) {
+        rec.problemScores[prob.id] = {
+          passedCount: evalRes.passedCount,
+          totalCount: evalRes.totalCount,
+          score: evalRes.score,
+          maxScore: evalRes.maxScore,
+          status: evalRes.status
+        };
+      }
       if (evalRes.allPassed) {
         rec.problemsPassed[prob.id] = true;
       }
 
       const totalProblems = lv.codingProblems.length;
       const passedProblems = lv.codingProblems.filter(p => !!rec.problemsPassed[p.id]).length;
+      const levelEval = Scoring.evaluateAssessment(
+        lv.codingProblems.map(p => {
+          const ps = rec.problemScores[p.id];
+          const pTotal = 1 + (Array.isArray(p.hiddenTests) ? p.hiddenTests.length : 0);
+          if (ps) return { passedCount: ps.passedCount, totalCount: ps.totalCount || pTotal };
+          return { passedCount: rec.problemsPassed[p.id] ? pTotal : 0, totalCount: pTotal };
+        }),
+        { requireAll: true }
+      );
       const levelPassed = totalProblems > 0 && passedProblems >= totalProblems;
       rec.codingPassed = levelPassed;
-      const pct = totalProblems > 0 ? Math.round((passedProblems / totalProblems) * 100) : 0;
-      rec.assessment = { earned: passedProblems, total: totalProblems, pct, passed: levelPassed, at: Date.now() };
+      rec.assessment = {
+        earned: passedProblems,
+        total: totalProblems,
+        passedCases: levelEval.passedCases,
+        totalCases: levelEval.totalCases,
+        score: levelEval.score,
+        maxScore: levelEval.maxScore,
+        pct: totalProblems > 0 ? Math.round((passedProblems / totalProblems) * 100) : 0,
+        status: levelPassed ? 'PASS' : 'NOT PASS',
+        passed: levelPassed,
+        at: Date.now()
+      };
       await db.saveDsaLevelProgress(studentKey, levelId, rec);
 
       const updated = await getDsaCurriculumState(studentKey);
@@ -774,6 +811,10 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
         allPassed: evalRes.allPassed,
         passedCount: evalRes.passedCount,
         totalCount: evalRes.totalCount,
+        marksPerTestCase: evalRes.marksPerTestCase,
+        score: evalRes.score,
+        maxScore: evalRes.maxScore,
+        status: evalRes.status,
         testResults: evalRes.testResults,
         assessment: rec.assessment
       }, updated));

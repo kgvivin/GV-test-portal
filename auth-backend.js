@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
 const db = require('./central-db');
+const Scoring = require('./assets/js/scoring');
 const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = 'gvp_sid';
@@ -959,11 +960,38 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
     const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
 
     const studentUsers = allUsers.filter(u => (u.role || 'student') === 'student');
+    const countPassedSets = (progMap, catKey) => {
+      const done = (progMap && progMap[catKey] && progMap[catKey].done) || {};
+      return Object.values(done).filter(v => Scoring.isPassingScore(v, 100)).length;
+    };
+    const buildRecentAssessments = (progMap) => {
+      const items = [];
+      for (const [cat, tr] of Object.entries(progMap || {})) {
+        const hist = Array.isArray(tr && tr.hist) ? tr.hist : [];
+        hist.forEach(h => {
+          if (!h || typeof h !== 'object') return;
+          const sc = Number(h.score || 0);
+          const maxSc = Number(h.maxScore || 100) || 100;
+          items.push({
+            cat,
+            level: Number(h.level || 0),
+            score: sc,
+            maxScore: maxSc,
+            status: Scoring.getResultStatus(sc, maxSc),
+            elig: Scoring.isPassingScore(sc, maxSc),
+            at: Number(h.at || 0)
+          });
+        });
+      }
+      items.sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+      return items.slice(0, 6);
+    };
     const students = studentUsers.map((stu) => {
       const pu = (stu.uid && pUsers[stu.uid]) || pUsers[stu.email] || {};
-      const c1Done = Object.keys((pu.prog && pu.prog.c1 && pu.prog.c1.done) || {}).length;
-      const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
-      const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
+      const c1Done = countPassedSets(pu.prog, 'c1');
+      const c2Done = countPassedSets(pu.prog, 'c2');
+      const c3Done = countPassedSets(pu.prog, 'c3');
+      const recentAssessments = buildRecentAssessments(pu.prog);
       const lastLoginAt = stu.lastLoginAt || ((stuMeta && stuMeta.email === stu.email && stuMeta.lastLoginAt) ? stuMeta.lastLoginAt : null);
       return {
         uid: stu.uid || null,
@@ -979,6 +1007,7 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
         c1Done,
         c2Done,
         c3Done,
+        recentAssessments,
         manualUnlocks: Object.assign({ py: false, java: false, cpp: false, dsa: false }, pu.manualUnlocks || {})
       };
     });
