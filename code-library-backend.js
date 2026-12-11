@@ -57,7 +57,7 @@ async function saveSubmittedProgram(studentKey, payload) {
 
 async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
-  if (pathname !== '/api/code-library' && pathname !== '/api/code-library/save') {
+  if (pathname !== '/api/code-library' && pathname !== '/api/code-library/save' && pathname !== '/api/code-library/item') {
     return false;
   }
 
@@ -83,6 +83,22 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'GET' && pathname === '/api/code-library/item') {
+    const langParam = db.normalizeCodeLibraryLang(reqUrl.searchParams.get('lang') || '');
+    const keyParam = String(reqUrl.searchParams.get('key') || '').trim();
+    if (!langParam || !keyParam) {
+      sendJson(res, 400, { ok: false, err: 'Valid language and program key are required.' });
+      return true;
+    }
+    const entry = await db.getCodeLibraryEntry(studentKey, langParam, keyParam);
+    if (!entry) {
+      sendJson(res, 404, { ok: false, err: 'Saved program not found.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, entry });
+    return true;
+  }
+
   if (req.method === 'POST' && pathname === '/api/code-library/save') {
     let body;
     try {
@@ -93,7 +109,7 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
     }
     try {
       const entry = await saveSubmittedProgram(studentKey, body);
-      sendJson(res, 200, { ok: true, entry });
+      sendJson(res, 200, { ok: true, entry, message: `Saved "${entry.programName}" to Code Library.` });
     } catch (e) {
       sendJson(res, 400, { ok: false, err: e.message || 'Unable to save program.' });
     }

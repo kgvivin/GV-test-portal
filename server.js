@@ -355,7 +355,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save') {
+    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save' || reqUrl.pathname === '/api/code-library/item') {
       const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }

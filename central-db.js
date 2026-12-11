@@ -1022,6 +1022,25 @@ async function upsertStudySubject(email, subj) {
   );
 }
 
+function sanitizeProgramTitle(rawTitle, programKey, language) {
+  const firstLine = String(rawTitle == null ? '' : rawTitle)
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .find(Boolean) || '';
+  const looksLikeCode = /^(#include\b|import\s+|from\s+\S+\s+import\b|package\s+|public\s+class\b|class\s+\w+|using\s+namespace\b|int\s+main\s*\(|void\s+main\s*\(|def\s+\w+\s*\(|SELECT\s+|CREATE\s+|INSERT\s+|UPDATE\s+|DELETE\s+|\/\*|\/\/|--\s|\{|\})/i.test(firstLine) || firstLine.length > 140;
+  if (firstLine && !looksLikeCode) {
+    return firstLine.slice(0, 240);
+  }
+  const keyClean = String(programKey || '').trim();
+  const langLabel = language ? String(language).toUpperCase() : 'Code';
+  if (keyClean) {
+    const qMatch = keyClean.match(/_q_(\d+)$/i);
+    if (qMatch) return `${langLabel} Program #${Number(qMatch[1]) + 1}`;
+    return keyClean.replace(/[_-]+/g, ' ').slice(0, 120);
+  }
+  return `${langLabel} Saved Program`;
+}
+
 function normalizeCodeLibraryLang(lang) {
   const clean = String(lang || '').trim().toLowerCase();
   if (clean === 'c' || clean === 'cpp' || clean === 'python' || clean === 'java' || clean === 'sql') {
@@ -1038,7 +1057,7 @@ async function upsertCodeLibraryEntry(entry) {
   const language = normalizeCodeLibraryLang(entry && entry.language);
   const programKey = String((entry && entry.programKey) || '').trim().slice(0, 160);
   const courseLevel = String((entry && entry.courseLevel) || '').trim().slice(0, 160);
-  const programName = String((entry && entry.programName) || '').trim().slice(0, 240);
+  const programName = sanitizeProgramTitle(entry && entry.programName, programKey, language);
   const sourceCode = String((entry && entry.sourceCode) == null ? '' : entry.sourceCode);
   const latestOutput = String((entry && entry.latestOutput) == null ? '' : entry.latestOutput).slice(0, 16000);
   const updatedAt = Number((entry && entry.updatedAt) || Date.now()) || Date.now();
@@ -1103,11 +1122,35 @@ async function getCodeLibraryEntries(rawStudentKey, rawLanguage) {
     language: r.language,
     programKey: r.program_key,
     courseLevel: r.course_level,
-    programName: r.program_name,
+    programName: sanitizeProgramTitle(r.program_name, r.program_key, r.language),
     sourceCode: r.source_code,
     latestOutput: r.latest_output || '',
     updatedAt: Number(r.updated_at || 0)
   }));
+}
+
+async function getCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
+  await ensureDbReady();
+  const studentKey = normalizeStorageKey(rawStudentKey);
+  const language = normalizeCodeLibraryLang(rawLanguage);
+  const programKey = String(rawProgramKey || '').trim().slice(0, 160);
+  if (!studentKey || !language || !programKey) return null;
+  const r = await getOne(
+    `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+     FROM code_library
+     WHERE student_key = $1 AND language = $2 AND program_key = $3`,
+    [studentKey, language, programKey]
+  );
+  if (!r) return null;
+  return {
+    language: r.language,
+    programKey: r.program_key,
+    courseLevel: r.course_level,
+    programName: sanitizeProgramTitle(r.program_name, r.program_key, r.language),
+    sourceCode: r.source_code,
+    latestOutput: r.latest_output || '',
+    updatedAt: Number(r.updated_at || 0)
+  };
 }
 
 module.exports = {
@@ -1154,6 +1197,8 @@ module.exports = {
   getStudySubjectsForUser,
   upsertStudySubject,
   normalizeCodeLibraryLang,
+  sanitizeProgramTitle,
   upsertCodeLibraryEntry,
-  getCodeLibraryEntries
+  getCodeLibraryEntries,
+  getCodeLibraryEntry
 };

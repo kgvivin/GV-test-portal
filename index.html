@@ -6028,6 +6028,9 @@
     function toggleTheme() { applyTheme(document.body.classList.contains("dark") ? "light" : "dark") }
     const NAV_STACK = [];
     function getNavSnapshot() {
+      const clSel = (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.getViewerSelection === "function")
+        ? GvpCodeLibraryUI.getViewerSelection()
+        : { lang: "c", key: "" };
       return {
         v: V,
         cur: CUR,
@@ -6035,7 +6038,9 @@
         langCur: LANG_CUR,
         aptLv: APT_STATE.levelCode,
         plId: APT_STATE.plId,
-        selId: APT_STATE.selectedId
+        selId: APT_STATE.selectedId,
+        clLang: clSel.lang,
+        clKey: clSel.key
       };
     }
     function applyNavSnapshot(s) {
@@ -6046,6 +6051,9 @@
       if (s.aptLv) APT_STATE.levelCode = s.aptLv;
       if (s.plId) APT_STATE.plId = s.plId;
       if (s.selId !== undefined) APT_STATE.selectedId = s.selId;
+      if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.setViewerSelection === "function" && s.clLang) {
+        GvpCodeLibraryUI.setViewerSelection(s.clLang, s.clKey);
+      }
     }
     function syncBrowserHistory(v, snap, replaceMode = false) {
       if (typeof history === "undefined" || typeof location === "undefined" || location.protocol === "file:") return;
@@ -6311,6 +6319,7 @@
         home: rHome,
         courses: rCourses,
         codelibrary: () => GvpCodeLibraryUI.render(),
+        codelibraryview: () => GvpCodeLibraryUI.renderViewer(),
         dsa: () => GvpDsaUI.renderDsaScreen(),
         about: () => GvpDsaUI.renderAboutScreen(),
         cprog: rCProg,
@@ -7534,89 +7543,106 @@
     }
     async function submitQ() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
+      if (att._submittingQ) return;
+      att._submittingQ = true;
       const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), code = att.code[qi] || cat.tpl || TPL, b = $("sub");
       b.disabled = true;
-      $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
-      const allInputs = [T.op[0], ...T.hd];
-      const allRes = await testLangCode(lang, code, allInputs);
-      const opRes = allRes[0] || { ok: false, out: "", err: "No output", compile: false, line: 0 };
-      const hd = [];
-      let cerr = 0, firstErrRes = null, openFail = null;
-      if (!opRes.ok) firstErrRes = opRes;
-      if (opRes.compile) cerr = errLine(opRes) || -1;
-      const opOk = opRes.ok && norm(opRes.out) === norm(ex(q, T.op[0]));
-      if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "") + "(" + String(opRes.err).split("\n")[0] + ")") };
-      if (cerr) {
-        for (let i = 0; i < T.hd.length; i++) hd.push(false);
-      } else {
-        for (let i = 0; i < T.hd.length; i++) {
-          const o = allRes[i + 1] || { ok: false, out: "", err: "No output" };
-          if (!o.ok && !firstErrRes) firstErrRes = o;
-          hd.push(o.ok && norm(o.out) === norm(ex(q, T.hd[i])));
-        }
-      }
-      if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
-      const qEval = window.GvpScoring.evaluateQuestionSubmission({ hd, opOk });
-      const pr = att.res[qi];
-      const prHp = pr ? (pr.hp != null ? pr.hp : Math.floor(Number(pr.score || 0) / window.GvpScoring.MARKS_PER_TEST_CASE)) : -1;
-      const best = !pr || qEval.passedCases >= prHp;
-      att.res[qi] = {
-        score: best ? qEval.score : pr.score,
-        maxScore: qEval.maxScore,
-        completed: !!(pr && pr.completed) || qEval.completed,
-        status: best ? qEval.status : (pr.status || window.GvpScoring.getResultStatus(pr.score, pr.maxScore || qEval.maxScore, { requireAll: true })),
-        op: [opOk],
-        hd,
-        hp: best ? qEval.passedCases : prHp,
-        totalHd: qEval.totalCases,
-        cerr,
-        openFail: best ? openFail : pr.openFail
-      };
-      saveLocalOnly();
-      scheduleCloudSave(true);
-      if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-        authFetch("/api/assess/submit", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            user: U,
-            cat: c,
-            setNum: att.l,
-            qIdx: qi,
-            passedCount: att.res[qi].hp,
-            totalCount: qEval.totalCases,
-            hd,
-            opOk: !!(att.res[qi].op && att.res[qi].op[0]),
-            score: att.res[qi].score,
-            completed: att.res[qi].completed
-          })
-        }).catch(() => { });
-        const latestOutput = opRes.ok
-          ? String(opRes.out || "")
-          : String(opRes.err || opRes.out || "");
-        authFetch("/api/code-library/save", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            language: lang,
-            programKey: c + "_q_" + qi,
-            courseLevel: cat.title || cat.name || c,
-            programName: q.title || q.t || ("Question " + (qi + 1)),
-            sourceCode: code,
-            latestOutput
-          })
-        }).then(() => {
-          if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
-            GvpCodeLibraryUI.resetState();
+      try {
+        $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
+        const allInputs = [T.op[0], ...T.hd];
+        const allRes = await testLangCode(lang, code, allInputs);
+        const opRes = allRes[0] || { ok: false, out: "", err: "No output", compile: false, line: 0 };
+        const hd = [];
+        let cerr = 0, firstErrRes = null, openFail = null;
+        if (!opRes.ok) firstErrRes = opRes;
+        if (opRes.compile) cerr = errLine(opRes) || -1;
+        const opOk = opRes.ok && norm(opRes.out) === norm(ex(q, T.op[0]));
+        if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "") + "(" + String(opRes.err).split("\n")[0] + ")") };
+        if (cerr) {
+          for (let i = 0; i < T.hd.length; i++) hd.push(false);
+        } else {
+          for (let i = 0; i < T.hd.length; i++) {
+            const o = allRes[i + 1] || { ok: false, out: "", err: "No output" };
+            if (!o.ok && !firstErrRes) firstErrRes = o;
+            hd.push(o.ok && norm(o.out) === norm(ex(q, T.hd[i])));
           }
-        }).catch(() => { });
+        }
+        if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
+        const qEval = window.GvpScoring.evaluateQuestionSubmission({ hd, opOk });
+        const pr = att.res[qi];
+        const prHp = pr ? (pr.hp != null ? pr.hp : Math.floor(Number(pr.score || 0) / window.GvpScoring.MARKS_PER_TEST_CASE)) : -1;
+        const best = !pr || qEval.passedCases >= prHp;
+        att.res[qi] = {
+          score: best ? qEval.score : pr.score,
+          maxScore: qEval.maxScore,
+          completed: !!(pr && pr.completed) || qEval.completed,
+          status: best ? qEval.status : (pr.status || window.GvpScoring.getResultStatus(pr.score, pr.maxScore || qEval.maxScore, { requireAll: true })),
+          op: [opOk],
+          hd,
+          hp: best ? qEval.passedCases : prHp,
+          totalHd: qEval.totalCases,
+          cerr,
+          openFail: best ? openFail : pr.openFail
+        };
+        saveLocalOnly();
+        scheduleCloudSave(true);
+        let clStatusHtml = "";
+        if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
+          authFetch("/api/assess/submit", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              user: U,
+              cat: c,
+              setNum: att.l,
+              qIdx: qi,
+              passedCount: att.res[qi].hp,
+              totalCount: qEval.totalCases,
+              hd,
+              opOk: !!(att.res[qi].op && att.res[qi].op[0]),
+              score: att.res[qi].score,
+              completed: att.res[qi].completed
+            })
+          }).catch(() => { });
+          const latestOutput = opRes.ok
+            ? String(opRes.out || "")
+            : String(opRes.err || opRes.out || "");
+          const progTitle = String(q.title || q.t || ("Question " + (qi + 1))).split(/\r?\n/)[0].trim();
+          try {
+            const clRes = await authFetch("/api/code-library/save", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                language: lang,
+                programKey: c + "_q_" + qi,
+                courseLevel: cat.title || cat.name || c,
+                programName: progTitle,
+                sourceCode: code,
+                latestOutput
+              })
+            });
+            const clData = await clRes.json().catch(() => ({}));
+            if (clRes.ok && clData.ok) {
+              if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
+                GvpCodeLibraryUI.resetState();
+              }
+              clStatusHtml = '<div class="mob-banner" style="margin-top:8px">Saved <b>' + esc(progTitle) + '</b> to Code Library ✓</div>';
+            } else {
+              clStatusHtml = '<div class="warn" style="margin-top:8px">Code Library save error: ' + esc(clData.err || ("HTTP " + clRes.status)) + '</div>';
+            }
+          } catch (clErr) {
+            clStatusHtml = '<div class="warn" style="margin-top:8px">Code Library save error: ' + esc((clErr && clErr.message) || "Network error") + '</div>';
+          }
+        }
+        $("rs").innerHTML = resBox(att.res[qi]) + clStatusHtml;
+        b.textContent = "Submitted ✓";
+        setTimeout(() => { if ($("sub")) { $("sub").disabled = false; $("sub").textContent = "Submit" } }, 900);
+      } finally {
+        att._submittingQ = false;
+        if (b) b.disabled = false;
       }
-      $("rs").innerHTML = resBox(att.res[qi]);
-      b.disabled = false;
-      b.textContent = "Submitted ✓";
-      setTimeout(() => { if ($("sub")) { $("sub").disabled = false; $("sub").textContent = "Submit" } }, 900);
     }
     function finish(c) {
       const att = P && P[c] && P[c].att; if (!att || att._finishing) return;
