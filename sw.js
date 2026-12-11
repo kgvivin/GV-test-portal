@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gv-skill-portal-v18';
+const CACHE_NAME = 'gv-skill-portal-v19';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
