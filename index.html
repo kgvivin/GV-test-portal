@@ -3325,6 +3325,7 @@
   <div id="app"></div>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
   <script src="/assets/js/scoring.js"></script>
+  <script src="/assets/js/apt-exam-ui.js"></script>
   <script src="/assets/js/code-library-ui.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
   <script src="/assets/js/firebase-portal.js"></script>
@@ -5474,6 +5475,44 @@
       if (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) && !(w >= 768)) return true;
       return false;
     }
+    let authRefreshPromise = null;
+    async function refreshBackendAuthSession() {
+      if (authRefreshPromise) return authRefreshPromise;
+      authRefreshPromise = (async () => {
+        try {
+          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
+            const freshToken = await GvpFirebase.getCurrentIdToken(true);
+            if (freshToken) {
+              const fbRes = await fetch("/api/auth/firebase", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idToken: freshToken, remember: true })
+              });
+              const fbData = await fbRes.json().catch(() => ({}));
+              if (fbRes.ok && fbData && fbData.ok && fbData.user) {
+                return true;
+              }
+            }
+          }
+        } catch (_) { }
+        return false;
+      })().finally(() => { authRefreshPromise = null; });
+      return authRefreshPromise;
+    }
+
+    async function authFetch(url, opts) {
+      const reqOpts = Object.assign({ credentials: "same-origin" }, opts || {});
+      let res = await fetch(url, reqOpts);
+      if (res.status === 401 && U && USER_ROLE !== "admin") {
+        const restored = await refreshBackendAuthSession();
+        if (restored) {
+          res = await fetch(url, reqOpts);
+        }
+      }
+      return res;
+    }
+
     function applyBackendLockMap(locks) {
       if (!locks || typeof locks !== "object") return;
       BACKEND_LOCKS = locks;
@@ -5507,7 +5546,7 @@
       backendSyncPromise = (async () => {
         try {
           const url = forceSyncC ? "/api/progress/sync" : ("/api/progress?user=" + encodeURIComponent(U));
-          const res = await fetch(url, forceSyncC
+          const res = await authFetch(url, forceSyncC
             ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: U, cProg: { c1: P.c1, c2: P.c2, c3: P.c3, c3b: P.c3b, c4: P.c4, c5: P.c5, c6: P.c6 } }) }
             : { method: "GET", credentials: "same-origin" });
           const data = await res.json().catch(() => ({}));
@@ -6140,11 +6179,63 @@
       if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
       if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
       if (typeof GvpCodeLibraryUI !== "undefined") GvpCodeLibraryUI.resetState();
+      if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
+      try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_adm_tok"); } catch (_) { }
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
       LOGIN_WELCOME_PLAYED = false;
       NAV_STACK.length = 0;
       go("login");
     };
+    if (typeof GvpAptExamUI !== "undefined") {
+      GvpAptExamUI.init({
+        esc,
+        topbar,
+        foot,
+        go,
+        getView: () => V,
+        wireTop: () => wireTop(),
+        modal,
+        authFetch,
+        adminFetch: (url, opts) => fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}, { headers: admHeaders((opts && opts.headers) || {}) })),
+        getLevelMeta: (code) => {
+          const lv = APT_LEVELS.find(l => l.code === code) || {};
+          const srv = aptLevelStatusMap[code] || {};
+          return Object.assign({ code, name: lv.name || ("LEVEL " + code) }, srv);
+        },
+        syncWatchedVideos: async () => {
+          const st = aptEnsureStore();
+          const localKeys = Object.keys(st.watched || {}).filter(k => st.watched[k]);
+          if (localKeys.length) {
+            await authFetch("/api/aptitude/level/video-complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ user: U || "student", keys: localKeys })
+            }).catch(() => { });
+          }
+        },
+        onExamSubmitted: (code, data) => {
+          const st = aptEnsureStore();
+          if (data && data.result) {
+            st.levelResults[code] = {
+              score: data.result.score,
+              max: data.result.max,
+              pct: data.result.pct,
+              passed: !!data.result.passed,
+              everPassed: !!data.result.everPassed,
+              status: data.result.status,
+              topicBreakdown: data.result.topicBreakdown,
+              at: data.result.submittedAt || Date.now()
+            };
+          }
+          if (Array.isArray(data && data.levels)) {
+            aptLevelStatusMap = {};
+            data.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
+          }
+          saveLocalOnly();
+          scheduleCloudSave(true);
+        }
+      });
+    }
     if (typeof GvpCodeLibraryUI !== "undefined") {
       GvpCodeLibraryUI.init({
         getUser: () => U,
@@ -6153,6 +6244,7 @@
         esc,
         topbar,
         foot,
+        authFetch,
         wireTop: () => wireTop()
       });
     }
@@ -6884,13 +6976,18 @@
       save();
       go("exam", c);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-        fetch("/api/assess/start", {
+        authFetch("/api/assess/start", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user: U, cat: c, setNum: l })
         }).then(async res => {
           const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            if (P && P[c]) { P[c].att = null; save(); }
+            modal("Your session expired. Please sign in again to continue.", [["Sign In", () => go("login")], ["Cancel", () => { if (V === "exam" && CUR === c) { LVC = c; go("levels", c); } }, "o"]]);
+            return;
+          }
           if (!res.ok) {
             if (data.locks) applyBackendLockMap(data.locks);
             if (P && P[c]) { P[c].att = null; save(); }
@@ -7478,7 +7575,7 @@
       saveLocalOnly();
       scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-        fetch("/api/assess/submit", {
+        authFetch("/api/assess/submit", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -7498,7 +7595,7 @@
         const latestOutput = opRes.ok
           ? String(opRes.out || "")
           : String(opRes.err || opRes.out || "");
-        fetch("/api/code-library/save", {
+        authFetch("/api/code-library/save", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -7510,6 +7607,10 @@
             sourceCode: code,
             latestOutput
           })
+        }).then(() => {
+          if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
+            GvpCodeLibraryUI.resetState();
+          }
         }).catch(() => { });
       }
       $("rs").innerHTML = resBox(att.res[qi]);
@@ -7579,7 +7680,7 @@
       });
       P[c].hist.push(R); P[c].att = null; P.last = R; saveLocalOnly(); scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-        fetch("/api/assess/finish", {
+        authFetch("/api/assess/finish", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -7607,7 +7708,7 @@
       wireTop(); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
     }
     // ===== Portal Admin Panel (Course Controls, DSA Curriculum, Content & MCQs) =====
-    let portalAdminToken = "", portalAdminData = null;
+    let portalAdminToken = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("gvp_adm_tok")) || "", portalAdminData = null;
 
     function rAdminLock() {
       const eyeSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -7654,6 +7755,7 @@
             return;
           }
           portalAdminToken = d.token;
+          try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("gvp_adm_tok", d.token); } catch (_) { }
           portalAdminData = null;
           ADM_STATE.tab = "settings";
           ADM_STATE.setMsg = "";
@@ -7690,6 +7792,7 @@
         });
         if (r.status === 401) {
           portalAdminToken = "";
+          try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_adm_tok"); } catch (_) { }
           portalAdminData = { error: "Admin authentication required." };
           if (V === "adminpanel") rAdminPanel();
           return;
@@ -7705,6 +7808,11 @@
             PORTAL_SETTINGS.unlockDsa = !!ds.settings.unlockDsa;
           }
         } catch (_) { }
+        try {
+          const rd = await fetch("/api/admin/aptitude/demo", { credentials: "same-origin", headers: admHeaders() });
+          const dd = await rd.json().catch(() => ({}));
+          if (rd.ok && dd.ok) ADM_STATE.demoData = dd;
+        } catch (_) { }
         if (V === "adminpanel") rAdminPanel();
       } catch (_) {
         portalAdminData = { error: "Unable to load admin overview from server." };
@@ -7713,7 +7821,7 @@
     }
 
     let ADM_STATE = {
-      tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "",
+      tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", demoData: null, demoMsg: "",
       setMsg: "", pwMsg: "", pwErr: "", actData: null, actLoading: false, actMsg: "",
       contentData: null, contentLoading: false, contentMsg: "",
       dsaData: null, dsaLoading: false, dsaMsg: "", courseMsg: ""
@@ -7835,7 +7943,30 @@
           '<div class="fld"><label for="adm-pw-conf">Confirm New Admin Password</label><input id="adm-pw-conf" type="password" autocomplete="new-password" placeholder="Confirm new admin password"></div>' +
           '<div class="err" id="adm-pw-err">' + esc(ADM_STATE.pwErr || '') + '</div>' +
           '<button type="button" class="btn" id="adm-pw-save" style="margin-top:8px">Update Admin Password</button>' +
-          '</div>';
+          '</div>' +
+          (() => {
+            const dm = ADM_STATE.demoData || { durationMinutes: 25 };
+            const dur = Number(dm.durationMinutes) || 25;
+            const act = dm.activeAttempt;
+            const lr = dm.lastResult;
+            return '<div class="card" style="margin-top:16px">' +
+              '<h2>APTITUDE TEST DEMO</h2>' +
+              '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Isolated examination preview for <b>Level 1I – Clock and Directions (50 MCQs)</b>. Runs separately from all student accounts — never alters student marks, progress, or unlock records.</p>' +
+              (ADM_STATE.demoMsg ? '<div class="mob-banner" id="adm-demo-msg">' + esc(ADM_STATE.demoMsg) + '</div>' : '') +
+              '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">' +
+              '<label style="font-size:13px;color:var(--mu)">Timer: <select id="adm-demo-dur" style="margin-left:4px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit">' +
+              '<option value="20"' + (dur === 20 ? ' selected' : '') + '>20 Minutes</option>' +
+              '<option value="25"' + (dur === 25 ? ' selected' : '') + '>25 Minutes (Default)</option>' +
+              '<option value="30"' + (dur === 30 ? ' selected' : '') + '>30 Minutes</option>' +
+              '</select></label>' +
+              '<button type="button" class="btn" id="adm-demo-open">' + (act ? 'Resume Clock &amp; Directions Demo' : 'Open Clock and Directions Demo (50 MCQs)') + '</button>' +
+              '<button type="button" class="btn o" id="adm-demo-new">Start Fresh Demo Run</button>' +
+              ((act || lr) ? '<button type="button" class="btn r" id="adm-demo-reset">Reset Demo State</button>' : '') +
+              '</div>' +
+              (act ? '<div style="font-size:12.5px;color:var(--ok);margin-top:8px">Active Demo Attempt Saved · Answered: <b>' + Object.keys(act.answers || {}).length + '/50</b> (persists across refresh)</div>' : '') +
+              (lr ? '<div style="font-size:12.5px;color:var(--mu);margin-top:6px">Last Isolated Demo Result: <b>' + Number(lr.score || 0) + '/50 (' + Number(lr.pct || 0) + '%)</b> · <b>' + esc(lr.status || (lr.passed ? 'PASS' : 'FAIL')) + '</b></div>' : '') +
+              '</div>';
+          })();
       } else if (ADM_STATE.tab === "courses") {
         if (!ADM_STATE.dsaData && !ADM_STATE.dsaLoading) loadAdminDsaAndCourses(true);
         const courseDefs = [
@@ -8069,7 +8200,9 @@
       $("adm-ref").onclick = () => { portalAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.contentData = null; ADM_STATE.dsaData = null; ADM_STATE.setMsg = ""; rAdminPanel(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin", headers: admHeaders() }) } catch (_) { }
-        portalAdminToken = ""; portalAdminData = null; ADM_STATE.tab = "settings"; go(U ? "home" : "login");
+        portalAdminToken = ""; portalAdminData = null; ADM_STATE.tab = "settings";
+        try { if (typeof sessionStorage !== "undefined") { sessionStorage.removeItem("gvp_adm_tok"); sessionStorage.removeItem("gvp_apt_demo_active"); } } catch (_) { }
+        go(U ? "home" : "login");
       };
 
       if (ADM_STATE.tab === "settings") {
@@ -8095,7 +8228,10 @@
               $("adm-pw-err").textContent = d.err || ("Failed to update admin password (HTTP " + r.status + ").");
               return;
             }
-            if (d.token) portalAdminToken = d.token;
+            if (d.token) {
+              portalAdminToken = d.token;
+              try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("gvp_adm_tok", d.token); } catch (_) { }
+            }
             ADM_STATE.pwErr = "";
             ADM_STATE.pwMsg = d.message || "Admin password updated securely.";
             rAdminPanel();
@@ -8128,6 +8264,50 @@
             rAdminPanel();
           }
         });
+        if ($("adm-demo-dur")) $("adm-demo-dur").onchange = async () => {
+          const val = Number($("adm-demo-dur").value) || 25;
+          const r = await fetch("/api/admin/aptitude/demo/config", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ durationMinutes: val })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok) {
+            if (!ADM_STATE.demoData) ADM_STATE.demoData = {};
+            ADM_STATE.demoData.durationMinutes = d.durationMinutes;
+            ADM_STATE.demoMsg = `Saved Admin Demo timer: ${d.durationMinutes} minutes.`;
+            rAdminPanel();
+          }
+        };
+        if ($("adm-demo-open")) $("adm-demo-open").onclick = async () => {
+          if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.openAdminDemo === "function") {
+            await GvpAptExamUI.openAdminDemo({ autoStart: false });
+          }
+        };
+        if ($("adm-demo-new")) $("adm-demo-new").onclick = async () => {
+          await fetch("/api/admin/aptitude/demo/reset", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ clearResult: false })
+          }).catch(() => { });
+          if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.openAdminDemo === "function") {
+            await GvpAptExamUI.openAdminDemo({ autoStart: true });
+          }
+        };
+        if ($("adm-demo-reset")) $("adm-demo-reset").onclick = async () => {
+          const r = await fetch("/api/admin/aptitude/demo/reset", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ clearResult: true })
+          });
+          if (r.ok) {
+            ADM_STATE.demoMsg = "Admin Demo state reset (student records unaffected).";
+            await loadAdminOverview();
+          }
+        };
       } else if (ADM_STATE.tab === "courses") {
         app.querySelectorAll("[data-adm-cm-save]").forEach(b => b.onclick = async () => {
           const ck = b.dataset.admCmSave;
@@ -8828,42 +9008,10 @@
       const code = String(levelCode || APT_STATE.levelCode || "1A").toUpperCase();
       APT_STATE.levelCode = code;
       APT_LEVEL_TEST_STATE.levelCode = code;
-      APT_LEVEL_TEST_STATE.data = null;
-      APT_LEVEL_TEST_STATE.err = "";
-      APT_LEVEL_TEST_STATE.filterTopic = "all";
-      APT_LEVEL_TEST_STATE.result = null;
-      APT_LEVEL_TEST_STATE.loading = true;
-      go("aptleveltest");
-      if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) {
-        APT_LEVEL_TEST_STATE.loading = false;
-        APT_LEVEL_TEST_STATE.err = "Start the GV Skill Portal server (npm start) to take the 50-MCQ Level Assessment.";
-        if (V === "aptleveltest") rAptLevelTest();
+      if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.openLevelStart === "function") {
+        await GvpAptExamUI.openLevelStart(code);
         return;
       }
-      try {
-        const st = aptEnsureStore();
-        const localKeys = Object.keys(st.watched || {}).filter(k => st.watched[k]);
-        if (localKeys.length) {
-          await fetch("/api/aptitude/level/video-complete", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", keys: localKeys })
-          }).catch(() => { });
-        }
-        const res = await fetch("/api/aptitude/level/mcq?user=" + encodeURIComponent(U || "student") + "&level=" + encodeURIComponent(code), { credentials: "same-origin" });
-        const d = await res.json().catch(() => ({}));
-        APT_LEVEL_TEST_STATE.loading = false;
-        if (!res.ok || !d.ok) {
-          APT_LEVEL_TEST_STATE.err = d.err || ("Assessment locked or unavailable (HTTP " + res.status + ").");
-        } else {
-          APT_LEVEL_TEST_STATE.data = d;
-        }
-      } catch (_) {
-        APT_LEVEL_TEST_STATE.loading = false;
-        APT_LEVEL_TEST_STATE.err = "Network error loading Level Assessment.";
-      }
-      if (V === "aptleveltest") rAptLevelTest();
     }
 
     function fetchAptMcqCatalog(force = false) {
@@ -9076,16 +9224,20 @@
         '<div class="apt-levels">' +
         APT_LEVELS.map(lv => {
           const prog = aptLevelWatchProgress(lv);
-          const statTxt = prog.result
-            ? ('Score: ' + prog.result.score + '/50 (' + prog.result.pct + '%)')
-            : (prog.unlocked ? 'Assessment Unlocked ✓' : ('Videos: ' + prog.watched + '/' + prog.total + ' watched'));
+          const statTxt = prog.unlocked
+            ? ('Completed – All Videos Watched' + (prog.result ? (' · Score: ' + prog.result.score + '/50 (' + prog.result.pct + '%)') : ''))
+            : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos');
+          const statClr = prog.unlocked ? 'var(--ok)' : '#f59e0b';
+          const btnLbl = prog.unlocked
+            ? (prog.result ? 'Open ' + lv.name + ' (Start Test / Retake)' : 'Open ' + lv.name + ' · Start Test')
+            : 'Watch All Videos';
           return '<div class="apt-lcard">' +
             '<div>' +
             (lv.img ? '<div class="gvp-img-wrap"><img src="' + esc(lv.img) + '" alt="' + esc(lv.name) + '" loading="lazy"></div>' : '') +
             '<b>' + esc(lv.name) + '</b>' +
             '<ul>' + lv.topics.map(t => '<li>' + esc(t.name) + '</li>').join("") + '</ul></div>' +
-            '<div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">' + esc(statTxt) + '</div>' +
-            '<button type="button" class="btn" style="width:100%" data-lv="' + esc(lv.code) + '">Open ' + esc(lv.name) + '</button></div>' +
+            '<div><div style="font-size:12px;font-weight:700;color:' + statClr + ';margin-bottom:8px">' + esc(statTxt) + '</div>' +
+            '<button type="button" class="btn' + (prog.unlocked ? '' : ' o') + '" style="width:100%" data-lv="' + esc(lv.code) + '">' + esc(btnLbl) + '</button></div>' +
             '</div>';
         }).join("") +
         '</div></div>' + foot;
@@ -9185,14 +9337,16 @@
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
         '<div><b>' + esc(lv.name) + ' Assessment (50 MCQs)</b>' +
         '<div style="font-size:13px;color:var(--mu);margin-top:4px">Topics: ' + esc(topicSummary) + '</div>' +
-        '<div style="font-size:13px;color:var(--mu);margin-top:4px">Required Videos Watched: <b>' + prog.watched + ' / ' + prog.total + '</b>' +
-        (prog.result ? ' · Latest Score: <b style="color:var(--ok)">' + prog.result.score + ' / 50 (' + prog.result.pct + '%)</b>' : '') + '</div></div>' +
+        '<div style="font-size:13px;margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<span class="tag ' + (prog.unlocked ? 'Completed' : 'Locked') + '">' + (prog.unlocked ? 'Completed – All Videos Watched' : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos')) + '</span>' +
+        (prog.result ? '<span style="color:var(--mu)">Latest Score: <b style="color:var(--ok)">' + prog.result.score + ' / 50 (' + prog.result.pct + '%)</b></span>' : '') +
+        '</div></div>' +
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
         (prog.unlocked
-          ? '<button type="button" class="btn" id="apt-start-lv-test">' + (prog.result ? 'Retake / Review Assessment (50 MCQs)' : 'Start ' + esc(lv.name) + ' Assessment (50 MCQs)') + '</button>'
-          : '<button type="button" class="btn" id="apt-start-lv-test" disabled title="Watch all required videos first">Assessment Locked (' + prog.watched + '/' + prog.total + ' Videos)</button>') +
+          ? '<button type="button" class="btn" id="apt-start-lv-test">' + (prog.result ? 'Start Test (Retake / Review)' : 'Start Test') + '</button>'
+          : '<button type="button" class="btn o" id="apt-watch-all-btn">Watch All Videos</button><button type="button" class="btn" id="apt-start-lv-test" disabled title="Watch all required videos first">Start Test (Locked – ' + prog.watched + '/' + prog.total + ' Videos)</button>') +
         '</div></div>' +
-        (!prog.unlocked ? '<div style="margin-top:8px;font-size:12px;color:var(--mu)">Complete all ' + prog.total + ' required video lessons below to unlock this 50-question assessment.</div>' : '') +
+        (!prog.unlocked ? '<div style="margin-top:8px;font-size:12px;color:var(--mu)">Watch all ' + prog.total + ' required video lessons below to unlock Start Test (50 MCQs).</div>' : '') +
         '</div>' +
         lv.topics.map((tp, idx) =>
           '<div class="apt-tcard">' +
@@ -9202,12 +9356,23 @@
           aptRenderProvBox(tp, "cr", aptGetRes(tp.id, "cr")) +
           '</div></div>'
         ).join("") +
+        '<div class="card gvp-panel" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div><b>Ready for ' + esc(lv.name) + ' Examination?</b>' +
+        '<div style="font-size:13px;color:var(--mu);margin-top:3px">50 Unique MCQs · 25 Minutes · Passing Score: 30 / 50 · Status: <b>' + (prog.unlocked ? 'Completed – All Videos Watched' : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos')) + '</b></div></div>' +
+        (prog.unlocked
+          ? '<button type="button" class="btn" id="apt-bottom-start-test">' + (prog.result ? 'Start Test (Retake / History)' : 'Start Test') + '</button>'
+          : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="apt-bottom-watch-btn">Watch All Videos</button><button type="button" class="btn" id="apt-bottom-start-test" disabled title="Watch all required videos first">Start Test (Locked – ' + prog.watched + '/' + prog.total + ' Videos)</button></div>') +
+        '</div>' +
         '</div>' + foot;
 
       wireTop();
       $("bk").onclick = () => go("aptitude");
       $("apt-all-btn").onclick = () => go("aptall");
       if ($("apt-start-lv-test") && prog.unlocked) $("apt-start-lv-test").onclick = () => openAptLevelTest(lv.code);
+      if ($("apt-bottom-start-test") && prog.unlocked) $("apt-bottom-start-test").onclick = () => openAptLevelTest(lv.code);
+      const scrollVideos = () => { const el = app.querySelector(".apt-tcard"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+      if ($("apt-watch-all-btn")) $("apt-watch-all-btn").onclick = scrollVideos;
+      if ($("apt-bottom-watch-btn")) $("apt-bottom-watch-btn").onclick = scrollVideos;
       app.querySelectorAll("[data-sw-lv]").forEach(b => b.onclick = () => { APT_STATE.levelCode = b.dataset.swLv; rAptLevel() });
       app.querySelectorAll("[data-watch-pl]").forEach(b => b.onclick = () => aptWatchPlaylist(b.dataset.watchPl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", null, lv.code));
       app.querySelectorAll("[data-browse-pl]").forEach(b => b.onclick = () => aptBrowsePlaylist(b.dataset.browsePl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", lv.code));
@@ -9947,145 +10112,10 @@
     }
 
     function rAptLevelTest() {
-      const code = String(APT_LEVEL_TEST_STATE.levelCode || APT_STATE.levelCode || "1A").toUpperCase();
-      const st = aptEnsureStore();
-      const draft = st.levelDrafts[code] || (st.levelDrafts[code] = {});
-      const resultObj = APT_LEVEL_TEST_STATE.result || st.levelResults[code] || null;
-      const revMap = {};
-      if (resultObj && Array.isArray(resultObj.review)) {
-        resultObj.review.forEach(rv => { revMap[rv.id] = rv; });
+      if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.render === "function") {
+        GvpAptExamUI.render();
+        return;
       }
-      const hasFullReview = Object.keys(revMap).length > 0;
-
-      let body = "";
-      if (APT_LEVEL_TEST_STATE.loading) {
-        body = '<div class="card"><p style="margin:0">Loading Level ' + esc(code) + ' 50-MCQ Assessment...</p></div>';
-      } else if (APT_LEVEL_TEST_STATE.err) {
-        body = '<div class="warn">' + esc(APT_LEVEL_TEST_STATE.err) + '</div>';
-      } else if (APT_LEVEL_TEST_STATE.data && APT_LEVEL_TEST_STATE.data.ok) {
-        const d = APT_LEVEL_TEST_STATE.data;
-        const allQs = d.questions || [];
-        const answeredCount = allQs.filter(q => Object.prototype.hasOwnProperty.call(draft, q.id)).length;
-        const activeFilter = APT_LEVEL_TEST_STATE.filterTopic || "all";
-        const visibleQs = activeFilter === "all" ? allQs : allQs.filter(q => q.topicId === activeFilter);
-
-        const topicPills = '<div class="mcq-sets">' +
-          '<button type="button" class="mcq-set-btn' + (activeFilter === 'all' ? ' on' : '') + '" data-lv-filter="all">All Topics (' + allQs.length + ' MCQs)</button>' +
-          (d.topics || []).map(tp =>
-            '<button type="button" class="mcq-set-btn' + (activeFilter === tp.id ? ' on' : '') + '" data-lv-filter="' + esc(tp.id) + '">' + esc(tp.name) + ' (' + tp.count + ' MCQs)</button>'
-          ).join("") +
-          '</div>';
-
-        const resultBanner = resultObj
-          ? '<div class="mob-banner" style="margin-top:12px"><b>' + esc(d.name) + ' Score:</b> <b>' + resultObj.score + ' / ' + resultObj.max + '</b> (' + resultObj.pct + '%)' +
-          (Array.isArray(resultObj.topicBreakdown) ? ' · ' + resultObj.topicBreakdown.map(tb => esc(tb.topicName) + ': ' + tb.score + '/' + tb.max).join(' | ') : '') +
-          ' <button type="button" class="btn o" id="apt-lv-retry" style="margin-left:10px;padding:4px 12px;font-size:12px">Retake Assessment</button></div>'
-          : '';
-
-        const qCards = visibleQs.map(q => {
-          const rv = revMap[q.id];
-          const chosen = Object.prototype.hasOwnProperty.call(draft, q.id) ? Number(draft[q.id]) : null;
-          return '<div class="mcq-qcard">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<b>Q' + q.number + ' of ' + allQs.length + ' · ' + esc(q.topicName) + '</b>' +
-            '<span class="tag Unlocked" style="margin:0">' + esc(q.difficulty || "Moderate") + '</span>' +
-            '</div>' +
-            '<p style="margin:10px 0 0;font-size:15px;line-height:1.5">' + esc(q.question) + '</p>' +
-            '<div class="mcq-opts">' +
-            q.options.map((opt, oi) => {
-              let cls = "mcq-opt";
-              if (rv) {
-                if (oi === rv.correctIndex) cls += " right";
-                else if (oi === chosen && oi !== rv.correctIndex) cls += " wrong";
-              } else if (chosen === oi) {
-                cls += " sel";
-              }
-              return '<button type="button" class="' + cls + '" data-lvt-opt="' + esc(q.id) + '" data-opt-idx="' + oi + '"' + (hasFullReview ? ' disabled' : '') + '>' +
-                '<b>' + String.fromCharCode(65 + oi) + '.</b> <span>' + esc(opt) + '</span></button>';
-            }).join("") +
-            '</div>' +
-            (rv ? '<div class="mcq-exp"><b>' + (rv.isCorrect ? '<span class="p">Correct ✓</span>' : '<span class="f">Incorrect ✗</span>') + ' · Answer: Option ' + String.fromCharCode(65 + rv.correctIndex) + '</b><br>' + esc(rv.explanation) + '</div>' : '') +
-            '</div>';
-        }).join("");
-
-        body =
-          '<div class="card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<b>' + esc(d.name) + ' · Complete Assessment (50 Unique MCQs)</b>' +
-          '<span style="color:var(--mu);font-size:13px">Answered: <b>' + answeredCount + ' / ' + allQs.length + '</b></span>' +
-          '</div>' +
-          topicPills +
-          resultBanner +
-          '</div>' +
-          qCards +
-          '<div class="apt-pnav" style="margin-top:16px">' +
-          '<div class="apt-actions"><button type="button" class="btn o" id="apt-lv-top">↑ Back to Top</button></div>' +
-          (!hasFullReview ? '<button type="button" class="btn" id="apt-lv-submit">Submit ' + esc(d.name) + ' Assessment (' + answeredCount + '/' + allQs.length + ' Answered)</button>' : '<span style="color:var(--ok);font-weight:700">Assessment Submitted ✓</span>') +
-          '</div>';
-      }
-
-      const calc = renderAptCalcParts();
-      app.innerHTML =
-        topbar('<span>APTITUDE · ' + esc(code) + ' ASSESSMENT</span><span style="color:var(--mu);font-size:13px">50 Unique MCQs</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="lvt-back">← Back to Level ' + esc(code) + '</button><button type="button" class="btn o" id="lvt-home">← Home</button></div>' +
-        calc.btnHtml +
-        '</div>' +
-        body +
-        calc.popHtml +
-        '</div>' + foot;
-
-      wireTop();
-      $("lvt-back").onclick = () => go("aptlevel");
-      $("lvt-home").onclick = () => go("home");
-      wireAptCalc();
-      app.querySelectorAll("[data-lv-filter]").forEach(b => b.onclick = () => {
-        APT_LEVEL_TEST_STATE.filterTopic = b.dataset.lvFilter || "all";
-        rAptLevelTest();
-      });
-      app.querySelectorAll("[data-lvt-opt]").forEach(b => b.onclick = () => {
-        draft[b.dataset.lvtOpt] = +b.dataset.optIdx;
-        save();
-        rAptLevelTest();
-      });
-      if ($("apt-lv-top")) $("apt-lv-top").onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
-      if ($("apt-lv-retry")) $("apt-lv-retry").onclick = () => {
-        APT_LEVEL_TEST_STATE.result = null;
-        st.levelDrafts[code] = {};
-        save();
-        rAptLevelTest();
-      };
-      if ($("apt-lv-submit")) $("apt-lv-submit").onclick = async () => {
-        $("apt-lv-submit").disabled = true;
-        try {
-          const res = await fetch("/api/aptitude/level/submit", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", level: code, answers: draft })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) {
-            modal(esc(data.err || "Could not submit assessment."), [["OK"]]);
-            rAptLevelTest();
-            return;
-          }
-          APT_LEVEL_TEST_STATE.result = data;
-          st.levelResults[code] = data.savedResult || { score: data.score, max: data.max, pct: data.pct, topicBreakdown: data.topicBreakdown };
-          if (Array.isArray(data.levels)) {
-            aptLevelStatusMap = {};
-            data.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
-          }
-          saveLocalOnly();
-          scheduleCloudSave(true);
-          rAptLevelTest();
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        } catch (_) {
-          modal("Network error submitting assessment.", [["OK"]]);
-          rAptLevelTest();
-        }
-      };
     }
     // ===== start =====
     applyTheme(getTheme());
@@ -10122,6 +10152,18 @@
         USER_NAME = (usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student")));
         USER_ROLE = usr.role || "student";
         await load();
+        if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
+          await GvpAptExamUI.openAdminDemo({ autoStart: false });
+          return;
+        }
+        const activeExamLv = (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getActiveLevelMarker === "function")
+          ? GvpAptExamUI.getActiveLevelMarker()
+          : "";
+        if (activeExamLv) {
+          APT_STATE.levelCode = activeExamLv;
+          await openAptLevelTest(activeExamLv);
+          return;
+        }
         V = "home";
         render();
       };
@@ -10176,6 +10218,11 @@
             }
           }
         } catch (_) { }
+      }
+      if (portalAdminToken && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
+        U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
+        await GvpAptExamUI.openAdminDemo({ autoStart: false });
+        return;
       }
       U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
       LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };

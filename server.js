@@ -359,7 +359,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
+    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname.startsWith('/api/admin/aptitude/demo') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }

@@ -69,9 +69,11 @@ function normalizePortalUserRecord(raw) {
     if (!Number.isFinite(u.prog[cat].unlocked) || u.prog[cat].unlocked < 1) u.prog[cat].unlocked = 1;
   }
   if (!u.aptMcq || typeof u.aptMcq !== 'object') u.aptMcq = {};
-  if (!u.aptLevels || typeof u.aptLevels !== 'object') u.aptLevels = { watched: {}, results: {} };
+  if (!u.aptLevels || typeof u.aptLevels !== 'object') u.aptLevels = { watched: {}, results: {}, activeAttempts: {}, history: {} };
   if (!u.aptLevels.watched || typeof u.aptLevels.watched !== 'object') u.aptLevels.watched = {};
   if (!u.aptLevels.results || typeof u.aptLevels.results !== 'object') u.aptLevels.results = {};
+  if (!u.aptLevels.activeAttempts || typeof u.aptLevels.activeAttempts !== 'object') u.aptLevels.activeAttempts = {};
+  if (!u.aptLevels.history || typeof u.aptLevels.history !== 'object') u.aptLevels.history = {};
   if (u.trialChallenge !== undefined && u.trialChallenge !== null && typeof u.trialChallenge !== 'object') u.trialChallenge = null;
   if (!u.manualUnlocks || typeof u.manualUnlocks !== 'object') u.manualUnlocks = { py: false, java: false, cpp: false, dsa: false };
   return u;
@@ -108,9 +110,17 @@ async function readPortalUsersMap() {
 function computeAptLevelStatus(u) {
   const watched = (u && u.aptLevels && u.aptLevels.watched) || {};
   const results = (u && u.aptLevels && u.aptLevels.results) || {};
+  const activeAttempts = (u && u.aptLevels && u.aptLevels.activeAttempts) || {};
+  const historyMap = (u && u.aptLevels && u.aptLevels.history) || {};
+  const now = Date.now();
   return APT_LEVEL_DEFS.map(def => {
     const reqKeys = [...new Set(def.requiredVideos.map(v => v.key))];
     const missingKeys = reqKeys.filter(k => !watched[k]);
+    const act = activeAttempts[def.code];
+    const hasActive = !!(act && !act.submitted && Number(act.expiresAt || 0) > now);
+    const hist = Array.isArray(historyMap[def.code]) ? historyMap[def.code] : [];
+    const resObj = results[def.code] || null;
+    const passed = !!(resObj && (resObj.everPassed || resObj.passed || Number(resObj.bestScore || resObj.score || 0) >= 30));
     return {
       code: def.code,
       name: def.name,
@@ -122,7 +132,16 @@ function computeAptLevelStatus(u) {
       watchedCount: reqKeys.length - missingKeys.length,
       missingKeys,
       assessmentUnlocked: missingKeys.length === 0,
-      result: results[def.code] || null
+      result: resObj,
+      passed,
+      historyCount: hist.length,
+      activeAttempt: hasActive ? {
+        attemptId: act.attemptId,
+        startedAt: act.startedAt,
+        expiresAt: act.expiresAt,
+        remainingMs: Math.max(0, Number(act.expiresAt) - now),
+        answeredCount: Object.keys(act.answers || {}).filter(k => act.answers[k] !== null && act.answers[k] !== undefined).length
+      } : null
     };
   });
 }
@@ -310,6 +329,268 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     }
   }
 
+  // ===== Isolated Admin Aptitude Test Demo (Clock and Directions - Level 1I ONLY) =====
+  if (pathname.startsWith('/api/admin/aptitude/demo')) {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const DEMO_LEVEL = '1I';
+    const DEMO_LEVEL_NAME = 'Level 1I – Clock and Directions';
+    const rawDemo = await db.getPortalMeta('admin_apt_demo', {});
+    const demoState = {
+      level: DEMO_LEVEL,
+      levelName: DEMO_LEVEL_NAME,
+      durationMinutes: Number.isFinite(Number(rawDemo && rawDemo.durationMinutes))
+        ? Math.max(20, Math.min(30, Math.round(Number(rawDemo.durationMinutes))))
+        : 25,
+      activeAttempt: (rawDemo && rawDemo.activeAttempt && typeof rawDemo.activeAttempt === 'object') ? rawDemo.activeAttempt : null,
+      lastResult: (rawDemo && rawDemo.lastResult && typeof rawDemo.lastResult === 'object') ? rawDemo.lastResult : null,
+      updatedAt: Number((rawDemo && rawDemo.updatedAt) || 0)
+    };
+
+    if (req.method === 'GET' && pathname === '/api/admin/aptitude/demo') {
+      const now = Date.now();
+      const att = demoState.activeAttempt;
+      let activePayload = null;
+      if (att && !att.submitted) {
+        const pubData = getPublicLevelData(DEMO_LEVEL, false, att.questionOrder);
+        const remainingMs = Math.max(0, Number(att.expiresAt || 0) - now);
+        activePayload = {
+          attemptId: att.attemptId,
+          level: DEMO_LEVEL,
+          name: DEMO_LEVEL_NAME,
+          demo: true,
+          durationMinutes: att.durationMinutes || demoState.durationMinutes,
+          startedAt: att.startedAt,
+          expiresAt: att.expiresAt,
+          remainingMs,
+          expired: remainingMs <= 0,
+          answers: att.answers || {},
+          questions: pubData ? pubData.questions : [],
+          topics: pubData ? pubData.topics : []
+        };
+      }
+      sendJson(res, 200, {
+        ok: true,
+        demo: true,
+        isolated: true,
+        level: DEMO_LEVEL,
+        levelName: DEMO_LEVEL_NAME,
+        totalQuestions: 50,
+        passMark: 30,
+        durationMinutes: demoState.durationMinutes,
+        serverNow: now,
+        activeAttempt: activePayload,
+        lastResult: demoState.lastResult
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/aptitude/demo/config') {
+      const body = await readJsonBody(req);
+      const reqDur = Number(body.durationMinutes);
+      if (Number.isFinite(reqDur)) {
+        demoState.durationMinutes = Math.max(20, Math.min(30, Math.round(reqDur)));
+      }
+      demoState.updatedAt = Date.now();
+      await db.setPortalMeta('admin_apt_demo', demoState);
+      sendJson(res, 200, {
+        ok: true,
+        demo: true,
+        isolated: true,
+        level: DEMO_LEVEL,
+        levelName: DEMO_LEVEL_NAME,
+        durationMinutes: demoState.durationMinutes
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/aptitude/demo/start') {
+      const body = await readJsonBody(req);
+      const now = Date.now();
+      const forceNew = !!body.forceNew;
+      const existing = demoState.activeAttempt;
+      if (!forceNew && existing && !existing.submitted && Number(existing.expiresAt || 0) > now) {
+        const pubData = getPublicLevelData(DEMO_LEVEL, false, existing.questionOrder);
+        sendJson(res, 200, {
+          ok: true,
+          demo: true,
+          isolated: true,
+          resumed: true,
+          serverNow: now,
+          attempt: {
+            attemptId: existing.attemptId,
+            level: DEMO_LEVEL,
+            name: DEMO_LEVEL_NAME,
+            demo: true,
+            durationMinutes: existing.durationMinutes || demoState.durationMinutes,
+            startedAt: existing.startedAt,
+            expiresAt: existing.expiresAt,
+            remainingMs: Math.max(0, Number(existing.expiresAt) - now),
+            answers: existing.answers || {}
+          },
+          questions: pubData ? pubData.questions : [],
+          topics: pubData ? pubData.topics : []
+        });
+        return true;
+      }
+      const reqDur = Number(body.durationMinutes);
+      const durationMinutes = Number.isFinite(reqDur)
+        ? Math.max(20, Math.min(30, Math.round(reqDur)))
+        : demoState.durationMinutes;
+      demoState.durationMinutes = durationMinutes;
+      const pubData = getPublicLevelData(DEMO_LEVEL, true);
+      const attemptId = 'demo_' + (crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(12).toString('hex'));
+      const startedAt = now;
+      const expiresAt = startedAt + durationMinutes * 60 * 1000;
+      demoState.activeAttempt = {
+        attemptId,
+        level: DEMO_LEVEL,
+        durationMinutes,
+        startedAt,
+        expiresAt,
+        questionOrder: pubData.questions.map(q => q.id),
+        answers: {},
+        submitted: false
+      };
+      demoState.updatedAt = now;
+      await db.setPortalMeta('admin_apt_demo', demoState);
+      sendJson(res, 200, {
+        ok: true,
+        demo: true,
+        isolated: true,
+        resumed: false,
+        serverNow: now,
+        attempt: {
+          attemptId,
+          level: DEMO_LEVEL,
+          name: DEMO_LEVEL_NAME,
+          demo: true,
+          durationMinutes,
+          startedAt,
+          expiresAt,
+          remainingMs: expiresAt - startedAt,
+          answers: {}
+        },
+        questions: pubData.questions,
+        topics: pubData.topics
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/aptitude/demo/answer') {
+      const body = await readJsonBody(req);
+      const attemptId = String(body.attemptId || '').trim();
+      const qId = String(body.questionId || '').trim();
+      const att = demoState.activeAttempt;
+      if (!att || att.submitted || (attemptId && att.attemptId !== attemptId)) {
+        sendJson(res, 409, { ok: false, err: 'No active Admin Demo attempt found.' });
+        return true;
+      }
+      const now = Date.now();
+      if (now > Number(att.expiresAt || 0) + 5000) {
+        sendJson(res, 409, { ok: false, code: 'EXAM_EXPIRED', err: 'Demo examination time has expired.' });
+        return true;
+      }
+      if (!att.answers || typeof att.answers !== 'object') att.answers = {};
+      if (body.selectedIndex === null || body.selectedIndex === undefined || body.selectedIndex === '') {
+        delete att.answers[qId];
+      } else {
+        const idx = Number(body.selectedIndex);
+        if (!Number.isInteger(idx) || idx < 0 || idx > 3) {
+          sendJson(res, 400, { ok: false, err: 'Invalid option index.' });
+          return true;
+        }
+        att.answers[qId] = idx;
+      }
+      demoState.updatedAt = now;
+      await db.setPortalMeta('admin_apt_demo', demoState);
+      const answeredCount = Object.keys(att.answers).filter(k => att.answers[k] !== null && att.answers[k] !== undefined).length;
+      sendJson(res, 200, {
+        ok: true,
+        demo: true,
+        isolated: true,
+        answeredCount,
+        remainingMs: Math.max(0, Number(att.expiresAt || 0) - now)
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/aptitude/demo/submit') {
+      const body = await readJsonBody(req);
+      const attemptId = String(body.attemptId || '').trim();
+      const att = demoState.activeAttempt;
+      if (att && att.submitted && demoState.lastResult && (!attemptId || demoState.lastResult.attemptId === attemptId)) {
+        sendJson(res, 200, {
+          ok: true,
+          demo: true,
+          isolated: true,
+          alreadySubmitted: true,
+          result: demoState.lastResult,
+          review: demoState.lastResult.review || []
+        });
+        return true;
+      }
+      if (!att || att.submitted || (attemptId && att.attemptId !== attemptId)) {
+        sendJson(res, 409, { ok: false, err: 'Active Admin Demo attempt not found or already submitted.' });
+        return true;
+      }
+      const mergedAnswers = Object.assign({}, att.answers || {}, (body.answers && typeof body.answers === 'object') ? body.answers : {});
+      const graded = gradeLevelSubmission(DEMO_LEVEL, mergedAnswers);
+      const submittedAt = Date.now();
+      const resultRecord = {
+        attemptId: att.attemptId,
+        level: DEMO_LEVEL,
+        name: DEMO_LEVEL_NAME,
+        studentName: 'Admin Demo Preview (Isolated)',
+        demo: true,
+        isolated: true,
+        score: graded.score,
+        max: graded.max,
+        passMark: 30,
+        passed: graded.passed,
+        status: graded.status,
+        totalQuestions: graded.totalQuestions,
+        attemptedCount: graded.attemptedCount,
+        unansweredCount: graded.unansweredCount,
+        correctCount: graded.correctCount,
+        incorrectCount: graded.incorrectCount,
+        pct: graded.pct,
+        topicBreakdown: graded.topicBreakdown,
+        review: graded.review,
+        startedAt: att.startedAt,
+        submittedAt
+      };
+      att.submitted = true;
+      att.submittedAt = submittedAt;
+      demoState.lastResult = resultRecord;
+      demoState.updatedAt = submittedAt;
+      await db.setPortalMeta('admin_apt_demo', demoState);
+      sendJson(res, 200, {
+        ok: true,
+        demo: true,
+        isolated: true,
+        result: resultRecord,
+        review: graded.review
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/aptitude/demo/reset') {
+      const body = await readJsonBody(req);
+      demoState.activeAttempt = null;
+      if (body.clearResult) demoState.lastResult = null;
+      demoState.updatedAt = Date.now();
+      await db.setPortalMeta('admin_apt_demo', demoState);
+      sendJson(res, 200, { ok: true, demo: true, isolated: true });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, err: 'Unknown Admin Aptitude Demo route.' });
+    return true;
+  }
+
   if (pathname === '/api/admin/student-access' && req.method === 'POST') {
     if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
@@ -473,10 +754,19 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     }
     const graded = gradeLevelSubmission(levelCode, body.answers);
     const prev = u.aptLevels.results[levelCode];
+    const everPassed = !!(prev && (prev.everPassed || prev.passed)) || graded.passed;
     u.aptLevels.results[levelCode] = {
       score: graded.score,
       max: graded.max,
       pct: graded.pct,
+      passed: graded.passed,
+      everPassed,
+      status: graded.status,
+      passMark: 30,
+      attemptedCount: graded.attemptedCount,
+      unansweredCount: graded.unansweredCount,
+      correctCount: graded.correctCount,
+      incorrectCount: graded.incorrectCount,
       bestScore: Math.max(graded.score, (prev && prev.bestScore) || 0),
       topicBreakdown: graded.topicBreakdown,
       at: Date.now()
@@ -487,6 +777,260 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       ...graded,
       savedResult: u.aptLevels.results[levelCode],
       levels: computeAptLevelStatus(u)
+    });
+    return true;
+  }
+
+  // ===== Dedicated Aptitude 50-MCQ Examination Engine (Persistent Timer, Attempt & History) =====
+  if (req.method === 'GET' && pathname === '/api/aptitude/level/exam/active') {
+    const levelCode = String(reqUrl.searchParams.get('level') || '').trim().toUpperCase();
+    const { u } = await loadPortalUser(sessionEmail);
+    const statusList = computeAptLevelStatus(u);
+    const lvStatus = statusList.find(x => x.code === levelCode);
+    if (!lvStatus) {
+      sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level: ' + levelCode });
+      return true;
+    }
+    const att = u.aptLevels.activeAttempts[levelCode];
+    const hist = Array.isArray(u.aptLevels.history[levelCode]) ? u.aptLevels.history[levelCode] : [];
+    const now = Date.now();
+    if (!att || att.submitted) {
+      sendJson(res, 200, { ok: true, active: null, history: hist, levelStatus: lvStatus, serverNow: now });
+      return true;
+    }
+    const pubData = getPublicLevelData(levelCode, false, att.questionOrder);
+    const remainingMs = Math.max(0, Number(att.expiresAt || 0) - now);
+    sendJson(res, 200, {
+      ok: true,
+      serverNow: now,
+      history: hist,
+      levelStatus: lvStatus,
+      active: {
+        attemptId: att.attemptId,
+        level: levelCode,
+        name: lvStatus.name,
+        durationMinutes: att.durationMinutes || 25,
+        startedAt: att.startedAt,
+        expiresAt: att.expiresAt,
+        remainingMs,
+        expired: remainingMs <= 0,
+        answers: att.answers || {},
+        questions: pubData ? pubData.questions : [],
+        topics: pubData ? pubData.topics : []
+      }
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/aptitude/level/exam/start') {
+    const body = await readJsonBody(req);
+    const levelCode = String(body.level || '').trim().toUpperCase();
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const statusList = computeAptLevelStatus(u);
+    const lvStatus = statusList.find(x => x.code === levelCode);
+    if (!lvStatus) {
+      sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level.' });
+      return true;
+    }
+    if (!lvStatus.assessmentUnlocked) {
+      sendJson(res, 403, {
+        ok: false,
+        code: 'VIDEOS_REQUIRED',
+        err: `Complete all ${lvStatus.totalRequired} required video lessons in ${lvStatus.name} before starting the examination.`,
+        levelStatus: lvStatus
+      });
+      return true;
+    }
+    const now = Date.now();
+    const existing = u.aptLevels.activeAttempts[levelCode];
+    if (existing && !existing.submitted && Number(existing.expiresAt || 0) > now) {
+      const pubData = getPublicLevelData(levelCode, false, existing.questionOrder);
+      sendJson(res, 200, {
+        ok: true,
+        resumed: true,
+        serverNow: now,
+        attempt: {
+          attemptId: existing.attemptId,
+          level: levelCode,
+          name: lvStatus.name,
+          durationMinutes: existing.durationMinutes || 25,
+          startedAt: existing.startedAt,
+          expiresAt: existing.expiresAt,
+          remainingMs: Math.max(0, Number(existing.expiresAt) - now),
+          answers: existing.answers || {}
+        },
+        questions: pubData ? pubData.questions : [],
+        topics: pubData ? pubData.topics : []
+      });
+      return true;
+    }
+    const reqDur = Number(body.durationMinutes);
+    const durationMinutes = Number.isFinite(reqDur) ? Math.max(20, Math.min(30, Math.round(reqDur))) : 25;
+    const pubData = getPublicLevelData(levelCode, true);
+    const attemptId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
+    const startedAt = now;
+    const expiresAt = startedAt + durationMinutes * 60 * 1000;
+    const newAtt = {
+      attemptId,
+      level: levelCode,
+      durationMinutes,
+      startedAt,
+      expiresAt,
+      questionOrder: pubData.questions.map(q => q.id),
+      answers: {},
+      submitted: false
+    };
+    u.aptLevels.activeAttempts[levelCode] = newAtt;
+    await db.savePortalUser(userKey, u);
+    sendJson(res, 200, {
+      ok: true,
+      resumed: false,
+      serverNow: now,
+      attempt: {
+        attemptId,
+        level: levelCode,
+        name: lvStatus.name,
+        durationMinutes,
+        startedAt,
+        expiresAt,
+        remainingMs: expiresAt - startedAt,
+        answers: {}
+      },
+      questions: pubData.questions,
+      topics: pubData.topics
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/aptitude/level/exam/answer') {
+    const body = await readJsonBody(req);
+    const levelCode = String(body.level || '').trim().toUpperCase();
+    const attemptId = String(body.attemptId || '').trim();
+    const qId = String(body.questionId || '').trim();
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const att = u.aptLevels.activeAttempts[levelCode];
+    if (!att || att.submitted || (attemptId && att.attemptId !== attemptId)) {
+      sendJson(res, 409, { ok: false, err: 'No active examination attempt found for this level.' });
+      return true;
+    }
+    const now = Date.now();
+    if (now > Number(att.expiresAt || 0) + 5000) {
+      sendJson(res, 409, { ok: false, code: 'EXAM_EXPIRED', err: 'Examination time has expired.' });
+      return true;
+    }
+    if (!att.answers || typeof att.answers !== 'object') att.answers = {};
+    if (body.selectedIndex === null || body.selectedIndex === undefined || body.selectedIndex === '') {
+      delete att.answers[qId];
+    } else {
+      const idx = Number(body.selectedIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx > 3) {
+        sendJson(res, 400, { ok: false, err: 'Invalid option index.' });
+        return true;
+      }
+      att.answers[qId] = idx;
+    }
+    await db.savePortalUser(userKey, u);
+    const answeredCount = Object.keys(att.answers).filter(k => att.answers[k] !== null && att.answers[k] !== undefined).length;
+    sendJson(res, 200, {
+      ok: true,
+      answeredCount,
+      remainingMs: Math.max(0, Number(att.expiresAt || 0) - now)
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/aptitude/level/exam/submit') {
+    const body = await readJsonBody(req);
+    const levelCode = String(body.level || '').trim().toUpperCase();
+    const attemptId = String(body.attemptId || '').trim();
+    const { userKey, u } = await loadPortalUser(sessionEmail);
+    const statusList = computeAptLevelStatus(u);
+    const lvStatus = statusList.find(x => x.code === levelCode);
+    if (!lvStatus) {
+      sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level.' });
+      return true;
+    }
+    const hist = Array.isArray(u.aptLevels.history[levelCode]) ? u.aptLevels.history[levelCode] : [];
+    const existingSubmitted = attemptId ? hist.find(h => h.attemptId === attemptId) : null;
+    if (existingSubmitted) {
+      sendJson(res, 200, {
+        ok: true,
+        alreadySubmitted: true,
+        result: existingSubmitted,
+        review: existingSubmitted.review || [],
+        levels: statusList,
+        history: hist
+      });
+      return true;
+    }
+    const att = u.aptLevels.activeAttempts[levelCode];
+    if (!att || att.submitted || (attemptId && att.attemptId !== attemptId)) {
+      sendJson(res, 409, { ok: false, err: 'Active examination attempt not found or already submitted.' });
+      return true;
+    }
+    if (!lvStatus.assessmentUnlocked) {
+      sendJson(res, 403, { ok: false, code: 'VIDEOS_REQUIRED', err: `Complete required videos in ${lvStatus.name} first.` });
+      return true;
+    }
+    const mergedAnswers = Object.assign({}, att.answers || {}, (body.answers && typeof body.answers === 'object') ? body.answers : {});
+    const graded = gradeLevelSubmission(levelCode, mergedAnswers);
+    const submittedAt = Date.now();
+    const prev = u.aptLevels.results[levelCode];
+    const everPassed = !!(prev && (prev.everPassed || prev.passed)) || graded.passed;
+    const studentDisplayName = (sess && sess.name) || u.name || sess.email || 'Student';
+    const resultRecord = {
+      attemptId: att.attemptId,
+      level: levelCode,
+      name: lvStatus.name,
+      studentName: studentDisplayName,
+      score: graded.score,
+      max: graded.max,
+      passMark: 30,
+      passed: graded.passed,
+      everPassed,
+      status: graded.status,
+      totalQuestions: graded.totalQuestions,
+      attemptedCount: graded.attemptedCount,
+      unansweredCount: graded.unansweredCount,
+      correctCount: graded.correctCount,
+      incorrectCount: graded.incorrectCount,
+      pct: graded.pct,
+      startedAt: att.startedAt,
+      submittedAt,
+      at: submittedAt,
+      autoSubmitted: !!body.autoSubmitted,
+      topicBreakdown: graded.topicBreakdown,
+      review: graded.review
+    };
+    att.submitted = true;
+    delete u.aptLevels.activeAttempts[levelCode];
+    hist.unshift(resultRecord);
+    u.aptLevels.history[levelCode] = hist.slice(0, 20);
+    u.aptLevels.results[levelCode] = {
+      score: graded.score,
+      max: graded.max,
+      pct: graded.pct,
+      passed: graded.passed,
+      everPassed,
+      status: graded.status,
+      passMark: 30,
+      attemptedCount: graded.attemptedCount,
+      unansweredCount: graded.unansweredCount,
+      correctCount: graded.correctCount,
+      incorrectCount: graded.incorrectCount,
+      bestScore: Math.max(graded.score, (prev && prev.bestScore) || 0),
+      submittedAt,
+      at: submittedAt,
+      topicBreakdown: graded.topicBreakdown
+    };
+    await db.savePortalUser(userKey, u);
+    sendJson(res, 200, {
+      ok: true,
+      alreadySubmitted: false,
+      result: resultRecord,
+      review: graded.review,
+      levels: computeAptLevelStatus(u),
+      history: u.aptLevels.history[levelCode]
     });
     return true;
   }

@@ -237,24 +237,42 @@ function shuffleArray(arr) {
   return out;
 }
 
-function getPublicLevelData(levelCode, randomize = true) {
+function getPublicLevelData(levelCode, randomize = true, explicitOrder = null) {
   const def = getLevelDef(levelCode);
   if (!def) return null;
   const rawQs = getLevelQuestions(def.code);
-  const qs = randomize ? shuffleArray(rawQs) : rawQs;
+  let qs;
+  if (Array.isArray(explicitOrder) && explicitOrder.length) {
+    const byId = new Map(rawQs.map(q => [q.id, q]));
+    const ordered = [];
+    const used = new Set();
+    explicitOrder.forEach(id => {
+      const q = byId.get(id);
+      if (q && !used.has(id)) {
+        used.add(id);
+        ordered.push(q);
+      }
+    });
+    rawQs.forEach(q => {
+      if (!used.has(q.id)) ordered.push(q);
+    });
+    qs = ordered;
+  } else {
+    qs = randomize ? shuffleArray(rawQs) : rawQs;
+  }
   return {
     code: def.code,
     name: def.name,
     topics: def.topics,
     totalQuestions: qs.length,
-    questions: qs.map(q => ({
+    questions: qs.map((q, idx) => ({
       id: q.id,
-      number: q.number,
+      number: idx + 1,
+      bankNumber: q.number,
       topicId: q.topicId,
       topicName: q.topicName,
       question: q.question,
-      options: q.options,
-      difficulty: q.difficulty
+      options: q.options
     }))
   };
 }
@@ -265,6 +283,7 @@ function gradeLevelSubmission(levelCode, answers) {
   const qs = getLevelQuestions(def.code);
   const ansObj = (answers && typeof answers === 'object') ? answers : {};
   let score = 0;
+  let attemptedCount = 0;
   const byTopic = {};
   def.topics.forEach(t => {
     byTopic[t.id] = { topicId: t.id, topicName: t.name, score: 0, max: 0 };
@@ -273,7 +292,9 @@ function gradeLevelSubmission(levelCode, answers) {
   const review = qs.map(q => {
     const hasAns = Object.prototype.hasOwnProperty.call(ansObj, q.id) && ansObj[q.id] !== null && ansObj[q.id] !== undefined && ansObj[q.id] !== '';
     const sel = hasAns ? Number(ansObj[q.id]) : null;
-    const isCorrect = Number.isInteger(sel) && sel === q.correctIndex;
+    const isAnswered = Number.isInteger(sel) && sel >= 0 && sel <= 3;
+    if (isAnswered) attemptedCount++;
+    const isCorrect = isAnswered && sel === q.correctIndex;
     if (isCorrect) score++;
     if (!byTopic[q.topicId]) byTopic[q.topicId] = { topicId: q.topicId, topicName: q.topicName, score: 0, max: 0 };
     byTopic[q.topicId].max++;
@@ -282,20 +303,29 @@ function gradeLevelSubmission(levelCode, answers) {
       id: q.id,
       number: q.number,
       topicId: q.topicId,
-      selected: Number.isInteger(sel) ? sel : null,
+      selected: isAnswered ? sel : null,
       correctIndex: q.correctIndex,
       isCorrect,
-      explanation: q.explanation,
-      difficulty: q.difficulty
+      explanation: q.explanation
     };
   });
 
   const max = qs.length;
+  const passMark = 30;
+  const passed = score >= passMark;
   return {
     level: def.code,
     name: def.name,
     score,
     max,
+    passMark,
+    passed,
+    status: passed ? 'PASS' : 'FAIL',
+    totalQuestions: max,
+    attemptedCount,
+    unansweredCount: Math.max(0, max - attemptedCount),
+    correctCount: score,
+    incorrectCount: Math.max(0, attemptedCount - score),
     pct: max ? Math.round((score / max) * 100) : 0,
     topicBreakdown: Object.values(byTopic),
     review

@@ -66,9 +66,9 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please sign in to access your Code Library.' });
     return true;
   }
-  const studentKey = db.normalizeStorageKey(sess.uid || sess.email);
+  const studentKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email);
   if (!studentKey) {
-    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Valid student identity required.' });
+    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Valid account identity required.' });
     return true;
   }
 

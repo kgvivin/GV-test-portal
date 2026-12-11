@@ -15,6 +15,7 @@
     search: '',
     loading: false,
     loaded: false,
+    attempted: false,
     err: '',
     entries: []
   };
@@ -26,6 +27,7 @@
   function resetState() {
     state.loading = false;
     state.loaded = false;
+    state.attempted = false;
     state.err = '';
     state.entries = [];
   }
@@ -61,19 +63,26 @@
 
   async function loadEntries(force) {
     if (state.loading && !force) return;
+    if (state.attempted && !force) return;
     state.loading = true;
+    state.attempted = true;
     state.err = '';
     try {
-      var res = await fetch('/api/code-library', { credentials: 'same-origin' });
+      var fetcher = (host && typeof host.authFetch === 'function')
+        ? host.authFetch
+        : fetch;
+      var res = await fetcher('/api/code-library', { credentials: 'same-origin' });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok) {
-        state.err = data.err || 'Unable to load Code Library.';
+        state.err = data.err || ('Unable to load Code Library (HTTP ' + res.status + ').');
+        state.loaded = true;
       } else {
         state.entries = Array.isArray(data.entries) ? data.entries : [];
         state.loaded = true;
       }
-    } catch (_) {
-      state.err = 'Network error while loading Code Library.';
+    } catch (netErr) {
+      state.err = 'Unable to connect to Code Library: ' + ((netErr && netErr.message) || 'network error');
+      state.loaded = true;
     } finally {
       state.loading = false;
     }
@@ -82,7 +91,7 @@
   function render() {
     var app = document.getElementById('app');
     if (!app || !host) return;
-    if (!state.loaded && !state.loading) {
+    if (!state.attempted && !state.loading) {
       loadEntries(true).then(function () {
         if (typeof host.getView === 'function' && host.getView() === 'codelibrary') {
           render();
@@ -164,6 +173,7 @@
     var refBtn = document.getElementById('cl-refresh');
     if (refBtn) refBtn.onclick = function () {
       state.loaded = false;
+      state.attempted = false;
       loadEntries(true).then(render);
     };
     var srchEl = document.getElementById('cl-search');
