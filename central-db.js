@@ -194,17 +194,54 @@ async function initSchema() {
       sqliteDb.exec(stmt);
     }
   }
-  // Safe additive column migrations for pre-existing auth_users / auth_sessions tables
+  // Safe additive column migrations for pre-existing auth_users / auth_sessions / code_library tables
   if (mode === 'postgres') {
     await pgPool.query('ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS uid TEXT');
     await pgPool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_uid ON auth_users (uid)');
     await pgPool.query('ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS uid TEXT');
+    const clExtraCols = [
+      "record_id TEXT DEFAULT ''",
+      "student_uid TEXT DEFAULT ''",
+      "student_email TEXT DEFAULT ''",
+      "course_name TEXT DEFAULT ''",
+      'level_number INTEGER DEFAULT 0',
+      'set_number INTEGER DEFAULT 0',
+      'question_number INTEGER DEFAULT 0',
+      "question_text TEXT DEFAULT ''",
+      "submission_status TEXT DEFAULT ''",
+      "completion_status TEXT DEFAULT ''",
+      "test_results_json TEXT DEFAULT ''",
+      'created_at BIGINT DEFAULT 0'
+    ];
+    for (const def of clExtraCols) {
+      await pgPool.query(`ALTER TABLE code_library ADD COLUMN IF NOT EXISTS ${def}`);
+    }
   } else {
     const auCols = sqliteDb.prepare("PRAGMA table_info('auth_users')").all().map(c => c.name);
     if (!auCols.includes('uid')) sqliteDb.exec('ALTER TABLE auth_users ADD COLUMN uid TEXT');
     sqliteDb.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_uid ON auth_users (uid)');
     const asCols = sqliteDb.prepare("PRAGMA table_info('auth_sessions')").all().map(c => c.name);
     if (!asCols.includes('uid')) sqliteDb.exec('ALTER TABLE auth_sessions ADD COLUMN uid TEXT');
+    const clCols = sqliteDb.prepare("PRAGMA table_info('code_library')").all().map(c => c.name);
+    const clExtraSqlite = [
+      ['record_id', "TEXT DEFAULT ''"],
+      ['student_uid', "TEXT DEFAULT ''"],
+      ['student_email', "TEXT DEFAULT ''"],
+      ['course_name', "TEXT DEFAULT ''"],
+      ['level_number', 'INTEGER DEFAULT 0'],
+      ['set_number', 'INTEGER DEFAULT 0'],
+      ['question_number', 'INTEGER DEFAULT 0'],
+      ['question_text', "TEXT DEFAULT ''"],
+      ['submission_status', "TEXT DEFAULT ''"],
+      ['completion_status', "TEXT DEFAULT ''"],
+      ['test_results_json', "TEXT DEFAULT ''"],
+      ['created_at', 'BIGINT DEFAULT 0']
+    ];
+    for (const [col, typ] of clExtraSqlite) {
+      if (!clCols.includes(col)) {
+        sqliteDb.exec(`ALTER TABLE code_library ADD COLUMN ${col} ${typ}`);
+      }
+    }
   }
 }
 
@@ -1051,6 +1088,36 @@ function normalizeCodeLibraryLang(lang) {
   return '';
 }
 
+function mapCodeLibraryRow(r) {
+  let testResults = null;
+  if (r.test_results_json) {
+    try { testResults = JSON.parse(r.test_results_json); } catch (_) { testResults = null; }
+  }
+  const createdAt = Number(r.created_at || 0) || Number(r.updated_at || 0);
+  const updatedAt = Number(r.updated_at || 0) || createdAt;
+  return {
+    recordId: r.record_id || `${r.student_key}::${r.language}::${r.program_key}`,
+    studentUid: r.student_uid || r.student_key || '',
+    studentEmail: r.student_email || '',
+    language: r.language,
+    programKey: r.program_key,
+    courseName: r.course_name || (r.language === 'c' ? 'C Programming' : String(r.language || '').toUpperCase()),
+    courseLevel: r.course_level || '',
+    levelNumber: Number(r.level_number || 0),
+    setNumber: Number(r.set_number || 0),
+    questionNumber: Number(r.question_number || 0),
+    programName: sanitizeProgramTitle(r.program_name, r.program_key, r.language),
+    questionText: r.question_text || '',
+    sourceCode: r.source_code,
+    latestOutput: r.latest_output || '',
+    submissionStatus: r.submission_status || 'SUBMITTED',
+    completionStatus: r.completion_status || '',
+    testResults,
+    createdAt,
+    updatedAt
+  };
+}
+
 async function upsertCodeLibraryEntry(entry) {
   await ensureDbReady();
   const studentKey = normalizeStorageKey(entry && entry.studentKey);
@@ -1061,41 +1128,76 @@ async function upsertCodeLibraryEntry(entry) {
   const sourceCode = String((entry && entry.sourceCode) == null ? '' : entry.sourceCode);
   const latestOutput = String((entry && entry.latestOutput) == null ? '' : entry.latestOutput).slice(0, 16000);
   const updatedAt = Number((entry && entry.updatedAt) || Date.now()) || Date.now();
+  const createdAt = Number((entry && entry.createdAt) || updatedAt) || updatedAt;
+  const recordId = String((entry && entry.recordId) || `${studentKey}::${language}::${programKey}`).slice(0, 240);
+  const studentUid = String((entry && entry.studentUid) || studentKey).trim().slice(0, 160);
+  const studentEmail = String((entry && entry.studentEmail) || '').trim().toLowerCase().slice(0, 200);
+  const courseName = String((entry && entry.courseName) || (language === 'c' ? 'C Programming' : language.toUpperCase())).trim().slice(0, 120);
+  const levelNumber = Math.max(0, Math.trunc(Number(entry && entry.levelNumber) || 0));
+  const setNumber = Math.max(0, Math.trunc(Number(entry && entry.setNumber) || 0));
+  const questionNumber = Math.max(0, Math.trunc(Number(entry && entry.questionNumber) || 0));
+  const questionText = String((entry && entry.questionText) || '').slice(0, 8000);
+  const submissionStatus = String((entry && entry.submissionStatus) || 'SUBMITTED').trim().slice(0, 40);
+  const completionStatus = String((entry && entry.completionStatus) || '').trim().slice(0, 40);
+  let testResultsJson = '';
+  if (entry && entry.testResults && typeof entry.testResults === 'object') {
+    try { testResultsJson = JSON.stringify(entry.testResults).slice(0, 16000); } catch (_) { testResultsJson = ''; }
+  }
   if (!studentKey || !language || !programKey || !programName || !sourceCode.trim()) {
     throw new Error('Valid studentKey, language, programKey, programName, and sourceCode are required.');
   }
 
+  const cols = `student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at,
+    record_id, student_uid, student_email, course_name, level_number, set_number, question_number,
+    question_text, submission_status, completion_status, test_results_json, created_at`;
+  const params = [
+    studentKey, language, programKey, courseLevel, programName, sourceCode, latestOutput, updatedAt,
+    recordId, studentUid, studentEmail, courseName, levelNumber, setNumber, questionNumber,
+    questionText, submissionStatus, completionStatus, testResultsJson, createdAt
+  ];
+
   if (entry && entry.onlyIfNewer) {
     await execSql(
-      `INSERT INTO code_library (student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO code_library (${cols})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
        ON CONFLICT (student_key, language, program_key) DO NOTHING`,
-      [studentKey, language, programKey, courseLevel, programName, sourceCode, latestOutput, updatedAt]
+      params
     );
   } else {
     await execSql(
-      `INSERT INTO code_library (student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO code_library (${cols})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
        ON CONFLICT (student_key, language, program_key) DO UPDATE SET
          course_level = EXCLUDED.course_level,
          program_name = EXCLUDED.program_name,
          source_code = EXCLUDED.source_code,
          latest_output = EXCLUDED.latest_output,
-         updated_at = EXCLUDED.updated_at`,
-      [studentKey, language, programKey, courseLevel, programName, sourceCode, latestOutput, updatedAt]
+         updated_at = EXCLUDED.updated_at,
+         record_id = CASE WHEN code_library.record_id IS NOT NULL AND code_library.record_id != '' THEN code_library.record_id ELSE EXCLUDED.record_id END,
+         student_uid = CASE WHEN EXCLUDED.student_uid != '' THEN EXCLUDED.student_uid ELSE code_library.student_uid END,
+         student_email = CASE WHEN EXCLUDED.student_email != '' THEN EXCLUDED.student_email ELSE code_library.student_email END,
+         course_name = CASE WHEN EXCLUDED.course_name != '' THEN EXCLUDED.course_name ELSE code_library.course_name END,
+         level_number = CASE WHEN EXCLUDED.level_number > 0 THEN EXCLUDED.level_number ELSE code_library.level_number END,
+         set_number = CASE WHEN EXCLUDED.set_number > 0 THEN EXCLUDED.set_number ELSE code_library.set_number END,
+         question_number = CASE WHEN EXCLUDED.question_number > 0 THEN EXCLUDED.question_number ELSE code_library.question_number END,
+         question_text = CASE WHEN EXCLUDED.question_text != '' THEN EXCLUDED.question_text ELSE code_library.question_text END,
+         submission_status = EXCLUDED.submission_status,
+         completion_status = EXCLUDED.completion_status,
+         test_results_json = CASE WHEN EXCLUDED.test_results_json != '' THEN EXCLUDED.test_results_json ELSE code_library.test_results_json END,
+         created_at = CASE WHEN code_library.created_at > 0 THEN code_library.created_at ELSE EXCLUDED.created_at END`,
+      params
     );
   }
 
-  return {
-    studentKey,
-    language,
-    programKey,
-    courseLevel,
-    programName,
-    sourceCode,
-    latestOutput,
-    updatedAt
-  };
+  const saved = await getCodeLibraryEntry(studentKey, language, programKey);
+  return saved || mapCodeLibraryRow({
+    student_key: studentKey, language, program_key: programKey, course_level: courseLevel,
+    program_name: programName, source_code: sourceCode, latest_output: latestOutput, updated_at: updatedAt,
+    record_id: recordId, student_uid: studentUid, student_email: studentEmail, course_name: courseName,
+    level_number: levelNumber, set_number: setNumber, question_number: questionNumber,
+    question_text: questionText, submission_status: submissionStatus, completion_status: completionStatus,
+    test_results_json: testResultsJson, created_at: createdAt
+  });
 }
 
 async function getCodeLibraryEntries(rawStudentKey, rawLanguage) {
@@ -1103,30 +1205,25 @@ async function getCodeLibraryEntries(rawStudentKey, rawLanguage) {
   const studentKey = normalizeStorageKey(rawStudentKey);
   if (!studentKey) return [];
   const langFilter = rawLanguage ? normalizeCodeLibraryLang(rawLanguage) : '';
+  const selCols = `student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at,
+    record_id, student_uid, student_email, course_name, level_number, set_number, question_number,
+    question_text, submission_status, completion_status, test_results_json, created_at`;
   const rows = langFilter
     ? await getAll(
-        `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+        `SELECT ${selCols}
          FROM code_library
          WHERE student_key = $1 AND language = $2
-         ORDER BY updated_at DESC`,
+         ORDER BY level_number ASC, set_number ASC, question_number ASC, updated_at DESC`,
         [studentKey, langFilter]
       )
     : await getAll(
-        `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+        `SELECT ${selCols}
          FROM code_library
          WHERE student_key = $1
          ORDER BY updated_at DESC`,
         [studentKey]
       );
-  return rows.map(r => ({
-    language: r.language,
-    programKey: r.program_key,
-    courseLevel: r.course_level,
-    programName: sanitizeProgramTitle(r.program_name, r.program_key, r.language),
-    sourceCode: r.source_code,
-    latestOutput: r.latest_output || '',
-    updatedAt: Number(r.updated_at || 0)
-  }));
+  return rows.map(mapCodeLibraryRow);
 }
 
 async function getCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
@@ -1136,21 +1233,14 @@ async function getCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
   const programKey = String(rawProgramKey || '').trim().slice(0, 160);
   if (!studentKey || !language || !programKey) return null;
   const r = await getOne(
-    `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+    `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at,
+      record_id, student_uid, student_email, course_name, level_number, set_number, question_number,
+      question_text, submission_status, completion_status, test_results_json, created_at
      FROM code_library
      WHERE student_key = $1 AND language = $2 AND program_key = $3`,
     [studentKey, language, programKey]
   );
-  if (!r) return null;
-  return {
-    language: r.language,
-    programKey: r.program_key,
-    courseLevel: r.course_level,
-    programName: sanitizeProgramTitle(r.program_name, r.program_key, r.language),
-    sourceCode: r.source_code,
-    latestOutput: r.latest_output || '',
-    updatedAt: Number(r.updated_at || 0)
-  };
+  return r ? mapCodeLibraryRow(r) : null;
 }
 
 module.exports = {

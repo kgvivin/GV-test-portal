@@ -5494,7 +5494,12 @@
         return inputs.map(() => ({ ok: false, out: "", err: "Network error reaching backend execution sandbox.", line: 0, compile: false }));
       }
     }
-    const errLine = r => r.line || +((String(r.err).match(/line\s*(\d+)/i) || [])[1]) || 0;
+    const errLine = r => {
+      if (r && Number.isInteger(Number(r.line)) && Number(r.line) > 0) return Number(r.line);
+      const s = String((r && r.err) || "");
+      const m = s.match(/(?:line\s*:?\s*|\.java:|\.c:|\.cpp:|\.py:)(\d+)/i) || s.match(/^(\d+):\d+/m);
+      return m ? Number(m[1]) : 0;
+    };
     // ===== users / storage =====
     let U = null, USER_EMAIL = "", USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     let C3_COMPLETED = false;
@@ -7461,12 +7466,8 @@
     let WARN = 0;
     document.addEventListener("visibilitychange", () => { if (V === "exam" && document.hidden) WARN++ });
     function compilerMsg(r, code) {
-      const L = errLine(r), m = String(r.err || "");
-      const type = r.compile ? "Compilation Error" : /Time limit/i.test(m) ? "Time Limit Exceeded" : "Runtime Error";
-      const sh = (m.match(/but (.+?) found/) || [])[1];
-      const msg = sh ? "Syntax error near " + sh + ". Check this line and the line above it for a missing ; or bracket." : m.replace(/^ERROR:\s*/, "").replace(/^\d+:\d+\s*/, "").split("\n").filter(Boolean)[0] || "";
-      if (type === "Time Limit Exceeded") return type + "\n" + msg;
-      return type + "\n" + (L ? "Error in line " + L + ": " + (code.split("\n")[L - 1] || "").trim() + "\n" : "") + msg;
+      const m = String((r && r.err) || "").trim();
+      return m;
     }
     function extraDiagnostics(code, lang = "c") {
       const maskRe = lang === "python"
@@ -7512,12 +7513,18 @@
       const dispMax = r ? (qEval ? qEval.maxScore : totalHd * 10) : (totalHd * 10);
       const dispHp = r ? (qEval ? qEval.passedCases : Number(r.hp || 0)) : 0;
       const dispStatus = r ? (qEval ? qEval.status : (r.completed ? "PASS" : "NOT PASS")) : "";
-      const diff = (r && r.openFail)
-        ? '<div class="given" style="margin:6px 0;font-size:12.5px"><b>Expected vs Actual Output:</b>' +
+      const errTerm = (r && r.err)
+        ? '<div class="given" style="margin:6px 0;border-color:rgba(248,113,113,.45)">' +
+          '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + (r.compile ? 'Compilation Error' : (/Time limit/i.test(r.err) ? 'Time Limit Exceeded' : 'Runtime Error')) + '</div>' +
+          '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.35);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(r.err) + '</pre></div>'
+        : "";
+      const diff = (r && r.openFail && !(r.compile && r.err))
+        ? '<div class="given" style="margin:6px 0;font-size:12.5px"><b>Test Case Failure (Expected vs Actual Output):</b>' +
         '<div style="margin-top:4px;color:var(--mu)">Expected Output:</div><pre style="margin:2px 0 6px">' + esc(r.openFail.exp || "") + '</pre>' +
         '<div style="color:var(--mu)">Your Output:</div><pre style="margin:2px 0 0">' + esc(r.openFail.got || "(no output)") + '</pre></div>'
         : "";
       return '<div class="tc">Open Test Case (Sample)' + st(op) + "</div>" +
+        errTerm +
         diff +
         hd.map((p, i) => '<div class="tc">Hidden Test Case ' + (i + 1) + st(p) + "</div>").join("") +
         (r ? '<div class="tc">Score: <b>' + dispScore + " / " + dispMax + '</b> · ' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
@@ -7546,7 +7553,7 @@
         '<div class="pr"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn" id="sub">Submit</button></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
-        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Compiler Diagnostics</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Compiler / Runtime Output</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
         "</div>" +
         '<div class="bot"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div>';
       const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "";
@@ -7559,14 +7566,23 @@
       $("cin").oninput = () => { ui.cin = $("cin").value; save() };
       const showDiag = (r) => {
         const L = errLine(r);
+        const rawErr = compilerMsg(r, ta.value);
+        const kindLabel = r.compile
+          ? "Compilation Error"
+          : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
         const ds = r.compile ? extraDiagnostics(ta.value, lang) : [];
-        const html = '<div class="diag"><b>' + (r.compile ? (lang === "python" ? "Syntax" : "Compiler") : "Runtime") + ":</b> " + esc(compilerMsg(r, ta.value)) + "</div>" +
-          ds.map(d => '<div class="diag">Line ' + d.line + ": " + esc(d.msg) + "</div>").join("");
+        const lineBadge = L > 0 ? ' <span style="font-size:11.5px;color:var(--mu)">(Line ' + L + ')</span>' : '';
+        const html = '<div class="diag">' +
+          '<div style="font-weight:700;color:var(--bad);margin-bottom:6px">' + esc(kindLabel) + lineBadge + '</div>' +
+          '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.4);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(rawErr) + '</pre>' +
+          '</div>' +
+          ds.map(d => '<div class="diag" style="font-size:12px;color:var(--mu)">Hint (Line ' + d.line + '): ' + esc(d.msg) + '</div>').join('');
         $("er").innerHTML = html;
         $("ed-layout").classList.add("has-diag");
         edCtl.setErrLine(L);
         ui.diag = html;
         ui.errLine = L;
+        ui.rawErr = rawErr;
       };
       const clearDiag = () => {
         $("er").innerHTML = "";
@@ -7574,6 +7590,7 @@
         edCtl.setErrLine(0);
         ui.diag = "";
         ui.errLine = 0;
+        ui.rawErr = "";
       };
       const run = async () => {
         const outEl = $("out");
@@ -7581,8 +7598,9 @@
         clearDiag();
         ui.cin = $("cin").value;
         const r = await runLangCode(lang, ta.value, ui.cin);
-        outEl.textContent = r.out || "";
-        if (!r.ok) {
+        if (!r.ok && r.err) {
+          const kind = r.compile ? "Compilation Error" : (/Time limit/i.test(r.err) ? "Time Limit Exceeded" : "Runtime Error");
+          outEl.textContent = (r.out ? r.out + "\n\n" : "") + "[" + kind + "]\n" + r.err;
           showDiag(r);
           if (errLine(r)) {
             const L = errLine(r), ls = ta.value.split("\n");
@@ -7591,6 +7609,8 @@
             ta.focus();
             ta.setSelectionRange(pos, pos + (ls[L - 1] || "").length);
           }
+        } else {
+          outEl.textContent = r.out || "";
         }
         ui.out = outEl.textContent;
         save();
@@ -7656,61 +7676,117 @@
           hp: best ? qEval.passedCases : prHp,
           totalHd: qEval.totalCases,
           cerr,
+          err: firstErrRes ? String(firstErrRes.err || "") : "",
+          compile: !!(firstErrRes && firstErrRes.compile),
           openFail: best ? openFail : pr.openFail
         };
         saveLocalOnly();
         scheduleCloudSave(true);
         let clStatusHtml = "";
+        const progTitle = String(q.title || q.t || ("Question " + (qi + 1))).split(/\r?\n/)[0].trim();
+        const progQuestionText = [q.d, q.p].filter(Boolean).join("\n\n").trim() || progTitle;
+        const latestOutput = opRes.ok
+          ? String(opRes.out || "")
+          : String(opRes.err || opRes.out || "");
+        const clPayload = {
+          language: lang,
+          programKey: c + "_q_" + qi,
+          courseName: lang === "c" ? "C Programming" : (cat.name || c),
+          courseLevel: cat.title || cat.name || c,
+          levelNumber: Number(cat.levelNum || 1),
+          setNumber: Number(att.l || 1),
+          questionNumber: Number(att.cur + 1),
+          programName: progTitle,
+          questionText: progQuestionText,
+          sourceCode: code,
+          latestOutput,
+          submissionStatus: "SUBMITTED",
+          completionStatus: qEval.completed ? "Completed" : (qEval.status || "Attempted"),
+          testResults: {
+            score: qEval.score,
+            maxScore: qEval.maxScore,
+            passedCases: qEval.passedCases,
+            totalCases: qEval.totalCases,
+            opOk,
+            hd,
+            status: qEval.status
+          }
+        };
         if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-          authFetch("/api/assess/submit", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              user: U,
-              cat: c,
-              setNum: att.l,
-              qIdx: qi,
-              passedCount: att.res[qi].hp,
-              totalCount: qEval.totalCases,
-              hd,
-              opOk: !!(att.res[qi].op && att.res[qi].op[0]),
-              score: att.res[qi].score,
-              completed: att.res[qi].completed
-            })
-          }).catch(() => { });
-          const latestOutput = opRes.ok
-            ? String(opRes.out || "")
-            : String(opRes.err || opRes.out || "");
-          const progTitle = String(q.title || q.t || ("Question " + (qi + 1))).split(/\r?\n/)[0].trim();
+          try {
+            await authFetch("/api/assess/submit", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                user: U,
+                cat: c,
+                setNum: att.l,
+                qIdx: qi,
+                passedCount: att.res[qi].hp,
+                totalCount: qEval.totalCases,
+                hd,
+                opOk: !!(att.res[qi].op && att.res[qi].op[0]),
+                score: att.res[qi].score,
+                completed: att.res[qi].completed
+              })
+            });
+          } catch (_) { }
           try {
             const clRes = await authFetch("/api/code-library/save", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                language: lang,
-                programKey: c + "_q_" + qi,
-                courseLevel: cat.title || cat.name || c,
-                programName: progTitle,
-                sourceCode: code,
-                latestOutput
-              })
+              body: JSON.stringify(clPayload)
             });
             const clData = await clRes.json().catch(() => ({}));
             if (clRes.ok && clData.ok) {
               if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
                 GvpCodeLibraryUI.resetState();
               }
-              clStatusHtml = '<div class="mob-banner" style="margin-top:8px">Saved <b>' + esc(progTitle) + '</b> to Code Library ✓</div>';
+              try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_cl_pending_" + clPayload.programKey); } catch (_) { }
+              clStatusHtml = '<div id="cl-save-banner" class="mob-banner" style="margin-top:8px">Saved <b>' + esc(progTitle) + '</b> permanently to Code Library ✓</div>';
             } else {
-              clStatusHtml = '<div class="warn" style="margin-top:8px">Code Library save error: ' + esc(clData.err || ("HTTP " + clRes.status)) + '</div>';
+              window.__gvpPendingCodeSave = clPayload;
+              try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("gvp_cl_pending_" + clPayload.programKey, JSON.stringify(clPayload)); } catch (_) { }
+              clStatusHtml = '<div id="cl-save-banner" class="warn" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Code Library save failed: ' + esc(clData.err || ("HTTP " + clRes.status)) + '. Your submitted code is preserved.</span><button type="button" class="btn o" id="cl-retry-save">Retry Save</button></div>';
             }
           } catch (clErr) {
-            clStatusHtml = '<div class="warn" style="margin-top:8px">Code Library save error: ' + esc((clErr && clErr.message) || "Network error") + '</div>';
+            window.__gvpPendingCodeSave = clPayload;
+            try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("gvp_cl_pending_" + clPayload.programKey, JSON.stringify(clPayload)); } catch (_) { }
+            clStatusHtml = '<div id="cl-save-banner" class="warn" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Code Library save failed: ' + esc((clErr && clErr.message) || "Network error") + '. Your submitted code is preserved.</span><button type="button" class="btn o" id="cl-retry-save">Retry Save</button></div>';
           }
         }
         $("rs").innerHTML = resBox(att.res[qi]) + clStatusHtml;
+        if ($("cl-retry-save")) {
+          $("cl-retry-save").onclick = async () => {
+            const btn = $("cl-retry-save");
+            if (btn) { btn.disabled = true; btn.textContent = "Retrying..."; }
+            try {
+              const r = await authFetch("/api/code-library/save", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(window.__gvpPendingCodeSave || clPayload)
+              });
+              const d = await r.json().catch(() => ({}));
+              const bn = $("cl-save-banner");
+              if (r.ok && d.ok) {
+                if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
+                  GvpCodeLibraryUI.resetState();
+                }
+                if (bn) {
+                  bn.className = "mob-banner";
+                  bn.innerHTML = 'Saved <b>' + esc(progTitle) + '</b> permanently to Code Library ✓';
+                }
+              } else {
+                if (btn) { btn.disabled = false; btn.textContent = "Retry Save"; }
+              }
+            } catch (_) {
+              if (btn) { btn.disabled = false; btn.textContent = "Retry Save"; }
+            }
+          };
+        }
         b.textContent = "Submitted ✓";
         setTimeout(() => { if ($("sub")) { $("sub").disabled = false; $("sub").textContent = "Submit" } }, 900);
       } finally {
@@ -7718,21 +7794,24 @@
         if (b) b.disabled = false;
       }
     }
-    function finish(c) {
+    async function finish(c) {
       const att = P && P[c] && P[c].att; if (!att || att._finishing) return;
       att._finishing = true;
       clearInterval(tick);
       const R0 = i => att.res[i] || {};
+      const qResultsMap = {};
       const qEntries = att.qs.map(i => {
         const r = R0(i);
         const qDef = CATS[c] && CATS[c].qs && CATS[c].qs[i];
         const qTotal = (qDef && Array.isArray(qDef.h) && qDef.h.length) || window.GvpScoring.DEFAULT_CASES_PER_QUESTION;
-        return {
+        const entryObj = {
           passedCount: r.hp != null ? r.hp : (Array.isArray(r.hd) ? r.hd.filter(Boolean).length : 0),
           totalCount: r.totalHd || qTotal,
           hd: Array.isArray(r.hd) ? r.hd : undefined,
           opOk: !!(r.op && r.op[0])
         };
+        qResultsMap[String(i)] = entryObj;
+        return entryObj;
       });
       const setEval = window.GvpScoring.evaluateAssessment(qEntries);
       const score = setEval.score, elig = setEval.elig;
@@ -7765,6 +7844,8 @@
             hp: qEval.passedCases,
             totalHd: qEval.totalCases,
             cerr: r.cerr || 0,
+            err: r.err || "",
+            compile: !!r.compile,
             completed: qEval.completed,
             openFail: r.openFail || null
           };
@@ -7780,14 +7861,16 @@
       });
       P[c].hist.push(R); P[c].att = null; P.last = R; saveLocalOnly(); scheduleCloudSave(true);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
-        authFetch("/api/assess/finish", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs })
-        }).then(r => r.json().catch(() => null)).then(data => {
-          if (data && data.locks) { applyBackendLockMap(data.locks); scheduleCloudSave(true); }
-        }).catch(() => { });
+        try {
+          const finRes = await authFetch("/api/assess/finish", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs, qResults: qResultsMap })
+          });
+          const data = await finRes.json().catch(() => null);
+          if (data && data.locks) { applyBackendLockMap(data.locks); saveLocalOnly(); scheduleCloudSave(true); }
+        } catch (_) { }
       }
       go("result", c);
     }
@@ -9781,605 +9864,4 @@
             '<div class="warn">Playlist details could not be loaded from the API (' + esc(APT_STATE.plError[pid] || APT_STATE.plMsg[pid] || "using embedded playlist fallback") + ').</div>' +
             '<div class="yt-wrap" style="margin-top:12px"><iframe src="https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(pid) + '&rel=0" title="' + esc(APT_STATE.playerTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
             '<div class="card" style="margin-top:16px"><h2>' + esc(APT_STATE.playerTitle) + '</h2><p style="margin:6px 0 0">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + '</p></div>' +
-            '</div>' + foot;
-          wireTop();
-          $("apt-back").onclick = () => go(backTarget);
-          $("apt-mark-done").onclick = () => aptMarkVideoWatched(plKey);
-          return;
-        }
-        if (!APT_STATE.selectedId || !list.some(v => v.videoId === APT_STATE.selectedId)) {
-          APT_STATE.selectedId = list[0].videoId;
-        }
-        const idx = list.findIndex(v => v.videoId === APT_STATE.selectedId);
-        const video = list[idx];
-        const prevVideo = idx > 0 ? list[idx - 1] : null;
-        const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
-        const plCat = aptMcqCatalogMap[video.videoId];
-        const plCanMcq = !!(plCat && plCat.approved && Number(plCat.questionCount || 0) > 0);
-
-        app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + list.length + '</span>') +
-          '<div id="apt-player-wrap" class="wrap">' +
-          '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button><button class="btn o" id="apt-all-lessons">Browse All Lessons (' + list.length + ')</button></div>' +
-          '<button type="button" class="btn ' + (plDone ? 'o' : '') + '" id="apt-mark-done">' + (plDone ? 'Lesson Watched ✓' : 'Mark Lesson Completed ✓') + '</button></div>' +
-          '<div class="yt-wrap">' +
-          (video.embeddable === false
-            ? '<div class="apt-embed-err"><b>Embedding Restricted</b><p style="margin:0;max-width:520px;color:#d7d9eb;font-size:14px">This video cannot be played inside GV Skill Portal because the uploader disabled embedding on external websites.</p></div>'
-            : '<div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div>') +
-          '</div>' +
-          '<div class="card" style="margin-top:16px">' +
-          '<h2>' + esc(video.title) + '</h2>' +
-          '<p style="margin:6px 0 10px">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-          '<div class="apt-pnav">' +
-          '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-          '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
-          (plCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
-          '</div></div></div>' + foot;
-
-        wireTop();
-        $("apt-back").onclick = () => go(backTarget);
-        $("apt-mark-done").onclick = () => aptMarkVideoWatched(plKey);
-        $("apt-all-lessons").onclick = () => aptBrowsePlaylist(pid, APT_STATE.playerTitle, APT_STATE.playerTopicName, backTarget, APT_STATE.playerLevelCode);
-        if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
-        if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
-        if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, APT_STATE.playerTopicName, "aptplayer", APT_STATE.playerLevelCode);
-        if (video.embeddable !== false) mountYtPlayer(video.videoId, "aptplayer", () => aptMarkVideoWatched(plKey));
-        return;
-      }
-
-      const list = APT_STATE.playerItems && APT_STATE.playerItems.length ? APT_STATE.playerItems : [];
-      const idx = list.findIndex(v => v.videoId === APT_STATE.selectedId);
-      if (idx < 0) { go(backTarget); return; }
-      const video = list[idx];
-      const prevVideo = idx > 0 ? list[idx - 1] : null;
-      const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
-      const vidCat = aptMcqCatalogMap[video.videoId];
-      const vidCanMcq = !!(vidCat && vidCat.approved && Number(vidCat.questionCount || 0) > 0);
-      const vidKey = "vid:" + video.videoId;
-      const vidDone = aptIsKeyWatched(vidKey);
-
-      app.innerHTML = topbar('<span>APTITUDE · ' + esc(video.provider || APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Video ' + (idx + 1) + ' of ' + list.length + '</span>') +
-        '<div id="apt-player-wrap" class="wrap">' +
-        '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button></div>' +
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-        (video.topicName ? '<span style="color:var(--mu);font-size:13px">Topic: ' + esc(video.topicName) + (video.duration ? ' · ' + esc(video.duration) : '') + '</span>' : '') +
-        '<button type="button" class="btn ' + (vidDone ? 'o' : '') + '" id="apt-mark-done">' + (vidDone ? 'Video Watched ✓' : 'Mark Video Watched ✓') + '</button>' +
-        '</div></div>' +
-        '<div class="yt-wrap"><div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div></div>' +
-        '<div class="card" style="margin-top:16px">' +
-        '<h2>' + esc(video.title) + '</h2>' +
-        '<p style="margin:6px 0 10px">' + esc(video.provider || APT_STATE.playerProvider) + (video.topicName ? ' · ' + esc(video.topicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-        '<div class="apt-pnav">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-        '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
-        (vidCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
-        '</div></div></div>' + foot;
-
-      wireTop();
-      $("apt-back").onclick = () => go(backTarget);
-      $("apt-mark-done").onclick = () => aptMarkVideoWatched(vidKey);
-      if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
-      if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
-      if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, video.topicName || APT_STATE.playerTopicName, "aptplayer", video.levelCode || APT_STATE.playerLevelCode);
-      mountYtPlayer(video.videoId, "aptplayer", () => aptMarkVideoWatched(vidKey));
-    }
-
-    const APT_CALC_STATE = { open: false, expr: "0", err: false };
-
-    function aptCalcEval(raw) {
-      let s = String(raw || "").replace(/\s+/g, "").replace(/²/g, "^2").replace(/√\(/g, "sqrt(").replace(/e\^\(/g, "exp(");
-      if (!s || !/^[0-9+\-*/.^()%a-z]+$/i.test(s)) return null;
-      const tokens = [];
-      let i = 0;
-      while (i < s.length) {
-        const ch = s[i];
-        if (s.slice(i, i + 5).toLowerCase() === "sqrt(") {
-          tokens.push("FN_SQRT"); i += 5; continue;
-        }
-        if (s.slice(i, i + 4).toLowerCase() === "exp(") {
-          tokens.push("FN_EXP"); i += 4; continue;
-        }
-        const prev = tokens.length ? tokens[tokens.length - 1] : null;
-        const unary = (ch === "+" || ch === "-") && (prev === null || prev === "(" || prev === "FN_SQRT" || prev === "FN_EXP" || prev === "+" || prev === "-" || prev === "*" || prev === "/" || prev === "^");
-        if ((ch >= "0" && ch <= "9") || ch === "." || unary) {
-          let num = unary ? ch : "";
-          if (unary) i++;
-          let dots = 0, digits = 0;
-          while (i < s.length && ((s[i] >= "0" && s[i] <= "9") || s[i] === ".")) {
-            if (s[i] === ".") dots++; else digits++;
-            num += s[i++];
-          }
-          if (digits === 0 || dots > 1) return null;
-          const v = Number(num);
-          if (!Number.isFinite(v)) return null;
-          tokens.push(v);
-        } else if ("+-*/^()%".includes(ch)) {
-          tokens.push(ch);
-          i++;
-        } else {
-          return null;
-        }
-      }
-      let p = 0;
-      const parseExpr = () => {
-        let val = parseTerm();
-        if (val === null) return null;
-        while (p < tokens.length && (tokens[p] === "+" || tokens[p] === "-")) {
-          const op = tokens[p++];
-          const rhs = parseTerm();
-          if (rhs === null) return null;
-          val = op === "+" ? val + rhs : val - rhs;
-        }
-        return val;
-      };
-      const parseTerm = () => {
-        let val = parsePower();
-        if (val === null) return null;
-        while (p < tokens.length && (tokens[p] === "*" || tokens[p] === "/")) {
-          const op = tokens[p++];
-          const rhs = parsePower();
-          if (rhs === null) return null;
-          if (op === "/" && rhs === 0) return null;
-          val = op === "*" ? val * rhs : val / rhs;
-        }
-        return val;
-      };
-      const parsePower = () => {
-        const base = parsePostfix();
-        if (base === null) return null;
-        if (tokens[p] === "^") {
-          p++;
-          const exponent = parsePower();
-          if (exponent === null) return null;
-          return Math.pow(base, exponent);
-        }
-        return base;
-      };
-      const parsePostfix = () => {
-        let val = parseFactor();
-        if (val === null) return null;
-        while (tokens[p] === "%") {
-          p++;
-          val = val / 100;
-        }
-        return val;
-      };
-      const parseFactor = () => {
-        if (tokens[p] === "FN_SQRT") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")" || val === null || val < 0) return null;
-          p++;
-          return Math.sqrt(val);
-        }
-        if (tokens[p] === "FN_EXP") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")" || val === null) return null;
-          p++;
-          return Math.exp(val);
-        }
-        if (tokens[p] === "(") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")") return null;
-          p++;
-          return val;
-        }
-        if (typeof tokens[p] === "number") return tokens[p++];
-        return null;
-      };
-      const out = parseExpr();
-      if (out === null || p !== tokens.length || !Number.isFinite(out)) return null;
-      return String(parseFloat(out.toPrecision(12)));
-    }
-
-    function renderAptCalcParts() {
-      const calcKeys = [
-        ["C", "clr", "clear"], ["⌫", "op", "back"], ["(", "op", "key:("], [")", "op", "key:)"],
-        ["x²", "op", "fn:sq"], ["√", "op", "fn:sqrt"], ["xʸ", "op", "key:^"], ["exp", "op", "fn:exp"],
-        ["7", "", "key:7"], ["8", "", "key:8"], ["9", "", "key:9"], ["/", "op", "key:/"],
-        ["4", "", "key:4"], ["5", "", "key:5"], ["6", "", "key:6"], ["*", "op", "key:*"],
-        ["1", "", "key:1"], ["2", "", "key:2"], ["3", "", "key:3"], ["-", "op", "key:-"],
-        ["0", "", "key:0"], [".", "", "key:."], ["%", "op", "key:%"], ["+", "op", "key:+"],
-        ["=", "eq", "eval"]
-      ];
-      return {
-        btnHtml: '<button type="button" class="btn o" id="apt-calc-btn" aria-expanded="' + (APT_CALC_STATE.open ? 'true' : 'false') + '">Scientific Calculator</button>',
-        popHtml: '<div id="apt-calc-pop" class="apt-calc-pop" role="dialog" aria-label="Aptitude Scientific Calculator" style="display:' + (APT_CALC_STATE.open ? 'block' : 'none') + '">' +
-          '<div class="apt-calc-head"><span>Aptitude Scientific Calculator</span><button type="button" class="btn o" id="apt-calc-close" aria-label="Close calculator" style="padding:2px 8px;font-size:12px">✕</button></div>' +
-          '<div class="apt-calc-disp" id="apt-calc-disp">' + esc(APT_CALC_STATE.expr || "0") + '</div>' +
-          '<div class="apt-calc-grid">' +
-          calcKeys.map(([lbl, cls, act]) => '<button type="button" class="apt-calc-btn' + (cls ? ' ' + cls : '') + '" data-calc-act="' + act + '"' + (lbl === "=" ? ' style="grid-column:span 4"' : '') + '>' + esc(lbl) + '</button>').join("") +
-          '</div></div>'
-      };
-    }
-
-    function wireAptCalc() {
-      const syncCalcUI = () => {
-        const pop = $("apt-calc-pop"), btn = $("apt-calc-btn"), disp = $("apt-calc-disp");
-        if (pop) pop.style.display = APT_CALC_STATE.open ? "block" : "none";
-        if (btn) btn.setAttribute("aria-expanded", APT_CALC_STATE.open ? "true" : "false");
-        if (disp) disp.textContent = APT_CALC_STATE.expr || "0";
-      };
-      if ($("apt-calc-btn")) $("apt-calc-btn").onclick = () => { APT_CALC_STATE.open = !APT_CALC_STATE.open; syncCalcUI(); };
-      if ($("apt-calc-close")) $("apt-calc-close").onclick = () => { APT_CALC_STATE.open = false; syncCalcUI(); };
-      app.querySelectorAll("[data-calc-act]").forEach(b => b.onclick = () => {
-        const act = b.dataset.calcAct || "";
-        if (act === "clear") {
-          APT_CALC_STATE.expr = "0";
-          APT_CALC_STATE.err = false;
-        } else if (act === "back") {
-          if (APT_CALC_STATE.err || APT_CALC_STATE.expr.length <= 1) {
-            APT_CALC_STATE.expr = "0";
-            APT_CALC_STATE.err = false;
-          } else {
-            APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1);
-          }
-        } else if (act === "eval") {
-          const out = aptCalcEval(APT_CALC_STATE.expr);
-          if (out === null) {
-            APT_CALC_STATE.expr = "Error";
-            APT_CALC_STATE.err = true;
-          } else {
-            APT_CALC_STATE.expr = out;
-            APT_CALC_STATE.err = false;
-          }
-        } else if (act === "fn:sq") {
-          APT_CALC_STATE.expr = APT_CALC_STATE.err ? "0" : (APT_CALC_STATE.expr + "^2");
-          APT_CALC_STATE.err = false;
-        } else if (act === "fn:sqrt") {
-          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "sqrt(" : (APT_CALC_STATE.expr + "sqrt(");
-          APT_CALC_STATE.err = false;
-        } else if (act === "fn:exp") {
-          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "exp(" : (APT_CALC_STATE.expr + "exp(");
-          APT_CALC_STATE.err = false;
-        } else if (act.startsWith("key:")) {
-          const ch = act.slice(4);
-          const isBinOp = "+-*/^".includes(ch);
-          if (APT_CALC_STATE.err) {
-            APT_CALC_STATE.expr = isBinOp ? "0" : ch;
-            APT_CALC_STATE.err = false;
-          } else if (APT_CALC_STATE.expr === "0" && !isBinOp && ch !== "." && ch !== "%") {
-            APT_CALC_STATE.expr = ch;
-          } else {
-            const last = APT_CALC_STATE.expr.slice(-1);
-            if (isBinOp && "+-*/^".includes(last)) {
-              APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1) + ch;
-            } else {
-              APT_CALC_STATE.expr += ch;
-            }
-          }
-        }
-        syncCalcUI();
-      });
-    }
-
-    function rAptMcq() {
-      const vid = APT_MCQ_STATE.videoId;
-      const backTarget = APT_MCQ_STATE.backView || "aptlevel";
-      if (!P.apt) P.apt = { topics: {}, overrides: {}, mcq: {} };
-      if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
-      const storeVid = P.apt.mcq[vid] || (P.apt.mcq[vid] = { draft: {}, results: {} });
-      if (!storeVid.draft || typeof storeVid.draft !== "object") storeVid.draft = {};
-      if (!storeVid.results || typeof storeVid.results !== "object") storeVid.results = {};
-
-      let body = "";
-      if (APT_MCQ_STATE.loading) {
-        body = '<div class="card"><p style="margin:0">Loading MCQ practice sets...</p></div>';
-      } else if (APT_MCQ_STATE.err) {
-        body = '<div class="warn">' + esc(APT_MCQ_STATE.err) + '</div>';
-      } else if (APT_MCQ_STATE.data && !APT_MCQ_STATE.data.available) {
-        const d = APT_MCQ_STATE.data;
-        body = '<div class="card"><h2>' + esc(d.topicName || APT_MCQ_STATE.topicName || "Aptitude Video") + '</h2>' +
-          '<p style="color:var(--mu);margin:4px 0 12px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</p>' +
-          '<div class="warn">Practice MCQs are not available for this video yet. Please select another Aptitude lesson to practice.</div></div>';
-      } else if (APT_MCQ_STATE.data && APT_MCQ_STATE.data.available) {
-        const d = APT_MCQ_STATE.data;
-        const curSet = Math.max(1, Math.min(5, APT_MCQ_STATE.curSet || 1));
-        APT_MCQ_STATE.curSet = curSet;
-        const setObj = (d.sets || []).find(s => s.set === curSet) || { set: curSet, questions: [] };
-        const draftSet = storeVid.draft[curSet] || (storeVid.draft[curSet] = {});
-        const resultSet = storeVid.results[curSet] || null;
-        const revMap = {};
-        if (resultSet && Array.isArray(resultSet.review)) {
-          resultSet.review.forEach(rv => { revMap[rv.id] = rv; });
-        }
-
-        const conceptHtml = d.conceptSummary
-          ? '<details class="given" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Concept &amp; Formula Summary (' + esc(d.topicName) + ')</summary>' +
-          '<div style="margin-top:8px;font-size:13px;line-height:1.55">' +
-          (d.conceptSummary.formulas && d.conceptSummary.formulas.length ? '<b>Key Formulas:</b> ' + d.conceptSummary.formulas.map(esc).join(' · ') + '<br>' : '') +
-          (d.conceptSummary.rules && d.conceptSummary.rules.length ? '<b>Shortcut Rules:</b> ' + d.conceptSummary.rules.map(esc).join(' · ') : '') +
-          '</div></details>'
-          : '';
-
-        const setPills = '<div class="mcq-sets">' + [1, 2, 3, 4, 5].map(sn => {
-          const rs = storeVid.results[sn];
-          return '<button type="button" class="mcq-set-btn' + (sn === curSet ? ' on' : '') + (rs ? ' done' : '') + '" data-mcq-set="' + sn + '">Set ' + sn + ' (6 Qs)' + (rs ? ' · ' + rs.score + '/' + rs.max + ' ✓' : '') + '</button>';
-        }).join("") + '</div>';
-
-        const qCards = setObj.questions.map((q, qi) => {
-          const rv = revMap[q.id];
-          const chosen = Object.prototype.hasOwnProperty.call(draftSet, q.id) ? Number(draftSet[q.id]) : null;
-          return '<div class="mcq-qcard">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<b>Q' + q.number + ' (Set ' + curSet + ' · ' + (qi + 1) + '/6)</b>' +
-            '<span class="tag Unlocked" style="margin:0">' + esc(q.difficulty || "Moderate") + '</span>' +
-            '</div>' +
-            '<p style="margin:10px 0 0;font-size:15px;line-height:1.5">' + esc(q.question) + '</p>' +
-            '<div class="mcq-opts">' +
-            q.options.map((opt, oi) => {
-              let cls = "mcq-opt";
-              if (rv) {
-                if (oi === rv.correctIndex) cls += " right";
-                else if (oi === chosen && oi !== rv.correctIndex) cls += " wrong";
-              } else if (chosen === oi) {
-                cls += " sel";
-              }
-              return '<button type="button" class="' + cls + '" data-mcq-opt="' + esc(q.id) + '" data-opt-idx="' + oi + '"' + (rv ? ' disabled' : '') + '>' +
-                '<b>' + String.fromCharCode(65 + oi) + '.</b> <span>' + esc(opt) + '</span></button>';
-            }).join("") +
-            '</div>' +
-            (rv ? '<div class="mcq-exp"><b>' + (rv.isCorrect ? '<span class="p">Correct ✓</span>' : '<span class="f">Incorrect ✗</span>') + ' · Answer: Option ' + String.fromCharCode(65 + rv.correctIndex) + '</b><br>' + esc(rv.explanation) + '</div>' : '') +
-            '</div>';
-        }).join("");
-
-        const summaryBanner = resultSet
-          ? '<div class="mob-banner" style="margin-top:12px"><b>Set ' + curSet + ' Result:</b> Score <b>' + resultSet.score + ' / ' + resultSet.max + '</b> (' + resultSet.pct + '%) · Explanations revealed below.' +
-          ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Start Set ' + curSet + '</button></div>'
-          : '';
-
-        body =
-          '<div class="card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div><b>' + esc(d.topicName) + '</b> · ' + d.totalQuestions + ' IndiaBix-Style Video MCQs (5 Sets × 6)</div>' +
-          '</div>' +
-          '<h2 style="margin:6px 0 2px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</h2>' +
-          conceptHtml +
-          setPills +
-          summaryBanner +
-          '</div>' +
-          qCards +
-          '<div class="apt-pnav" style="margin-top:16px">' +
-          '<div class="apt-actions"><button type="button" class="btn o" id="mcq-prev-set"' + (curSet <= 1 ? ' disabled' : '') + '>← Previous Set</button>' +
-          '<button type="button" class="btn o" id="mcq-next-set"' + (curSet >= 5 ? ' disabled' : '') + '>Next Set →</button></div>' +
-          (!resultSet ? '<button type="button" class="btn" id="mcq-sub-set">Submit Set ' + curSet + ' (6 Questions)</button>' : '<span style="color:var(--ok);font-weight:700">Set ' + curSet + ' Submitted ✓</span>') +
-          '</div>';
-      }
-
-      const calc = renderAptCalcParts();
-      app.innerHTML =
-        topbar('<span>APTITUDE · VIDEO MCQ PRACTICE</span><span style="color:var(--mu);font-size:13px">5 Sets × 6 Questions = 30 MCQs</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="mcq-back">← Back</button><button type="button" class="btn o" id="mcq-home">← Home</button></div>' +
-        calc.btnHtml +
-        '</div>' +
-        body +
-        calc.popHtml +
-        '</div>' + foot;
-
-      wireTop();
-      $("mcq-back").onclick = () => go(backTarget === "aptplayer" ? "aptplayer" : "aptlevel");
-      $("mcq-home").onclick = () => go("home");
-      wireAptCalc();
-      app.querySelectorAll("[data-mcq-set]").forEach(b => b.onclick = () => {
-        APT_MCQ_STATE.curSet = +b.dataset.mcqSet;
-        rAptMcq();
-      });
-      if ($("mcq-prev-set")) $("mcq-prev-set").onclick = () => { if (APT_MCQ_STATE.curSet > 1) { APT_MCQ_STATE.curSet--; rAptMcq(); } };
-      if ($("mcq-next-set")) $("mcq-next-set").onclick = () => { if (APT_MCQ_STATE.curSet < 5) { APT_MCQ_STATE.curSet++; rAptMcq(); } };
-      app.querySelectorAll("[data-mcq-opt]").forEach(b => b.onclick = () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        storeVid.draft[cur] = storeVid.draft[cur] || {};
-        storeVid.draft[cur][b.dataset.mcqOpt] = +b.dataset.optIdx;
-        save();
-        rAptMcq();
-      });
-      if ($("mcq-retry-set")) $("mcq-retry-set").onclick = () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        delete storeVid.results[cur];
-        storeVid.draft[cur] = {};
-        save();
-        rAptMcq();
-      };
-      if ($("mcq-sub-set")) $("mcq-sub-set").onclick = async () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        const ansObj = storeVid.draft[cur] || {};
-        $("mcq-sub-set").disabled = true;
-        try {
-          const res = await fetch("/api/aptitude/mcq/submit", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", videoId: vid, set: cur, answers: ansObj })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) {
-            modal(esc(data.err || "Could not submit set."), [["OK"]]);
-            rAptMcq();
-            return;
-          }
-          storeVid.results[cur] = { score: data.score, max: data.max, pct: data.pct, review: data.review, at: Date.now() };
-          saveLocalOnly();
-          scheduleCloudSave(true);
-          rAptMcq();
-        } catch (_) {
-          modal("Network error submitting MCQ set.", [["OK"]]);
-          rAptMcq();
-        }
-      };
-    }
-
-    function rAptLevelTest() {
-      if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.render === "function") {
-        GvpAptExamUI.render();
-        return;
-      }
-    }
-    // ===== start =====
-    applyTheme(getTheme());
-    if (typeof window !== "undefined" && window.addEventListener) {
-      let mobT = null, wasMob = isMobileRestricted();
-      window.addEventListener("resize", () => {
-        clearTimeout(mobT);
-        mobT = setTimeout(() => {
-          const nowMob = isMobileRestricted();
-          if (nowMob !== wasMob) {
-            wasMob = nowMob;
-            if (U && V !== "login") render();
-          }
-        }, 120);
-      });
-    }
-    async function initAuthSession() {
-      try { localStorage.removeItem("gvp_session"); } catch (e) { }
-      if (typeof document !== "undefined") {
-        if (document.documentElement) document.documentElement.classList.add("gvp-login-html");
-        if (document.body) document.body.classList.add("gvp-login-view");
-      }
-      if (app) {
-        app.innerHTML =
-          '<div class="gvp-login-screen"><div class="card login" style="text-align:center">' +
-          '<div class="gvp-brand-eyebrow" style="text-align:center">GV Skill Portal</div>' +
-          '<div class="gvp-loader" role="status" aria-label="Loading"></div>' +
-          '<p class="gvp-tagline" style="margin:4px 0">Loading GV Skill Portal...</p>' +
-          '</div></div>';
-      }
-      const applyBootUser = async (usr) => {
-        U = usr.uid || usr.username || usr.email;
-        USER_EMAIL = usr.email || "";
-        USER_NAME = (usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student")));
-        USER_ROLE = usr.role || "student";
-        await load();
-        if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
-          await GvpAptExamUI.openAdminDemo({ autoStart: false });
-          return;
-        }
-        const activeExamLv = (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getActiveLevelMarker === "function")
-          ? GvpAptExamUI.getActiveLevelMarker()
-          : "";
-        if (activeExamLv) {
-          APT_STATE.levelCode = activeExamLv;
-          await openAptLevelTest(activeExamLv);
-          return;
-        }
-        V = "home";
-        render();
-      };
-      let bootErr = "";
-      if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
-        try {
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
-            const redir = await GvpFirebase.consumeRedirectResult();
-            if (redir && redir.ok && redir.idToken) {
-              const fbRes = await fetch("/api/auth/firebase", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  idToken: redir.idToken,
-                  displayName: (redir.user && redir.user.name) || "",
-                  remember: true
-                })
-              });
-              const fbData = await fbRes.json().catch(() => ({}));
-              if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
-                return;
-              }
-              bootErr = fbData.err || "";
-            } else if (redir && !redir.none && redir.err) {
-              bootErr = redir.err;
-            }
-          }
-
-          const r = await fetch("/api/auth/me", { credentials: "same-origin" });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.authenticated && d.user) {
-            await applyBootUser(d.user);
-            return;
-          }
-
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
-            const idToken = await GvpFirebase.getCurrentIdToken(false);
-            if (idToken) {
-              const fbRes = await fetch("/api/auth/firebase", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idToken, remember: true })
-              });
-              const fbData = await fbRes.json().catch(() => ({}));
-              if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
-                return;
-              }
-            }
-          }
-        } catch (_) { }
-      }
-      if (portalAdminToken && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
-        U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
-        await GvpAptExamUI.openAdminDemo({ autoStart: false });
-        return;
-      }
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
-      LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };
-      render();
-    }
-    let deferredInstallPrompt = null;
-    function isPwaStandalone() {
-      try {
-        return !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
-          (window.navigator && window.navigator.standalone === true));
-      } catch (_) { return false; }
-    }
-    function canInstallPwa() {
-      if (isPwaStandalone()) return false;
-      const hasWebInstall = typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function";
-      return hasWebInstall || !!deferredInstallPrompt;
-    }
-    if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("beforeinstallprompt", (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        if (U && V === "home") rHome();
-      });
-      window.addEventListener("appinstalled", () => {
-        deferredInstallPrompt = null;
-        if (U && V === "home") rHome();
-      });
-      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:") && !window.__gvpSwRegistered) {
-        window.__gvpSwRegistered = true;
-        navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => { });
-      }
-    }
-    async function triggerPwaInstall() {
-      const btn = $("pwa-install-btn");
-      if (btn) btn.setAttribute("aria-disabled", "true");
-      try {
-        if (typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function") {
-          await navigator.install();
-          deferredInstallPrompt = null;
-          if (U && V === "home") rHome();
-          return;
-        }
-        if (deferredInstallPrompt) {
-          const promptEvent = deferredInstallPrompt;
-          deferredInstallPrompt = null;
-          await promptEvent.prompt();
-          await promptEvent.userChoice.catch(() => ({}));
-          if (U && V === "home") rHome();
-        }
-      } catch (_) {
-      } finally {
-        if (btn) btn.removeAttribute("aria-disabled");
-      }
-    }
-    initAuthSession();
-
-  </script>
-</body>
-
-</html>
+... [truncated for diff preview]

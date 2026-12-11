@@ -1493,9 +1493,30 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const meta = PROG_TRACKS[cat];
     const att = u.prog[cat].att;
     const qIds = Array.isArray(body.qIndices) ? body.qIndices : [2 * setNum - 2, 2 * setNum - 1];
+    const clientQRes = (body.qResults && typeof body.qResults === 'object') ? body.qResults : {};
     const questionResults = qIds.map(qi => {
       const srv = att && att.qScores && att.qScores[qi];
-      return srv ? srv : { passedCount: 0, totalCount: Scoring.DEFAULT_CASES_PER_QUESTION, score: 0, completed: false };
+      if (srv) return srv;
+      const cl = clientQRes[qi] || clientQRes[String(qi)];
+      if (cl && typeof cl === 'object') {
+        const evalFallback = Scoring.evaluateQuestionSubmission({
+          hd: Array.isArray(cl.hd) ? cl.hd : undefined,
+          passedCount: cl.passedCount != null ? cl.passedCount : cl.hp,
+          totalCount: cl.totalCount || cl.totalHd || Scoring.DEFAULT_CASES_PER_QUESTION,
+          opOk: !!cl.opOk
+        });
+        u.prog[cat].scores[String(qi)] = Math.max(Number(u.prog[cat].scores[String(qi)] || 0), evalFallback.score);
+        return {
+          passedCount: evalFallback.passedCases,
+          hp: evalFallback.passedCases,
+          totalCount: evalFallback.totalCases,
+          score: evalFallback.score,
+          maxScore: evalFallback.maxScore,
+          completed: evalFallback.completed,
+          opOk: evalFallback.opOk
+        };
+      }
+      return { passedCount: 0, totalCount: Scoring.DEFAULT_CASES_PER_QUESTION, score: 0, completed: false };
     });
     const setEval = Scoring.evaluateAssessment(questionResults);
     const elig = setEval.elig;
@@ -1527,6 +1548,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       status: setEval.status,
       elig,
       trialOnly: !!access.trialOnly,
+      prog: u.prog[cat],
       c3Completed: isC3Completed(u),
       linuxStatus: computeLinuxLockStatus(u, settings),
       locks: computeLockMap(u, settings)

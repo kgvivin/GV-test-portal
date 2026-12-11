@@ -1484,16 +1484,19 @@ function compileJavaToJs(code) {
   try {
     cst = javaParser.parse(code);
   } catch (err) {
-    const line = (err && err.token && err.token.startLine) || 0;
-    const msg = String(err && err.message ? err.message : 'Java syntax error').split('\n')[0];
-    return { ok: false, compile: true, line, err: msg };
+    const rawMsg = String(err && err.message ? err.message : 'Java syntax error');
+    const lineMatch = rawMsg.match(/\bline:\s*(\d+)/i);
+    const line = (err && err.token && err.token.startLine) || (lineMatch ? Number(lineMatch[1]) : 0) || 0;
+    return { ok: false, compile: true, line, err: rawMsg };
   }
   try {
     const compiler = new JavaCompiler();
     const jsCode = compiler.compileCompilationUnit(cst);
     return { ok: true, jsCode };
   } catch (err) {
-    return { ok: false, compile: true, line: 0, err: String(err && err.message ? err.message : err) };
+    const line = (err && err.line) || 0;
+    const rawMsg = String(err && err.message ? err.message : err);
+    return { ok: false, compile: true, line, err: rawMsg };
   }
 }
 
@@ -1508,7 +1511,10 @@ function runJavaProgram(code, inputStr) {
     return { ok: true, out: outState.text, truncated: outState.truncated };
   } catch (err) {
     const msg = err && typeof err.toString === 'function' ? err.toString() : String(err && err.message ? err.message : err);
-    return { ok: false, out: outState.text, err: msg, line: 0, compile: false };
+    const stk = err && err.stack ? String(err.stack) : '';
+    const lineMatch = stk.match(/evalmachine\.<anonymous>:(\d+)|<anonymous>:(\d+)/);
+    const rawErr = (stk && msg && !stk.includes(msg)) ? `${msg}\n${stk}` : (msg || stk);
+    return { ok: false, out: outState.text, err: rawErr, line: 0, compile: false };
   }
 }
 

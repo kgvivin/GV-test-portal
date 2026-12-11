@@ -192,7 +192,10 @@ function executeSingleCase(q, setupSql, candidateSql, isOracle = false) {
 
     return { ok: true, ...out };
   } catch (err) {
-    return { ok: false, err: String(err && err.message ? err.message : err), columns: [], rows: [] };
+    const baseMsg = String(err && err.message ? err.message : err);
+    const codeTag = (err && err.code) ? `${err.code}: ` : '';
+    const detail = (err && err.errstr && !baseMsg.includes(err.errstr)) ? ` (${err.errstr})` : '';
+    return { ok: false, err: `${codeTag}${baseMsg}${detail}`, columns: [], rows: [] };
   } finally {
     try { db.close(); } catch (_) { }
   }

@@ -11,7 +11,7 @@ async function ensurePyodide() {
       const { loadPyodide } = require('pyodide');
       const py = await loadPyodide();
       py.runPython(`
-import sys, io, builtins, ast
+import sys, io, builtins, ast, traceback
 
 _ORIG_IMPORT = builtins.__import__
 _BLOCKED_MODS = {
@@ -60,7 +60,8 @@ def _gv_exec_python(code_str, stdin_str):
     try:
         tree = compile(code_str, "<student_code>", "exec")
     except SyntaxError as e:
-        return {"ok": False, "compile": True, "line": int(e.lineno or 0), "err": f"{type(e).__name__}: {e.msg}", "out": ""}
+        tb_txt = traceback.format_exc()
+        return {"ok": False, "compile": True, "line": int(e.lineno or 0), "err": tb_txt or f"{type(e).__name__}: {e.msg}", "out": ""}
 
     old_in, old_out, old_err = sys.stdin, sys.stdout, sys.stderr
     cap = _CapOut()
@@ -83,7 +84,8 @@ def _gv_exec_python(code_str, stdin_str):
             if tb.tb_frame.f_code.co_filename == "<student_code>":
                 line_no = int(tb.tb_lineno or 0)
             tb = tb.tb_next
-        return {"ok": False, "compile": False, "line": line_no, "err": f"{type(e).__name__}: {e}", "out": cap.getvalue(), "truncated": cap.truncated}
+        tb_txt = traceback.format_exc()
+        return {"ok": False, "compile": False, "line": line_no, "err": tb_txt or f"{type(e).__name__}: {e}", "out": cap.getvalue(), "truncated": cap.truncated}
     finally:
         sys.stdin, sys.stdout, sys.stderr = old_in, old_out, old_err
 `);

@@ -27,7 +27,7 @@ function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   });
 }
 
-async function saveSubmittedProgram(studentKey, payload) {
+async function saveSubmittedProgram(studentKey, payload, authSess) {
   const lang = db.normalizeCodeLibraryLang(payload && payload.language);
   const programKey = String((payload && payload.programKey) || '').trim();
   const courseLevel = String((payload && payload.courseLevel) || '').trim();
@@ -43,15 +43,27 @@ async function saveSubmittedProgram(studentKey, payload) {
   if (!sourceCode.trim()) {
     throw new Error('Submitted source code cannot be empty.');
   }
+  const now = Date.now();
   return db.upsertCodeLibraryEntry({
     studentKey,
+    studentUid: (authSess && authSess.uid) || studentKey,
+    studentEmail: (authSess && authSess.email) || '',
     language: lang,
     programKey,
+    courseName: (payload && payload.courseName) || (lang === 'c' ? 'C Programming' : lang.toUpperCase()),
     courseLevel,
+    levelNumber: Number(payload && payload.levelNumber) || 0,
+    setNumber: Number(payload && payload.setNumber) || 0,
+    questionNumber: Number(payload && payload.questionNumber) || 0,
     programName,
+    questionText: String((payload && payload.questionText) || ''),
     sourceCode,
     latestOutput,
-    updatedAt: Date.now()
+    submissionStatus: String((payload && payload.submissionStatus) || 'SUBMITTED'),
+    completionStatus: String((payload && payload.completionStatus) || ''),
+    testResults: (payload && payload.testResults && typeof payload.testResults === 'object') ? payload.testResults : null,
+    createdAt: now,
+    updatedAt: now
   });
 }
 
@@ -108,7 +120,7 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
       return true;
     }
     try {
-      const entry = await saveSubmittedProgram(studentKey, body);
+      const entry = await saveSubmittedProgram(studentKey, body, sess);
       sendJson(res, 200, { ok: true, entry, message: `Saved "${entry.programName}" to Code Library.` });
     } catch (e) {
       sendJson(res, 400, { ok: false, err: e.message || 'Unable to save program.' });

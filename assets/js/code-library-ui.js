@@ -30,12 +30,16 @@
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
     var css = [
       '.gvp-cl-list{display:grid;gap:8px}',
-      '.gvp-cl-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--c1);transition:border-color .16s ease,transform .16s ease}',
+      '.gvp-cl-lvgrp{background:var(--c1);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}',
+      '.gvp-cl-lvhdr{font-size:16px;font-weight:800;color:var(--lav-tx);margin:0 0 10px}',
+      '.gvp-cl-setgrp{margin-top:10px;padding-left:10px;border-left:2px solid var(--lav-bd)}',
+      '.gvp-cl-sethdr{font-size:13px;font-weight:700;color:var(--tx);margin:0 0 8px}',
+      '.gvp-cl-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:1px solid var(--bd);background:var(--c2);transition:border-color .16s ease,transform .16s ease}',
       '.gvp-cl-row:hover{border-color:var(--lav);transform:translateY(-1px)}',
       '.gvp-cl-row-left{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1}',
       '.gvp-cl-num{min-width:26px;height:26px;border-radius:8px;background:rgba(143,114,255,.16);color:var(--lav-tx);font:700 12.5px/26px system-ui,sans-serif;text-align:center;flex-shrink:0}',
       '.gvp-cl-meta{min-width:0;flex:1}',
-      '.gvp-cl-title{font-weight:700;font-size:14.5px;color:var(--tx);word-break:break-word}',
+      '.gvp-cl-title{font-weight:700;font-size:14px;color:var(--tx);word-break:break-word}',
       '.gvp-cl-sub{font-size:12px;color:var(--mu);margin-top:3px;word-break:break-word}',
       '.gvp-cl-open{flex-shrink:0;min-width:78px}',
       '.gvp-cl-code{margin:0;padding:14px 16px;border-radius:12px;border:1px solid var(--bd);background:#0c0c14;color:#e9e7f7;font:13.5px/1.55 Consolas,ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre;max-width:100%;-webkit-overflow-scrolling:touch}',
@@ -44,7 +48,7 @@
       '.gvp-hl-kw{color:#c084fc;font-weight:700}',
       '.gvp-hl-num{color:#fbbf24}',
       '.gvp-hl-prep{color:#67e8f9}',
-      '@media (max-width:600px){.gvp-cl-row{padding:10px 12px}.gvp-cl-code{font-size:12.5px;padding:12px}}'
+      '@media (max-width:600px){.gvp-cl-row{padding:10px}.gvp-cl-code{font-size:12.5px;padding:12px}}'
     ].join('\n');
     var st = document.createElement('style');
     st.id = STYLE_ID;
@@ -85,6 +89,26 @@
     var m = key.match(/_q_(\d+)$/i);
     if (m) return lang + ' Program #' + (Number(m[1]) + 1);
     return key ? key.replace(/[_-]+/g, ' ') : (lang + ' Saved Program');
+  }
+
+  function inferHierarchy(item) {
+    var lv = Number((item && item.levelNumber) || 0);
+    var st = Number((item && item.setNumber) || 0);
+    var qn = Number((item && item.questionNumber) || 0);
+    var catKey = '';
+    var key = String((item && item.programKey) || '').trim();
+    var km = key.match(/^([a-z]+\d+b?)_q_(\d+)$/i);
+    if (km) {
+      catKey = km[1];
+      var qIdx = Number(km[2]);
+      if (!st) st = Math.floor(qIdx / 2) + 1;
+      if (!qn) qn = (qIdx % 2) + 1;
+      if (!lv) {
+        var lm = catKey.match(/(\d+)/);
+        if (lm) lv = Number(lm[1]);
+      }
+    }
+    return { levelNumber: lv || 1, setNumber: st || 1, questionNumber: qn || 1, catKey: catKey };
   }
 
   function fmtDateTime(ts) {
@@ -230,6 +254,53 @@
     return { lang: state.viewerLang || state.activeLang || 'c', key: state.viewerKey || '' };
   }
 
+  function renderProgramRow(item, displayIndex, activeCatBadge, labelPrefix) {
+    var title = sanitizeTitle(item);
+    var compBadge = item.completionStatus === 'Completed'
+      ? ' <span class="tag Completed" style="margin:0 0 0 6px;font-size:11px">Completed</span>'
+      : (item.completionStatus ? ' <span class="tag InProgress" style="margin:0 0 0 6px;font-size:11px">' + esc(item.completionStatus) + '</span>' : '');
+    return '<div class="gvp-cl-row">' +
+      '<div class="gvp-cl-row-left">' +
+      '<span class="gvp-cl-num">' + displayIndex + '</span>' +
+      '<div class="gvp-cl-meta">' +
+      '<div class="gvp-cl-title">' + (labelPrefix ? esc(labelPrefix) + ' — ' : '') + esc(title) + compBadge + '</div>' +
+      '<div class="gvp-cl-sub">' + esc(activeCatBadge) + ' · ' + esc(item.courseLevel || 'Assessment') + ' · Saved ' + esc(fmtDateTime(item.updatedAt)) + '</div>' +
+      '</div></div>' +
+      '<button type="button" class="btn gvp-cl-open" data-cl-open-lang="' + esc(item.language) + '" data-cl-open-key="' + esc(item.programKey) + '">Open</button>' +
+      '</div>';
+  }
+
+  function renderCHierarchy(filtered, activeCat) {
+    var levels = {};
+    filtered.forEach(function (item) {
+      var h = inferHierarchy(item);
+      var lvKey = String(h.levelNumber);
+      if (!levels[lvKey]) levels[lvKey] = { levelNumber: h.levelNumber, label: item.courseLevel || ('C Level ' + h.levelNumber), sets: {} };
+      var stKey = String(h.setNumber);
+      if (!levels[lvKey].sets[stKey]) levels[lvKey].sets[stKey] = [];
+      levels[lvKey].sets[stKey].push(Object.assign({}, item, { _h: h }));
+    });
+    var lvKeys = Object.keys(levels).sort(function (a, b) { return Number(a) - Number(b); });
+    return lvKeys.map(function (lk) {
+      var lvObj = levels[lk];
+      var setKeys = Object.keys(lvObj.sets).sort(function (a, b) { return Number(a) - Number(b); });
+      var setsHtml = setKeys.map(function (sk) {
+        var rows = lvObj.sets[sk].sort(function (a, b) { return a._h.questionNumber - b._h.questionNumber; });
+        return '<div class="gvp-cl-setgrp">' +
+          '<div class="gvp-cl-sethdr">Set ' + esc(sk) + ' (' + rows.length + ')</div>' +
+          '<div class="gvp-cl-list">' +
+          rows.map(function (it) {
+            return renderProgramRow(it, it._h.questionNumber, activeCat.badge, 'Question ' + it._h.questionNumber);
+          }).join('') +
+          '</div></div>';
+      }).join('');
+      return '<div class="gvp-cl-lvgrp">' +
+        '<h3 class="gvp-cl-lvhdr">Level ' + esc(lk) + ' — ' + esc(lvObj.label) + '</h3>' +
+        setsHtml +
+        '</div>';
+    }).join('');
+  }
+
   function render() {
     var app = document.getElementById('app');
     if (!app || !host) return;
@@ -252,8 +323,11 @@
     var filtered = state.entries.filter(function (e) {
       if (e.language !== state.activeLang) return false;
       if (!q) return true;
+      var h = inferHierarchy(e);
+      var metaSearch = ('level ' + h.levelNumber + ' set ' + h.setNumber + ' question ' + h.questionNumber).toLowerCase();
       return sanitizeTitle(e).toLowerCase().includes(q) ||
-        String(e.courseLevel || '').toLowerCase().includes(q);
+        String(e.courseLevel || '').toLowerCase().includes(q) ||
+        metaSearch.includes(q);
     });
 
     var tabsHtml = '<div class="adm-tabs" style="margin-bottom:14px">' +
@@ -273,21 +347,14 @@
       listHtml = '<div class="card gvp-panel"><p style="margin:0;color:var(--mu)">' +
         (counts[state.activeLang]
           ? 'No saved programs match your search in ' + esc(activeCat.label) + '.'
-          : 'No programs submitted in ' + esc(activeCat.label) + ' yet. Click <b>Submit</b> in any coding assessment to store your latest code here.') +
+          : 'No programs submitted in ' + esc(activeCat.label) + ' yet. Click <b>Submit</b> in any coding assessment to store your latest code permanently here.') +
         '</p></div>';
+    } else if (state.activeLang === 'c') {
+      listHtml = renderCHierarchy(filtered, activeCat);
     } else {
       listHtml = '<div class="gvp-cl-list">' +
         filtered.map(function (item, idx) {
-          var title = sanitizeTitle(item);
-          return '<div class="gvp-cl-row">' +
-            '<div class="gvp-cl-row-left">' +
-            '<span class="gvp-cl-num">' + (idx + 1) + '</span>' +
-            '<div class="gvp-cl-meta">' +
-            '<div class="gvp-cl-title">' + esc(title) + '</div>' +
-            '<div class="gvp-cl-sub">' + esc(activeCat.badge) + ' · ' + esc(item.courseLevel || 'Assessment') + ' · Saved ' + esc(fmtDateTime(item.updatedAt)) + '</div>' +
-            '</div></div>' +
-            '<button type="button" class="btn gvp-cl-open" data-cl-open-lang="' + esc(item.language) + '" data-cl-open-key="' + esc(item.programKey) + '">Open</button>' +
-            '</div>';
+          return renderProgramRow(item, idx + 1, activeCat.badge, '');
         }).join('') +
         '</div>';
     }
@@ -300,8 +367,8 @@
       '</div>' +
       '<div class="card gvp-panel" style="margin-bottom:14px">' +
       '<div class="gvp-bar-between">' +
-      '<div><h2 style="margin:0 0 4px">Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Select a language and click <b>Open</b> on any saved program to view its full source code.</p></div>' +
-      '<input id="cl-search" type="search" placeholder="Filter by program or level..." value="' + esc(state.search) + '" style="min-width:220px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+      '<div><h2 style="margin:0 0 4px">Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Permanent database-backed repository organized by language, level, and set. Click <b>Open</b> on any program to inspect its question and source code.</p></div>' +
+      '<input id="cl-search" type="search" placeholder="Search title, level, set, question..." value="' + esc(state.search) + '" style="min-width:220px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
       '</div></div>' +
       tabsHtml +
       listHtml +
@@ -362,6 +429,7 @@
 
     var cat = getLangMeta(lang);
     var bodyHtml = '';
+    var reopenCat = '';
     if (state.viewerLoading) {
       bodyHtml = '<div class="card"><p style="margin:0">Loading saved program source code...</p></div>';
     } else if (state.viewerErr) {
@@ -372,6 +440,17 @@
       var item = state.viewerEntry;
       var title = sanitizeTitle(item);
       var catMeta = getLangMeta(item.language || lang);
+      var h = inferHierarchy(item);
+      reopenCat = h.catKey || '';
+      var qBlock = (item.questionText && String(item.questionText).trim())
+        ? '<div class="card gvp-panel" style="margin-bottom:14px">' +
+          '<div style="font-size:12px;font-weight:700;color:var(--lav-tx);margin-bottom:6px">ORIGINAL PROBLEM STATEMENT</div>' +
+          '<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.55">' + esc(item.questionText) + '</div>' +
+          '</div>'
+        : '';
+      var tcSummary = (item.testResults && item.testResults.totalCases)
+        ? (' · Test Cases: <b>' + Number(item.testResults.passedCases || 0) + ' / ' + Number(item.testResults.totalCases) + '</b> (Score: <b>' + Number(item.testResults.score || 0) + '/' + Number(item.testResults.maxScore || 100) + '</b>)')
+        : '';
       var outBlock = (item.latestOutput && String(item.latestOutput).trim())
         ? '<div class="card gvp-panel" style="margin-top:14px">' +
           '<h3 style="margin:0 0 8px;font-size:15px">Latest Execution Output</h3>' +
@@ -379,15 +458,19 @@
           '</div>'
         : '';
 
-      bodyHtml = '<div class="card gvp-panel">' +
+      bodyHtml = qBlock +
+        '<div class="card gvp-panel">' +
         '<div class="gvp-bar-between" style="margin-bottom:14px">' +
         '<div>' +
-        '<div class="gvp-brand-eyebrow">' + esc(catMeta.label) + '</div>' +
-        '<h2 style="margin:4px 0 6px">' + esc(title) + '</h2>' +
+        '<div class="gvp-brand-eyebrow">' + esc(catMeta.label) + (item.language === 'c' ? (' · Level ' + h.levelNumber + ' · Set ' + h.setNumber + ' · Question ' + h.questionNumber) : '') + '</div>' +
+        '<h2 style="margin:4px 0 6px">' + esc(title) + (item.completionStatus === 'Completed' ? ' <span class="tag Completed" style="font-size:12px;vertical-align:middle">Completed</span>' : '') + '</h2>' +
         '<div style="font-size:13px;color:var(--mu)">' +
-        'Language: <b>' + esc(catMeta.badge) + '</b> · Course Level: <b>' + esc(item.courseLevel || 'Assessment') + '</b> · Submitted: <b>' + esc(fmtDateTime(item.updatedAt)) + '</b>' +
+        'Language: <b>' + esc(catMeta.badge) + '</b> · Course: <b>' + esc(item.courseLevel || item.courseName || 'Assessment') + '</b> · Saved: <b>' + esc(fmtDateTime(item.updatedAt)) + '</b>' + tcSummary +
         '</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button type="button" class="btn" id="cl-view-copy">Copy Code</button>' +
+        (reopenCat ? '<button type="button" class="btn o" id="cl-view-reopen">Reopen in Course</button>' : '') +
+        '</div>' +
         '</div>' +
         '<pre class="gvp-cl-code"><code>' + highlightSource(item.sourceCode, item.language || lang) + '</code></pre>' +
         '</div>' +
@@ -419,6 +502,10 @@
         cp.textContent = 'Copied ✓';
         setTimeout(function () { if (cp) cp.textContent = 'Copy Code'; }, 1400);
       }).catch(function () { });
+    };
+    var ro = document.getElementById('cl-view-reopen');
+    if (ro && reopenCat) ro.onclick = function () {
+      host.go('levels', reopenCat);
     };
   }
 
