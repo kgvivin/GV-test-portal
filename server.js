@@ -26,13 +26,16 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
 };
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, nofollow'
   });
   res.end(JSON.stringify(data));
 }
@@ -427,6 +430,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (reqUrl.pathname === '/sw.js') {
           headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+        } else if (reqUrl.pathname === '/robots.txt' || reqUrl.pathname === '/sitemap.xml') {
+          headers['Cache-Control'] = 'public, max-age=3600';
         } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html' || reqUrl.pathname.startsWith('/assets/js/')) {
           headers['Cache-Control'] = 'no-cache';
         }

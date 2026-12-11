@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /assets/js/
+Disallow: /backups/
+Disallow: /scripts/
+
+Sitemap: https://gv-test-portal.onrender.com/sitemap.xml

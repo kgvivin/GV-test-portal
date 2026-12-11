@@ -10,11 +10,57 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="GV Skill Portal">
-  <title>GV Skill Portal – Growth Vision</title>
+  <title>GV Skill Portal – Growth Vision Skill Portal | GV Golden by Vivin</title>
+  <meta name="description" content="GV Skill Portal (Growth Vision Skill Portal) by Vivin K.G. (GV Golden) — Learn. Practice. Improve. Achieve. Interactive assessments in C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and DSA.">
+  <meta name="keywords" content="GV Skill Portal, Growth Vision Skill Portal, GV Golden, GV Skill Portal Vivin, Programming Assessments, Aptitude MCQ Portal">
+  <meta name="author" content="Vivin K.G. (GV Golden)">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://gv-test-portal.onrender.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GV Skill Portal">
+  <meta property="og:title" content="GV Skill Portal – Growth Vision Skill Portal">
+  <meta property="og:description" content="Welcome to the Growth Vision Skill Portal (GV Golden) by Vivin K.G. — Learn. Practice. Improve. Achieve. Practice C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and DSA.">
+  <meta property="og:url" content="https://gv-test-portal.onrender.com/">
+  <meta property="og:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png">
+  <meta property="og:image:alt" content="GV Skill Portal – Growth Vision Skill Portal Logo">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="GV Skill Portal – Growth Vision Skill Portal">
+  <meta name="twitter:description" content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal by Vivin K.G. (GV Golden).">
+  <meta name="twitter:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png">
   <link rel="manifest" href="/manifest.json">
+  <link rel="shortcut icon" type="image/png" href="/assets/images/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/images/icon-512.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "GV Golden",
+        "alternateName": ["Growth Vision", "Growth Vision Skill Portal"],
+        "url": "https://gv-test-portal.onrender.com/",
+        "logo": "https://gv-test-portal.onrender.com/assets/images/icon-512.png",
+        "founder": {
+          "@type": "Person",
+          "name": "Vivin K.G."
+        }
+      },
+      {
+        "@type": "WebSite",
+        "name": "GV Skill Portal",
+        "alternateName": ["Growth Vision Skill Portal", "GV Golden Skill Portal", "GV Skill Portal Vivin"],
+        "url": "https://gv-test-portal.onrender.com/",
+        "description": "Educational technology platform for learning and practicing C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and Data Structures & Algorithms.",
+        "publisher": {
+          "@type": "Organization",
+          "name": "GV Golden"
+        }
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       --bg: #f7f7fb;
@@ -3322,7 +3368,13 @@
 </head>
 
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif">
+      <h1>GV Skill Portal — Growth Vision Skill Portal</h1>
+      <p><strong>Learn. Practice. Improve. Achieve.</strong></p>
+      <p>Welcome to the Growth Vision Skill Portal (GV Golden), an interactive educational technology platform developed by Vivin K.G. Practice structured programming assessments in C, C++, Python, Java, and SQL, take timed 50-question Aptitude MCQ examinations, explore Linux and Data Structures &amp; Algorithms, and store your submitted solutions in your personal Code Library.</p>
+    </main>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
   <script src="/assets/js/scoring.js"></script>
   <script src="/assets/js/apt-exam-ui.js"></script>
@@ -6313,6 +6365,28 @@
       if (typeof document !== "undefined") {
         if (document.documentElement) document.documentElement.classList.toggle("gvp-login-html", onLoginView);
         if (document.body) document.body.classList.toggle("gvp-login-view", onLoginView);
+        const publicTitles = {
+          login: "GV Skill Portal – Growth Vision Skill Portal | GV Golden by Vivin",
+          about: "About GV Skill Portal – Growth Vision Skill Portal by Vivin K.G."
+        };
+        const privateTitles = {
+          home: "Dashboard – GV Skill Portal",
+          courses: "Courses – GV Skill Portal",
+          codelibrary: "Code Library – GV Skill Portal",
+          codelibraryview: "Program Viewer – Code Library | GV Skill Portal",
+          dsa: "Data Structures & Algorithms – GV Skill Portal",
+          aptitude: "Aptitude Learning – GV Skill Portal",
+          aptleveltest: "Aptitude Examination – GV Skill Portal",
+          linux: "Linux Essentials – GV Skill Portal",
+          admin: "Admin Lock – GV Skill Portal",
+          adminpanel: "Admin Settings – GV Skill Portal"
+        };
+        document.title = publicTitles[V] || privateTitles[V] || "GV Skill Portal – Growth Vision";
+        const robotsMeta = document.querySelector('meta[name="robots"]');
+        if (robotsMeta) {
+          const isPublic = (V === "login" || V === "about") && !U;
+          robotsMeta.setAttribute("content", isPublic ? "index, follow" : "noindex, nofollow");
+        }
       }
       const views = {
         login: rLogin,
