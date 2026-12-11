@@ -1146,6 +1146,16 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         } else {
           u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, maxSeq);
         }
+        if (inc.att && typeof inc.att === 'object') {
+          const attL = Number(inc.att.l || inc.att.setNum || 0);
+          if (Number.isInteger(attL) && attL >= 1 && attL <= PROG_TRACKS[cat].sets && u.prog[cat].done[attL] == null) {
+            const curAtt = u.prog[cat].att;
+            const curL = curAtt ? Number(curAtt.l || curAtt.setNum || 0) : 0;
+            if (!curAtt || attL > curL || Number(inc.att.updatedAt || 0) >= Number(curAtt.updatedAt || 0)) {
+              u.prog[cat].att = Object.assign({ l: attL, setNum: attL }, inc.att);
+            }
+          }
+        }
       }
     }
     await db.savePortalUser(userKey, u);
@@ -1290,6 +1300,16 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         let maxSeq = 1;
         while (maxSeq < meta.sets && u.prog[cat].done[maxSeq] != null) maxSeq++;
         u.prog[cat].unlocked = Math.max(Number(u.prog[cat].unlocked || 1), maxSeq);
+        if (inc.att && typeof inc.att === 'object') {
+          const attL = Number(inc.att.l || inc.att.setNum || 0);
+          if (Number.isInteger(attL) && attL >= 1 && attL <= meta.sets && u.prog[cat].done[attL] == null) {
+            const curAtt = u.prog[cat].att;
+            const curL = curAtt ? Number(curAtt.l || curAtt.setNum || 0) : 0;
+            if (!curAtt || attL > curL || Number(inc.att.updatedAt || 0) >= Number(curAtt.updatedAt || 0)) {
+              u.prog[cat].att = Object.assign({ l: attL, setNum: attL }, inc.att);
+            }
+          }
+        }
       }
     }
 

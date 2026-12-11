@@ -5633,6 +5633,12 @@
                     if (P[c].scores[k] == null || srvTr.scores[k] > P[c].scores[k]) P[c].scores[k] = srvTr.scores[k];
                   });
                 }
+                if (srvTr.att && typeof srvTr.att === "object") {
+                  const sL = Number(srvTr.att.l || srvTr.att.setNum || 0);
+                  if (sL >= 1 && P[c].done[sL] == null && (!P[c].att || sL > P[c].att.l || Number(srvTr.att.updatedAt || 0) >= Number(P[c].att.updatedAt || 0))) {
+                    P[c].att = Object.assign({ l: sL, qs: Array.isArray(srvTr.att.qs) ? srvTr.att.qs : [2 * sL - 2, 2 * sL - 1].filter(i => CATS[c] && CATS[c].qs && CATS[c].qs[i]), code: {}, res: {}, cur: Number(srvTr.att.cur || 0), end: Number(srvTr.att.end || 0) || (Date.now() + 30 * 60000) }, srvTr.att, { l: sL });
+                  }
+                }
                 if (Array.isArray(srvTr.hist) && srvTr.hist.length) {
                   const existing = Array.isArray(P[c].hist) ? P[c].hist : [];
                   const seen = new Set(existing.map(x => String(x.at || 0) + "_" + String(x.level || 0)));
@@ -5812,6 +5818,12 @@
           if (Array.isArray(mTr.hist) && mTr.hist.length) {
             P[c].hist = mTr.hist.slice(-25);
           }
+          if (mTr.att && typeof mTr.att === "object") {
+            const mL = Number(mTr.att.l || mTr.att.setNum || 0);
+            if (mL >= 1 && P[c].done[mL] == null && (!P[c].att || mL > P[c].att.l || Number(mTr.att.updatedAt || 0) >= Number(P[c].att.updatedAt || 0))) {
+              P[c].att = Object.assign({ l: mL, qs: Array.isArray(mTr.att.qs) ? mTr.att.qs : [2 * mL - 2, 2 * mL - 1].filter(i => CATS[c] && CATS[c].qs && CATS[c].qs[i]), code: {}, res: {}, cur: Number(mTr.att.cur || 0), end: Number(mTr.att.end || 0) || (Date.now() + 30 * 60000) }, mTr.att, { l: mL });
+            }
+          }
         });
       }
       const st = aptEnsureStore();
@@ -5904,15 +5916,17 @@
       if (typeof location !== "undefined" && location.protocol === "file:") return;
       try {
         const cloudRes = await GvpFirebase.loadStudentProgress(U);
-        if (cloudRes && cloudRes.ok && cloudRes.exists && cloudRes.data) {
-          applyCloudSnapshotToLocal(cloudRes.data);
-          await pushCloudMergeToBackend(cloudRes.data);
+        if (cloudRes && cloudRes.ok) {
+          if (cloudRes.exists && cloudRes.data) {
+            applyCloudSnapshotToLocal(cloudRes.data);
+            await pushCloudMergeToBackend(cloudRes.data);
+          }
+          await GvpFirebase.saveStudentProgress(
+            { uid: U },
+            buildLocalCloudSnapshot()
+          );
+          if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
         }
-        // Push local/migrated state back if Firestore doc was empty or missing any migrated progress
-        await GvpFirebase.saveStudentProgress(
-          { uid: U },
-          buildLocalCloudSnapshot()
-        );
         await GvpFirebase.startCloudSync(U, async (cloudData, meta) => {
           if (!U || !cloudData || (meta && meta.fromSameDevice)) return;
           applyCloudSnapshotToLocal(cloudData);

@@ -79,6 +79,45 @@
     return out;
   }
 
+  function sanitizeAtt(rawAtt, maxSets) {
+    if (!rawAtt || typeof rawAtt !== 'object') return null;
+    const l = Number(rawAtt.l || rawAtt.setNum || 0);
+    if (!Number.isInteger(l) || l < 1 || l > maxSets) return null;
+    const qs = Array.isArray(rawAtt.qs) ? rawAtt.qs.map(Number).filter(n => Number.isInteger(n) && n >= 0).slice(0, 10) : [];
+    const cur = Math.max(0, Math.min(Math.max(0, qs.length - 1), Number(rawAtt.cur || 0) || 0));
+    const resOut = {};
+    if (rawAtt.res && typeof rawAtt.res === 'object') {
+      for (const [qk, r] of Object.entries(rawAtt.res)) {
+        if (!r || typeof r !== 'object') continue;
+        resOut[String(qk)] = {
+          score: Number(r.score || 0),
+          maxScore: Number(r.maxScore || 50),
+          completed: !!r.completed,
+          hp: Number(r.hp || 0),
+          totalHd: Number(r.totalHd || 5)
+        };
+      }
+    }
+    return {
+      l,
+      qs,
+      cur,
+      res: resOut,
+      end: Number(rawAtt.end || 0) || (Date.now() + 30 * 60000),
+      updatedAt: Number(rawAtt.updatedAt || rawAtt.startedAt || 0) || Date.now()
+    };
+  }
+
+  function mergeAtt(attA, attB, mergedDone) {
+    const a = attA && (!mergedDone || mergedDone[String(attA.l)] == null) ? attA : null;
+    const b = attB && (!mergedDone || mergedDone[String(attB.l)] == null) ? attB : null;
+    if (!a) return b;
+    if (!b) return a;
+    if (b.l > a.l) return b;
+    if (a.l > b.l) return a;
+    return Number(b.updatedAt || 0) >= Number(a.updatedAt || 0) ? b : a;
+  }
+
   function sanitizeProgMap(rawProg) {
     const out = {};
     const src = (rawProg && typeof rawProg === 'object') ? rawProg : {};
@@ -125,7 +164,8 @@
       let maxSeq = 1;
       while (maxSeq < maxSets && done[String(maxSeq)] != null) maxSeq++;
       const unlocked = Math.min(maxSets, Math.max(1, Number(tr.unlocked || 1) || 1, maxSeq));
-      out[cat] = { unlocked, done, scores, hist };
+      const att = sanitizeAtt(tr.att, maxSets);
+      out[cat] = { unlocked, done, scores, hist, att: (att && done[String(att.l)] == null) ? att : null };
     }
     return out;
   }
@@ -157,7 +197,8 @@
       let maxSeq = 1;
       while (maxSeq < maxSets && done[String(maxSeq)] != null) maxSeq++;
       const unlocked = Math.min(maxSets, Math.max(1, tA.unlocked || 1, tB.unlocked || 1, maxSeq));
-      out[cat] = { unlocked, done, scores, hist: hist.slice(-25) };
+      const att = mergeAtt(tA.att, tB.att, done);
+      out[cat] = { unlocked, done, scores, hist: hist.slice(-25), att };
     }
     return out;
   }
@@ -679,11 +720,23 @@
     if (!uid) return { ok: false, data: null };
     try {
       await init();
+      if (auth && typeof auth.authStateReady === 'function') {
+        await auth.authStateReady();
+      }
       if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
         return { ok: false, unauthenticated: true, data: null };
       }
       const ref = sdk.fsMod.doc(fsDb, 'students', uid);
-      const snap = await sdk.fsMod.getDoc(ref);
+      let snap;
+      if (typeof sdk.fsMod.getDocFromServer === 'function') {
+        try {
+          snap = await sdk.fsMod.getDocFromServer(ref);
+        } catch (_) {
+          snap = await sdk.fsMod.getDoc(ref);
+        }
+      } else {
+        snap = await sdk.fsMod.getDoc(ref);
+      }
       if (snap.exists()) {
         const data = snap.data();
         lastCloudDoc = data;
@@ -699,11 +752,18 @@
   async function saveStudentProgress(profile, localSnap) {
     const uid = String((profile && profile.uid) || '').trim();
     if (!uid) return { ok: false, err: 'UID required for cloud save.' };
+    try {
+      await init();
+      if (auth && typeof auth.authStateReady === 'function') {
+        await auth.authStateReady();
+      }
+    } catch (_) { }
     if (!lastCloudDoc && typeof sdk !== 'undefined' && sdk) {
       await loadStudentProgress(uid).catch(() => {});
     }
+    const mergedSnap = lastCloudDoc ? mergeProgressSnapshots(localSnap, lastCloudDoc) : localSnap;
     const existingCreated = (lastCloudDoc && lastCloudDoc.createdAt) || getCachedCreatedAt(uid) || undefined;
-    const docData = buildStudentCloudDoc(profile, localSnap, existingCreated);
+    const docData = buildStudentCloudDoc(profile, mergedSnap, existingCreated);
     try {
       await init();
       if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
@@ -721,7 +781,7 @@
       try {
         const fresh = await loadStudentProgress(uid);
         if (fresh && fresh.ok && fresh.exists && fresh.data) {
-          retryDoc = buildStudentCloudDoc(profile, localSnap, fresh.data.createdAt);
+          retryDoc = buildStudentCloudDoc(profile, mergeProgressSnapshots(localSnap, fresh.data), fresh.data.createdAt);
         }
       } catch (_) { }
       saveRetryItem(uid, retryDoc, 1);
@@ -736,6 +796,9 @@
     currentUid = uid;
     try {
       await init();
+      if (auth && typeof auth.authStateReady === 'function') {
+        await auth.authStateReady();
+      }
       if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
         return { ok: false, unauthenticated: true };
       }
