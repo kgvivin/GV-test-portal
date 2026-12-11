@@ -432,10 +432,12 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
   }
 
   const uid = payload.sub.trim();
+  const cleanName = String(payload.name || '').trim().slice(0, 80);
 
   return {
     uid,
     email: cleanEmail,
+    name: cleanName,
     emailVerified: true,
     signInProvider,
     authTime: payload.auth_time
@@ -592,13 +594,17 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     try {
       const info = await initAuthStore();
       const regSt = await db.getRegistrationStatus();
+      const projectId = getFirebaseProjectId();
       sendJson(res, 200, {
         ok: true,
         multiUserMode: true,
         personalMode: false,
         singleStudentMode: false,
         authMode: 'firebase_google',
-        firebaseProjectId: getFirebaseProjectId(),
+        firebaseProjectId: projectId,
+        firebaseAuthDomain: `${projectId}.firebaseapp.com`,
+        oauthRedirectUri: `https://${projectId}.firebaseapp.com/__/auth/handler`,
+        supportedLocalOrigins: ['http://localhost:3001', 'http://127.0.0.1:3001', 'http://localhost:3000'],
         registrationOpen: true,
         registrationLocked: false,
         publicRegistrationEnabled: true,
@@ -707,13 +713,16 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       let isFirstTime = false;
       let isReturning = false;
       let migration = { migrated: false, portalMigrated: false, linuxMigrated: false, dsaMigrated: 0 };
+      const bodyDisplayName = String(body.displayName || '').trim().slice(0, 80);
+      const googleName = verified.name || bodyDisplayName;
 
       if (userRec) {
         isReturning = true;
+        const resolvedName = googleName || (userRec.name && userRec.name !== 'Student' ? userRec.name : '') || verified.email.split('@')[0] || 'Student';
         const cleanRec = {
           uid: verified.uid,
           email: verified.email,
-          name: userRec.name || 'Student',
+          name: resolvedName,
           passwordHash: userRec.passwordHash || '',
           role: 'student',
           authProvider: 'google.com',
@@ -736,10 +745,11 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             return true;
           }
           isReturning = true;
+          const resolvedName = googleName || (byEmail.name && byEmail.name !== 'Student' ? byEmail.name : '') || verified.email.split('@')[0] || 'Student';
           const cleanRec = {
             uid: verified.uid,
             email: verified.email,
-            name: byEmail.name || 'Student',
+            name: resolvedName,
             passwordHash: byEmail.passwordHash || '',
             role: 'student',
             authProvider: 'google.com',
@@ -752,10 +762,11 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           await db.upsertAuthUser(userRec);
         } else {
           isFirstTime = true;
+          const resolvedName = googleName || verified.email.split('@')[0] || 'Student';
           userRec = {
             uid: verified.uid,
             email: verified.email,
-            name: 'Student',
+            name: resolvedName,
             passwordHash: '',
             role: 'student',
             authProvider: 'google.com',

@@ -3325,6 +3325,7 @@
   <div id="app"></div>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
   <script src="/assets/js/scoring.js"></script>
+  <script src="/assets/js/code-library-ui.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
   <script src="/assets/js/firebase-portal.js"></script>
   <script>
@@ -5463,7 +5464,7 @@
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "dsa", "about", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "admin", "adminpanel"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "dsa", "about", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -6089,6 +6090,7 @@
           '<button type="button" class="gvp-top-nav-btn' + (V === "courses" ? ' on' : '') + '" id="top-nav-courses">Courses</button>' +
           '<button type="button" class="gvp-top-nav-btn' + (V === "aptitude" || V === "aptlevel" || V === "aptall" || V === "aptplaylist" || V === "aptplayer" || V === "aptmcq" || V === "aptleveltest" ? ' on' : '') + '" id="top-nav-apt">Aptitude</button>' +
           '<button type="button" class="gvp-top-nav-btn' + (V === "linux" ? ' on' : '') + '" id="top-nav-linux">Linux</button>' +
+          '<button type="button" class="gvp-top-nav-btn' + (V === "codelibrary" ? ' on' : '') + '" id="top-nav-codelib">Code Library</button>' +
           '</nav>'
         : '';
       const mobClockHtml = U
@@ -6113,6 +6115,7 @@
           '<button type="button" class="btn o" id="mob-nav-courses" style="text-align:left">Courses</button>' +
           '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude</button>' +
           '<button type="button" class="btn o" id="mob-nav-linux" style="text-align:left">Linux</button>' +
+          '<button type="button" class="btn o" id="mob-nav-codelib" style="text-align:left">Code Library</button>' +
           (showAdminNav ? '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' : '') +
           '<button type="button" class="btn o" id="mob-nav-about" style="text-align:left">About Us</button>' +
           '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
@@ -6136,11 +6139,23 @@
       if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
       if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
       if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
+      if (typeof GvpCodeLibraryUI !== "undefined") GvpCodeLibraryUI.resetState();
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
       LOGIN_WELCOME_PLAYED = false;
       NAV_STACK.length = 0;
       go("login");
     };
+    if (typeof GvpCodeLibraryUI !== "undefined") {
+      GvpCodeLibraryUI.init({
+        getUser: () => U,
+        getView: () => V,
+        go,
+        esc,
+        topbar,
+        foot,
+        wireTop: () => wireTop()
+      });
+    }
     if (typeof GvpDsaUI !== "undefined") {
       GvpDsaUI.init({
         getUser: () => U,
@@ -6171,6 +6186,7 @@
       if ($("top-nav-courses")) $("top-nav-courses").onclick = () => go("courses");
       if ($("top-nav-apt")) $("top-nav-apt").onclick = () => go("aptitude");
       if ($("top-nav-linux")) $("top-nav-linux").onclick = () => go("linux");
+      if ($("top-nav-codelib")) $("top-nav-codelib").onclick = () => go("codelibrary");
       if ($("top-nav-settings")) $("top-nav-settings").onclick = () => openAdminPanelModal();
       const mb = $("mob-menu-btn"), md = $("mob-drawer");
       if (mb && md) {
@@ -6183,6 +6199,7 @@
       if ($("mob-nav-courses")) $("mob-nav-courses").onclick = () => { if (md) md.classList.remove("open"); go("courses"); };
       if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
       if ($("mob-nav-linux")) $("mob-nav-linux").onclick = () => { if (md) md.classList.remove("open"); go("linux"); };
+      if ($("mob-nav-codelib")) $("mob-nav-codelib").onclick = () => { if (md) md.classList.remove("open"); go("codelibrary"); };
       if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); openAdminPanelModal(); };
       if ($("mob-nav-about")) $("mob-nav-about").onclick = () => { if (md) md.classList.remove("open"); go("about"); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
@@ -6201,6 +6218,7 @@
         login: rLogin,
         home: rHome,
         courses: rCourses,
+        codelibrary: () => GvpCodeLibraryUI.render(),
         dsa: () => GvpDsaUI.renderDsaScreen(),
         about: () => GvpDsaUI.renderAboutScreen(),
         cprog: rCProg,
@@ -6242,7 +6260,7 @@
         '<div class="gvp-brand-eyebrow" style="text-align:center">GV SKILL PORTAL</div>' +
         '<h1 style="letter-spacing:0.5px;font-size:20px;line-height:1.22;text-align:center">' + welcomeHtml + '</h1>' +
         '<p class="gvp-tagline" style="text-align:center;margin:4px 0 0">Learn. Practice. Improve. Achieve.</p>' +
-        (isFileProto ? '<div class="warn" style="margin:12px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3000</b> (or your live server URL) for Sign-In to work.</div>' : '') +
+        (isFileProto ? '<div class="warn" style="margin:12px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3001</b> (or your live server URL) for Sign-In to work.</div>' : '') +
         (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:12px;color:#e5dcff;border-color:rgba(143,114,255,.46);background:rgba(143,114,255,.16)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<form id="adm-login-form" novalidate>' +
         '<label for="adm-user">Username</label>' +
@@ -6418,7 +6436,7 @@
         $("adm-login-form").onsubmit = async (ev) => {
           ev.preventDefault();
           if (isFileProto) {
-            setLoginErr("Start the backend server (npm start) and open http://localhost:3000 to sign in.");
+            setLoginErr("Start the backend server (npm start) and open http://localhost:3001 to sign in.");
             return;
           }
           const username = ($("adm-user") ? $("adm-user").value : "").trim();
@@ -6460,7 +6478,7 @@
 
       const startGoogleSignIn = async () => {
         if (isFileProto) {
-          setLoginErr("Start the backend server (npm start) and open http://localhost:3000 to sign in.");
+          setLoginErr("Start the backend server (npm start) and open http://localhost:3001 to sign in.");
           return;
         }
         if (typeof GvpFirebase === "undefined") {
@@ -6484,12 +6502,24 @@
             setLoginErr((gRes && gRes.err) || "Google Sign-In did not complete.");
             return;
           }
-          const res = await fetch("/api/auth/firebase", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: gRes.idToken, remember })
-          });
+          let res;
+          try {
+            res = await fetch("/api/auth/firebase", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                idToken: gRes.idToken,
+                displayName: (gRes.user && gRes.user.name) || "",
+                remember
+              })
+            });
+          } catch (apiErr) {
+            if (typeof console !== "undefined" && console.error) console.error("[Google Sign-In Backend Error]", apiErr);
+            setLoginBusy(false);
+            setLoginErr("Backend authentication request (/api/auth/firebase) failed: " + ((apiErr && apiErr.message) || "Server unreachable on " + location.origin));
+            return;
+          }
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok || !data.user) {
             try { await GvpFirebase.signOutGoogle(); } catch (_) { }
@@ -6498,9 +6528,11 @@
             return;
           }
           await finishLogin(data);
-        } catch (_) {
+        } catch (err) {
+          if (typeof console !== "undefined" && console.error) console.error("[Google Sign-In Error]", err);
           setLoginBusy(false);
-          setLoginErr("Unable to connect to Google Sign-In or GV Skill Portal server.");
+          const detail = (err && (err.message || err.code)) ? String(err.message || err.code) : "Unknown authentication error";
+          setLoginErr("Google Sign-In error: " + detail);
         }
       };
 
@@ -6648,6 +6680,7 @@
         '<div class="gvp-hero-actions">' +
         '<button type="button" class="btn" id="hero-start-learning">Start Learning</button>' +
         '<button type="button" class="btn o" id="hero-explore-courses">Explore Courses</button>' +
+        '<button type="button" class="btn o" id="hero-open-codelib">Code Library</button>' +
         installBtn +
         '</div></div>' +
         '<div class="gvp-hero-showcase">' +
@@ -6692,6 +6725,7 @@
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
       if ($("hero-start-learning")) $("hero-start-learning").onclick = () => go("cprog");
       if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
+      if ($("hero-open-codelib")) $("hero-open-codelib").onclick = () => go("codelibrary");
     }
     function renderCourseVideoBox(v, courseKey) {
       if (!v) return "";
@@ -7459,6 +7493,22 @@
             opOk: !!(att.res[qi].op && att.res[qi].op[0]),
             score: att.res[qi].score,
             completed: att.res[qi].completed
+          })
+        }).catch(() => { });
+        const latestOutput = opRes.ok
+          ? String(opRes.out || "")
+          : String(opRes.err || opRes.out || "");
+        fetch("/api/code-library/save", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            language: lang,
+            programKey: c + "_q_" + qi,
+            courseLevel: cat.title || cat.name || c,
+            programName: q.title || q.t || ("Question " + (qi + 1)),
+            sourceCode: code,
+            latestOutput
           })
         }).catch(() => { });
       }
@@ -10085,7 +10135,11 @@
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idToken: redir.idToken, remember: true })
+                body: JSON.stringify({
+                  idToken: redir.idToken,
+                  displayName: (redir.user && redir.user.name) || "",
+                  remember: true
+                })
               });
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {

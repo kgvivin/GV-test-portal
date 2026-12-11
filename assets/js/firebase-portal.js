@@ -381,18 +381,28 @@
   async function init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
-      const cfgResp = await fetch('/api/auth/firebase-config', { credentials: 'same-origin', cache: 'no-store' });
+      let cfgResp;
+      try {
+        cfgResp = await fetch('/api/auth/firebase-config', { credentials: 'same-origin', cache: 'no-store' });
+      } catch (netErr) {
+        throw new Error('Cannot reach GV Skill Portal backend server at ' + (typeof location !== 'undefined' ? location.origin : 'localhost:3001') + ' (' + ((netErr && netErr.message) || 'network error') + '). Ensure npm start is running.');
+      }
       const cfgData = await cfgResp.json().catch(() => ({}));
       if (!cfgResp.ok || !cfgData.ok || !cfgData.config) {
-        throw new Error(cfgData.err || 'Firebase configuration could not be loaded.');
+        throw new Error(cfgData.err || ('Firebase configuration endpoint returned HTTP ' + cfgResp.status + '.'));
       }
       const config = cfgData.config;
 
-      const [appMod, authMod, fsMod] = await Promise.all([
-        import(`${FIREBASE_CDN_BASE}/firebase-app.js`),
-        import(`${FIREBASE_CDN_BASE}/firebase-auth.js`),
-        import(`${FIREBASE_CDN_BASE}/firebase-firestore.js`)
-      ]);
+      let appMod, authMod, fsMod;
+      try {
+        [appMod, authMod, fsMod] = await Promise.all([
+          import(`${FIREBASE_CDN_BASE}/firebase-app.js`),
+          import(`${FIREBASE_CDN_BASE}/firebase-auth.js`),
+          import(`${FIREBASE_CDN_BASE}/firebase-firestore.js`)
+        ]);
+      } catch (cdnErr) {
+        throw new Error('Failed to load Firebase Auth SDK from gstatic.com (' + ((cdnErr && cdnErr.message) || 'module import failed') + '). Check your internet connection.');
+      }
 
       sdk = { appMod, authMod, fsMod };
       const existingApps = appMod.getApps();
@@ -403,8 +413,9 @@
       } catch (_) { }
 
       googleProvider = new authMod.GoogleAuthProvider();
-      // Request minimal email identity only; do not request profile photo/contacts/drive/calendar scopes
+      // Request minimal OpenID email + profile displayName only; no Gmail inbox/Contacts/Drive/Calendar scopes
       googleProvider.addScope('email');
+      googleProvider.addScope('profile');
       // Never rely on Google `hd` parameter for security; domain enforcement happens on backend + Firestore rules
       googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -435,16 +446,29 @@
 
   function mapAuthError(err) {
     const code = (err && err.code) || '';
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      return { ok: false, cancelled: true, code, err: 'Google Sign-In popup was closed before completing.' };
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled') {
+      return { ok: false, cancelled: true, code, err: 'Google Sign-In was cancelled before completion.' };
+    }
+    if (code === 'auth/popup-blocked') {
+      return { ok: false, code, err: 'Google Sign-In popup was blocked by your browser. Please allow popups for this site and try again.' };
     }
     if (code === 'auth/unauthorized-domain') {
       const host = (typeof window !== 'undefined' && window.location && window.location.hostname) || 'this domain';
+      const origin = (typeof window !== 'undefined' && window.location && window.location.origin) || host;
       return {
         ok: false,
         code,
-        err: `Google Sign-In is not yet authorized for "${host}". Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`
+        err: `Google Sign-In is not authorized for "${origin}". Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains (e.g., localhost and your Render domain).`
       };
+    }
+    if (code === 'auth/account-exists-with-different-credential') {
+      return { ok: false, code, err: 'An account already exists with this Gmail address under a different sign-in provider.' };
+    }
+    if (code === 'auth/user-disabled') {
+      return { ok: false, code, err: 'This Google account has been disabled in Firebase Authentication.' };
+    }
+    if (code === 'auth/too-many-requests') {
+      return { ok: false, code, err: 'Too many sign-in attempts. Please wait a moment and try again.' };
     }
     if (code === 'auth/network-request-failed') {
       return { ok: false, code, err: 'Network error connecting to Google Sign-In. Check your internet connection and retry.' };
@@ -473,22 +497,27 @@
       return { ok: false, code: 'GMAIL_ONLY', err: GMAIL_ONLY_ERROR_MESSAGE };
     }
     const idToken = await fbUser.getIdToken(true);
+    const cleanName = String(fbUser.displayName || '').trim().slice(0, 80);
     return {
       ok: true,
       idToken,
       user: {
         uid: fbUser.uid,
-        email: cleanEmail
+        email: cleanEmail,
+        name: cleanName
       }
     };
   }
 
   async function signInWithGoogle() {
-    await init();
     try {
+      await init();
       const cred = await sdk.authMod.signInWithPopup(auth, googleProvider);
       return await validateAndExtractFirebaseUser(cred && cred.user);
     } catch (err) {
+      if (typeof console !== 'undefined' && console.error) {
+        console.error('[GvpFirebase] signInWithGoogle error:', err);
+      }
       if (shouldFallbackToRedirect(err)) {
         try {
           if (typeof sessionStorage !== 'undefined') {

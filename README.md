@@ -11,14 +11,19 @@
 ## Getting Started
 
 ### Option 1: Run with Local Node.js Server (Recommended)
-Start the server cleanly on default port `3000` (or set `$env:PORT=3001`):
+Start the server cleanly on default port `3001` (or set `$env:PORT=<port>`):
 ```powershell
 cd "C:\Users\Vivin K G\G V Test portal\GV-test-portal"
 npm start
 ```
 > Keep the terminal window open while using the portal, as closing the terminal stops the local Node.js server.
 
-Then open **http://localhost:3000** (or `http://localhost:PORT`) in Chrome or Edge. Firebase Google Sign-In and backend APIs require running via the Node.js HTTP/HTTPS server rather than `file://`.
+Then open **http://localhost:3001** (or `http://localhost:PORT`) in Chrome or Edge. Firebase Google Sign-In and backend APIs require running via the Node.js HTTP/HTTPS server rather than `file://`.
+
+### Google OAuth / Firebase Authorized Origins & Redirect URIs
+- **Firebase Auth Domain**: `gv-skill-portal.firebaseapp.com`
+- **OAuth Redirect URI**: `https://gv-skill-portal.firebaseapp.com/__/auth/handler`
+- **Authorized Domains (Firebase Console -> Authentication -> Settings -> Authorized domains)**: `localhost`, `127.0.0.1`, and your Render production domain (e.g., `gv-skill-portal.onrender.com`).
 
 ---
 

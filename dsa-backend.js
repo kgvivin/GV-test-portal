@@ -2,6 +2,7 @@ const { getAuthSession } = require('./auth-backend');
 const { dispatchToWorker, SUPPORTED_LANGS } = require('./lang-runner');
 const db = require('./central-db');
 const Scoring = require('./assets/js/scoring');
+const { saveSubmittedProgram } = require('./code-library-backend');
 
 function makeProblem(id, title, difficulty, description, inputFormat, outputFormat, constraints, sampleInput, expectedOutput, hiddenTests, templates, hint) {
   return {
@@ -803,6 +804,18 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
         at: Date.now()
       };
       await db.saveDsaLevelProgress(studentKey, levelId, rec);
+      try {
+        const sampleRes = Array.isArray(evalRes.testResults) ? evalRes.testResults[0] : null;
+        const dsaOut = sampleRes ? (sampleRes.actual || sampleRes.err || '') : '';
+        await saveSubmittedProgram(studentKey, {
+          language: body.lang || 'c',
+          programKey: `dsa_${prob.id}`,
+          courseLevel: lv.title || `DSA ${levelId}`,
+          programName: prob.title,
+          sourceCode: String(body.code || ''),
+          latestOutput: dsaOut
+        });
+      } catch (_) { }
 
       const updated = await getDsaCurriculumState(studentKey);
       sendJson(res, 200, Object.assign({

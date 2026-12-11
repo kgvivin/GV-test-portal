@@ -155,7 +155,19 @@ async function initSchema() {
       payload TEXT NOT NULL,
       updated_at BIGINT NOT NULL,
       PRIMARY KEY (user_email, level_id)
-    )`
+    )`,
+    `CREATE TABLE IF NOT EXISTS code_library (
+      student_key TEXT NOT NULL,
+      language TEXT NOT NULL,
+      program_key TEXT NOT NULL,
+      course_level TEXT NOT NULL,
+      program_name TEXT NOT NULL,
+      source_code TEXT NOT NULL,
+      latest_output TEXT NOT NULL DEFAULT '',
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (student_key, language, program_key)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_code_library_student ON code_library (student_key, language, updated_at DESC)`
   ];
   for (const stmt of ddl) {
     if (mode === 'postgres') {
@@ -695,7 +707,27 @@ async function migrateStudentRecordsToUid(legacyEmail, uid) {
     dsaMigrated++;
   }
 
-  return { migrated: portalMigrated || linuxMigrated || dsaMigrated > 0, portalMigrated, linuxMigrated, dsaMigrated };
+  // 4. Migrate code_library rows non-destructively (latest wins on conflict)
+  const legacyLibRows = await getAll(
+    `SELECT language, program_key, course_level, program_name, source_code, latest_output, updated_at
+     FROM code_library WHERE student_key = $1`,
+    [legacyKey]
+  );
+  for (const r of legacyLibRows) {
+    await upsertCodeLibraryEntry({
+      studentKey: targetUid,
+      language: r.language,
+      programKey: r.program_key,
+      courseLevel: r.course_level,
+      programName: r.program_name,
+      sourceCode: r.source_code,
+      latestOutput: r.latest_output || '',
+      updatedAt: Number(r.updated_at || Date.now()),
+      onlyIfNewer: true
+    });
+  }
+
+  return { migrated: portalMigrated || linuxMigrated || dsaMigrated > 0 || legacyLibRows.length > 0, portalMigrated, linuxMigrated, dsaMigrated };
 }
 
 async function getRegistrationStatus() {
@@ -990,6 +1022,94 @@ async function upsertStudySubject(email, subj) {
   );
 }
 
+function normalizeCodeLibraryLang(lang) {
+  const clean = String(lang || '').trim().toLowerCase();
+  if (clean === 'c' || clean === 'cpp' || clean === 'python' || clean === 'java' || clean === 'sql') {
+    return clean;
+  }
+  if (clean === 'py') return 'python';
+  if (clean === 'c++') return 'cpp';
+  return '';
+}
+
+async function upsertCodeLibraryEntry(entry) {
+  await ensureDbReady();
+  const studentKey = normalizeStorageKey(entry && entry.studentKey);
+  const language = normalizeCodeLibraryLang(entry && entry.language);
+  const programKey = String((entry && entry.programKey) || '').trim().slice(0, 160);
+  const courseLevel = String((entry && entry.courseLevel) || '').trim().slice(0, 160);
+  const programName = String((entry && entry.programName) || '').trim().slice(0, 240);
+  const sourceCode = String((entry && entry.sourceCode) == null ? '' : entry.sourceCode);
+  const latestOutput = String((entry && entry.latestOutput) == null ? '' : entry.latestOutput).slice(0, 16000);
+  const updatedAt = Number((entry && entry.updatedAt) || Date.now()) || Date.now();
+  if (!studentKey || !language || !programKey || !programName || !sourceCode.trim()) {
+    throw new Error('Valid studentKey, language, programKey, programName, and sourceCode are required.');
+  }
+
+  if (entry && entry.onlyIfNewer) {
+    await execSql(
+      `INSERT INTO code_library (student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (student_key, language, program_key) DO NOTHING`,
+      [studentKey, language, programKey, courseLevel, programName, sourceCode, latestOutput, updatedAt]
+    );
+  } else {
+    await execSql(
+      `INSERT INTO code_library (student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (student_key, language, program_key) DO UPDATE SET
+         course_level = EXCLUDED.course_level,
+         program_name = EXCLUDED.program_name,
+         source_code = EXCLUDED.source_code,
+         latest_output = EXCLUDED.latest_output,
+         updated_at = EXCLUDED.updated_at`,
+      [studentKey, language, programKey, courseLevel, programName, sourceCode, latestOutput, updatedAt]
+    );
+  }
+
+  return {
+    studentKey,
+    language,
+    programKey,
+    courseLevel,
+    programName,
+    sourceCode,
+    latestOutput,
+    updatedAt
+  };
+}
+
+async function getCodeLibraryEntries(rawStudentKey, rawLanguage) {
+  await ensureDbReady();
+  const studentKey = normalizeStorageKey(rawStudentKey);
+  if (!studentKey) return [];
+  const langFilter = rawLanguage ? normalizeCodeLibraryLang(rawLanguage) : '';
+  const rows = langFilter
+    ? await getAll(
+        `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+         FROM code_library
+         WHERE student_key = $1 AND language = $2
+         ORDER BY updated_at DESC`,
+        [studentKey, langFilter]
+      )
+    : await getAll(
+        `SELECT student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at
+         FROM code_library
+         WHERE student_key = $1
+         ORDER BY updated_at DESC`,
+        [studentKey]
+      );
+  return rows.map(r => ({
+    language: r.language,
+    programKey: r.program_key,
+    courseLevel: r.course_level,
+    programName: r.program_name,
+    sourceCode: r.source_code,
+    latestOutput: r.latest_output || '',
+    updatedAt: Number(r.updated_at || 0)
+  }));
+}
+
 module.exports = {
   DATA_DIR,
   SQLITE_PATH,
@@ -1032,5 +1152,8 @@ module.exports = {
   saveAptMcqVideo,
   seedAptMcqVideosIfEmpty,
   getStudySubjectsForUser,
-  upsertStudySubject
+  upsertStudySubject,
+  normalizeCodeLibraryLang,
+  upsertCodeLibraryEntry,
+  getCodeLibraryEntries
 };

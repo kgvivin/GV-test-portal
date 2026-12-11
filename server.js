@@ -8,9 +8,10 @@ const { handleAptMcqRoute } = require('./apt-mcq-backend');
 const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, handleAdminCoreRoute, checkAdminAuth, initAuthStore } = require('./auth-backend');
 const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
+const { handleCodeLibraryRoute } = require('./code-library-backend');
 const { getDbInfo } = require('./central-db');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
 const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000;
 const playlistCache = new Map();
@@ -354,6 +355,10 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
+    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save') {
+      const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
     if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
@@ -380,6 +385,7 @@ const server = http.createServer(async (req, res) => {
       'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
       'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
       'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js',
+      'code-library-backend.js',
       'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
     ]);
     if (

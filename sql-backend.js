@@ -2,6 +2,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { getAuthSession } = require('./auth-backend');
 const { SQL_LEVEL_DEFS } = require('./sql-questions');
 const Scoring = require('./assets/js/scoring');
+const { saveSubmittedProgram } = require('./code-library-backend');
 
 const QUESTION_MAP = new Map();
 for (const lv of SQL_LEVEL_DEFS) {
@@ -374,6 +375,23 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
       hd.push(tablesMatch(act, exp, q.ordered !== false));
     }
     const qEval = Scoring.evaluateQuestionSubmission({ hd, opOk });
+    const sampleCols = Array.isArray(openAct.columns) ? openAct.columns : [];
+    const sampleRows = Array.isArray(openAct.rows) ? openAct.rows : [];
+    const sqlOutSummary = openAct.ok
+      ? (sampleCols.length
+          ? `${sampleCols.join(' | ')}\n${sampleRows.slice(0, 10).map(r => (Array.isArray(r) ? r.join(' | ') : '')).join('\n')}`.trim()
+          : '(Query executed, 0 columns)')
+      : (openAct.err || firstErr || '');
+    try {
+      await saveSubmittedProgram(sess.uid || sess.email, {
+        language: 'sql',
+        programKey: q.id,
+        courseLevel: `SQL Level ${q.level}`,
+        programName: q.title,
+        sourceCode: String(body.code || ''),
+        latestOutput: sqlOutSummary
+      });
+    } catch (_) { }
     sendJson(res, 200, {
       ok: true,
       err: firstErr,
