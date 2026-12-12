@@ -118,6 +118,55 @@
     return Number(b.updatedAt || 0) >= Number(a.updatedAt || 0) ? b : a;
   }
 
+  function sanitizeCodeLib(rawLib) {
+    const out = {};
+    if (!rawLib || typeof rawLib !== 'object' || Array.isArray(rawLib)) return out;
+    let count = 0;
+    for (const [k, item] of Object.entries(rawLib)) {
+      if (count >= 120) break;
+      if (!k || !item || typeof item !== 'object') continue;
+      const lang = String(item.language || '').trim().toLowerCase();
+      const pKey = String(item.programKey || '').trim().slice(0, 120);
+      const src = String(item.sourceCode == null ? '' : item.sourceCode);
+      if (!lang || !pKey || !src.trim() || src.length > 16000) continue;
+      const mapKey = `${lang}:${pKey}`;
+      out[mapKey] = {
+        language: lang,
+        programKey: pKey,
+        courseName: String(item.courseName || '').slice(0, 80),
+        courseLevel: String(item.courseLevel || '').slice(0, 80),
+        levelNumber: Math.max(0, Math.trunc(Number(item.levelNumber) || 0)),
+        setNumber: Math.max(0, Math.trunc(Number(item.setNumber) || 0)),
+        questionNumber: Math.max(0, Math.trunc(Number(item.questionNumber) || 0)),
+        programName: String(item.programName || pKey).slice(0, 180),
+        questionText: String(item.questionText || '').slice(0, 1200),
+        sourceCode: src,
+        latestOutput: String(item.latestOutput || '').slice(0, 2000),
+        submissionStatus: String(item.submissionStatus || 'SUBMITTED').slice(0, 40),
+        completionStatus: String(item.completionStatus || '').slice(0, 40),
+        createdAt: Number(item.createdAt || item.updatedAt || 0) || Date.now(),
+        updatedAt: Number(item.updatedAt || 0) || Date.now()
+      };
+      count++;
+    }
+    return out;
+  }
+
+  function mergeCodeLib(aRaw, bRaw) {
+    const a = sanitizeCodeLib(aRaw);
+    const b = sanitizeCodeLib(bRaw);
+    const out = Object.assign({}, a);
+    for (const [k, itemB] of Object.entries(b)) {
+      const itemA = out[k];
+      if (!itemA || Number(itemB.updatedAt || 0) >= Number(itemA.updatedAt || 0)) {
+        out[k] = Object.assign({}, itemB, {
+          createdAt: itemA ? Math.min(Number(itemA.createdAt || itemB.createdAt), Number(itemB.createdAt || itemA.createdAt)) : itemB.createdAt
+        });
+      }
+    }
+    return out;
+  }
+
   function sanitizeProgMap(rawProg) {
     const out = {};
     const src = (rawProg && typeof rawProg === 'object') ? rawProg : {};
@@ -167,6 +216,7 @@
       const att = sanitizeAtt(tr.att, maxSets);
       out[cat] = { unlocked, done, scores, hist, att: (att && done[String(att.l)] == null) ? att : null };
     }
+    out._codeLib = sanitizeCodeLib(src._codeLib);
     return out;
   }
 
@@ -200,6 +250,7 @@
       const att = mergeAtt(tA.att, tB.att, done);
       out[cat] = { unlocked, done, scores, hist: hist.slice(-25), att };
     }
+    out._codeLib = mergeCodeLib(a._codeLib, b._codeLib);
     return out;
   }
 

@@ -5773,6 +5773,9 @@
         ALL_ASSESS_KEYS.forEach(c => {
           if (P[c]) progOut[c] = P[c];
         });
+        if (P._codeLib && typeof P._codeLib === "object") {
+          progOut._codeLib = P._codeLib;
+        }
       }
       const st = (typeof aptEnsureStore === "function") ? aptEnsureStore() : ((P && P.apt) || {});
       return {
@@ -5825,6 +5828,19 @@
             }
           }
         });
+        if (merged.prog._codeLib && typeof merged.prog._codeLib === "object") {
+          P._codeLib = P._codeLib || {};
+          for (const [ck, cItem] of Object.entries(merged.prog._codeLib)) {
+            if (!cItem || typeof cItem !== "object") continue;
+            const prevCl = P._codeLib[ck];
+            if (!prevCl || Number(cItem.updatedAt || 0) >= Number(prevCl.updatedAt || 0)) {
+              P._codeLib[ck] = cItem;
+            }
+          }
+          if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
+            GvpCodeLibraryUI.resetState();
+          }
+        }
       }
       const st = aptEnsureStore();
       if (merged.aptLevels && typeof merged.aptLevels === "object") {
@@ -6324,7 +6340,26 @@
         topbar,
         foot,
         authFetch,
-        wireTop: () => wireTop()
+        wireTop: () => wireTop(),
+        getLocalCodeLib: () => (P && P._codeLib && typeof P._codeLib === "object") ? Object.values(P._codeLib) : [],
+        onCodeLibLoaded: (entries) => {
+          if (!P || !Array.isArray(entries)) return;
+          P._codeLib = P._codeLib || {};
+          let changed = false;
+          entries.forEach(item => {
+            if (!item || !item.language || !item.programKey) return;
+            const mk = item.language + ":" + item.programKey;
+            const prev = P._codeLib[mk];
+            if (!prev || Number(item.updatedAt || 0) > Number(prev.updatedAt || 0)) {
+              P._codeLib[mk] = item;
+              changed = true;
+            }
+          });
+          if (changed) {
+            saveLocalOnly();
+            scheduleCloudSave(true);
+          }
+        }
       });
     }
     if (typeof GvpDsaUI !== "undefined") {
@@ -7755,6 +7790,13 @@
             });
             const clData = await clRes.json().catch(() => ({}));
             if (clRes.ok && clData.ok) {
+              if (P) {
+                P._codeLib = P._codeLib || {};
+                const savedEntry = clData.entry || Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, clPayload);
+                P._codeLib[savedEntry.language + ":" + savedEntry.programKey] = savedEntry;
+                saveLocalOnly();
+                scheduleCloudSave(true);
+              }
               if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
                 GvpCodeLibraryUI.resetState();
               }

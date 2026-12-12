@@ -169,12 +169,31 @@
     return out;
   }
 
+  function mergeEntryLists(serverEntries, cloudEntries) {
+    var byKey = {};
+    (Array.isArray(cloudEntries) ? cloudEntries : []).forEach(function (e) {
+      if (e && e.language && e.programKey) byKey[e.language + ':' + e.programKey] = e;
+    });
+    (Array.isArray(serverEntries) ? serverEntries : []).forEach(function (e) {
+      if (!e || !e.language || !e.programKey) return;
+      var k = e.language + ':' + e.programKey;
+      var prev = byKey[k];
+      if (!prev || Number(e.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+        byKey[k] = e;
+      }
+    });
+    return Object.keys(byKey).map(function (k) { return byKey[k]; }).sort(function (a, b) {
+      return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+    });
+  }
+
   async function loadEntries(force) {
     if (state.loading && !force) return;
     if (state.attempted && !force) return;
     state.loading = true;
     state.attempted = true;
     state.err = '';
+    var cloudFallback = (host && typeof host.getLocalCodeLib === 'function') ? host.getLocalCodeLib() : [];
     try {
       var fetcher = (host && typeof host.authFetch === 'function')
         ? host.authFetch
@@ -182,14 +201,25 @@
       var res = await fetcher('/api/code-library', { credentials: 'same-origin' });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok) {
-        state.err = data.err || ('Unable to load Code Library (HTTP ' + res.status + ').');
+        if (cloudFallback.length) {
+          state.entries = mergeEntryLists([], cloudFallback);
+        } else {
+          state.err = data.err || ('Unable to load Code Library (HTTP ' + res.status + ').');
+        }
         state.loaded = true;
       } else {
-        state.entries = Array.isArray(data.entries) ? data.entries : [];
+        state.entries = mergeEntryLists(data.entries, cloudFallback);
         state.loaded = true;
+        if (host && typeof host.onCodeLibLoaded === 'function') {
+          host.onCodeLibLoaded(state.entries);
+        }
       }
     } catch (netErr) {
-      state.err = 'Unable to connect to Code Library: ' + ((netErr && netErr.message) || 'network error');
+      if (cloudFallback.length) {
+        state.entries = mergeEntryLists([], cloudFallback);
+      } else {
+        state.err = 'Unable to connect to Code Library: ' + ((netErr && netErr.message) || 'network error');
+      }
       state.loaded = true;
     } finally {
       state.loading = false;

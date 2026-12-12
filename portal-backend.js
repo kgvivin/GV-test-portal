@@ -1311,6 +1311,35 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
           }
         }
       }
+      if (body.prog._codeLib && typeof body.prog._codeLib === 'object' && !Array.isArray(body.prog._codeLib)) {
+        const studentClKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email || userKey);
+        const entries = Object.values(body.prog._codeLib).slice(0, 120);
+        for (const item of entries) {
+          if (!item || typeof item !== 'object') continue;
+          try {
+            await db.upsertCodeLibraryEntry({
+              studentKey: studentClKey,
+              studentUid: sess.uid || studentClKey,
+              studentEmail: sess.email || '',
+              language: item.language,
+              programKey: item.programKey,
+              courseName: item.courseName || '',
+              courseLevel: item.courseLevel || '',
+              levelNumber: item.levelNumber || 0,
+              setNumber: item.setNumber || 0,
+              questionNumber: item.questionNumber || 0,
+              programName: item.programName || item.programKey,
+              questionText: item.questionText || '',
+              sourceCode: item.sourceCode,
+              latestOutput: item.latestOutput || '',
+              submissionStatus: item.submissionStatus || 'SUBMITTED',
+              completionStatus: item.completionStatus || '',
+              createdAt: Number(item.createdAt || item.updatedAt || Date.now()),
+              updatedAt: Number(item.updatedAt || Date.now())
+            });
+          } catch (_) { }
+        }
+      }
     }
 
     // 2. Merge Aptitude watched videos and level MCQ assessment scores
