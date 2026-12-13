@@ -1105,6 +1105,17 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
   if (req.method === 'GET' && pathname === '/api/progress') {
     const { userKey, u, existed } = await loadPortalUser(sessionEmail);
     if (!existed) await db.savePortalUser(userKey, u);
+    const existingLinux = await db.getLinuxUser(userKey);
+    const linuxWatched = (existingLinux && existingLinux.linuxWatched && typeof existingLinux.linuxWatched === 'object') ? existingLinux.linuxWatched : {};
+    const dsa = await db.getDsaProgressMap(userKey);
+    const studentClKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email || userKey);
+    const clEntries = await db.getCodeLibraryEntries(studentClKey);
+    const codeLib = {};
+    for (const item of clEntries) {
+      if (item && item.language && item.programKey) {
+        codeLib[`${item.language}:${item.programKey}`] = item;
+      }
+    }
     sendJson(res, 200, {
       ok: true,
       uid: sess.uid || null,
@@ -1116,6 +1127,9 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       prog: u.prog,
       aptLevels: u.aptLevels,
       aptMcq: u.aptMcq,
+      linuxWatched,
+      dsa,
+      codeLib,
       manualUnlocks: u.manualUnlocks
     });
     return true;

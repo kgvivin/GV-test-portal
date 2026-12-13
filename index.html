@@ -5509,6 +5509,8 @@
     let COURSE_CATALOG_OVERRIDES = {};
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     let CLOUD_SAVE_TIMER = null;
+    let BACKEND_MERGE_TIMER = null;
+    let BACKEND_MERGE_IN_FLIGHT = null;
     let SUPPRESS_CLOUD_SAVE = false;
     let CLOUD_SYNC_ERR = "";
     if (typeof window !== "undefined" && window.addEventListener) {
@@ -5696,6 +5698,23 @@
                 const mergedRes = Object.assign({}, prevVid.results || {}, srvVid.results || {});
                 P.apt.mcq[vid] = Object.assign({}, prevVid, srvVid, { results: mergedRes });
               });
+            }
+            if (data.linuxWatched && typeof data.linuxWatched === "object" && P) {
+              P.linuxWatched = Object.assign({}, data.linuxWatched, P.linuxWatched || {});
+              LINUX_STATE.linuxWatched = Object.assign({}, P.linuxWatched);
+            }
+            if (data.dsa && typeof data.dsa === "object" && typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.applyCloudDsaMap === "function") {
+              GvpDsaUI.applyCloudDsaMap(data.dsa);
+            }
+            if (data.codeLib && typeof data.codeLib === "object" && P) {
+              P._codeLib = P._codeLib || {};
+              for (const [ck, cItem] of Object.entries(data.codeLib)) {
+                if (!cItem || typeof cItem !== "object") continue;
+                const prevCl = P._codeLib[ck];
+                if (!prevCl || Number(cItem.updatedAt || 0) >= Number(prevCl.updatedAt || 0)) {
+                  P._codeLib[ck] = cItem;
+                }
+              }
             }
             saveLocalOnly();
             if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
@@ -5898,42 +5917,63 @@
     }
 
     async function pushCloudMergeToBackend(cloudDoc) {
-      if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
-      try {
-        const src = (cloudDoc && typeof cloudDoc === "object") ? cloudDoc : buildLocalCloudSnapshot();
-        const safePayload = {
-          prog: src.prog || {},
-          aptLevels: src.aptLevels || { watched: {}, results: {} },
-          aptMcq: src.aptMcq || {},
-          linuxWatched: src.linuxWatched || {},
-          dsa: src.dsa || {},
-          last: src.last || null,
-          updatedAt: Number(src.updatedAt || Date.now())
-        };
-        const res = await authFetch("/api/progress/cloud-merge", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(safePayload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
-          SUPPRESS_CLOUD_SAVE = true;
-          try {
-            applyCloudSnapshotToLocal({
-              prog: data.prog,
-              aptLevels: data.aptLevels,
-              aptMcq: data.aptMcq,
-              linuxWatched: data.linuxWatched,
-              dsa: data.dsa
-            });
-            if (data.locks) applyBackendLockMap(data.locks);
-          } finally {
-            SUPPRESS_CLOUD_SAVE = false;
+      if (!U || USER_ROLE !== "student" || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      if (BACKEND_MERGE_IN_FLIGHT) {
+        try { await BACKEND_MERGE_IN_FLIGHT; } catch (_) { }
+      }
+      const task = (async () => {
+        try {
+          const src = (cloudDoc && typeof cloudDoc === "object") ? cloudDoc : buildLocalCloudSnapshot();
+          const safePayload = {
+            prog: src.prog || {},
+            aptLevels: src.aptLevels || { watched: {}, results: {} },
+            aptMcq: src.aptMcq || {},
+            linuxWatched: src.linuxWatched || {},
+            dsa: src.dsa || {},
+            last: src.last || null,
+            updatedAt: Number(src.updatedAt || Date.now())
+          };
+          const res = await authFetch("/api/progress/cloud-merge", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(safePayload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
+            SUPPRESS_CLOUD_SAVE = true;
+            try {
+              applyCloudSnapshotToLocal({
+                prog: data.prog,
+                aptLevels: data.aptLevels,
+                aptMcq: data.aptMcq,
+                linuxWatched: data.linuxWatched,
+                dsa: data.dsa
+              });
+              if (data.locks) applyBackendLockMap(data.locks);
+            } finally {
+              SUPPRESS_CLOUD_SAVE = false;
+            }
           }
-        }
-      } catch (_) { }
+        } catch (_) { }
+      })().finally(() => {
+        if (BACKEND_MERGE_IN_FLIGHT === task) BACKEND_MERGE_IN_FLIGHT = null;
+      });
+      BACKEND_MERGE_IN_FLIGHT = task;
+      return task;
+    }
+
+    function scheduleBackendCloudMerge(immediate = false) {
+      if (SUPPRESS_CLOUD_SAVE || !U || USER_ROLE !== "student") return;
+      if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+      if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
+      const run = () => {
+        if (!U || USER_ROLE !== "student") return;
+        pushCloudMergeToBackend(buildLocalCloudSnapshot()).catch(() => { });
+      };
+      if (immediate) run();
+      else BACKEND_MERGE_TIMER = setTimeout(run, 900);
     }
 
     function scheduleCloudSave(immediate = false) {
@@ -6058,6 +6098,7 @@
     function save() {
       saveLocalOnly();
       scheduleCloudSave(false);
+      scheduleBackendCloudMerge(false);
     }
     const app = $("app");
     const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
@@ -6315,6 +6356,9 @@
     }
     const doLogoutAction = async () => {
       if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
+      if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
+      CLOUD_SYNC_ERR = "";
+      window.__gvpPendingCodeSave = null;
       if (typeof GvpFirebase !== "undefined") {
         try { await GvpFirebase.signOutGoogle(); } catch (_) { }
       }
@@ -6332,7 +6376,14 @@
       if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
       if (typeof GvpCodeLibraryUI !== "undefined") GvpCodeLibraryUI.resetState();
       if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
-      try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_adm_tok"); } catch (_) { }
+      try {
+        if (typeof sessionStorage !== "undefined") {
+          sessionStorage.removeItem("gvp_adm_tok");
+          Object.keys(sessionStorage).forEach(sk => {
+            if (sk && sk.startsWith("gvp_cl_pending_")) sessionStorage.removeItem(sk);
+          });
+        }
+      } catch (_) { }
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
       LOGIN_WELCOME_PLAYED = false;
       NAV_STACK.length = 0;
