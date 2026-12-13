@@ -5294,7 +5294,7 @@
     const CPP_L10 = [];
 
     const C_DEFS = [
-      { cat: "c1", name: "C Level 1", topic: "Variables, Operators, Conditional Statements", img: "assets/images/cat-cprog.jpg", req: null, prereqText: "None", qs: C_L1 },
+      { cat: "c1", hidden: true, name: "C Level 1", topic: "Variables, Operators, Conditional Statements", img: "assets/images/cat-cprog.jpg", req: null, prereqText: "None", qs: C_L1 },
       { cat: "c2", name: "C Level 2", topic: "Loops, Series & Patterns", img: "assets/images/c-level-2.jpg", req: null, prereqText: "None (Open)", qs: C2 },
       { cat: "c3", name: "C Level 3", topic: "Arrays", img: "assets/images/c-level-3.jpg", req: "c2", prereqText: "C Level 2", qs: C3 },
       { cat: "c3b", name: "C Level 3B", topic: "Conditionals, Loops, break/continue, Arrays", img: "assets/images/cat-cprog.jpg", req: "c3", prereqText: "C Level 3", qs: C_L3B },
@@ -5511,6 +5511,14 @@
     let CLOUD_SAVE_TIMER = null;
     let SUPPRESS_CLOUD_SAVE = false;
     let CLOUD_SYNC_ERR = "";
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("gvp-cloud-sync-ok", () => {
+        if (CLOUD_SYNC_ERR) {
+          CLOUD_SYNC_ERR = "";
+          if (!BATCH_LOADING && V === "home") render();
+        }
+      });
+    }
     const LINUX_COURSE_VIDEOS = [
       { order: 1, videoId: "YHFzr-akOas", url: "https://youtu.be/YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
       { order: 2, videoId: "rFwdniyo0CM", url: "https://youtu.be/rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
@@ -5911,14 +5919,18 @@
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
-          if (data.locks) {
-            SUPPRESS_CLOUD_SAVE = true;
-            try { applyBackendLockMap(data.locks); } finally { SUPPRESS_CLOUD_SAVE = false; }
-          }
-          if (data.linuxWatched) {
-            LINUX_STATE.linuxWatched = Object.assign({}, data.linuxWatched);
-            if (P) P.linuxWatched = Object.assign({}, data.linuxWatched);
-            saveLocalOnly();
+          SUPPRESS_CLOUD_SAVE = true;
+          try {
+            applyCloudSnapshotToLocal({
+              prog: data.prog,
+              aptLevels: data.aptLevels,
+              aptMcq: data.aptMcq,
+              linuxWatched: data.linuxWatched,
+              dsa: data.dsa
+            });
+            if (data.locks) applyBackendLockMap(data.locks);
+          } finally {
+            SUPPRESS_CLOUD_SAVE = false;
           }
         }
       } catch (_) { }
@@ -5974,9 +5986,12 @@
             if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
           }
           if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
-        } else if (cloudRes && (cloudRes.err || cloudRes.unauthenticated)) {
-          CLOUD_SYNC_ERR = cloudRes.err || "Google cloud sync paused — sign in with Google again to sync progress across devices.";
-          if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", CLOUD_SYNC_ERR);
+        } else {
+          await pushCloudMergeToBackend(buildLocalCloudSnapshot());
+          if (cloudRes && (cloudRes.err || cloudRes.unauthenticated)) {
+            CLOUD_SYNC_ERR = cloudRes.err || "Google cloud sync paused — sign in with Google again to sync progress across devices.";
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", CLOUD_SYNC_ERR);
+          }
         }
         await GvpFirebase.startCloudSync(U, async (cloudData, meta) => {
           if (!U || !cloudData || (meta && meta.fromSameDevice)) return;
@@ -6843,7 +6858,7 @@
       };
 
       const aptMeta = ov("aptitude", "APTITUDE", "14 Structured Levels · Video Lessons & 50-MCQ Practice Tests", "assets/images/cat-aptitude.jpg");
-      const cMeta = ov("cprog", "C PROGRAMMING", "Interactive C Coding Assessments · Levels 1 – 6", "assets/images/cat-cprog.jpg");
+      const cMeta = ov("cprog", "C PROGRAMMING", "Interactive C Coding Assessments · Levels 2 – 6", "assets/images/cat-cprog.jpg");
       const cppMeta = ov("cpp", "C++", "Object-Oriented & STL Coding Assessments · Levels 1 – 5", "assets/images/cat-cpp.svg");
       const pyMeta = ov("py", "PYTHON", "Python Programming & Problem Solving · Levels 1 – 6", "assets/images/cat-python.svg");
       const javaMeta = ov("java", "JAVA", "Core Java & OOP Coding Assessments · Levels 1 – 5", "assets/images/cat-java.svg");
@@ -6868,7 +6883,7 @@
         '<div class="card dash-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(cMeta.img) + '" alt="' + esc(cMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>' + esc(cMeta.title) + '</h2></div>' +
         '<p>' + esc(cMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · Level 1 &amp; 2 Ready', '') +
+        statusBadge(true, false, 'Open · Level 2 Ready', '') +
         '<button type="button" class="btn" id="cprog">Continue Learning</button></div>';
 
       const makeLangCard = (k, metaObj) => {
@@ -6981,7 +6996,7 @@
         : '';
 
       const syncWarnBanner = (USER_ROLE === "student" && CLOUD_SYNC_ERR)
-        ? '<div class="warn" style="margin:0 0 14px">' + esc(CLOUD_SYNC_ERR) + '</div>'
+        ? '<div class="warn" style="margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>' + esc(CLOUD_SYNC_ERR) + '</span><button type="button" class="btn o" id="gvp-reconnect-sync">Reconnect Google Sync</button></div>'
         : '';
 
       app.innerHTML = topbar('') +
@@ -7002,6 +7017,28 @@
       if ($("hero-start-learning")) $("hero-start-learning").onclick = () => go("cprog");
       if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
       if ($("hero-open-codelib")) $("hero-open-codelib").onclick = () => go("codelibrary");
+      if ($("gvp-reconnect-sync")) $("gvp-reconnect-sync").onclick = async () => {
+        const btn = $("gvp-reconnect-sync");
+        if (btn) { btn.disabled = true; btn.textContent = "Connecting..."; }
+        try {
+          const gRes = await GvpFirebase.signInWithGoogle();
+          if (gRes && gRes.ok && gRes.idToken) {
+            await fetch("/api/auth/firebase", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ idToken: gRes.idToken, displayName: (gRes.user && gRes.user.name) || "", remember: true })
+            });
+            await syncCloudProgressAfterBoot();
+            render();
+          } else if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Reconnect Google Sync";
+          }
+        } catch (_) {
+          if (btn) { btn.disabled = false; btn.textContent = "Reconnect Google Sync"; }
+        }
+      };
     }
     function renderCourseVideoBox(v, courseKey) {
       if (!v) return "";
@@ -7094,7 +7131,7 @@
         '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice C programming.</p>' +
         renderCourseVideoBox(cVideo, "c") +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        C_DEFS.map(x => {
+        C_DEFS.filter(x => !x.hidden).map(x => {
           const unlocked = isTrackUnlocked(x.cat);
           const prereqLine = x.prereqText && x.prereqText !== "None"
             ? '<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(x.prereqText) + '</div>'

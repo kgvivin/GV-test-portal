@@ -34,6 +34,7 @@
   let lastCloudDoc = null;
   let onlineListenerBound = false;
   let authListenerBound = false;
+  let flushInFlight = null;
 
   function clonePlain(obj, fallback) {
     try {
@@ -742,41 +743,50 @@
   }
 
   async function flushRetryQueue(uid) {
+    if (flushInFlight) return flushInFlight;
     const item = loadRetryItem(uid);
     if (!item || !item.docData) return { ok: true, empty: true };
-    try {
-      await init();
-      if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
-        return { ok: false, unauthenticated: true };
-      }
-      const ref = sdk.fsMod.doc(fsDb, 'students', uid);
-      let payload = item.docData;
+    flushInFlight = (async () => {
       try {
-        const curSnap = await sdk.fsMod.getDoc(ref);
-        if (curSnap.exists()) {
-          const curData = curSnap.data();
-          lastCloudDoc = curData;
-          if (curData && curData.createdAt) {
-            setCachedCreatedAt(uid, curData.createdAt);
-            payload = Object.assign({}, payload, mergeProgressSnapshots(payload, curData), {
-              uid,
-              createdAt: curData.createdAt,
-              updatedAt: Date.now()
-            });
-          }
+        await init();
+        if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
+          return { ok: false, unauthenticated: true };
         }
-      } catch (_) { }
-      await sdk.fsMod.setDoc(ref, payload, { merge: true });
-      lastCloudDoc = Object.assign({}, lastCloudDoc || {}, payload);
-      setCachedCreatedAt(uid, payload.createdAt);
-      clearRetryItem(uid);
-      return { ok: true };
-    } catch (err) {
-      const nextAttempt = Number(item.attempt || 1) + 1;
-      saveRetryItem(uid, item.docData, nextAttempt);
-      if (nextAttempt <= 6) scheduleRetry(uid, nextAttempt);
-      return { ok: false, err: err && err.message };
-    }
+        const ref = sdk.fsMod.doc(fsDb, 'students', uid);
+        let payload = item.docData;
+        try {
+          const curSnap = await sdk.fsMod.getDoc(ref);
+          if (curSnap.exists()) {
+            const curData = curSnap.data();
+            lastCloudDoc = curData;
+            if (curData && curData.createdAt) {
+              setCachedCreatedAt(uid, curData.createdAt);
+              payload = Object.assign({}, payload, mergeProgressSnapshots(payload, curData), {
+                uid,
+                createdAt: curData.createdAt,
+                updatedAt: Date.now()
+              });
+            }
+          }
+        } catch (_) { }
+        await sdk.fsMod.setDoc(ref, payload, { merge: true });
+        lastCloudDoc = Object.assign({}, lastCloudDoc || {}, payload);
+        setCachedCreatedAt(uid, payload.createdAt);
+        clearRetryItem(uid);
+        if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+          try { window.dispatchEvent(new CustomEvent('gvp-cloud-sync-ok', { detail: { uid } })); } catch (_) { }
+        }
+        return { ok: true };
+      } catch (err) {
+        const nextAttempt = Number(item.attempt || 1) + 1;
+        saveRetryItem(uid, item.docData, nextAttempt);
+        if (nextAttempt <= 6) scheduleRetry(uid, nextAttempt);
+        return { ok: false, err: err && err.message };
+      } finally {
+        flushInFlight = null;
+      }
+    })();
+    return flushInFlight;
   }
 
   async function loadStudentProgress(uid) {
