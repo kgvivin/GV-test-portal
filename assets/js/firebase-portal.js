@@ -33,6 +33,7 @@
   let currentUid = null;
   let lastCloudDoc = null;
   let onlineListenerBound = false;
+  let authListenerBound = false;
 
   function clonePlain(obj, fallback) {
     try {
@@ -527,6 +528,17 @@
           if (currentUid) flushRetryQueue(currentUid).catch(() => {});
         });
       }
+      if (!authListenerBound && auth && sdk && sdk.authMod && typeof sdk.authMod.onAuthStateChanged === 'function') {
+        authListenerBound = true;
+        sdk.authMod.onAuthStateChanged(auth, (fbUser) => {
+          if (fbUser && fbUser.uid) {
+            const targetUid = currentUid || fbUser.uid;
+            if (targetUid === fbUser.uid && loadRetryItem(fbUser.uid)) {
+              flushRetryQueue(fbUser.uid).catch(() => {});
+            }
+          }
+        });
+      }
 
       return { app, auth, db: fsDb, config };
     })().catch((err) => {
@@ -779,10 +791,12 @@
       }
       const ref = sdk.fsMod.doc(fsDb, 'students', uid);
       let snap;
+      let serverReadFailed = false;
       if (typeof sdk.fsMod.getDocFromServer === 'function') {
         try {
           snap = await sdk.fsMod.getDocFromServer(ref);
         } catch (_) {
+          serverReadFailed = true;
           snap = await sdk.fsMod.getDoc(ref);
         }
       } else {
@@ -792,7 +806,10 @@
         const data = snap.data();
         lastCloudDoc = data;
         if (data && data.createdAt) setCachedCreatedAt(uid, data.createdAt);
-        return { ok: true, exists: true, data };
+        return { ok: true, exists: true, data, fromCache: serverReadFailed };
+      }
+      if (serverReadFailed) {
+        return { ok: false, offline: true, err: 'Unable to verify cloud record while offline.', data: null };
       }
       return { ok: true, exists: false, data: null };
     } catch (err) {
@@ -810,7 +827,13 @@
       }
     } catch (_) { }
     if (!lastCloudDoc && typeof sdk !== 'undefined' && sdk) {
-      await loadStudentProgress(uid).catch(() => {});
+      const preLoad = await loadStudentProgress(uid).catch(() => null);
+      if (preLoad && !preLoad.ok && preLoad.offline) {
+        const queuedDoc = buildStudentCloudDoc(profile, localSnap, getCachedCreatedAt(uid) || undefined);
+        saveRetryItem(uid, queuedDoc, 1);
+        scheduleRetry(uid, 1);
+        return { ok: false, queued: true, offline: true, err: preLoad.err || 'Offline: cloud save queued.' };
+      }
     }
     const mergedSnap = lastCloudDoc ? mergeProgressSnapshots(localSnap, lastCloudDoc) : localSnap;
     const existingCreated = (lastCloudDoc && lastCloudDoc.createdAt) || getCachedCreatedAt(uid) || undefined;
@@ -819,7 +842,8 @@
       await init();
       if (!auth || !auth.currentUser || auth.currentUser.uid !== uid) {
         saveRetryItem(uid, docData, 1);
-        return { ok: false, queued: true, unauthenticated: true };
+        scheduleRetry(uid, 1);
+        return { ok: false, queued: true, unauthenticated: true, err: 'Google cloud sync requires an active Google sign-in session.' };
       }
       const ref = sdk.fsMod.doc(fsDb, 'students', uid);
       await sdk.fsMod.setDoc(ref, docData, { merge: true });

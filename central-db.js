@@ -1184,7 +1184,8 @@ async function upsertCodeLibraryEntry(entry) {
          submission_status = EXCLUDED.submission_status,
          completion_status = EXCLUDED.completion_status,
          test_results_json = CASE WHEN EXCLUDED.test_results_json != '' THEN EXCLUDED.test_results_json ELSE code_library.test_results_json END,
-         created_at = CASE WHEN code_library.created_at > 0 THEN code_library.created_at ELSE EXCLUDED.created_at END`,
+         created_at = CASE WHEN code_library.created_at > 0 THEN code_library.created_at ELSE EXCLUDED.created_at END
+       WHERE code_library.updated_at <= EXCLUDED.updated_at`,
       params
     );
   }

@@ -15,6 +15,8 @@
   <meta name="keywords" content="GV Skill Portal, Growth Vision Skill Portal, GV Golden, GV Skill Portal Vivin, Programming Assessments, Aptitude MCQ Portal">
   <meta name="author" content="Vivin K.G. (GV Golden)">
   <meta name="robots" content="index, follow">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="canonical" href="https://gv-test-portal.onrender.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GV Skill Portal">
@@ -3375,7 +3377,7 @@
       <p>Welcome to the Growth Vision Skill Portal (GV Golden), an interactive educational technology platform developed by Vivin K.G. Practice structured programming assessments in C, C++, Python, Java, and SQL, take timed 50-question Aptitude MCQ examinations, explore Linux and Data Structures &amp; Algorithms, and store your submitted solutions in your personal Code Library.</p>
     </main>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js" defer></script>
   <script src="/assets/js/scoring.js"></script>
   <script src="/assets/js/apt-exam-ui.js"></script>
   <script src="/assets/js/code-library-ui.js"></script>
@@ -5508,6 +5510,7 @@
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     let CLOUD_SAVE_TIMER = null;
     let SUPPRESS_CLOUD_SAVE = false;
+    let CLOUD_SYNC_ERR = "";
     const LINUX_COURSE_VIDEOS = [
       { order: 1, videoId: "YHFzr-akOas", url: "https://youtu.be/YHFzr-akOas", title: "Linux Command Line Tutorial For Beginners 1 - Introduction", channel: "ProgrammingKnowledge", lang: "English", duration: "7:58" },
       { order: 2, videoId: "rFwdniyo0CM", url: "https://youtu.be/rFwdniyo0CM", title: "30 Essential Linux Commands You Must Know || Linux / Unix for Beginners", channel: "Sundeep Saradhi Kanthety", lang: "English", duration: "40:39" },
@@ -5577,7 +5580,7 @@
       ALL_ASSESS_KEYS.forEach(c => {
         const srv = locks[c];
         if (!srv || !P[c]) return;
-        P[c].unlocked = Math.max(1, Number(srv.unlocked || 1));
+        P[c].unlocked = Math.max(1, Number(P[c].unlocked || 1), Number(srv.unlocked || 1));
         if (srv.done && typeof srv.done === "object") {
           Object.keys(srv.done).forEach(k => {
             if (P[c].done[k] == null || srv.done[k] > P[c].done[k]) P[c].done[k] = srv.done[k];
@@ -5603,8 +5606,17 @@
       backendSyncPromise = (async () => {
         try {
           const url = forceSyncC ? "/api/progress/sync" : ("/api/progress?user=" + encodeURIComponent(U));
+          let cProgPayload = null;
+          if (forceSyncC) {
+            cProgPayload = {};
+            if (P) {
+              ALL_ASSESS_KEYS.forEach(c => {
+                if (P[c] && !(CATS[c] && CATS[c].blocked)) cProgPayload[c] = P[c];
+              });
+            }
+          }
           const res = await authFetch(url, forceSyncC
-            ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: U, cProg: { c1: P.c1, c2: P.c2, c3: P.c3, c3b: P.c3b, c4: P.c4, c5: P.c5, c6: P.c6 } }) }
+            ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: U, cProg: cProgPayload }) }
             : { method: "GET", credentials: "same-origin" });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data.ok) {
@@ -5890,7 +5902,7 @@
           last: src.last || null,
           updatedAt: Number(src.updatedAt || Date.now())
         };
-        const res = await fetch("/api/progress/cloud-merge", {
+        const res = await authFetch("/api/progress/cloud-merge", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -5921,7 +5933,20 @@
         GvpFirebase.saveStudentProgress(
           { uid: U },
           buildLocalCloudSnapshot()
-        ).catch(() => { });
+        ).then((res) => {
+          if (res && res.ok) {
+            if (CLOUD_SYNC_ERR) {
+              CLOUD_SYNC_ERR = "";
+              if (!BATCH_LOADING && V === "home") render();
+            }
+          } else if (res && (res.err || res.unauthenticated)) {
+            CLOUD_SYNC_ERR = res.err || "Cloud sync paused — sign in with Google again to sync across devices.";
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+          }
+        }).catch((err) => {
+          CLOUD_SYNC_ERR = (err && err.message) || "Cloud sync failed.";
+          if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+        });
       };
       if (immediate) run();
       else CLOUD_SAVE_TIMER = setTimeout(run, 700);
@@ -5935,21 +5960,34 @@
         if (cloudRes && cloudRes.ok) {
           if (cloudRes.exists && cloudRes.data) {
             applyCloudSnapshotToLocal(cloudRes.data);
-            await pushCloudMergeToBackend(cloudRes.data);
           }
-          await GvpFirebase.saveStudentProgress(
+          const mergedSnap = buildLocalCloudSnapshot();
+          await pushCloudMergeToBackend(mergedSnap);
+          const saveRes = await GvpFirebase.saveStudentProgress(
             { uid: U },
-            buildLocalCloudSnapshot()
+            mergedSnap
           );
+          if (saveRes && saveRes.ok) {
+            CLOUD_SYNC_ERR = "";
+          } else if (saveRes && saveRes.err) {
+            CLOUD_SYNC_ERR = saveRes.err;
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+          }
           if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
+        } else if (cloudRes && (cloudRes.err || cloudRes.unauthenticated)) {
+          CLOUD_SYNC_ERR = cloudRes.err || "Google cloud sync paused — sign in with Google again to sync progress across devices.";
+          if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", CLOUD_SYNC_ERR);
         }
         await GvpFirebase.startCloudSync(U, async (cloudData, meta) => {
           if (!U || !cloudData || (meta && meta.fromSameDevice)) return;
           applyCloudSnapshotToLocal(cloudData);
-          await pushCloudMergeToBackend(cloudData);
+          await pushCloudMergeToBackend(buildLocalCloudSnapshot());
           if (V !== "exam" && V !== "login" && V !== "admin" && V !== "adminpanel") render();
         });
-      } catch (_) { }
+      } catch (err) {
+        CLOUD_SYNC_ERR = (err && err.message) || "Cloud sync error.";
+        if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Sync]", CLOUD_SYNC_ERR);
+      }
     }
 
     function saveLocalOnly() {
@@ -5989,7 +6027,11 @@
       P.last = P.last || null;
       if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
       BATCH_LOADING = true;
+      const fbInitBoot = (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.init === "function")
+        ? GvpFirebase.init().catch(() => null)
+        : Promise.resolve();
       return Promise.allSettled([
+        fbInitBoot,
         syncProgressWithBackend(true),
         loadPortalContent(true),
         loadCourseCatalogMeta(true),
@@ -6938,8 +6980,13 @@
         ).join("") + '</div></section>'
         : '';
 
+      const syncWarnBanner = (USER_ROLE === "student" && CLOUD_SYNC_ERR)
+        ? '<div class="warn" style="margin:0 0 14px">' + esc(CLOUD_SYNC_ERR) + '</div>'
+        : '';
+
       app.innerHTML = topbar('') +
         '<div class="wrap gvp-fade-in">' +
+        syncWarnBanner +
         heroHtml +
         '<section id="courses-section">' +
         '<div class="gvp-sec-head"><div><h2 style="margin:0">Core Learning Areas (7 Courses)</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Select any learning track below to open lessons, practice problems, or assessments.</p></div></div>' +
@@ -7828,6 +7875,15 @@
               const d = await r.json().catch(() => ({}));
               const bn = $("cl-save-banner");
               if (r.ok && d.ok) {
+                const payloadUsed = window.__gvpPendingCodeSave || clPayload;
+                if (P) {
+                  P._codeLib = P._codeLib || {};
+                  const savedEntry = d.entry || Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, payloadUsed);
+                  P._codeLib[savedEntry.language + ":" + savedEntry.programKey] = savedEntry;
+                  saveLocalOnly();
+                  scheduleCloudSave(true);
+                }
+                try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_cl_pending_" + payloadUsed.programKey); } catch (_) { }
                 if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
                   GvpCodeLibraryUI.resetState();
                 }

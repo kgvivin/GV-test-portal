@@ -226,6 +226,19 @@
     }
   }
 
+  function findLocalOrCachedEntry(lang, key) {
+    var cached = findCachedEntry(lang, key);
+    if (cached) return cached;
+    if (host && typeof host.getLocalCodeLib === 'function') {
+      var localList = host.getLocalCodeLib() || [];
+      for (var i = 0; i < localList.length; i++) {
+        var it = localList[i];
+        if (it && it.language === lang && it.programKey === key) return it;
+      }
+    }
+    return null;
+  }
+
   async function loadSingleEntry(lang, key) {
     state.viewerLoading = true;
     state.viewerErr = '';
@@ -238,12 +251,22 @@
       var res = await fetcher(url, { credentials: 'same-origin' });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok || !data.entry) {
-        state.viewerErr = data.err || ('Unable to load saved program (HTTP ' + res.status + ').');
+        var fallback = findLocalOrCachedEntry(lang, key);
+        if (fallback) {
+          state.viewerEntry = fallback;
+        } else {
+          state.viewerErr = data.err || ('Unable to load saved program (HTTP ' + res.status + ').');
+        }
       } else {
         state.viewerEntry = data.entry;
       }
     } catch (netErr) {
-      state.viewerErr = 'Unable to load program: ' + ((netErr && netErr.message) || 'network error');
+      var netFallback = findLocalOrCachedEntry(lang, key);
+      if (netFallback) {
+        state.viewerEntry = netFallback;
+      } else {
+        state.viewerErr = 'Unable to load program: ' + ((netErr && netErr.message) || 'network error');
+      }
     } finally {
       state.viewerLoading = false;
     }
