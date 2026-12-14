@@ -473,13 +473,15 @@ async function getAuthSession(req) {
           try { await db.deleteSessionRow(sid); } catch (_) { }
           return null;
         }
-        if (!uid && s.email) {
-          const uRec = await db.getAuthUser(s.email).catch(() => null);
-          if (uRec && uRec.uid) uid = String(uRec.uid).trim();
+        const uRec = s.email ? await db.getAuthUser(s.email).catch(() => null) : null;
+        if (uRec && (uRec.blocked || uRec.deletedAt)) {
+          try { await db.deleteSessionRow(sid); } catch (_) { }
+          return null;
         }
+        if (!uid && uRec && uRec.uid) uid = String(uRec.uid).trim();
         if (uid) {
           const byUid = await db.getAuthUserByUid(uid).catch(() => null);
-          if (byUid && !isExactPersonalGmail(byUid.email)) {
+          if (byUid && (!isExactPersonalGmail(byUid.email) || byUid.blocked || byUid.deletedAt)) {
             try { await db.deleteSessionRow(sid); } catch (_) { }
             return null;
           }
@@ -507,7 +509,7 @@ async function getAuthSession(req) {
       try {
         const verified = await verifyFirebaseIdToken(bearer);
         const existing = await db.getAuthUserByUid(verified.uid);
-        if (existing && !isExactPersonalGmail(existing.email)) {
+        if (existing && (!isExactPersonalGmail(existing.email) || existing.blocked || existing.deletedAt)) {
           return null;
         }
         return {
@@ -717,6 +719,10 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const googleName = verified.name || bodyDisplayName;
 
       if (userRec) {
+        if (userRec.blocked || userRec.deletedAt) {
+          sendJson(res, 403, { ok: false, code: 'ACCOUNT_BLOCKED', err: 'This student account has been disabled by an administrator.' });
+          return true;
+        }
         isReturning = true;
         const resolvedName = googleName || (userRec.name && userRec.name !== 'Student' ? userRec.name : '') || verified.email.split('@')[0] || 'Student';
         const cleanRec = {
@@ -740,6 +746,10 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       } else {
         const byEmail = await db.getAuthUser(verified.email);
         if (byEmail) {
+          if (byEmail.blocked || byEmail.deletedAt) {
+            sendJson(res, 403, { ok: false, code: 'ACCOUNT_BLOCKED', err: 'This student account has been disabled by an administrator.' });
+            return true;
+          }
           if (byEmail.uid && byEmail.uid !== verified.uid) {
             sendJson(res, 409, { ok: false, err: 'This Gmail account is already linked to another Google UID.' });
             return true;
@@ -1014,6 +1024,10 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
         createdIst: formatKolkataTime(stu.createdAt),
         lastLoginAt,
         lastLoginIst: lastLoginAt ? formatKolkataTime(lastLoginAt) : '',
+        blocked: !!stu.blocked,
+        blockedAt: stu.blockedAt || null,
+        blockedReason: stu.blockedReason || '',
+        deletedAt: stu.deletedAt || null,
         trialPassed: !!(pu.trialChallenge && pu.trialChallenge.passed),
         c1Done,
         c2Done,
@@ -1024,14 +1038,195 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
     });
     const student = students[0] || null;
     const historicalActivityCount = (Array.isArray(rawReg) ? rawReg.length : 0) + (Array.isArray(rawLogins) ? rawLogins.length : 0);
+    const auditLog = await db.getAuthMeta('admin_audit_log', []);
+    const actEntries = [
+      ...(Array.isArray(rawReg) ? rawReg.map(x => Object.assign({ type: 'registration' }, x)) : []),
+      ...(Array.isArray(rawLogins) ? rawLogins.map(x => Object.assign({ type: 'login' }, x)) : [])
+    ].sort((a, b) => Number(b.at || b.ts || 0) - Number(a.at || a.ts || 0)).slice(0, 100);
     sendJson(res, 200, {
       ok: true,
       students,
       student,
       studentCount: students.length,
       registrationStatus: regSt,
-      historicalActivityCount
+      historicalActivityCount,
+      activityLogs: actEntries,
+      adminAuditLog: Array.isArray(auditLog) ? auditLog.slice(-30).reverse() : []
     });
+    return true;
+  }
+
+  if (req.method === 'POST' && reqUrl.pathname === '/api/admin/students/block') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const blocked = !!body.blocked;
+    const reason = String(body.reason || '').trim().slice(0, 200);
+    if (!email) {
+      sendJson(res, 400, { ok: false, err: 'Student email is required.' });
+      return true;
+    }
+    const stu = await db.getAuthUser(email);
+    if (!stu || (stu.role || 'student') !== 'student') {
+      sendJson(res, 404, { ok: false, err: 'Student account not found.' });
+      return true;
+    }
+    const updated = Object.assign({}, stu, {
+      blocked,
+      blockedAt: blocked ? Date.now() : null,
+      blockedReason: blocked ? reason : '',
+      deletedAt: blocked ? (stu.deletedAt || null) : null
+    });
+    await db.upsertAuthUser(updated);
+    if (blocked) {
+      await db.deleteSessionsForEmail(email);
+    }
+    const audit = await db.getAuthMeta('admin_audit_log', []);
+    const nextAudit = Array.isArray(audit) ? audit.slice(-99) : [];
+    nextAudit.push({ action: blocked ? 'block_student' : 'unblock_student', targetEmail: email, reason, at: Date.now(), ist: formatKolkataTime(Date.now()) });
+    await db.setAuthMeta('admin_audit_log', nextAudit);
+    sendJson(res, 200, { ok: true, email, blocked, message: blocked ? `Blocked ${email} and revoked active sessions.` : `Unblocked ${email}.` });
+    return true;
+  }
+
+  if (req.method === 'POST' && reqUrl.pathname === '/api/admin/students/delete') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email) {
+      sendJson(res, 400, { ok: false, err: 'Student email is required.' });
+      return true;
+    }
+    const stu = await db.getAuthUser(email);
+    if (!stu || (stu.role || 'student') !== 'student') {
+      sendJson(res, 404, { ok: false, err: 'Student account not found.' });
+      return true;
+    }
+    const updated = Object.assign({}, stu, {
+      blocked: true,
+      deletedAt: Date.now(),
+      blockedReason: 'Soft-deleted by administrator'
+    });
+    await db.upsertAuthUser(updated);
+    await db.deleteSessionsForEmail(email);
+    const audit = await db.getAuthMeta('admin_audit_log', []);
+    const nextAudit = Array.isArray(audit) ? audit.slice(-99) : [];
+    nextAudit.push({ action: 'soft_delete_student', targetEmail: email, at: Date.now(), ist: formatKolkataTime(Date.now()) });
+    await db.setAuthMeta('admin_audit_log', nextAudit);
+    sendJson(res, 200, { ok: true, email, deleted: true, message: `Soft-deleted ${email} (reversible via Unblock) and revoked active sessions.` });
+    return true;
+  }
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/admin/students/export') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const allUsers = await db.getAllAuthUsers();
+    const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
+    const csvCell = (val) => {
+      let s = String(val == null ? '' : val);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const header = ['Email', 'Name', 'Provider', 'Status', 'Registered (IST)', 'Last Login (IST)', 'C L2 Done', 'C L3 Done'].map(csvCell).join(',');
+    const rows = allUsers.filter(u => (u.role || 'student') === 'student').map(stu => {
+      const pu = (stu.uid && pUsers[stu.uid]) || pUsers[stu.email] || {};
+      const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
+      const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
+      const status = stu.deletedAt ? 'Soft-Deleted' : (stu.blocked ? 'Blocked' : 'Active');
+      return [
+        stu.email,
+        stu.name || 'Student',
+        stu.authProvider || 'google.com',
+        status,
+        formatKolkataTime(stu.createdAt),
+        stu.lastLoginAt ? formatKolkataTime(stu.lastLoginAt) : '',
+        c2Done,
+        c3Done
+      ].map(csvCell).join(',');
+    });
+    const csv = [header, ...rows].join('\r\n');
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="gv-portal-students.csv"',
+      'Cache-Control': 'no-store'
+    });
+    res.end(csv);
+    return true;
+  }
+
+  const matchesActivityFilter = (item, filterEmail, fromTs, toTs) => {
+    if (!item || typeof item !== 'object') return false;
+    const em = String(item.email || '').trim().toLowerCase();
+    const ts = Number(item.at || item.ts || 0);
+    if (filterEmail && em !== filterEmail) return false;
+    if (fromTs && ts < fromTs) return false;
+    if (toTs && ts > toTs) return false;
+    return true;
+  };
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/admin/activity/preview') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const filterEmail = String(reqUrl.searchParams.get('email') || '').trim().toLowerCase();
+    const fromTs = Number(reqUrl.searchParams.get('fromTs') || 0) || 0;
+    const toTs = Number(reqUrl.searchParams.get('toTs') || 0) || 0;
+    const rawReg = await db.getAuthMeta('registration_notifications', []);
+    const rawLogins = await db.getAuthMeta('login_activity', []);
+    const matched = [
+      ...(Array.isArray(rawReg) ? rawReg.map(x => Object.assign({ type: 'registration' }, x)) : []),
+      ...(Array.isArray(rawLogins) ? rawLogins.map(x => Object.assign({ type: 'login' }, x)) : [])
+    ].filter(item => matchesActivityFilter(item, filterEmail, fromTs, toTs))
+      .sort((a, b) => Number(b.at || b.ts || 0) - Number(a.at || a.ts || 0));
+    sendJson(res, 200, {
+      ok: true,
+      totalMatching: matched.length,
+      preview: matched.slice(0, 8),
+      truncated: matched.length > 8
+    });
+    return true;
+  }
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/admin/activity/export') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const filterEmail = String(reqUrl.searchParams.get('email') || '').trim().toLowerCase();
+    const fromTs = Number(reqUrl.searchParams.get('fromTs') || 0) || 0;
+    const toTs = Number(reqUrl.searchParams.get('toTs') || 0) || 0;
+    const rawReg = await db.getAuthMeta('registration_notifications', []);
+    const rawLogins = await db.getAuthMeta('login_activity', []);
+    const allLogs = [
+      ...(Array.isArray(rawReg) ? rawReg.map(x => Object.assign({ type: 'registration' }, x)) : []),
+      ...(Array.isArray(rawLogins) ? rawLogins.map(x => Object.assign({ type: 'login' }, x)) : [])
+    ].filter(item => matchesActivityFilter(item, filterEmail, fromTs, toTs))
+      .sort((a, b) => Number(b.at || b.ts || 0) - Number(a.at || a.ts || 0));
+    const csvCell = (val) => {
+      let s = String(val == null ? '' : val);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const header = ['Type', 'Email', 'Name', 'Time (IST)', 'Timestamp'].map(csvCell).join(',');
+    const rows = allLogs.map(item => {
+      const ts = Number(item.at || item.ts || 0);
+      return [item.type || 'login', item.email || '', item.name || '', ts ? formatKolkataTime(ts) : '', ts || ''].map(csvCell).join(',');
+    });
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="gv-portal-activity-logs.csv"',
+      'Cache-Control': 'no-store'
+    });
+    res.end([header, ...rows].join('\r\n'));
     return true;
   }
 
@@ -1040,19 +1235,50 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
       return true;
     }
+    const body = await readJsonBody(req).catch(() => ({}));
+    const filterEmail = String(body.email || '').trim().toLowerCase();
+    const fromTs = Number(body.fromTs || 0) || 0;
+    const toTs = Number(body.toTs || 0) || 0;
     const rawReg = await db.getAuthMeta('registration_notifications', []);
     const rawLogins = await db.getAuthMeta('login_activity', []);
-    const clearedCount = (Array.isArray(rawReg) ? rawReg.length : 0) + (Array.isArray(rawLogins) ? rawLogins.length : 0);
-    await db.clearHistoricalActivityMeta();
+    const regArr = Array.isArray(rawReg) ? rawReg : [];
+    const loginArr = Array.isArray(rawLogins) ? rawLogins : [];
+    let clearedCount = 0;
 
-    // Also clear legacy JSON activity arrays if auth-store.json exists, without touching users/admin
+    const hasFilter = !!(filterEmail || fromTs || toTs);
+    if (hasFilter) {
+      const keptReg = regArr.filter(x => !matchesActivityFilter(x, filterEmail, fromTs, toTs));
+      const keptLogins = loginArr.filter(x => !matchesActivityFilter(x, filterEmail, fromTs, toTs));
+      clearedCount = (regArr.length - keptReg.length) + (loginArr.length - keptLogins.length);
+      await db.setAuthMeta('registration_notifications', keptReg);
+      await db.setAuthMeta('login_activity', keptLogins);
+    } else {
+      clearedCount = regArr.length + loginArr.length;
+      await db.clearHistoricalActivityMeta();
+    }
+
+    const audit = await db.getAuthMeta('admin_audit_log', []);
+    const nextAudit = Array.isArray(audit) ? audit.slice(-99) : [];
+    nextAudit.push({ action: 'clear_activity_logs', clearedCount, filterEmail: filterEmail || 'all', at: Date.now(), ist: formatKolkataTime(Date.now()) });
+    await db.setAuthMeta('admin_audit_log', nextAudit);
+
+    // Also clear legacy JSON activity arrays if auth-store.json exists, applying identical filters without touching users/admin
     const authJsonPath = path.join(db.DATA_DIR || __dirname, 'auth-store.json');
     if (fs.existsSync(authJsonPath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(authJsonPath, 'utf8'));
         if (parsed && typeof parsed === 'object') {
-          parsed.registrationNotifications = [];
-          parsed.loginActivity = [];
+          if (hasFilter) {
+            if (Array.isArray(parsed.registrationNotifications)) {
+              parsed.registrationNotifications = parsed.registrationNotifications.filter(x => !matchesActivityFilter(x, filterEmail, fromTs, toTs));
+            }
+            if (Array.isArray(parsed.loginActivity)) {
+              parsed.loginActivity = parsed.loginActivity.filter(x => !matchesActivityFilter(x, filterEmail, fromTs, toTs));
+            }
+          } else {
+            parsed.registrationNotifications = [];
+            parsed.loginActivity = [];
+          }
           fs.writeFileSync(authJsonPath, JSON.stringify(parsed, null, 2), 'utf8');
         }
       } catch (_) { }

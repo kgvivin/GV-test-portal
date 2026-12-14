@@ -338,7 +338,15 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleAdminCoreRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/admin/activity' || reqUrl.pathname === '/api/admin/clear-activity') {
+    if (
+      reqUrl.pathname === '/api/admin/activity' ||
+      reqUrl.pathname === '/api/admin/activity/preview' ||
+      reqUrl.pathname === '/api/admin/clear-activity' ||
+      reqUrl.pathname === '/api/admin/activity/export' ||
+      reqUrl.pathname === '/api/admin/students/block' ||
+      reqUrl.pathname === '/api/admin/students/delete' ||
+      reqUrl.pathname === '/api/admin/students/export'
+    ) {
       const handled = await handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalUsersMap);
       if (handled) return;
     }

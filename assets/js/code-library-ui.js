@@ -183,6 +183,11 @@
       }
     });
     return Object.keys(byKey).map(function (k) { return byKey[k]; }).sort(function (a, b) {
+      var ha = inferHierarchy(a);
+      var hb = inferHierarchy(b);
+      if (ha.levelNumber !== hb.levelNumber) return ha.levelNumber - hb.levelNumber;
+      if (ha.setNumber !== hb.setNumber) return ha.setNumber - hb.setNumber;
+      if (ha.questionNumber !== hb.questionNumber) return ha.questionNumber - hb.questionNumber;
       return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
     });
   }
@@ -206,12 +211,26 @@
         } else {
           state.err = data.err || ('Unable to load Code Library (HTTP ' + res.status + ').');
         }
+        state.attempted = false;
         state.loaded = true;
       } else {
-        state.entries = mergeEntryLists(data.entries, cloudFallback);
+        var srvList = Array.isArray(data.entries) ? data.entries : [];
+        var srvByKey = {};
+        srvList.forEach(function (e) {
+          if (e && e.language && e.programKey) srvByKey[e.language + ':' + e.programKey] = e;
+        });
+        var missingOrNewer = cloudFallback.filter(function (loc) {
+          if (!loc || !loc.language || !loc.programKey || !String(loc.sourceCode || '').trim()) return false;
+          var srv = srvByKey[loc.language + ':' + loc.programKey];
+          return !srv || Number(loc.updatedAt || 0) > Number(srv.updatedAt || 0);
+        });
+        state.entries = mergeEntryLists(srvList, cloudFallback);
         state.loaded = true;
         if (host && typeof host.onCodeLibLoaded === 'function') {
           host.onCodeLibLoaded(state.entries);
+        }
+        if (missingOrNewer.length && host && typeof host.onCodeLibNeedsUpload === 'function') {
+          host.onCodeLibNeedsUpload(missingOrNewer);
         }
       }
     } catch (netErr) {
@@ -220,6 +239,7 @@
       } else {
         state.err = 'Unable to connect to Code Library: ' + ((netErr && netErr.message) || 'network error');
       }
+      state.attempted = false;
       state.loaded = true;
     } finally {
       state.loading = false;
@@ -405,19 +425,40 @@
     } else if (state.activeLang === 'c') {
       listHtml = renderCHierarchy(filtered, activeCat);
     } else {
-      listHtml = '<div class="gvp-cl-list">' +
-        filtered.map(function (item, idx) {
-          return renderProgramRow(item, idx + 1, activeCat.badge, '');
-        }).join('') +
-        '</div>';
+      var byLv = {};
+      filtered.forEach(function (item) {
+        var h = inferHierarchy(item);
+        var lk = String(h.levelNumber);
+        if (!byLv[lk]) byLv[lk] = { levelNumber: h.levelNumber, label: item.courseLevel || (activeCat.badge + ' Level ' + h.levelNumber), rows: [] };
+        byLv[lk].rows.push(Object.assign({}, item, { _h: h }));
+      });
+      var lvNums = Object.keys(byLv).sort(function (a, b) { return Number(a) - Number(b); });
+      listHtml = lvNums.map(function (lk) {
+        var grp = byLv[lk];
+        var sortedRows = grp.rows.sort(function (a, b) {
+          if (a._h.setNumber !== b._h.setNumber) return a._h.setNumber - b._h.setNumber;
+          return a._h.questionNumber - b._h.questionNumber;
+        });
+        return '<div class="gvp-cl-lvgrp">' +
+          '<h3 class="gvp-cl-lvhdr">Level ' + esc(lk) + ' — ' + esc(grp.label) + '</h3>' +
+          '<div class="gvp-cl-list">' +
+          sortedRows.map(function (item, idx) {
+            return renderProgramRow(item, idx + 1, activeCat.badge, '');
+          }).join('') +
+          '</div></div>';
+      }).join('');
     }
 
     app.innerHTML = host.topbar('<span>CODE LIBRARY</span>') +
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head">' +
       '<button type="button" class="btn o" id="cl-home">← Home</button>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button type="button" class="btn o" id="cl-refresh">Refresh</button>' +
-      '</div>' +
+      (host && typeof host.canExportCodeLibBackup === 'function' && host.canExportCodeLibBackup()
+        ? '<button type="button" class="btn o" id="cl-export-backup">Export Backup (JSON)</button>'
+        : '') +
+      '</div></div>' +
       '<div class="card gvp-panel" style="margin-bottom:14px">' +
       '<div class="gvp-bar-between">' +
       '<div><h2 style="margin:0 0 4px">Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Permanent database-backed repository organized by language, level, and set. Click <b>Open</b> on any program to inspect its question and source code.</p></div>' +
@@ -436,6 +477,24 @@
       state.attempted = false;
       loadEntries(true).then(render);
     };
+    var expBtn = document.getElementById('cl-export-backup');
+    if (expBtn && host && typeof host.getCodeLibBackupData === 'function') {
+      expBtn.onclick = function () {
+        var backupObj = host.getCodeLibBackupData();
+        var jsonText = JSON.stringify(backupObj, null, 2);
+        var blob = new Blob([jsonText], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'gv-code-library-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          try { document.body.removeChild(a); } catch (_) { }
+          try { URL.revokeObjectURL(url); } catch (_) { }
+        }, 100);
+      };
+    }
     var srchEl = document.getElementById('cl-search');
     if (srchEl) srchEl.oninput = function () {
       state.search = srchEl.value;

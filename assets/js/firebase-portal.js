@@ -127,7 +127,9 @@
     for (const [k, item] of Object.entries(rawLib)) {
       if (count >= 120) break;
       if (!k || !item || typeof item !== 'object') continue;
-      const lang = String(item.language || '').trim().toLowerCase();
+      let lang = String(item.language || '').trim().toLowerCase();
+      if (lang === 'py') lang = 'python';
+      else if (lang === 'c++') lang = 'cpp';
       const pKey = String(item.programKey || '').trim().slice(0, 120);
       const src = String(item.sourceCode == null ? '' : item.sourceCode);
       if (!lang || !pKey || !src.trim() || src.length > 16000) continue;
@@ -197,7 +199,7 @@
         ? tr.hist.filter(h => h && typeof h === 'object').slice(-25).map(h => {
             const sc = Math.max(0, Math.min(100, Number(h.score || 0)));
             const hMax = Number(h.maxScore || 100) || 100;
-            const Scorer = global.GvpScoring;
+            const Scorer = root.GvpScoring || (typeof globalThis !== 'undefined' ? globalThis.GvpScoring : null);
             const passed = Scorer ? Scorer.isPassingScore(sc, hMax) : (sc >= 90);
             return {
               level: Number(h.level || 0),

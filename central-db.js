@@ -167,7 +167,10 @@ async function initSchema() {
       updated_at BIGINT NOT NULL,
       PRIMARY KEY (student_key, language, program_key)
     )`,
-    `CREATE INDEX IF NOT EXISTS idx_code_library_student ON code_library (student_key, language, updated_at DESC)`
+    `CREATE INDEX IF NOT EXISTS idx_code_library_student ON code_library (student_key, language, updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions (exp)`,
+    `CREATE INDEX IF NOT EXISTS idx_auth_sessions_email ON auth_sessions (email)`,
+    `CREATE INDEX IF NOT EXISTS idx_portal_users_updated ON portal_users (updated_at DESC)`
   ];
   for (const stmt of ddl) {
     if (mode === 'postgres') {
@@ -464,7 +467,13 @@ async function initCentralDb() {
       const isLocalPg = /localhost|127\.0\.0\.1/i.test(DATABASE_URL);
       pgPool = new Pool({
         connectionString: DATABASE_URL,
-        ssl: isLocalPg ? false : { rejectUnauthorized: false }
+        ssl: isLocalPg ? false : { rejectUnauthorized: false },
+        max: Number(process.env.PG_POOL_MAX || 20),
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000
+      });
+      pgPool.on('error', (err) => {
+        console.error('[PG POOL ERROR]', err && err.message ? err.message : err);
       });
       await pgPool.query('SELECT 1');
       mode = 'postgres';

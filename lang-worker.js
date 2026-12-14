@@ -165,19 +165,13 @@ function prepCpp(rawCode) {
   return { code: s, offsetLines: 0 };
 }
 
-function runCppSingle(code, input) {
+function runJscppSingle(preppedCode, input, offsetLines) {
   if (!cachedJSCPP) cachedJSCPP = require('JSCPP');
-  for (const rule of CPP_FORBIDDEN) {
-    if (rule.re.test(code)) {
-      return { ok: false, out: '', err: 'SecurityError: ' + rule.msg, line: 0, compile: true };
-    }
-  }
-  const { code: prepped, offsetLines } = prepCpp(code);
   let out = '';
   let truncated = false;
   let dbg;
   try {
-    dbg = cachedJSCPP.run(prepped, String(input == null ? '' : input), {
+    dbg = cachedJSCPP.run(preppedCode, String(input == null ? '' : input), {
       debug: true,
       stdio: {
         write: (t) => {
@@ -217,6 +211,25 @@ function runCppSingle(code, input) {
   }
 }
 
+function runCppSingle(code, input) {
+  for (const rule of CPP_FORBIDDEN) {
+    if (rule.re.test(code)) {
+      return { ok: false, out: '', err: 'SecurityError: ' + rule.msg, line: 0, compile: true };
+    }
+  }
+  const { code: prepped, offsetLines } = prepCpp(code);
+  return runJscppSingle(prepped, input, offsetLines);
+}
+
+function runCSingle(code, input) {
+  for (const rule of CPP_FORBIDDEN) {
+    if (rule.re.test(code)) {
+      return { ok: false, out: '', err: 'SecurityError: ' + rule.msg, line: 0, compile: true };
+    }
+  }
+  return runJscppSingle(String(code || ''), input, 0);
+}
+
 parentPort.on('message', async (job) => {
   const { id, lang, code, inputs } = job;
   try {
@@ -253,7 +266,15 @@ parentPort.on('message', async (job) => {
           if (!r.ok && r.compile) break;
         }
       }
+    } else if (lang === 'c') {
+      parentPort.postMessage({ id, phase: 'exec_start' });
+      for (const inp of list) {
+        const r = runCSingle(String(code || ''), String(inp == null ? '' : inp));
+        results.push(r);
+        if (!r.ok && r.compile) break;
+      }
     } else if (lang === 'cpp') {
+      parentPort.postMessage({ id, phase: 'exec_start' });
       for (const inp of list) {
         const r = runCppSingle(String(code || ''), String(inp == null ? '' : inp));
         results.push(r);

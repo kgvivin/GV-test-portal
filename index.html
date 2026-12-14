@@ -742,7 +742,7 @@
     .ac {
       position: absolute;
       left: 52px;
-      bottom: 8px;
+      top: 32px;
       background: #1d2130;
       border: 1px solid var(--ac);
       border-radius: 8px;
@@ -3371,12 +3371,33 @@
 
 <body>
   <div id="app">
-    <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif">
-      <h1>GV Skill Portal — Growth Vision Skill Portal</h1>
-      <p><strong>Learn. Practice. Improve. Achieve.</strong></p>
-      <p>Welcome to the Growth Vision Skill Portal (GV Golden), an interactive educational technology platform developed by Vivin K.G. Practice structured programming assessments in C, C++, Python, Java, and SQL, take timed 50-question Aptitude MCQ examinations, explore Linux and Data Structures &amp; Algorithms, and store your submitted solutions in your personal Code Library.</p>
+    <main id="gvp-boot-fallback" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b0c14;color:#e9e7f7;font-family:system-ui,-apple-system,sans-serif">
+      <div style="max-width:520px;width:100%;background:#131522;border:1px solid #2b2f45;border-radius:16px;padding:24px;text-align:center">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#b8a4ff;text-transform:uppercase">GV Skill Portal</div>
+        <h1 style="font-size:20px;margin:8px 0">Loading Growth Vision Skill Portal...</h1>
+        <p style="font-size:13.5px;color:#a5abbd;margin:0">Preparing your courses, assessments, and Code Library. On a cold server wake-up this may take up to 30 seconds.</p>
+        <div id="gvp-boot-retry" style="display:none;margin-top:14px"><button type="button" onclick="location.reload()" style="padding:10px 18px;border-radius:10px;border:0;background:#8f72ff;color:#fff;font-weight:700;cursor:pointer">Retry Loading</button></div>
+      </div>
     </main>
   </div>
+  <script>
+    (function () {
+      window.__gvpBootDone = false;
+      var showBootErr = function (msg) {
+        if (window.__gvpBootDone) return;
+        var el = document.getElementById('gvp-boot-fallback');
+        var btn = document.getElementById('gvp-boot-retry');
+        if (el) {
+          var p = el.querySelector('p');
+          if (p) p.textContent = msg || 'Unable to finish loading GV Skill Portal. Please tap Retry Loading.';
+        }
+        if (btn) btn.style.display = 'block';
+      };
+      window.addEventListener('error', function () { showBootErr('A startup script failed to load. Please tap Retry Loading.'); });
+      window.addEventListener('unhandledrejection', function () { showBootErr('Connection or startup interrupted. Please tap Retry Loading.'); });
+      setTimeout(function () { showBootErr('Server is taking longer than expected to respond. Tap Retry Loading to try again.'); }, 20000);
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js" defer></script>
   <script src="/assets/js/scoring.js"></script>
   <script src="/assets/js/apt-exam-ui.js"></script>
@@ -5505,7 +5526,7 @@
     // ===== users / storage =====
     let U = null, USER_EMAIL = "", USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     let C3_COMPLETED = false;
-    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false };
+    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false };
     let COURSE_CATALOG_OVERRIDES = {};
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     let CLOUD_SAVE_TIMER = null;
@@ -5635,6 +5656,7 @@
               PORTAL_SETTINGS.unlockJava = !!data.settings.unlockJava;
               PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
               PORTAL_SETTINGS.unlockDsa = !!data.settings.unlockDsa;
+              PORTAL_SETTINGS.hideGoogleSyncUi = !!data.settings.hideGoogleSyncUi;
             }
             if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
             LINUX_STATE.unlocked = true;
@@ -5951,6 +5973,17 @@
                 linuxWatched: data.linuxWatched,
                 dsa: data.dsa
               });
+              if (data.codeLib && typeof data.codeLib === "object" && P) {
+                P._codeLib = P._codeLib || {};
+                for (const [ck, cItem] of Object.entries(data.codeLib)) {
+                  if (!cItem || typeof cItem !== "object") continue;
+                  const prevCl = P._codeLib[ck];
+                  if (!prevCl || Number(cItem.updatedAt || 0) >= Number(prevCl.updatedAt || 0)) {
+                    P._codeLib[ck] = cItem;
+                  }
+                }
+                saveLocalOnly();
+              }
               if (data.locks) applyBackendLockMap(data.locks);
             } finally {
               SUPPRESS_CLOUD_SAVE = false;
@@ -5992,11 +6025,11 @@
               if (!BATCH_LOADING && V === "home") render();
             }
           } else if (res && (res.err || res.unauthenticated)) {
-            CLOUD_SYNC_ERR = res.err || "Cloud sync paused — sign in with Google again to sync across devices.";
+            CLOUD_SYNC_ERR = "Primary database active; Firebase secondary sync paused — " + (res.err || "sign in with Google again to sync across devices.");
             if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
           }
         }).catch((err) => {
-          CLOUD_SYNC_ERR = (err && err.message) || "Cloud sync failed.";
+          CLOUD_SYNC_ERR = "Primary database active; Firebase secondary sync failed — " + ((err && err.message) || "retry needed.");
           if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
         });
       };
@@ -6022,14 +6055,21 @@
           if (saveRes && saveRes.ok) {
             CLOUD_SYNC_ERR = "";
           } else if (saveRes && saveRes.err) {
-            CLOUD_SYNC_ERR = saveRes.err;
+            CLOUD_SYNC_ERR = "Primary database synced; Firebase secondary sync failed — " + saveRes.err;
             if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
           }
           if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
         } else {
-          await pushCloudMergeToBackend(buildLocalCloudSnapshot());
+          let pgSynced = false;
+          try {
+            const pgRes = await pushCloudMergeToBackend(buildLocalCloudSnapshot());
+            pgSynced = !!(pgRes && pgRes.ok);
+          } catch (_) { pgSynced = false; }
           if (cloudRes && (cloudRes.err || cloudRes.unauthenticated)) {
-            CLOUD_SYNC_ERR = cloudRes.err || "Google cloud sync paused — sign in with Google again to sync progress across devices.";
+            const fbReason = cloudRes.err || "sign in with Google again to sync progress across devices.";
+            CLOUD_SYNC_ERR = pgSynced
+              ? ("Primary PostgreSQL synced; Firebase secondary sync paused — " + fbReason)
+              : ("Sync error (primary & Firebase): " + fbReason);
             if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", CLOUD_SYNC_ERR);
           }
         }
@@ -6264,6 +6304,7 @@
     function go(v, c, navOpts) {
       const opts = navOpts || {};
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(v)) {
+        if (typeof window !== "undefined") window.__gvpBootDone = true;
         V = "home";
         NAV_STACK.length = 0;
         clearInterval(tick);
@@ -6450,6 +6491,54 @@
         authFetch,
         wireTop: () => wireTop(),
         getLocalCodeLib: () => (P && P._codeLib && typeof P._codeLib === "object") ? Object.values(P._codeLib) : [],
+        canExportCodeLibBackup: () => !!U,
+        getCodeLibBackupData: () => {
+          const byKey = {};
+          const addItem = (item) => {
+            if (!item || typeof item !== "object" || !item.language || !item.programKey) return;
+            const mk = String(item.language).trim().toLowerCase() + ":" + String(item.programKey).trim();
+            const prev = byKey[mk];
+            if (!prev || Number(item.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+              byKey[mk] = {
+                language: item.language,
+                programKey: item.programKey,
+                courseName: item.courseName || "",
+                courseLevel: item.courseLevel || "",
+                levelNumber: Number(item.levelNumber || 0),
+                setNumber: Number(item.setNumber || 0),
+                questionNumber: Number(item.questionNumber || 0),
+                programName: item.programName || "",
+                questionText: item.questionText || "",
+                sourceCode: item.sourceCode || "",
+                latestOutput: item.latestOutput || "",
+                submissionStatus: item.submissionStatus || "SUBMITTED",
+                completionStatus: item.completionStatus || "",
+                testResults: item.testResults || null,
+                createdAt: Number(item.createdAt || item.updatedAt || 0),
+                updatedAt: Number(item.updatedAt || 0)
+              };
+            }
+          };
+          if (P && P._codeLib && typeof P._codeLib === "object") {
+            Object.values(P._codeLib).forEach(addItem);
+          }
+          if (U && typeof localStorage !== "undefined") {
+            try {
+              const raw = localStorage.getItem("gvp_" + U);
+              const parsed = raw ? JSON.parse(raw) : null;
+              if (parsed && parsed._codeLib && typeof parsed._codeLib === "object") {
+                Object.values(parsed._codeLib).forEach(addItem);
+              }
+            } catch (_) { }
+          }
+          const entries = Object.values(byKey);
+          return {
+            portal: "GV Skill Portal",
+            exportedAt: new Date().toISOString(),
+            count: entries.length,
+            entries
+          };
+        },
         onCodeLibLoaded: (entries) => {
           if (!P || !Array.isArray(entries)) return;
           P._codeLib = P._codeLib || {};
@@ -6467,6 +6556,25 @@
             saveLocalOnly();
             scheduleCloudSave(true);
           }
+        },
+        onCodeLibNeedsUpload: async (missingOrNewer) => {
+          if (!U || USER_ROLE !== "student" || !Array.isArray(missingOrNewer) || !missingOrNewer.length) return;
+          if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
+          let uploaded = 0;
+          for (const item of missingOrNewer) {
+            if (!item || !item.language || !item.programKey || !String(item.sourceCode || "").trim()) continue;
+            try {
+              const r = await authFetch("/api/code-library/save", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(item)
+              });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d.ok) uploaded++;
+            } catch (_) { }
+          }
+          if (uploaded > 0) scheduleCloudSave(true);
         }
       });
     }
@@ -7527,6 +7635,22 @@
         ta.dispatchEvent(new Event("input"));
       };
       let sel = 0, items = [], ws = 0, we = 0, kdHandled = false;
+      const positionPop = () => {
+        const p = ta.selectionStart || 0;
+        const before = ta.value.slice(0, p);
+        const linesBefore = before.split("\n");
+        const lineIdx = Math.max(0, linesBefore.length - 1);
+        const colIdx = (linesBefore[lineIdx] || "").length;
+        const edEl = ta.closest ? ta.closest(".ed") : null;
+        const edW = edEl ? edEl.clientWidth : 600;
+        const edH = edEl ? edEl.clientHeight : 320;
+        const rawTop = 8 + (lineIdx + 1) * 20 - ta.scrollTop + 4;
+        const popH = 176;
+        const top = (rawTop + popH > edH && rawTop - popH - 24 > 4) ? (rawTop - popH - 24) : Math.max(4, Math.min(Math.max(4, edH - 60), rawTop));
+        const left = Math.max(52, Math.min(Math.max(52, edW - 240), 54 + colIdx * 7.8 - ta.scrollLeft));
+        pop.style.top = top + "px";
+        pop.style.left = left + "px";
+      };
       const closeP = () => { pop.style.display = "none"; items = [] };
       const openP = () => {
         const p = ta.selectionStart, v = ta.value, ls = v.lastIndexOf("\n", p - 1) + 1, lineBefore = v.slice(ls, p);
@@ -7539,6 +7663,7 @@
           if (!matches.length) { closeP(); return }
           items = matches; ws = fullStart; we = matches[0].end; sel = 0;
           pop.innerHTML = items.map((it, i) => '<div class="ac-item' + (i ? "" : " on") + '" data-i="' + i + '"><span>' + esc(it.name) + '</span><small>header</small></div>').join("");
+          positionPop();
           pop.style.display = "block";
           return;
         }
@@ -7556,6 +7681,7 @@
         sel = 0;
         if (!items.length) { closeP(); return }
         pop.innerHTML = items.map((it, i) => '<div class="ac-item' + (i ? "" : " on") + '" data-i="' + i + '"><span>' + esc(it.name) + '</span><small>' + esc(it.kind) + '</small></div>').join("");
+        positionPop();
         pop.style.display = "block";
       };
       const acc = it => {
@@ -7652,6 +7778,42 @@
     function compilerMsg(r, code) {
       const m = String((r && r.err) || "").trim();
       return m;
+    }
+    function friendlyDiagList(rawErr, fallbackLine, lang) {
+      const clean = String(rawErr || "")
+        .replace(/[A-Za-z]:\\[^\s:]+[/\\]/g, "")
+        .replace(/\/tmp\/[^\s:]+[/\\]/g, "");
+      const lines = clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const out = [];
+      const seen = new Set();
+      const pushDiag = (ln, msg) => {
+        const k = (ln || 0) + ":" + msg;
+        if (!msg || seen.has(k)) return;
+        seen.add(k);
+        out.push({ line: ln || 0, msg });
+      };
+      for (const rawLine of lines) {
+        if (/^\^+$|^~+$/.test(rawLine) || /^at\s+/.test(rawLine)) continue;
+        const lm = rawLine.match(/(?:line\s*:?\s*|\.java:|\.c:|\.cpp:|\.py:)(\d+)/i) || rawLine.match(/^(\d+):\d+/);
+        const ln = lm ? Number(lm[1]) : (fallbackLine || 0);
+        let msg = "";
+        if (/expected\s*['"]?;['"]?|missing\s+semicolon/i.test(rawLine)) msg = "Missing semicolon ';'.";
+        else if (/expected\s*['"]?\}['"]?|unclosed\s+\{|reached end of file while parsing/i.test(rawLine)) msg = "Missing closing brace '}'.";
+        else if (/expected\s*['"]?\)['"]?|unclosed\s+\(/i.test(rawLine)) msg = "Missing closing bracket ')'.";
+        else if (/IndentationError|unexpected indent|unindent does not match/i.test(rawLine)) msg = "Invalid indentation.";
+        else if (/NameError:\s*name\s+['"]([^'"]+)['"]\s+is not defined|undeclared identifier\s+['"]?([A-Za-z_]\w*)|cannot find symbol.*\b([A-Za-z_]\w*)/i.test(rawLine)) {
+          const idm = rawLine.match(/['"]([A-Za-z_]\w*)['"]/) || rawLine.match(/symbol\s*:\s*\w+\s+([A-Za-z_]\w*)/i);
+          msg = idm ? ("Undefined variable or symbol '" + idm[1] + "'.") : "Undefined variable or symbol.";
+        } else if (/ZeroDivisionError|division by zero/i.test(rawLine)) msg = "Division by zero at runtime.";
+        else if (/SyntaxError|error:/i.test(rawLine)) {
+          msg = rawLine.replace(/^(?:.*?error:\s*|SyntaxError:\s*)/i, "").slice(0, 140);
+        }
+        if (msg) pushDiag(ln, msg);
+      }
+      if (!out.length && clean) {
+        pushDiag(fallbackLine || 0, lines[0].slice(0, 160));
+      }
+      return out;
     }
     function extraDiagnostics(code, lang = "c") {
       const maskRe = lang === "python"
@@ -7754,13 +7916,26 @@
         const kindLabel = r.compile
           ? "Compilation Error"
           : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
+        const friendly = friendlyDiagList(rawErr, L, lang);
         const ds = r.compile ? extraDiagnostics(ta.value, lang) : [];
+        const allItems = [];
+        const seenDiag = new Set();
+        [...friendly, ...ds].forEach(d => {
+          const k = (d.line || 0) + ":" + d.msg;
+          if (!seenDiag.has(k)) { seenDiag.add(k); allItems.push(d); }
+        });
         const lineBadge = L > 0 ? ' <span style="font-size:11.5px;color:var(--mu)">(Line ' + L + ')</span>' : '';
+        const itemsHtml = allItems.map(d =>
+          '<div style="padding:6px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
+          (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + esc(d.msg) + '</div>'
+        ).join('');
         const html = '<div class="diag">' +
-          '<div style="font-weight:700;color:var(--bad);margin-bottom:6px">' + esc(kindLabel) + lineBadge + '</div>' +
-          '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.4);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(rawErr) + '</pre>' +
-          '</div>' +
-          ds.map(d => '<div class="diag" style="font-size:12px;color:var(--mu)">Hint (Line ' + d.line + '): ' + esc(d.msg) + '</div>').join('');
+          '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + lineBadge + '</div>' +
+          itemsHtml +
+          '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Developer / Raw Compiler Output</summary>' +
+          '<pre style="margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.4);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(rawErr) + '</pre>' +
+          '</details>' +
+          '</div>';
         $("er").innerHTML = html;
         $("ed-layout").classList.add("has-diag");
         edCtl.setErrLine(L);
@@ -7907,12 +8082,7 @@
                 cat: c,
                 setNum: att.l,
                 qIdx: qi,
-                passedCount: att.res[qi].hp,
-                totalCount: qEval.totalCases,
-                hd,
-                opOk: !!(att.res[qi].op && att.res[qi].op[0]),
-                score: att.res[qi].score,
-                completed: att.res[qi].completed
+                sourceCode: code
               })
             });
           } catch (_) { }
@@ -8066,10 +8236,19 @@
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs, qResults: qResultsMap })
+            body: JSON.stringify({ user: U, cat: c, setNum: R.l, qIndices: att.qs })
           });
           const data = await finRes.json().catch(() => null);
-          if (data && data.locks) { applyBackendLockMap(data.locks); saveLocalOnly(); scheduleCloudSave(true); }
+          if (data && data.ok) {
+            if (typeof data.elig === "boolean") R.elig = data.elig;
+            if (data.status) R.status = data.status;
+            if (typeof data.score === "number") R.score = data.score;
+            if (typeof data.maxScore === "number") R.maxScore = data.maxScore;
+            if (!R.elig && P[c] && P[c].done) delete P[c].done[att.l];
+            if (data.locks) applyBackendLockMap(data.locks);
+            saveLocalOnly();
+            scheduleCloudSave(true);
+          }
         } catch (_) { }
       }
       go("result", c);
@@ -8087,8 +8266,14 @@
         const pScore = p.score != null ? p.score : (Number(p.hp || 0) * 10);
         return '<div class="tc"><b>' + esc(p.t) + '</b><br>Open Test Case (Sample): ' + (p.opOk ? '<span class="p">Passed ✓</span>' : '<span class="f">Failed ✗</span>') + ' · Hidden Test Cases: <b>' + Number(p.hp || 0) + '/' + pTotal + ' Passed</b> · Marks: <b>' + pScore + ' / ' + pMax + '</b>' + (p.cerr ? '<br><span class="f">Compilation error' + (p.cerr > 0 ? " (line " + p.cerr + ")" : "") + "</span>" : "") + (p.openFail ? '<div style="margin-top:6px">Open Test Case Input:<pre>' + esc(p.openFail.input) + "</pre>Expected Output:<pre>" + esc(p.openFail.exp) + "</pre>Your Output:<pre>" + esc(p.openFail.got || "(no output)") + "</pre></div>" : "") + "</div>";
       }).join("") : "";
-      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Result: ' + esc(status) + ' (Review Eligible: ' + (R.elig ? "YES" : "NO") + ')</p><p>Score: <b>' + R.score + " / " + maxScore + '</b> (' + passedCases + ' / ' + totalCases + ' Test Cases Passed)</p>' + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + '<button class="btn" id="rt">Start ' + unit + '</button>' + (cat.langKey ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') + '<button class="btn o" id="hm">Return to Home</button></div></div>' + foot;
-      wireTop(); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
+      const hasNext = !!(R.elig && R.l < nLv(c) && ready(c, R.l + 1));
+      const actionBtns =
+        (hasNext ? '<button class="btn" id="nx">Next ' + unit + ' →</button>' : '') +
+        '<button class="btn' + (hasNext ? ' o' : '') + '" id="rt">' + (R.elig ? ('Retry ' + unit) : ('Retry ' + unit)) + '</button>' +
+        (cat.langKey ? '<button class="btn o" id="lv-bk">All Sets</button>' : '') +
+        '<button class="btn o" id="hm">Return to Home</button>';
+      app.innerHTML = topbar() + '<div class="res ' + (R.elig ? "ok" : "") + '"><h2>' + esc(cat.name || c) + " · " + unit + " " + R.l + '</h2><p class="big">Result: ' + esc(status) + (R.elig ? ' ✓' : ' (Need 90/100 to unlock next)') + '</p><p>Score: <b>' + R.score + " / " + maxScore + '</b> (' + passedCases + ' / ' + totalCases + ' Test Cases Passed)</p>' + rev + '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">' + actionBtns + '</div></div>' + foot;
+      wireTop(); if ($("nx")) $("nx").onclick = () => startAtt(c, R.l + 1); $("hm").onclick = () => go("home"); if ($("rt")) $("rt").onclick = () => startAtt(c, R.l); if ($("lv-bk")) $("lv-bk").onclick = () => { LVC = c; go("levels", c); };
     }
     // ===== Portal Admin Panel (Course Controls, DSA Curriculum, Content & MCQs) =====
     let portalAdminToken = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("gvp_adm_tok")) || "", portalAdminData = null;
@@ -8189,6 +8374,7 @@
             PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
             PORTAL_SETTINGS.unlockDsa = !!ds.settings.unlockDsa;
+            PORTAL_SETTINGS.hideGoogleSyncUi = !!ds.settings.hideGoogleSyncUi;
           }
         } catch (_) { }
         try {
@@ -8317,6 +8503,7 @@
           makeSwitch("adm-java", "Unlock Java Course", "unlockJava", !!PORTAL_SETTINGS.unlockJava) +
           makeSwitch("adm-cpp", "Unlock C++ Course", "unlockCpp", !!PORTAL_SETTINGS.unlockCpp) +
           makeSwitch("adm-dsa", "Unlock Data Structures & Algorithms (DSA)", "unlockDsa", !!PORTAL_SETTINGS.unlockDsa) +
+          makeSwitch("adm-hide-gsync", "Hide Google Sync Banner (PostgreSQL Primary Mode)", "hideGoogleSyncUi", !!PORTAL_SETTINGS.hideGoogleSyncUi) +
           '</div>' +
           '<div class="card" style="margin-top:16px"><h2>Admin Password Security</h2>' +
           '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Change your Admin Settings password securely. Changing the admin password does not change your student account password.</p>' +
@@ -8478,7 +8665,11 @@
         if (!ad) {
           tabBody = '<div class="card"><p style="margin:0">Loading Registered Student Accounts...</p></div>';
         } else {
-          const stuList = Array.isArray(ad.students) ? ad.students : (ad.student ? [ad.student] : []);
+          const stuListRaw = Array.isArray(ad.students) ? ad.students : (ad.student ? [ad.student] : []);
+          const stuSearch = String(ADM_STATE.stuSearch || "").trim().toLowerCase();
+          const stuList = stuSearch
+            ? stuListRaw.filter(s => String(s.email || "").toLowerCase().includes(stuSearch) || String(s.name || "").toLowerCase().includes(stuSearch) || String(s.uid || "").toLowerCase().includes(stuSearch))
+            : stuListRaw;
           const histCnt = Number(ad.historicalActivityCount || 0);
           const studentCardHtml = stuList.length
             ? stuList.map(st => {
@@ -8486,12 +8677,15 @@
                 const badge = st.authProvider === 'google.com'
                   ? '<span class="tag Completed">Google Sign-In ✓</span>'
                   : '<span class="tag InProgress">Legacy Account</span>';
+                const statusTag = st.deletedAt
+                  ? '<span class="tag Locked" style="margin-left:6px">Soft-Deleted</span>'
+                  : (st.blocked ? '<span class="tag Locked" style="margin-left:6px">Blocked</span>' : '<span class="tag Completed" style="margin-left:6px">Active</span>');
                 return '<div class="tc" style="margin-top:8px">' +
                   '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-                  '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge +
+                  '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge + statusTag +
                   (st.uid ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Firebase UID: <code>' + esc(st.uid) + '</code></div>' : '') +
                   '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
-                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L1: ' + Number(st.c1Done || 0) + '/5 · C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div>' +
+                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div>' +
                   ((Array.isArray(st.recentAssessments) && st.recentAssessments.length)
                     ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Recent Scores: ' + st.recentAssessments.map(a => esc(String(a.cat || '').toUpperCase()) + ' #' + Number(a.level || 0) + ': <b>' + Number(a.score || 0) + '/' + Number(a.maxScore || 100) + '</b> ' + esc(a.status || (a.elig ? 'PASS' : 'NOT PASS'))).join(' · ') + '</div>'
                     : '') +
@@ -8501,19 +8695,34 @@
                   '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="java" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.java ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
                   '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="cpp" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.cpp ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
                   '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="dsa" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.dsa ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'DSA: Unlocked ✓' : 'Unlock DSA') + '</button>' +
+                  '<button type="button" class="btn ' + (st.blocked ? 'o' : 'r') + '" style="padding:4px 10px;font-size:12px" data-stu-block="' + esc(st.email) + '" data-stu-blocked="' + (st.blocked ? '0' : '1') + '">' + (st.blocked ? 'Unblock Account' : 'Block Account') + '</button>' +
+                  (!st.deletedAt ? '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-stu-del="' + esc(st.email) + '">Soft Delete</button>' : '') +
                   '</div></div></div>';
               }).join('')
-            : '<div class="tc" style="margin-top:8px"><b>No students signed in yet.</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Students are created automatically when they sign in with Google.</div></div>';
+            : '<div class="tc" style="margin-top:8px"><b>No matching student accounts.</b></div>';
 
           tabBody =
             (ADM_STATE.actMsg ? '<div class="mob-banner" id="adm-act-msg">' + esc(ADM_STATE.actMsg) + '</div>' : '') +
-            '<div class="card"><h2>Multi-Student Google Accounts &amp; Manual Access Control (' + stuList.length + ')</h2>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Students sign in with Google (isolated per Firebase UID). Toggle per-student manual unlocks below or use Global Unlocks in Settings.</p>' +
+            '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<h2>Student Account Management (' + stuListRaw.length + ')</h2>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<input id="adm-stu-search" type="search" placeholder="Search email, name, UID..." value="' + esc(ADM_STATE.stuSearch || '') + '" style="padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+            '<button type="button" class="btn o" id="adm-export-stu-csv">Export Students (CSV)</button>' +
+            '</div></div>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Block/unblock Google Sign-In, soft-delete accounts, or toggle per-student manual course unlocks.</p>' +
             studentCardHtml +
             '</div>' +
             '<div class="card" style="margin-top:14px"><h2>Student Activity Logs Cleanup</h2>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Historical legacy log entries remaining in metadata: <b id="adm-hist-count">' + histCnt + '</b>.</p>' +
-            '<button type="button" class="btn r" id="adm-clear-act-btn"' + (!histCnt ? ' disabled' : '') + '>Clear Historical Student Activity Records</button>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Cleans ONLY historical login/registration log entries (never deletes student accounts, course progress, or Code Library). Remaining entries: <b id="adm-hist-count">' + histCnt + '</b>.</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+            '<input id="adm-act-filter-email" placeholder="Filter by student email (optional)" value="' + esc(ADM_STATE.actEmail || '') + '" style="padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);min-width:200px">' +
+            '<label style="font-size:12px;color:var(--mu);display:flex;align-items:center;gap:4px">From <input id="adm-act-from-date" type="date" value="' + esc(ADM_STATE.actFrom || '') + '" style="padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)"></label>' +
+            '<label style="font-size:12px;color:var(--mu);display:flex;align-items:center;gap:4px">To <input id="adm-act-to-date" type="date" value="' + esc(ADM_STATE.actTo || '') + '" style="padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)"></label>' +
+            '<button type="button" class="btn o" id="adm-act-preview-btn">Preview Matching</button>' +
+            '<button type="button" class="btn o" id="adm-act-export-btn">Export Logs (CSV)</button>' +
+            '<button type="button" class="btn r" id="adm-clear-act-btn"' + (!histCnt ? ' disabled' : '') + '>Clear Matching Activity Logs</button>' +
+            '</div>' +
+            (ADM_STATE.actPreviewHtml || '') +
             '</div>';
         }
       } else if (ADM_STATE.tab === "aptmcq") {
@@ -8638,9 +8847,10 @@
             PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
             PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
             PORTAL_SETTINGS.unlockDsa = !!d.settings.unlockDsa;
+            PORTAL_SETTINGS.hideGoogleSyncUi = !!d.settings.hideGoogleSyncUi;
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : key === "unlockCpp" ? "C++" : "DSA";
+            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : key === "unlockCpp" ? "C++" : key === "hideGoogleSyncUi" ? "Hide Google Sync Banner" : "DSA";
             ADM_STATE.setMsg = nextVal
               ? `${nice} manual unlock turned ON.`
               : `${nice} manual unlock turned OFF.`;
@@ -8827,29 +9037,140 @@
             await syncProgressWithBackend();
           }
         });
-        if ($("adm-clear-act-btn")) $("adm-clear-act-btn").onclick = () => modal(
-          "Clear historical student login and registration activity records? This preserves all course content, assessments, student progress, and Admin/Student accounts.",
-          [
-            ["Cancel", null, "o"],
-            ["Confirm Cleanup", async () => {
-              const r = await fetch("/api/admin/clear-activity", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: admHeaders({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ confirm: true })
-              });
-              const d = await r.json().catch(() => ({}));
-              if (r.ok && d.ok) {
-                ADM_STATE.actMsg = d.message || ("Cleared " + Number(d.clearedCount || 0) + " historical activity records ✓");
+        if ($("adm-stu-search")) $("adm-stu-search").oninput = (ev) => {
+          ADM_STATE.stuSearch = ev.target.value;
+          rAdminPanel();
+          const inp = $("adm-stu-search");
+          if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+        };
+        if ($("adm-export-stu-csv")) $("adm-export-stu-csv").onclick = async () => {
+          const r = await fetch("/api/admin/students/export", { credentials: "same-origin", headers: admHeaders() });
+          if (!r.ok) { ADM_STATE.actMsg = "Unable to export students CSV."; rAdminPanel(); return; }
+          const blob = await r.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "gv-portal-students.csv";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
+        };
+        app.querySelectorAll("[data-stu-block]").forEach(b => b.onclick = () => {
+          const email = b.dataset.stuBlock;
+          const blocked = b.dataset.stuBlocked === "1";
+          modal(
+            (blocked ? "Block Google Sign-In and revoke active sessions for " : "Unblock account for ") + esc(email) + "?",
+            [
+              ["Cancel", null, "o"],
+              [blocked ? "Block Account" : "Unblock Account", async () => {
+                const r = await fetch("/api/admin/students/block", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: admHeaders({ "Content-Type": "application/json" }),
+                  body: JSON.stringify({ email, blocked })
+                });
+                const d = await r.json().catch(() => ({}));
+                ADM_STATE.actMsg = d.message || d.err || "Updated account.";
                 ADM_STATE.actData = null;
                 loadAdminActivity(true);
-              } else {
-                ADM_STATE.actMsg = d.err || "Failed to clear activity records.";
-                rAdminPanel();
-              }
-            }, "r"]
-          ]
-        );
+              }, blocked ? "r" : ""]
+            ]
+          );
+        });
+        app.querySelectorAll("[data-stu-del]").forEach(b => b.onclick = () => {
+          const email = b.dataset.stuDel;
+          modal(
+            "Soft-delete student account " + esc(email) + "? This revokes active sessions and blocks sign-in while preserving historical records for recovery.",
+            [
+              ["Cancel", null, "o"],
+              ["Soft Delete", async () => {
+                const r = await fetch("/api/admin/students/delete", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: admHeaders({ "Content-Type": "application/json" }),
+                  body: JSON.stringify({ email })
+                });
+                const d = await r.json().catch(() => ({}));
+                ADM_STATE.actMsg = d.message || d.err || "Soft-deleted account.";
+                ADM_STATE.actData = null;
+                loadAdminActivity(true);
+              }, "r"]
+            ]
+          );
+        });
+        const getActFilters = () => {
+          const email = ($("adm-act-filter-email") && $("adm-act-filter-email").value.trim().toLowerCase()) || "";
+          const fromVal = ($("adm-act-from-date") && $("adm-act-from-date").value) || "";
+          const toVal = ($("adm-act-to-date") && $("adm-act-to-date").value) || "";
+          ADM_STATE.actEmail = email; ADM_STATE.actFrom = fromVal; ADM_STATE.actTo = toVal;
+          const fromTs = fromVal ? new Date(fromVal + "T00:00:00").getTime() : 0;
+          const toTs = toVal ? new Date(toVal + "T23:59:59.999").getTime() : 0;
+          return { email, fromTs, toTs };
+        };
+        if ($("adm-act-preview-btn")) $("adm-act-preview-btn").onclick = async () => {
+          const { email, fromTs, toTs } = getActFilters();
+          const qs = new URLSearchParams();
+          if (email) qs.set("email", email);
+          if (fromTs) qs.set("fromTs", String(fromTs));
+          if (toTs) qs.set("toTs", String(toTs));
+          const r = await fetch("/api/admin/activity/preview?" + qs.toString(), { credentials: "same-origin", headers: admHeaders() });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) {
+            ADM_STATE.actMsg = (d && d.err) || "Unable to preview activity records.";
+            rAdminPanel();
+            return;
+          }
+          const matched = Array.isArray(d.preview) ? d.preview : [];
+          const total = Number(d.totalMatching || 0);
+          ADM_STATE.actPreviewHtml = '<div class="tc" style="margin-top:8px"><b>Preview: ' + total + ' matching record(s)</b>' +
+            (matched.length ? '<div style="font-size:12px;color:var(--mu);margin-top:4px">' + matched.map(m => esc(m.type || 'login') + ' · ' + esc(m.email || '—') + ' · ' + esc(m.ist || new Date(m.at || m.ts || 0).toLocaleString())).join('<br>') + (total > matched.length ? '<br>...and ' + (total - matched.length) + ' more' : '') + '</div>' : '') +
+            '</div>';
+          rAdminPanel();
+        };
+        if ($("adm-act-export-btn")) $("adm-act-export-btn").onclick = async () => {
+          const { email, fromTs, toTs } = getActFilters();
+          const qs = new URLSearchParams();
+          if (email) qs.set("email", email);
+          if (fromTs) qs.set("fromTs", String(fromTs));
+          if (toTs) qs.set("toTs", String(toTs));
+          const r = await fetch("/api/admin/activity/export?" + qs.toString(), { credentials: "same-origin", headers: admHeaders() });
+          if (!r.ok) { ADM_STATE.actMsg = "Unable to export activity CSV."; rAdminPanel(); return; }
+          const blob = await r.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "gv-portal-activity-logs.csv";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
+        };
+        if ($("adm-clear-act-btn")) $("adm-clear-act-btn").onclick = () => {
+          const { email: filterEmail, fromTs, toTs } = getActFilters();
+          modal(
+            "Clear " + (filterEmail || fromTs || toTs ? "matching" : "all historical") + " student login and registration activity records? This preserves all course content, assessments, student progress, and Admin/Student accounts.",
+            [
+              ["Cancel", null, "o"],
+              ["Confirm Cleanup", async () => {
+                const r = await fetch("/api/admin/clear-activity", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: admHeaders({ "Content-Type": "application/json" }),
+                  body: JSON.stringify({ confirm: true, email: filterEmail, fromTs, toTs })
+                });
+                const d = await r.json().catch(() => ({}));
+                if (r.ok && d.ok) {
+                  ADM_STATE.actMsg = d.message || ("Cleared " + Number(d.clearedCount || 0) + " historical activity records ✓");
+                  ADM_STATE.actPreviewHtml = "";
+                  ADM_STATE.actData = null;
+                  loadAdminActivity(true);
+                } else {
+                  ADM_STATE.actMsg = d.err || "Failed to clear activity records.";
+                  rAdminPanel();
+                }
+              }, "r"]
+            ]
+          );
+        };
       } else if (ADM_STATE.tab === "aptmcq") {
         if ($("adm-mcq-sel")) $("adm-mcq-sel").onchange = e => { ADM_STATE.mcqSelVid = e.target.value; ADM_STATE.mcqDetail = null; ADM_STATE.mcqMsg = ""; rAdminPanel(); };
         if ($("adm-mcq-audit")) $("adm-mcq-audit").onclick = async () => {
@@ -10503,6 +10824,14 @@
     // ===== start =====
     applyTheme(getTheme());
     if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("keydown", (ev) => {
+        if (!ev.altKey || ev.key !== "ArrowLeft" || !U || V === "login" || V === "home") return;
+        const ae = document.activeElement;
+        const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable)) return;
+        ev.preventDefault();
+        goBack();
+      });
       let mobT = null, wasMob = isMobileRestricted();
       window.addEventListener("resize", () => {
         clearTimeout(mobT);
@@ -10547,16 +10876,30 @@
           await openAptLevelTest(activeExamLv);
           return;
         }
+        if (typeof window !== "undefined") window.__gvpBootDone = true;
         V = "home";
         render();
       };
       let bootErr = "";
+      const fetchWithTimeout = async (url, opts, timeoutMs = 15000) => {
+        if (typeof AbortController === "undefined") return fetch(url, opts);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, timeoutMs);
+        try {
+          return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+        } finally {
+          clearTimeout(timer);
+        }
+      };
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
-            const redir = await GvpFirebase.consumeRedirectResult();
+            const redir = await Promise.race([
+              GvpFirebase.consumeRedirectResult(),
+              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 12000))
+            ]);
             if (redir && redir.ok && redir.idToken) {
-              const fbRes = await fetch("/api/auth/firebase", {
+              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
@@ -10565,7 +10908,7 @@
                   displayName: (redir.user && redir.user.name) || "",
                   remember: true
                 })
-              });
+              }, 15000);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -10577,7 +10920,7 @@
             }
           }
 
-          const r = await fetch("/api/auth/me", { credentials: "same-origin" });
+          const r = await fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 15000);
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.authenticated && d.user) {
             await applyBootUser(d.user);
@@ -10587,12 +10930,12 @@
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
             const idToken = await GvpFirebase.getCurrentIdToken(false);
             if (idToken) {
-              const fbRes = await fetch("/api/auth/firebase", {
+              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idToken, remember: true })
-              });
+              }, 15000);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -10600,13 +10943,18 @@
               }
             }
           }
-        } catch (_) { }
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
+          }
+        }
       }
       if (portalAdminToken && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
         U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
         await GvpAptExamUI.openAdminDemo({ autoStart: false });
         return;
       }
+      if (typeof window !== "undefined") window.__gvpBootDone = true;
       U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
       LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };
       render();

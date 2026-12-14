@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const { getAuthSession } = require('./auth-backend');
 const db = require('./central-db');
 const Scoring = require('./assets/js/scoring');
+const { dispatchToWorker } = require('./lang-runner');
+const QuestionBank = require('./question-bank');
 const {
   APT_LEVEL_DEFS,
   getLevelDef,
@@ -46,7 +48,8 @@ function normalizeSettings(raw) {
     unlockPython: !!s.unlockPython,
     unlockJava: !!s.unlockJava,
     unlockCpp: !!s.unlockCpp,
-    unlockDsa: !!s.unlockDsa
+    unlockDsa: !!s.unlockDsa,
+    hideGoogleSyncUi: !!s.hideGoogleSyncUi
   };
 }
 
@@ -312,6 +315,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockJava === 'boolean') settings.unlockJava = body.unlockJava;
       if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
       if (typeof body.unlockDsa === 'boolean') settings.unlockDsa = body.unlockDsa;
+      if (typeof body.hideGoogleSyncUi === 'boolean') settings.hideGoogleSyncUi = body.hideGoogleSyncUi;
       await db.setPortalMeta('settings', settings);
       const sessOpt = await getAuthSession(req);
       let locks = null;
@@ -1144,32 +1148,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         if (!meta || meta.blocked || meta.sets <= 0) continue;
         const inc = body.cProg[cat];
         if (!inc || typeof inc !== 'object') continue;
-        if (inc.done && typeof inc.done === 'object') {
-          for (const [k, sc] of Object.entries(inc.done)) {
-            const lvl = Number(k);
-            if (Number.isInteger(lvl) && lvl >= 1 && lvl <= meta.sets && typeof sc === 'number' && Number.isFinite(sc) && sc >= 0 && sc <= 100) {
-              u.prog[cat].done[lvl] = Math.max(u.prog[cat].done[lvl] || 0, sc);
-            }
-          }
-        }
-        if (inc.scores && typeof inc.scores === 'object') {
-          if (!u.prog[cat].scores || typeof u.prog[cat].scores !== 'object') u.prog[cat].scores = {};
-          for (const [qk, rawQsc] of Object.entries(inc.scores)) {
-            const qsc = Number(rawQsc);
-            if (qk && Number.isFinite(qsc) && qsc >= 0 && qsc <= 100) {
-              u.prog[cat].scores[String(qk)] = Math.max(Number(u.prog[cat].scores[String(qk)] || 0), qsc);
-            }
-          }
-        }
-        // Recompute sequential unlocked from lowest incomplete level
+        // Server-authoritative assessment integrity: never accept client-submitted done completions, scores, or unlocked jumps.
+        // Existing server-verified u.prog[cat].done and u.prog[cat].scores are preserved untouched.
+        // Recompute sequential unlocked from lowest incomplete level (server-authoritative)
         let maxSeq = 1;
         while (maxSeq < meta.sets && u.prog[cat].done[maxSeq] != null) maxSeq++;
-        if (typeof inc.unlocked === 'number' && u.prog[cat].done[1] == null && inc.unlocked > 1 && Object.keys(u.prog[cat].done).length === 0) {
-          // If migrating legacy unlocked count safely when existing progress used older rules
-          u.prog[cat].unlocked = Math.min(meta.sets, Math.max(u.prog[cat].unlocked, inc.unlocked));
-        } else {
-          u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, maxSeq);
-        }
+        u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, maxSeq);
         if (inc.att && typeof inc.att === 'object') {
           const attL = Number(inc.att.l || inc.att.setNum || 0);
           if (Number.isInteger(attL) && attL >= 1 && attL <= meta.sets && u.prog[cat].done[attL] == null) {
@@ -1276,23 +1260,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         if (!meta || meta.blocked || meta.sets <= 0) continue;
         const inc = body.prog[cat];
         if (!inc || typeof inc !== 'object') continue;
-        if (inc.done && typeof inc.done === 'object') {
-          for (const [k, rawSc] of Object.entries(inc.done)) {
-            const lvl = Number(k);
-            const sc = Number(rawSc);
-            if (Number.isInteger(lvl) && lvl >= 1 && lvl <= meta.sets && Number.isFinite(sc) && sc >= 0 && sc <= 100) {
-              u.prog[cat].done[lvl] = Math.max(Number(u.prog[cat].done[lvl] || 0), sc);
-            }
-          }
-        }
-        if (inc.scores && typeof inc.scores === 'object') {
-          for (const [qk, rawQsc] of Object.entries(inc.scores)) {
-            const qsc = Number(rawQsc);
-            if (qk && Number.isFinite(qsc) && qsc >= 0 && qsc <= 100) {
-              u.prog[cat].scores[String(qk)] = Math.max(Number(u.prog[cat].scores[String(qk)] || 0), qsc);
-            }
-          }
-        }
+        // Server-authoritative assessment integrity: preserve existing server-verified done/scores,
+        // never grant new level completions, scores, or unlocks from client cloud-merge payloads.
         if (Array.isArray(inc.hist) && inc.hist.length) {
           const curHist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
           const seen = new Set(curHist.map(h => `${Number(h && h.at || 0)}_${Number(h && h.level || 0)}`));
@@ -1460,6 +1429,14 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       }
     }
     const finalDsa = await db.getDsaProgressMap(userKey);
+    const studentClKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email || userKey);
+    const clEntries = await db.getCodeLibraryEntries(studentClKey);
+    const codeLib = {};
+    for (const item of clEntries) {
+      if (item && item.language && item.programKey) {
+        codeLib[`${item.language}:${item.programKey}`] = item;
+      }
+    }
 
     sendJson(res, 200, {
       ok: true,
@@ -1474,6 +1451,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       aptMcq: u.aptMcq,
       linuxWatched: linuxRec.linuxWatched,
       dsa: finalDsa,
+      codeLib,
       manualUnlocks: u.manualUnlocks
     });
     return true;
@@ -1506,37 +1484,62 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       sendJson(res, 403, { ok: false, code: access.code || 'LEVEL_LOCKED', err: access.reason });
       return true;
     }
-    if (!u.prog[cat].att || u.prog[cat].att.setNum !== setNum) {
-      u.prog[cat].att = { setNum, startedAt: Date.now(), qScores: {} };
+    const att = u.prog[cat] && u.prog[cat].att;
+    if (!att || Number(att.setNum) !== setNum) {
+      sendJson(res, 400, { ok: false, code: 'NO_ACTIVE_ATTEMPT', err: 'No active server-side assessment attempt for this level.' });
+      return true;
     }
-    const hasCaseBreakdown = body.passedCount != null || body.hp != null || Array.isArray(body.hd);
-    const totalCountRaw = body.totalCount != null ? body.totalCount : (body.totalHd != null ? body.totalHd : (Array.isArray(body.hd) ? body.hd.length : Scoring.DEFAULT_CASES_PER_QUESTION));
-    const totalCount = Math.max(1, Math.trunc(Number(totalCountRaw) || Scoring.DEFAULT_CASES_PER_QUESTION));
-    let qEval;
-    if (hasCaseBreakdown) {
-      qEval = Scoring.evaluateQuestionSubmission({
-        hd: body.hd,
-        passedCount: body.passedCount != null ? body.passedCount : body.hp,
-        totalCount,
-        opOk: !!body.opOk
-      });
-    } else {
-      const submittedScore = Number(body.score || 0);
-      const maxQScore = totalCount * Scoring.MARKS_PER_TEST_CASE;
-      if (!Scoring.isValidScore(submittedScore, maxQScore)) {
-        sendJson(res, 400, { ok: false, err: `Invalid score ${submittedScore}: expected multiple of ${Scoring.MARKS_PER_TEST_CASE} up to ${maxQScore}.` });
-        return true;
-      }
-      qEval = Scoring.evaluateQuestionSubmission({
-        passedCount: Math.trunc(submittedScore / Scoring.MARKS_PER_TEST_CASE),
-        totalCount,
-        opOk: !!body.opOk
-      });
+    if (body.attemptStartedAt != null && Number(body.attemptStartedAt) !== Number(att.startedAt)) {
+      sendJson(res, 409, { ok: false, code: 'STALE_ATTEMPT', err: 'Stale assessment attempt token.' });
+      return true;
     }
-    const prev = u.prog[cat].att.qScores[qIdx];
+    const sourceCode = typeof body.sourceCode === 'string'
+      ? body.sourceCode
+      : (typeof body.code === 'string' ? body.code : '');
+    if (!sourceCode.trim() || Buffer.byteLength(sourceCode, 'utf8') > 32 * 1024) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_SOURCE_CODE', err: 'Valid non-empty sourceCode (<= 32 KB) is required for server-side verification.' });
+      return true;
+    }
+    const codeHash = crypto.createHash('sha256').update(sourceCode, 'utf8').digest('hex');
+    const lastSub = att.lastSubmit;
+    if (lastSub && Number(lastSub.qIdx) === qIdx && lastSub.codeHash === codeHash && (Date.now() - Number(lastSub.at || 0)) < 2000) {
+      sendJson(res, 409, { ok: false, code: 'DUPLICATE_SUBMISSION', err: 'Duplicate submission within 2 seconds.' });
+      return true;
+    }
+    const qEntry = QuestionBank.getQuestion(cat, qIdx);
+    if (!qEntry || !qEntry.q || qEntry.q.pending) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_QUESTION', err: 'Authoritative question not found or unavailable.' });
+      return true;
+    }
+    const q = qEntry.q;
+    const execLang = qEntry.lang;
+    const execCode = execLang === 'c' ? qEntry.prep(sourceCode) : sourceCode;
+    const openInput = String(q.s == null ? '' : q.s);
+    const hiddenInputs = Array.isArray(q.h) ? q.h.map(x => String(x == null ? '' : x)) : [];
+    const allInputs = [openInput, ...hiddenInputs];
+    const execOut = await dispatchToWorker(execLang, execCode, allInputs, 10000);
+    if (!execOut || execOut.error || !Array.isArray(execOut.results)) {
+      sendJson(res, 503, { ok: false, code: 'EXECUTION_UNAVAILABLE', err: (execOut && execOut.error) || 'Server execution unavailable.' });
+      return true;
+    }
+    const results = execOut.results;
+    const opExpected = qEntry.norm(qEntry.ex(q, openInput));
+    const opOk = !!(results[0] && results[0].ok && qEntry.norm(results[0].out) === opExpected);
+    const hd = hiddenInputs.map((tc, i) => {
+      const r = results[i + 1];
+      return !!(r && r.ok && qEntry.norm(r.out) === qEntry.norm(qEntry.ex(q, tc)));
+    });
+    const qEval = Scoring.evaluateQuestionSubmission({
+      hd,
+      totalCount: hiddenInputs.length || Scoring.DEFAULT_CASES_PER_QUESTION,
+      opOk
+    });
+    att.lastSubmit = { qIdx, codeHash, at: Date.now() };
+    att.qScores = att.qScores || {};
+    const prev = att.qScores[qIdx];
     const prevPassed = prev ? (prev.passedCount != null ? Number(prev.passedCount) : Math.floor(Number(prev.score || 0) / Scoring.MARKS_PER_TEST_CASE)) : -1;
     if (!prev || qEval.passedCases >= prevPassed) {
-      u.prog[cat].att.qScores[qIdx] = {
+      att.qScores[qIdx] = {
         passedCount: qEval.passedCases,
         hp: qEval.passedCases,
         totalCount: qEval.totalCases,
@@ -1547,9 +1550,15 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         status: qEval.status
       };
     }
-    u.prog[cat].scores[String(qIdx)] = Math.max(Number(u.prog[cat].scores[String(qIdx)] || 0), u.prog[cat].att.qScores[qIdx].score);
+    u.prog[cat].scores[String(qIdx)] = Math.max(Number(u.prog[cat].scores[String(qIdx)] || 0), att.qScores[qIdx].score);
     await db.savePortalUser(userKey, u);
-    sendJson(res, 200, { ok: true, recorded: u.prog[cat].att.qScores[qIdx], eval: qEval });
+    sendJson(res, 200, {
+      ok: true,
+      recorded: att.qScores[qIdx],
+      eval: qEval,
+      verifiedServerSide: true,
+      runner: execLang === 'java' ? 'js-subset' : 'sandboxed'
+    });
     return true;
   }
 
@@ -1565,30 +1574,51 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     }
     const meta = PROG_TRACKS[cat];
     const att = u.prog[cat].att;
-    const qIds = Array.isArray(body.qIndices) ? body.qIndices : [2 * setNum - 2, 2 * setNum - 1];
-    const clientQRes = (body.qResults && typeof body.qResults === 'object') ? body.qResults : {};
-    const questionResults = qIds.map(qi => {
+    u.prog[cat].hist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
+    const lastHist = u.prog[cat].hist[0];
+    const isDuplicateFinish = (!att || Number(att.setNum) !== setNum) && lastHist && Number(lastHist.level) === setNum && (Date.now() - Number(lastHist.at || 0)) < 5000;
+    const expectedQIds = [2 * setNum - 2, 2 * setNum - 1];
+    if (body.qIndices !== undefined) {
+      if (!Array.isArray(body.qIndices) || body.qIndices.length !== expectedQIds.length) {
+        sendJson(res, 400, { ok: false, code: 'INVALID_QUESTION_IDS', err: 'Expected exact question IDs for this level.' });
+        return true;
+      }
+      const parsedQIds = body.qIndices.map(Number);
+      const uniqueQIds = new Set(parsedQIds);
+      const validExact = parsedQIds.every(Number.isInteger)
+        && uniqueQIds.size === expectedQIds.length
+        && expectedQIds.every(id => uniqueQIds.has(id));
+      if (!validExact) {
+        sendJson(res, 400, { ok: false, code: 'INVALID_QUESTION_IDS', err: 'Invalid, duplicate, or missing question IDs.' });
+        return true;
+      }
+    }
+    if (!isDuplicateFinish && (!att || Number(att.setNum) !== setNum)) {
+      sendJson(res, 400, { ok: false, code: 'NO_ACTIVE_ATTEMPT', err: 'No active server-side assessment attempt for this level.' });
+      return true;
+    }
+    if (isDuplicateFinish) {
+      sendJson(res, 200, {
+        ok: true,
+        duplicate: true,
+        score: Number(lastHist.score || 0),
+        maxScore: Number(lastHist.maxScore || 100),
+        passedCases: Number(lastHist.passedCases || 0),
+        totalCases: Number(lastHist.totalCases || 10),
+        status: lastHist.status || 'NOT PASS',
+        elig: !!lastHist.elig,
+        trialOnly: !!access.trialOnly,
+        prog: u.prog[cat],
+        c3Completed: isC3Completed(u),
+        linuxStatus: computeLinuxLockStatus(u, settings),
+        locks: computeLockMap(u, settings)
+      });
+      return true;
+    }
+    // Evaluate strictly from server-verified att.qScores; never trust client body.qResults
+    const questionResults = expectedQIds.map(qi => {
       const srv = att && att.qScores && att.qScores[qi];
       if (srv) return srv;
-      const cl = clientQRes[qi] || clientQRes[String(qi)];
-      if (cl && typeof cl === 'object') {
-        const evalFallback = Scoring.evaluateQuestionSubmission({
-          hd: Array.isArray(cl.hd) ? cl.hd : undefined,
-          passedCount: cl.passedCount != null ? cl.passedCount : cl.hp,
-          totalCount: cl.totalCount || cl.totalHd || Scoring.DEFAULT_CASES_PER_QUESTION,
-          opOk: !!cl.opOk
-        });
-        u.prog[cat].scores[String(qi)] = Math.max(Number(u.prog[cat].scores[String(qi)] || 0), evalFallback.score);
-        return {
-          passedCount: evalFallback.passedCases,
-          hp: evalFallback.passedCases,
-          totalCount: evalFallback.totalCases,
-          score: evalFallback.score,
-          maxScore: evalFallback.maxScore,
-          completed: evalFallback.completed,
-          opOk: evalFallback.opOk
-        };
-      }
       return { passedCount: 0, totalCount: Scoring.DEFAULT_CASES_PER_QUESTION, score: 0, completed: false };
     });
     const setEval = Scoring.evaluateAssessment(questionResults);
@@ -1597,7 +1627,6 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       u.prog[cat].done[setNum] = Math.max(Number(u.prog[cat].done[setNum] || 0), setEval.score);
       u.prog[cat].unlocked = Math.max(u.prog[cat].unlocked, Math.min(meta.sets, setNum + 1));
     }
-    u.prog[cat].hist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
     u.prog[cat].hist.unshift({
       level: setNum,
       score: setEval.score,

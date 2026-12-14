@@ -1,7 +1,7 @@
 const path = require('path');
 const { Worker } = require('worker_threads');
 
-const SUPPORTED_LANGS = new Set(['python', 'java', 'cpp']);
+const SUPPORTED_LANGS = new Set(['c', 'python', 'java', 'cpp']);
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CODE_LEN = 32 * 1024;
 const SINGLE_TIMEOUT_MS = 5000;
@@ -117,7 +117,7 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'GET' && pathname === '/api/code/status') {
     sendJson(res, 200, {
       ok: true,
-      languages: ['python', 'java', 'cpp'],
+      languages: ['c', 'python', 'java', 'cpp'],
       isolatedWorker: true,
       limits: {
         maxCodeBytes: MAX_CODE_LEN,
@@ -145,7 +145,7 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
   const lang = String(body.lang || '').trim().toLowerCase();
   const code = String(body.code || '');
   if (!SUPPORTED_LANGS.has(lang)) {
-    sendJson(res, 400, { ok: false, err: 'Unsupported language. Allowed: python, java, cpp.' });
+    sendJson(res, 400, { ok: false, err: 'Unsupported language. Allowed: c, python, java, cpp.' });
     return;
   }
   if (!code.trim()) {
