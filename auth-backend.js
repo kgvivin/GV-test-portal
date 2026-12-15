@@ -10,15 +10,21 @@ const COOKIE_NAME = 'gvp_sid';
 const DEFAULT_ADMIN_USERNAME = 'vivin101';
 const DEFAULT_FIREBASE_PROJECT_ID = 'gv-skill-portal';
 const GOOGLE_SECURE_TOKEN_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-const DEFAULT_SECURITY_WORD_SHA256 = '8ceecc79821e5fd841a1f04e50df3a1ae037cfb4d66a1fb83889e358003687c1';
 const rateBuckets = new Map();
 let firebaseCertCache = { certs: null, expiresAt: 0 };
 let customFirebaseCertFetcher = null;
 
+function isTrustedProxyEnv() {
+  return !!(process.env.VERCEL || process.env.RENDER || process.env.TRUST_PROXY === '1');
+}
+
 function getClientIp(req) {
   const xf = req && req.headers && req.headers['x-forwarded-for'];
-  if (xf) return String(xf).split(',')[0].trim();
-  return (req && req.socket && req.socket.remoteAddress) || 'local';
+  if (xf && (isTrustedProxyEnv() || (req.socket && (req.socket.remoteAddress === '127.0.0.1' || req.socket.remoteAddress === '::1')))) {
+    const first = String(xf).split(',')[0].trim().slice(0, 64);
+    if (first) return first;
+  }
+  return String((req && req.socket && req.socket.remoteAddress) || 'local').slice(0, 64);
 }
 
 function checkRateLimit(req, bucketName, maxAttempts, windowMs) {
@@ -39,14 +45,73 @@ function clearRateLimit(req, bucketName) {
   rateBuckets.delete(`${bucketName}:${getClientIp(req)}`);
 }
 
-function verifySecurityWord(word) {
-  const clean = String(word || '').trim();
-  if (!clean) return false;
+async function checkDistributedRateLimit(req, bucketName, maxAttempts, windowMs) {
+  const mem = checkRateLimit(req, bucketName, maxAttempts, windowMs);
+  if (!mem.allowed) return mem;
+  try {
+    const key = `${bucketName}:${getClientIp(req)}`;
+    const now = Date.now();
+    const store = await db.getAuthMeta('rate_limits_v1', {});
+    const safeStore = (store && typeof store === 'object' && !Array.isArray(store)) ? store : {};
+    const nextStore = {};
+    for (const [k, arr] of Object.entries(safeStore)) {
+      if (!Array.isArray(arr)) continue;
+      const valid = arr.filter(ts => typeof ts === 'number' && now - ts < 30 * 60 * 1000);
+      if (valid.length) nextStore[k] = valid;
+    }
+    const fresh = (nextStore[key] || []).filter(ts => now - ts < windowMs);
+    if (fresh.length >= maxAttempts) {
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((windowMs - (now - fresh[0])) / 1000)) };
+    }
+    fresh.push(now);
+    nextStore[key] = fresh;
+    await db.setAuthMeta('rate_limits_v1', nextStore);
+    return { allowed: true };
+  } catch (_) {
+    return mem;
+  }
+}
+
+async function clearDistributedRateLimit(req, bucketName) {
+  clearRateLimit(req, bucketName);
+  try {
+    const key = `${bucketName}:${getClientIp(req)}`;
+    const store = await db.getAuthMeta('rate_limits_v1', {});
+    if (store && typeof store === 'object' && store[key]) {
+      delete store[key];
+      await db.setAuthMeta('rate_limits_v1', store);
+    }
+  } catch (_) { }
+}
+
+function isSecurityWordConfigured() {
   const envHash = readEnvSetting('SECURITY_WORD_HASH').trim().toLowerCase();
   const envPlain = readEnvSetting('SECURITY_WORD').trim();
-  const expectedHash = envHash || (envPlain ? crypto.createHash('sha256').update(envPlain).digest('hex') : DEFAULT_SECURITY_WORD_SHA256);
+  return !!((/^[a-f0-9]{64}$/.test(envHash)) || envPlain);
+}
+
+function checkSecurityWord(word) {
+  const envHash = readEnvSetting('SECURITY_WORD_HASH').trim().toLowerCase();
+  const envPlain = readEnvSetting('SECURITY_WORD').trim();
+  const expectedHash = /^[a-f0-9]{64}$/.test(envHash)
+    ? envHash
+    : (envPlain ? crypto.createHash('sha256').update(envPlain).digest('hex') : '');
+  if (!expectedHash) {
+    return {
+      ok: false,
+      configured: false,
+      err: 'Security Word is not configured on the server (set SECURITY_WORD_HASH or SECURITY_WORD).'
+    };
+  }
+  const clean = String(word || '').trim();
+  if (!clean) return { ok: false, configured: true, err: 'Security Word is required.' };
   const actualHash = crypto.createHash('sha256').update(clean).digest('hex');
-  return timingSafeTextEqual(actualHash, expectedHash);
+  const matched = timingSafeTextEqual(actualHash, expectedHash);
+  return { ok: matched, configured: true, err: matched ? '' : 'Incorrect Security Word.' };
+}
+
+function verifySecurityWord(word) {
+  return checkSecurityWord(word).ok;
 }
 
 function readEnvSetting(key) {
@@ -242,7 +307,7 @@ function parseCookies(req) {
 
 function isSecureReq(req) {
   const xf = req && req.headers && req.headers['x-forwarded-proto'];
-  if (xf && String(xf).split(',')[0].trim().toLowerCase() === 'https') return true;
+  if (xf && isTrustedProxyEnv() && String(xf).split(',')[0].trim().toLowerCase() === 'https') return true;
   return !!(req && req.socket && req.socket.encrypted);
 }
 
@@ -546,6 +611,18 @@ function isExactPersonalGmail(email) {
   return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
 }
 
+function validateAdminPasswordStrength(plainPassword) {
+  const s = String(plainPassword || '');
+  if (s.length < 10 || s.length > 128) {
+    return 'Admin password must be between 10 and 128 characters.';
+  }
+  const classes = [/[A-Z]/.test(s), /[a-z]/.test(s), /\d/.test(s), /[^A-Za-z0-9]/.test(s)].filter(Boolean).length;
+  if (classes < 3) {
+    return 'Admin password must include at least 3 of: uppercase letter, lowercase letter, number, and special character.';
+  }
+  return '';
+}
+
 async function setAdminAccount(identifier, plainPassword, opts = {}) {
   const raw = String(identifier || '').trim().toLowerCase();
   const cleanEmail = opts.email !== undefined
@@ -557,7 +634,8 @@ async function setAdminAccount(identifier, plainPassword, opts = {}) {
   if (!cleanUsername || !/^[a-z0-9._@-]{3,64}$/.test(cleanUsername)) {
     throw new Error('A valid admin username is required.');
   }
-  if (!plainPassword || String(plainPassword).length < 6) throw new Error('Admin password must be at least 6 characters.');
+  const pwErr = validateAdminPasswordStrength(plainPassword);
+  if (pwErr) throw new Error(pwErr);
   const passwordHash = hashPassword(String(plainPassword));
   await db.setAuthMeta('admin_account', { username: cleanUsername, email: cleanEmail, passwordHash, updatedAt: Date.now() });
   return { username: cleanUsername, email: cleanEmail, passwordHash };
@@ -665,7 +743,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/firebase') {
-    const rl = checkRateLimit(req, 'firebase_login', 30, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(req, 'firebase_login', 30, 15 * 60 * 1000);
     if (!rl.allowed) {
       sendJson(res, 429, { ok: false, err: `Too many sign-in attempts. Please try again in ${rl.retryAfterSec} seconds.` });
       return true;
@@ -789,7 +867,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         migration = await db.migrateStudentRecordsToUid(verified.email, verified.uid);
       }
 
-      clearRateLimit(req, 'firebase_login');
+      await clearDistributedRateLimit(req, 'firebase_login');
       const sid = await createSession({
         uid: verified.uid,
         email: userRec.email,
@@ -843,7 +921,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/admin-login') {
-    const rl = checkRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
     if (!rl.allowed) {
       sendJson(res, 429, { ok: false, err: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` });
       return true;
@@ -879,7 +957,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      clearRateLimit(req, 'admin-login');
+      await clearDistributedRateLimit(req, 'admin-login');
       const admUser = { email: check.username, name: 'Portal Admin', role: 'admin' };
       const sid = await createSession(admUser, remember);
       sendJsonWithCookie(
@@ -897,7 +975,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/login') {
-    const rl = checkRateLimit(req, 'login', 15, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(req, 'login', 15, 15 * 60 * 1000);
     if (!rl.allowed) {
       sendJson(res, 429, { ok: false, err: `Too many login attempts. Try again in ${rl.retryAfterSec} seconds.` });
       return true;
@@ -916,7 +994,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const adminRec = await db.getAuthMeta('admin_account', null);
       const admCheck = verifyAdminCredentials(identifier, password, { store: { admin: adminRec } });
       if (admCheck.ok) {
-        clearRateLimit(req, 'login');
+        await clearDistributedRateLimit(req, 'login');
         const admUser = { email: admCheck.username, name: 'Portal Admin', role: 'admin' };
         const sid = await createSession(admUser, remember);
         sendJsonWithCookie(
@@ -1320,8 +1398,9 @@ async function handleAdminPasswordRoute(req, reqUrl, res, sendJson, isAdminAutho
       sendJson(res, 401, { ok: false, err: 'Current admin password is incorrect.' });
       return true;
     }
-    if (!newPassword || newPassword.length < 6 || newPassword.length > 128) {
-      sendJson(res, 400, { ok: false, err: 'New admin password must be between 6 and 128 characters.' });
+    const pwErr = validateAdminPasswordStrength(newPassword);
+    if (pwErr) {
+      sendJson(res, 400, { ok: false, err: pwErr });
       return true;
     }
     if (newPassword !== confirmNewPassword) {
@@ -1365,7 +1444,7 @@ async function checkAdminAuth(req) {
 async function handleAdminCoreRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
   if (req.method === 'POST' && pathname === '/api/admin/login') {
-    const rl = checkRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
     if (!rl.allowed) {
       sendJson(res, 429, { ok: false, message: `Too many attempts. Try again in ${rl.retryAfterSec} seconds.` });
       return true;
@@ -1382,12 +1461,69 @@ async function handleAdminCoreRoute(req, reqUrl, res, sendJson) {
         sendJson(res, 401, { error: true, message: 'Incorrect Admin Password.' });
         return true;
       }
-      clearRateLimit(req, 'admin-login');
+      await clearDistributedRateLimit(req, 'admin-login');
       const token = crypto.randomBytes(24).toString('hex');
       await db.setAdminTokenRow(token, Date.now() + 24 * 60 * 60 * 1000);
       sendJson(res, 200, { ok: true, token });
     } catch (err) {
       sendJson(res, 400, { error: true, message: err.message || 'Bad request' });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/recover') {
+    if (!isSecurityWordConfigured()) {
+      sendJson(res, 503, {
+        ok: false,
+        code: 'SECURITY_WORD_NOT_CONFIGURED',
+        err: 'Security Word is not configured on the server (set SECURITY_WORD_HASH or SECURITY_WORD).'
+      });
+      return true;
+    }
+    const rl = await checkDistributedRateLimit(req, 'admin-recover', 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, code: 'RATE_LIMITED', err: `Too many recovery attempts. Try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const sw = checkSecurityWord(body.securityWord || '');
+      if (!sw.configured) {
+        sendJson(res, 503, { ok: false, code: 'SECURITY_WORD_NOT_CONFIGURED', err: sw.err });
+        return true;
+      }
+      if (!verifySecurityWord(body.securityWord || '') || !sw.ok) {
+        sendJson(res, 401, { ok: false, code: 'INVALID_SECURITY_WORD', err: sw.err || 'Incorrect Security Word.' });
+        return true;
+      }
+      const newPassword = String(body.newPassword || '');
+      const confirmNewPassword = String(body.confirmNewPassword !== undefined ? body.confirmNewPassword : newPassword);
+      const pwErr = validateAdminPasswordStrength(newPassword);
+      if (pwErr) {
+        sendJson(res, 400, { ok: false, code: 'WEAK_PASSWORD', err: pwErr });
+        return true;
+      }
+      if (newPassword !== confirmNewPassword) {
+        sendJson(res, 400, { ok: false, code: 'PASSWORD_MISMATCH', err: 'New admin passwords do not match.' });
+        return true;
+      }
+      const adminRec = await db.getAuthMeta('admin_account', null);
+      const cfg = getAdminConfigStatus({ admin: adminRec });
+      await setAdminAccount(cfg.username || DEFAULT_ADMIN_USERNAME, newPassword, {
+        username: cfg.username || DEFAULT_ADMIN_USERNAME,
+        email: cfg.email || ''
+      });
+      await clearDistributedRateLimit(req, 'admin-recover');
+      const newToken = crypto.randomBytes(24).toString('hex');
+      await db.setAdminTokenRow(newToken, Date.now() + 24 * 60 * 60 * 1000);
+      await db.deleteAllAdminTokensExcept(newToken);
+      sendJson(res, 200, {
+        ok: true,
+        token: newToken,
+        message: 'Admin password recovered securely.'
+      });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, err: err.message || 'Admin recovery failed.' });
     }
     return true;
   }
@@ -1430,5 +1566,11 @@ module.exports = {
   verifyFirebaseIdToken,
   setFirebaseCertFetcherForTest,
   isExactPersonalGmail,
-  GMAIL_ONLY_ERROR_MESSAGE
+  GMAIL_ONLY_ERROR_MESSAGE,
+  isSecurityWordConfigured,
+  checkSecurityWord,
+  verifySecurityWord,
+  validateAdminPasswordStrength,
+  checkDistributedRateLimit,
+  clearDistributedRateLimit
 };

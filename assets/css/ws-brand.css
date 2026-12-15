@@ -1,0 +1,119 @@
+/* Way to Success Portal (WS Portal) — Modular Design System & Branding Tokens */
+:root {
+  --ws-font-sans: "Plus Jakarta Sans", "Noto Sans Tamil", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ws-font-display: "Plus Jakarta Sans", "Noto Sans Tamil", "Segoe UI", system-ui, sans-serif;
+  --ws-indigo: #1e1b4b;
+  --ws-violet: #6d28d9;
+  --ws-lavender: #8b5cf6;
+  --ws-lavender-soft: #c4b5fd;
+  --ws-dur-fast: 160ms;
+  --ws-dur-med: 280ms;
+  --ws-dur-slow: 480ms;
+  --ws-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ws-shadow-card: 0 10px 30px rgba(15, 16, 29, 0.08);
+  --ws-shadow-glow: 0 12px 34px rgba(139, 92, 246, 0.24);
+}
+
+body.dark {
+  --ws-shadow-card: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --ws-shadow-glow: 0 14px 38px rgba(139, 92, 246, 0.3);
+}
+
+body {
+  font-family: var(--ws-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Theme-aware WS Logo switching */
+.ws-logo-img-light { display: inline-block; }
+.ws-logo-img-dark { display: none; }
+body.dark .ws-logo-img-light,
+.gvp-login-screen .ws-logo-img-light,
+#gvp-boot-fallback .ws-logo-img-light { display: none; }
+body.dark .ws-logo-img-dark,
+.gvp-login-screen .ws-logo-img-dark,
+#gvp-boot-fallback .ws-logo-img-dark { display: inline-block; }
+
+/* Brand Lockup & Tagline Pill */
+.ws-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.ws-logo-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  padding: 2px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.45), rgba(109, 40, 217, 0.2));
+  box-shadow: var(--ws-shadow-glow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: wsLogoEnter var(--ws-dur-slow) var(--ws-ease) both;
+}
+.ws-tagline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--lav-tx);
+  background: var(--lav-bg);
+  border: 1px solid var(--lav-bd);
+}
+
+/* Refined Login / Welcome Card & Hero Polish */
+.gvp-login-screen .card.login {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.22);
+  backdrop-filter: blur(16px);
+  animation: wsFadeUp var(--ws-dur-slow) var(--ws-ease) both;
+}
+.gvp-login-screen .card.login h1,
+.gvp-hero-title {
+  font-family: var(--ws-font-display);
+  letter-spacing: -0.02em;
+}
+.gvp-hero {
+  box-shadow: var(--ws-shadow-card);
+  transition: border-color var(--ws-dur-med) var(--ws-ease), box-shadow var(--ws-dur-med) var(--ws-ease);
+}
+.gvp-course-card,
+.card {
+  transition: transform var(--ws-dur-fast) var(--ws-ease), border-color var(--ws-dur-fast) var(--ws-ease), box-shadow var(--ws-dur-fast) var(--ws-ease);
+}
+.btn {
+  transition: transform var(--ws-dur-fast) var(--ws-ease), box-shadow var(--ws-dur-fast) var(--ws-ease), background-color var(--ws-dur-fast) var(--ws-ease), border-color var(--ws-dur-fast) var(--ws-ease);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@keyframes wsLogoEnter {
+  from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes wsFadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .ws-logo-badge { width: 48px; height: 48px; border-radius: 14px; }
+  .gvp-hero-title { font-size: 22px; line-height: 1.22; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-logo-badge,
+  .gvp-login-screen .card.login,
+  .gvp-fade-in {
+    animation: none !important;
+  }
+  .btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}

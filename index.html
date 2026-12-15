@@ -30,6 +30,7 @@
   <meta name="twitter:description" content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png">
   <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css">
   <link rel="icon" type="image/svg+xml" href="/assets/images/ws-logo.svg">
   <link rel="shortcut icon" type="image/png" href="/assets/images/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icon-192.png">
@@ -5651,7 +5652,7 @@
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "dsa", "about", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "admin", "adminpanel"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -6467,7 +6468,7 @@
       return '<div class="top">' +
         (U ? '<button type="button" class="mob-menu-btn" id="mob-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>' : '') +
         (showBack ? '<button type="button" class="btn o top-back" id="gvp-back">← Back</button>' : '') +
-        '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg" alt="" width="30" height="30" style="border-radius:8px;display:block"></span>' +
+        '<span class="gvp-gv-mark" aria-hidden="true"><img class="ws-logo-img-dark" src="/assets/images/ws-logo.svg" alt="" width="30" height="30" style="border-radius:8px"><img class="ws-logo-img-light" src="/assets/images/ws-logo-light.svg" alt="" width="30" height="30" style="border-radius:8px"></span>' +
         '<span class="logo">WS Portal</span>' +
         (extraHtml ? '<span class="top-desk-only" style="color:var(--mu);font-size:13px">' + extraHtml + '</span>' : '') +
         navLinks +
@@ -6819,10 +6820,10 @@
         '<div class="gvp-login-screen' + (animWord ? ' gvp-login-anim' : '') + '">' +
         '<div class="gvp-login-particles" aria-hidden="true"></div>' +
         '<div class="card login">' +
-        '<div style="text-align:center;margin-bottom:8px"><img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="52" height="52" style="border-radius:12px"></div>' +
+        '<div style="text-align:center;margin-bottom:10px"><span class="ws-logo-badge"><img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="50" height="50" style="border-radius:13px;display:block"></span></div>' +
         '<div class="gvp-brand-eyebrow" style="text-align:center">WS PORTAL</div>' +
-        '<h1 style="letter-spacing:0.5px;font-size:20px;line-height:1.22;text-align:center">' + welcomeHtml + '</h1>' +
-        '<p class="gvp-tagline" style="text-align:center;margin:4px 0 0">Learn. Practice. Improve. Achieve.</p>' +
+        '<h1 style="letter-spacing:0.2px;font-size:21px;line-height:1.24;text-align:center">' + welcomeHtml + '</h1>' +
+        '<div style="text-align:center;margin-top:6px"><span class="ws-tagline-pill">Learn. Practice. Improve. Achieve.</span></div>' +
         (isFileProto ? '<div class="warn" style="margin:12px 0 0;font-size:12.5px">Opened via file:// — run <code>npm start</code> and open <b>http://localhost:3001</b> (or your live server URL) for Sign-In to work.</div>' : '') +
         (LOGIN_STATE.msg ? '<div class="mob-banner" id="auth-msg" style="margin-top:12px;color:#e5dcff;border-color:rgba(143,114,255,.46);background:rgba(143,114,255,.16)">' + esc(LOGIN_STATE.msg) + '</div>' : '') +
         '<form id="adm-login-form" novalidate>' +
@@ -7237,9 +7238,11 @@
       const heroHtml =
         '<section class="gvp-hero">' +
         '<div>' +
-        '<div class="gvp-brand-eyebrow">Way to Success Portal (WS Portal) · ' + esc(studentFullName) + '</div>' +
+        '<div class="ws-brand-lockup" style="margin-bottom:8px">' +
+        '<span class="ws-logo-badge" style="width:44px;height:44px;border-radius:12px"><img class="ws-logo-img-dark" src="/assets/images/ws-logo.svg" alt="WS Portal" width="38" height="38" style="border-radius:10px"><img class="ws-logo-img-light" src="/assets/images/ws-logo-light.svg" alt="WS Portal" width="38" height="38" style="border-radius:10px"></span>' +
+        '<div><div class="gvp-brand-eyebrow">WS Portal · ' + esc(studentFullName) + '</div>' +
+        '<span class="ws-tagline-pill">Learn. Practice. Improve. Achieve.</span></div></div>' +
         '<h1 class="gvp-hero-title">Welcome to Way to Success Portal</h1>' +
-        '<p class="gvp-hero-tag">Learn. Practice. Improve. Achieve.</p>' +
         '<p class="gvp-hero-desc">Master Aptitude, C Programming, C++, Python, Java, Linux, and Data Structures &amp; Algorithms through structured video lessons, randomized MCQ tests, and real test-case code validation.</p>' +
         '<div class="gvp-hero-actions">' +
         '<button type="button" class="btn" id="hero-start-learning">Start Learning</button>' +

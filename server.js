@@ -335,7 +335,7 @@ async function requestHandler(req, res) {
       const handled = await handleGoalsAndLinuxRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/admin/login' || reqUrl.pathname === '/api/admin/logout' || reqUrl.pathname === '/api/admin/overview') {
+    if (reqUrl.pathname === '/api/admin/login' || reqUrl.pathname === '/api/admin/logout' || reqUrl.pathname === '/api/admin/overview' || reqUrl.pathname === '/api/admin/recover') {
       const handled = await handleAdminCoreRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }

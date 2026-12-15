@@ -8,3 +8,7 @@ node_modules/
 backups/
 *service-account*.json
 *firebase-adminsdk*.json
+
+.vercel
+.env*
+!.env.example

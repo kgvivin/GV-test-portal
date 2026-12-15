@@ -1,9 +1,11 @@
-const CACHE_NAME = 'ws-portal-v23';
+const CACHE_NAME = 'ws-portal-v24';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/assets/css/ws-brand.css',
   '/assets/images/ws-logo.svg',
+  '/assets/images/ws-logo-light.svg',
   '/assets/js/scoring.js',
   '/assets/js/apt-exam-ui.js',
   '/assets/js/code-library-ui.js',

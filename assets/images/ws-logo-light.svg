@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="WS Portal Logo (Light)">
+  <defs>
+    <linearGradient id="wsLightBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5f3ff"/>
+      <stop offset="55%" stop-color="#ede9fe"/>
+      <stop offset="100%" stop-color="#ddd6fe"/>
+    </linearGradient>
+    <linearGradient id="wsLightStroke" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="55%" stop-color="#6d28d9"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#wsLightBg)" stroke="#7c3aed" stroke-opacity="0.38" stroke-width="2.5"/>
+  <path d="M24 92 C48 104, 86 96, 102 64" fill="none" stroke="#7c3aed" stroke-opacity="0.22" stroke-width="4" stroke-linecap="round"/>
+  <path d="M25 42 L41 86 L57 53 L71 84 L96 36" fill="none" stroke="url(#wsLightStroke)" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84 35 L98 31 L101 46" fill="none" stroke="#5b21b6" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 20 L67.5 27.5 L75 31 L67.5 34.5 L64 42 L60.5 34.5 L53 31 L60.5 27.5 Z" fill="#6d28d9"/>
+</svg>
