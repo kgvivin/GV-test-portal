@@ -1,8 +1,9 @@
-const CACHE_NAME = 'gv-skill-portal-v22';
+const CACHE_NAME = 'ws-portal-v23';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/assets/images/ws-logo.svg',
   '/assets/js/scoring.js',
   '/assets/js/apt-exam-ui.js',
   '/assets/js/code-library-ui.js',

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="WS Portal Logo">
+  <defs>
+    <linearGradient id="wsBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0a1a"/>
+      <stop offset="55%" stop-color="#191338"/>
+      <stop offset="100%" stop-color="#2b195c"/>
+    </linearGradient>
+    <linearGradient id="wsAccent" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="55%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#d8b4fe"/>
+    </linearGradient>
+    <linearGradient id="wsArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#f3e8ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#wsBg)" stroke="#a855f7" stroke-opacity="0.45" stroke-width="2.5"/>
+  <!-- Stylized W with integrated upward growth arrow -->
+  <path d="M24 40 L40 88 L56 54 L70 86 L96 36" fill="none" stroke="url(#wsAccent)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Upward growth arrowhead -->
+  <path d="M84 35 L99 31 L101 47" fill="none" stroke="url(#wsArrow)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle education diamond / spark above center -->
+  <path d="M64 22 L68 29 L75 33 L68 37 L64 44 L60 37 L53 33 L60 29 Z" fill="#e9d5ff" opacity="0.92"/>
+</svg>

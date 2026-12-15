@@ -481,7 +481,7 @@
       try {
         cfgResp = await fetch('/api/auth/firebase-config', { credentials: 'same-origin', cache: 'no-store' });
       } catch (netErr) {
-        throw new Error('Cannot reach GV Skill Portal backend server at ' + (typeof location !== 'undefined' ? location.origin : 'localhost:3001') + ' (' + ((netErr && netErr.message) || 'network error') + '). Ensure npm start is running.');
+        throw new Error('Cannot reach WS Portal backend server at ' + (typeof location !== 'undefined' ? location.origin : 'localhost:3001') + ' (' + ((netErr && netErr.message) || 'network error') + '). Ensure npm start is running.');
       }
       const cfgData = await cfgResp.json().catch(() => ({}));
       if (!cfgResp.ok || !cfgData.ok || !cfgData.config) {

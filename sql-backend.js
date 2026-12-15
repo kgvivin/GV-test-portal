@@ -311,6 +311,45 @@ async function handleSqlRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'POST' && pathname === '/api/sql/practice') {
+    let body;
+    try { body = await readJsonBody(req); } catch (e) {
+      sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' });
+      return true;
+    }
+    const guardErr = validateStudentSql(body.code);
+    if (guardErr) {
+      sendJson(res, 200, { ok: false, err: guardErr, columns: [], rows: [], rowCount: 0 });
+      return true;
+    }
+    let mdb = null;
+    try {
+      mdb = new DatabaseSync(':memory:');
+      registerSafeFunctions(mdb);
+      const stmts = String(body.code || '').split(';').map(s => s.trim()).filter(Boolean);
+      let lastCols = [];
+      let lastRows = [];
+      for (const st of stmts) {
+        const prepared = mdb.prepare(st);
+        if (/^\s*(SELECT|WITH|PRAGMA|EXPLAIN)\b/i.test(st)) {
+          const allRows = prepared.all();
+          lastRows = Array.isArray(allRows) ? allRows.slice(0, 200) : [];
+          lastCols = lastRows.length ? Object.keys(lastRows[0]) : [];
+        } else {
+          prepared.run();
+          lastCols = ['Status'];
+          lastRows = [{ Status: 'Statement executed' }];
+        }
+      }
+      sendJson(res, 200, { ok: true, columns: lastCols, rows: lastRows, rowCount: lastRows.length });
+    } catch (e) {
+      sendJson(res, 200, { ok: false, err: String(e && e.message ? e.message : e), columns: [], rows: [], rowCount: 0 });
+    } finally {
+      try { if (mdb) mdb.close(); } catch (_) { }
+    }
+    return true;
+  }
+
   if (req.method === 'POST' && (pathname === '/api/sql/run' || pathname === '/api/sql/test')) {
     let body;
     try { body = await readJsonBody(req); } catch (e) {

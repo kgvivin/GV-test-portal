@@ -1,15 +1,21 @@
 {
   "id": "/",
-  "name": "GV Skill Portal",
-  "short_name": "GV Skill Portal",
-  "description": "GV Skill Portal – Aptitude, Linux, C, Python, Java, C++, Database Programming (SQL) & IPR Skill Portal",
+  "name": "Way to Success Portal",
+  "short_name": "WS Portal",
+  "description": "Way to Success Portal (WS Portal) — Learn. Practice. Improve. Achieve. Interactive Aptitude, Linux, C, Python, Java, C++, SQL, DSA & IPR learning platform.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#111318",
+  "background_color": "#07070d",
+  "theme_color": "#7c3aed",
   "icons": [
+    {
+      "src": "/assets/images/ws-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/assets/images/icon-192.png",
       "sizes": "192x192",

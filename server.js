@@ -9,6 +9,7 @@ const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, han
 const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 const { handleCodeLibraryRoute } = require('./code-library-backend');
+const { handleSqlRoute } = require('./sql-backend');
 const { getDbInfo } = require('./central-db');
 
 const PORT = process.env.PORT || 3001;
@@ -278,7 +279,7 @@ async function handleVideoApi(reqUrl, res) {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+async function requestHandler(req, res) {
   try {
     let reqUrl;
     try {
@@ -370,6 +371,10 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
+    if (reqUrl.pathname.startsWith('/api/sql/')) {
+      const handled = await handleSqlRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
     if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname.startsWith('/api/admin/aptitude/demo') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
@@ -455,18 +460,34 @@ const server = http.createServer(async (req, res) => {
       res.end();
     }
   }
-});
+}
 
-initAuthStore()
-  .then((authBoot) => {
-    server.listen(PORT, () => {
-      console.log(`GV PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, persistent=${authBoot.renderPersistentReady}, adminConfigured=${authBoot.adminConfigured})`);
-      if (!authBoot.renderPersistentReady && (process.env.RENDER || process.env.NODE_ENV === 'production')) {
-        console.warn('[STORAGE WARNING] Running with ephemeral container SQLite storage. Set DATABASE_URL (PostgreSQL) or DATA_DIR (Render Persistent Disk) so registered accounts and progress persist across redeploys and restarts.');
-      }
+let bootPromise = null;
+function ensureBooted() {
+  if (!bootPromise) {
+    bootPromise = initAuthStore().catch((err) => {
+      bootPromise = null;
+      throw err;
     });
-  })
-  .catch((err) => {
-    console.error('[BOOT ERROR] Failed to initialize central database:', err);
-    process.exit(1);
-  });
+  }
+  return bootPromise;
+}
+
+if (require.main === module) {
+  const server = http.createServer(requestHandler);
+  ensureBooted()
+    .then((authBoot) => {
+      server.listen(PORT, () => {
+        console.log(`WS PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, persistent=${authBoot.renderPersistentReady}, adminConfigured=${authBoot.adminConfigured})`);
+        if (!authBoot.renderPersistentReady && (process.env.RENDER || process.env.NODE_ENV === 'production')) {
+          console.warn('[STORAGE WARNING] Running with ephemeral container SQLite storage. Set DATABASE_URL (PostgreSQL) or DATA_DIR (Render Persistent Disk) so registered accounts and progress persist across redeploys and restarts.');
+        }
+      });
+    })
+    .catch((err) => {
+      console.error('[BOOT ERROR] Failed to initialize central database:', err);
+      process.exit(1);
+    });
+}
+
+module.exports = { requestHandler, ensureBooted };

@@ -1309,6 +1309,9 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         const entries = Object.values(body.prog._codeLib).slice(0, 120);
         for (const item of entries) {
           if (!item || typeof item !== 'object') continue;
+          if (item.isPractice === true || String(item.mode || '').toLowerCase() === 'practice' || String(item.programKey || '').toLowerCase().startsWith('practice_')) {
+            continue;
+          }
           try {
             await db.upsertCodeLibraryEntry({
               studentKey: studentClKey,

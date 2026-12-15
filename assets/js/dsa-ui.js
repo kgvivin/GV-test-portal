@@ -420,8 +420,8 @@
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="abt-back">← Back</button></div>' +
       '<div class="card gvp-panel" style="border-left:4px solid var(--lav)">' +
-      '<div class="gvp-brand-eyebrow">ABOUT GV SKILL PORTAL</div>' +
-      '<h1 style="margin:4px 0 8px;font-size:24px">Welcome to the Growth Vision Skill Portal.</h1>' +
+      '<div class="gvp-brand-eyebrow">ABOUT WS PORTAL</div>' +
+      '<h1 style="margin:4px 0 8px;font-size:24px">Welcome to the Way to Success Portal.</h1>' +
       '<p class="gvp-tagline" style="margin:0 0 10px;font-weight:700">Learn. Practice. Improve. Achieve.</p>' +
       '<p style="color:var(--mu);margin:0">A personal learning platform designed to strengthen programming foundations, aptitude problem-solving, and data structures through genuine assessment validation.</p>' +
       '</div>' +

@@ -28,8 +28,20 @@ function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
 }
 
 async function saveSubmittedProgram(studentKey, payload, authSess) {
+  if (payload && (payload.isPractice === true || String(payload.mode || '').toLowerCase() === 'practice')) {
+    const err = new Error('Practice editor code cannot be saved in Code Library.');
+    err.statusCode = 403;
+    err.code = 'PRACTICE_SAVE_FORBIDDEN';
+    throw err;
+  }
   const lang = db.normalizeCodeLibraryLang(payload && payload.language);
   const programKey = String((payload && payload.programKey) || '').trim();
+  if (programKey.toLowerCase().startsWith('practice_')) {
+    const err = new Error('Practice editor code cannot be saved in Code Library.');
+    err.statusCode = 403;
+    err.code = 'PRACTICE_SAVE_FORBIDDEN';
+    throw err;
+  }
   const courseLevel = String((payload && payload.courseLevel) || '').trim();
   const programName = String((payload && payload.programName) || '').trim();
   const sourceCode = String((payload && payload.sourceCode) == null ? '' : payload.sourceCode);
@@ -123,7 +135,11 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
       const entry = await saveSubmittedProgram(studentKey, body, sess);
       sendJson(res, 200, { ok: true, entry, message: `Saved "${entry.programName}" to Code Library.` });
     } catch (e) {
-      sendJson(res, 400, { ok: false, err: e.message || 'Unable to save program.' });
+      sendJson(res, e && e.statusCode ? e.statusCode : 400, {
+        ok: false,
+        code: (e && e.code) || 'SAVE_FAILED',
+        err: e.message || 'Unable to save program.'
+      });
     }
     return true;
   }
