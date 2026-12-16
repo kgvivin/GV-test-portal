@@ -3383,41 +3383,27 @@
       .gvp-hero-showcase { grid-template-columns: 1fr }
     }
     #out:empty::before { content: "No output yet. Run your code to see output."; color: var(--mu); font-style: italic; }
-    .ws-mob-tabs, .ws-mob-keys { display: none }
+    .gvp-gcc-diag { margin: 0; padding: 10px 12px; border-radius: 8px; background: #0b0c14; color: #fca5a5; border: 1px solid rgba(248,113,113,.4); font: 12.5px/1.55 Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: pre; max-width: 100%; box-sizing: border-box; -webkit-overflow-scrolling: touch }
+    .ws-mob-tabs { display: none }
+    .ws-in-box, .ws-out-box { display: flex; flex-direction: column; gap: 6px }
+    .ws-ed-actions { display: flex; gap: 8px; flex-wrap: wrap }
     @media (max-width: 767px) {
       body.ex { overflow-x: hidden; overflow-y: auto; height: auto }
       .exam { height: auto; min-height: 100dvh; max-width: 100vw; overflow-x: hidden }
       .split { display: block; height: auto; overflow: visible }
       .pl, .pr { width: 100% !important; max-width: 100% !important; height: auto !important; overflow: visible !important; padding: 12px !important; border: 0 !important; box-sizing: border-box }
       .pr { display: flex !important; flex-direction: column; gap: 10px }
-      .pr > div:first-child { order: 0 }
       .ws-mob-tabs { display: none !important }
-      .ws-mob-keys {
-        order: 1;
-        display: flex;
-        gap: 5px;
-        overflow-x: auto;
-        padding: 6px 0;
-        -webkit-overflow-scrolling: touch;
-        max-width: 100%
-      }
-      .ws-mob-keys button {
-        flex: 0 0 auto;
-        min-width: 38px;
-        height: 38px;
-        border-radius: 8px;
-        border: 1px solid var(--bd);
-        background: var(--c2);
-        color: var(--tx);
-        font: 600 14px/1 Consolas, monospace;
-        cursor: pointer
-      }
       .ed-layout { display: contents !important }
-      .ed { order: 2; min-height: 260px; height: 280px; max-height: 55vh; overflow: auto; max-width: 100%; width: 100% }
-      .bot { order: 3; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 100%; box-sizing: border-box }
-      .bot #cin, .bot #out { width: 100%; max-width: 100%; box-sizing: border-box }
-      .bot #out { white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace }
-      .diag-panel, #diag-panel { order: 4; width: 100% !important; max-width: 100% !important; box-sizing: border-box; margin-top: 2px }
+      .ed { order: 1; min-height: 280px; height: 300px; max-height: 55vh; overflow: auto; max-width: 100%; width: 100% }
+      .bot { display: contents !important }
+      .ws-in-box { order: 2; width: 100%; max-width: 100%; box-sizing: border-box }
+      .ws-ed-actions { order: 3; width: 100%; max-width: 100%; box-sizing: border-box }
+      .ws-ed-actions .btn { min-height: 40px }
+      .ws-out-box { order: 4; width: 100%; max-width: 100%; box-sizing: border-box }
+      .ws-in-box #cin, .ws-out-box #out { width: 100%; max-width: 100%; box-sizing: border-box }
+      .ws-out-box #out { white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 72px }
+      .diag-panel, #diag-panel { order: 5; width: 100% !important; max-width: 100% !important; box-sizing: border-box; margin-top: 2px }
       .ed-layout.has-diag .diag-panel { display: block !important }
     }
   </style>
@@ -5438,12 +5424,16 @@
     // ===== helpers =====
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const norm = s => String(s).split("\n").map(l => l.replace(/\s+$/, "")).join("\n").trim();
+    const norm = s => String(s == null ? "" : s).replace(/\r\n?/g, "\n").split("\n").map(l => l.replace(/\s+$/, "")).join("\n").trim();
+    const normAns = (q, s) => {
+      const n = norm(s);
+      return (q && q.keep) ? n : n.split("\n").map(l => l.replace(/\.$/, "").toLowerCase()).join("\n");
+    };
     const ex = (q, x) => { const o = q.f(x); return q.keep ? o : o.split("\n").map(l => l.replace(/\.$/, "").toLowerCase()).join("\n") };
     const extra = x => /^[A-Za-z]+$/.test(x.trim()) ? x.trim().split("").reverse().join("") : x.replace(/-?\d+/g, m => String(+m + 1));
     const tests = q => ({ op: [q.s], hd: q.h });
     const TY = { "%d": "int", "%ld": "long", "%f": "float", "%lf": "double", "%c": "char" };
-    function prep(c) {
+    function prepWithOffset(c) {
       let s = c.replace(/main\s*\(\s*void\s*\)/g, "main()")
         .replace(/scanf\s*\(\s*"(%d|%ld|%f|%lf|%c)"\s*,\s*(?:&\s*(\w+)\s*\[([^\]]+)\]|(\w+)\s*\+\s*(\w+))\s*\)/g, (m, f, a, i, b, j) => "{ " + TY[f] + " __t; scanf(\"" + f + "\", &__t); " + (a || b) + "[" + (i || j) + "] = __t; }")
         .replace(/(\b(?:unsigned\s+|signed\s+|long\s+)?(?:int|short|long|char|float|double)\s+)([^;{}()]+)(;)/g, (full, kw, body, semi) => {
@@ -5464,8 +5454,9 @@
       if (/\bINT_MAX\b/.test(s) && !/#\s*define\s+INT_MAX\b/.test(s)) defs.push("#define INT_MAX 2147483647");
       if (/\bINT_MIN\b/.test(s) && !/#\s*define\s+INT_MIN\b/.test(s)) defs.push("#define INT_MIN (-2147483647 - 1)");
       if (defs.length) s = defs.join("\n") + "\n" + s;
-      return s;
+      return { code: s, offsetLines: defs.length };
     }
+    function prep(c) { return prepWithOffset(c).code; }
     const TPL = "#include <stdio.h>\n\nint main() {\n    int n;\n    scanf(\"%d\", &n);\n    \n    return 0;\n}\n";
     const CATS = {};
     C_DEFS.forEach((lv, idx) => {
@@ -5529,11 +5520,38 @@
         }
         return { ok: false, out: "", err: "C runtime is still loading or unavailable.", line: 0, compile: true };
       }
+      const prepped = prepWithOffset(code);
       let out = "", d;
-      try { d = JSCPP.run(prep(code), input, { debug: true, stdio: { write: t => { out += t } } }) } catch (e) { return { ok: false, out, err: String(e && e.message || e), line: 0, compile: true } }
+      const parseLoc = (msg) => {
+        const lm = String(msg || "").match(/line\s+(\d+)\s*\(column\s+(\d+)\)/i) || String(msg || "").match(/^(\d+):(\d+)\s+/);
+        if (lm) return { line: Math.max(1, Number(lm[1]) - prepped.offsetLines), col: Math.max(1, Number(lm[2])) };
+        return { line: 0, col: 0 };
+      };
+      try {
+        d = JSCPP.run(prepped.code, input, { debug: true, stdio: { write: t => { out += t } } });
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        const loc = parseLoc(msg);
+        return { ok: false, out, err: msg, line: loc.line, col: loc.col, compile: true };
+      }
       const t0 = Date.now(); let done;
-      const bad = e => { let L = 0; try { const nn = d.nextNode(); L = nn && nn.sLine || 0 } catch (_) { } return { ok: false, out, err: String(e && e.message || e), line: L } };
-      try { while (!done) { for (let i = 0; i < 500 && !done; i++)done = d.next(); if (!done) { if (Date.now() - t0 > limit) return { ok: false, out, err: "Time limit exceeded (possible infinite loop)", line: 0 }; await new Promise(r => setTimeout(r, 0)) } } } catch (e) { return bad(e) }
+      const bad = e => {
+        const msg = String(e && e.message || e);
+        let L = 0, C = 0;
+        try {
+          const nn = d.nextNode();
+          if (nn && nn.sLine) L = Math.max(1, Number(nn.sLine) - prepped.offsetLines);
+          if (nn && nn.sColumn) C = Math.max(1, Number(nn.sColumn));
+        } catch (_) { }
+        if (!L) {
+          const loc = parseLoc(msg);
+          L = loc.line;
+          C = C || loc.col;
+        }
+        const isSemanticCompile = /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|redefinition|type mismatch|cannot convert/i.test(msg);
+        return { ok: false, out, err: msg, line: L, col: C, compile: isSemanticCompile };
+      };
+      try { while (!done) { for (let i = 0; i < 500 && !done; i++)done = d.next(); if (!done) { if (Date.now() - t0 > limit) return { ok: false, out, err: "Time limit exceeded (possible infinite loop)", line: 0, col: 0, compile: false }; await new Promise(r => setTimeout(r, 0)) } } } catch (e) { return bad(e) }
       return { ok: true, out }
     }
     async function runLangCode(lang, code, input) {
@@ -5625,7 +5643,7 @@
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "admin", "adminpanel"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -6210,8 +6228,8 @@
       scheduleBackendCloudMerge(false);
     }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
-    const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
+    const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
     function extractYtId(urlOrId) {
       const s = String(urlOrId || "").trim();
       if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
@@ -6303,9 +6321,10 @@
     }
     if (app && app.addEventListener) {
       app.addEventListener("click", (e) => {
-        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-about-us, #ft-dev-vivin") : null;
+        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-about-us, #ft-dev-vivin, #ft-download-app") : null;
         if (!t) return;
         if (t.id === "ft-admin-settings") { go("admin"); }
+        else if (t.id === "ft-download-app") { go("download"); }
         else if (t.id === "ft-about-us" || t.id === "ft-dev-vivin") { go("about"); }
       });
     }
@@ -6718,7 +6737,7 @@
     }
     // ===== render =====
     function render() {
-      if (!U && V !== "login" && V !== "about" && V !== "admin" && !(V === "adminpanel" && portalAdminToken)) V = "login";
+      if (!U && V !== "login" && V !== "about" && V !== "download" && V !== "admin" && !(V === "adminpanel" && portalAdminToken)) V = "login";
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
       const onLoginView = V === "login";
       if (typeof document !== "undefined") {
@@ -6726,7 +6745,8 @@
         if (document.body) document.body.classList.toggle("gvp-login-view", onLoginView);
         const publicTitles = {
           login: "Way to Success Portal (WS Portal) – Learn. Practice. Improve. Achieve.",
-          about: "About WS Portal – Way to Success Portal"
+          about: "About WS Portal – Way to Success Portal",
+          download: "Download WS Portal App – Way to Success Portal"
         };
         const privateTitles = {
           home: "Dashboard – WS Portal",
@@ -6744,7 +6764,7 @@
         document.title = publicTitles[V] || privateTitles[V] || "Way to Success Portal (WS Portal)";
         const robotsMeta = document.querySelector('meta[name="robots"]');
         if (robotsMeta) {
-          const isPublic = (V === "login" || V === "about") && !U;
+          const isPublic = (V === "login" || V === "about" || V === "download") && !U;
           robotsMeta.setAttribute("content", isPublic ? "index, follow" : "noindex, nofollow");
         }
       }
@@ -6756,6 +6776,7 @@
         codelibraryview: () => GvpCodeLibraryUI.renderViewer(),
         dsa: () => GvpDsaUI.renderDsaScreen(),
         about: () => GvpDsaUI.renderAboutScreen(),
+        download: rDownload,
         cprog: rCProg,
         lang: rLang,
         levels: rLevels,
@@ -7200,6 +7221,87 @@
       if ($("crs-back")) $("crs-back").onclick = () => go("home");
       if ($("crs-practice-editor")) $("crs-practice-editor").onclick = () => openPracticeEditor("c");
     }
+    function rDownload() {
+      const topHtml = U
+        ? topbar('<span>Download WS Portal App</span>')
+        : '<div class="top"><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><div class="sp"></div><button type="button" class="btn o" id="dl-back-login">← Back to Sign In</button></div>';
+      const installedNow = isPwaStandalone();
+      const canInstallPrompt = !!deferredInstallPrompt;
+      app.innerHTML = topHtml +
+        '<div class="wrap gvp-fade-in">' +
+        (U ? '<div class="apt-head"><button type="button" class="btn o" id="dl-back">← Home</button></div>' : '') +
+        '<div class="card" style="margin-bottom:16px">' +
+        '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">' +
+        '<img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="56" height="56" style="border-radius:14px">' +
+        '<div style="flex:1;min-width:220px">' +
+        '<h1 style="margin:0;font-size:22px">Download WS Portal App</h1>' +
+        '<p style="margin:4px 0 0;color:var(--mu);font-size:13.5px">Install Way to Success Portal on Android, Windows, macOS, and iOS with Google Sign-In and full course sync.</p>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
+        '<div class="card" style="border-color:var(--lav-bd)">' +
+        '<span class="tag Completed">Recommended · Ready</span>' +
+        '<h2 style="margin:10px 0 6px">Installable Web App (PWA)</h2>' +
+        '<p style="color:var(--mu);font-size:13.5px;margin:0 0 12px">Runs in standalone app mode with custom WS Portal icon and splash screen on Android Chrome, Windows Chrome/Edge, and iOS Safari.</p>' +
+        (installedNow
+          ? '<div class="mob-banner" style="margin-bottom:10px;color:var(--ok)">Running in standalone installed app mode ✓</div>'
+          : (canInstallPrompt
+            ? '<button type="button" class="btn" id="dl-pwa-btn" style="margin-bottom:10px">Install WS Portal App</button>'
+            : '')) +
+        '<ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mu);line-height:1.55">' +
+        '<li><b>Android (Chrome):</b> Tap menu (⋮) → <b>Install app</b> (or <b>Add to Home screen</b>).</li>' +
+        '<li><b>Windows (Chrome / Edge):</b> Click the <b>Install</b> icon (⊕) in the address bar → <b>Install</b>.</li>' +
+        '<li><b>iPhone / iPad (Safari):</b> Tap <b>Share</b> → <b>Add to Home Screen</b>.</li>' +
+        '</ul>' +
+        '</div>' +
+        '<div class="card" id="dl-native-android">' +
+        '<span class="tag">Android APK</span>' +
+        '<h2 style="margin:10px 0 6px">Android Package (APK)</h2>' +
+        '<p id="dl-apk-status" style="color:var(--mu);font-size:13.5px;margin:0">Checking verified Android APK availability...</p>' +
+        '<div id="dl-apk-action" style="margin-top:12px"></div>' +
+        '</div>' +
+        '<div class="card" id="dl-native-windows">' +
+        '<span class="tag">Windows Desktop</span>' +
+        '<h2 style="margin:10px 0 6px">Windows Installer (.exe / .msi)</h2>' +
+        '<p id="dl-win-status" style="color:var(--mu);font-size:13.5px;margin:0">Checking verified Windows installer availability...</p>' +
+        '<div id="dl-win-action" style="margin-top:12px"></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>' + foot;
+      if (U) wireTop();
+      if ($("dl-back")) $("dl-back").onclick = () => go("home");
+      if ($("dl-back-login")) $("dl-back-login").onclick = () => go("login");
+      if ($("dl-pwa-btn")) $("dl-pwa-btn").onclick = triggerPwaInstall;
+      if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
+        fetch("/api/downloads", { credentials: "same-origin" })
+          .then(r => r.json())
+          .then(d => {
+            if ($("dl-apk-status") && $("dl-apk-action")) {
+              if (d && d.androidApk && d.androidApk.url) {
+                $("dl-apk-status").textContent = "Verified signed Android APK (" + Math.max(1, Math.round((d.androidApk.sizeBytes || 0) / 1024)) + " KB).";
+                $("dl-apk-action").innerHTML = '<a class="btn" href="' + esc(d.androidApk.url) + '" download>Download Android APK</a>';
+              } else {
+                $("dl-apk-status").textContent = "No standalone signed APK is published yet. Use the Installable Web App (PWA) card for Android Chrome full-screen installation.";
+                $("dl-apk-action").innerHTML = "";
+              }
+            }
+            if ($("dl-win-status") && $("dl-win-action")) {
+              if (d && d.windowsInstaller && d.windowsInstaller.url) {
+                $("dl-win-status").textContent = "Verified Windows Installer (" + Math.max(1, Math.round((d.windowsInstaller.sizeBytes || 0) / 1024)) + " KB).";
+                $("dl-win-action").innerHTML = '<a class="btn" href="' + esc(d.windowsInstaller.url) + '" download>Download Windows Installer</a>';
+              } else {
+                $("dl-win-status").textContent = "No standalone Windows installer is published yet. Use Chrome or Edge \"Install WS Portal\" above for a desktop app window.";
+                $("dl-win-action").innerHTML = "";
+              }
+            }
+          })
+          .catch(() => {
+            if ($("dl-apk-status")) $("dl-apk-status").textContent = "Use the Installable Web App (PWA) card for Android Chrome installation.";
+            if ($("dl-win-status")) $("dl-win-status").textContent = "Use Chrome or Edge \"Install WS Portal\" above for Windows desktop installation.";
+          });
+      }
+    }
     function rHome() {
       const coursesHtml = buildSevenCoursesHtml();
 
@@ -7347,40 +7449,141 @@
       PRACTICE_LANG = map[String(langKey || "c").toLowerCase()] || "c";
       go("practice");
     }
+    function editDist(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          dp[i][j] = a[i - 1] === b[j - 1]
+            ? dp[i - 1][j - 1]
+            : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+        }
+      }
+      return dp[m][n];
+    }
+    function formatGccDiagnostic(r, code, lang) {
+      const rawErr = String((r && r.err) || "").replace(/[A-Za-z]:\\[^\s:]+[/\\]/g, "").replace(/\/tmp\/[^\s:]+[/\\]/g, "").trim();
+      const srcLines = String(code == null ? "" : code).replace(/\r\n?/g, "\n").split("\n");
+      const fileName = lang === "cpp" ? "Main.cpp" : "Main.c";
+      let line = Number(r && r.line) || 0;
+      let col = Number(r && r.col) || 0;
+      if (!line) {
+        const lm = rawErr.match(/line\s+(\d+)\s*\(column\s+(\d+)\)/i) || rawErr.match(/^(\d+):(\d+)\s+/);
+        if (lm) { line = Number(lm[1]); col = Number(lm[2]); }
+      }
+      const makeSnippet = (ln, c, len, hint) => {
+        if (!ln || ln < 1 || ln > srcLines.length) return "";
+        const txt = srcLines[ln - 1];
+        const pad = String(ln).length;
+        const lNum = String(ln).padStart(pad, " ");
+        const blank = " ".repeat(pad);
+        const caretPos = Math.max(1, Math.min(txt.length + 1, c || 1));
+        const tilde = len > 1 ? "~".repeat(len - 1) : "";
+        let block = "    " + lNum + " | " + txt + "\n    " + blank + " | " + " ".repeat(caretPos - 1) + "^" + tilde;
+        if (hint) block += "\n    " + blank + " | " + " ".repeat(caretPos - 1) + hint;
+        return block;
+      };
+
+      // 1. JSCPP Parsing Failure -> extract actual expected/found without dumping 40 operator tokens
+      const parseMatch = rawErr.match(/Expected\s+([\s\S]+?)\s+but\s+(.+?)\s+found\.?$/i);
+      if (/Parsing Failure:/i.test(rawErr) && parseMatch) {
+        const expRaw = parseMatch[1];
+        const foundRaw = parseMatch[2].trim();
+        const foundClean = foundRaw.replace(/^"|"$/g, "");
+        if (foundClean === "}" && /";"/ .test(expRaw)) {
+          // Point to end of previous non-empty line if missing semicolon before '}'
+          let prevLn = line - 1;
+          while (prevLn >= 1 && !srcLines[prevLn - 1].trim()) prevLn--;
+          const prevTxt = prevLn >= 1 ? srcLines[prevLn - 1] : "";
+          if (prevLn >= 1 && prevTxt.trim() && !/[;{}]$/.test(prevTxt.trim())) {
+            const pCol = prevTxt.replace(/\s+$/, "").length + 1;
+            const head = fileName + ":" + prevLn + ":" + pCol + ": error: expected ';' before '}'";
+            let snip = makeSnippet(prevLn, pCol, 1, ";");
+            if (line >= 1 && line <= srcLines.length) snip += "\n    " + String(line).padStart(String(prevLn).length, " ") + " | " + srcLines[line - 1];
+            return { line: prevLn, col: pCol, text: head + (snip ? "\n" + snip : "") };
+          }
+          const head = fileName + ":" + line + ":" + (col || 1) + ": error: expected ';' before '}'";
+          return { line, col: col || 1, text: head + "\n" + makeSnippet(line, col || 1, 1, ";") };
+        }
+        if (/end of input/i.test(foundRaw) && /"\}"/.test(expRaw)) {
+          const eofLn = Math.max(1, line || srcLines.length);
+          const eofCol = Math.max(1, (srcLines[eofLn - 1] || "").length + 1);
+          const head = fileName + ":" + eofLn + ":" + eofCol + ": error: expected '}' at end of input";
+          return { line: eofLn, col: eofCol, text: head + "\n" + makeSnippet(eofLn, eofCol, 1, "}") };
+        }
+        const msg = /end of input/i.test(foundRaw)
+          ? "expected expression or statement before end of input"
+          : ("unexpected token " + (foundRaw.startsWith('"') ? ("'" + foundClean + "'") : foundRaw));
+        const errTxtLine = (line >= 1 && line <= srcLines.length) ? srcLines[line - 1] : "";
+        let tokCol = col || 1;
+        if (foundClean && foundClean !== "end of input" && errTxtLine && errTxtLine[tokCol - 1] !== foundClean[0]) {
+          const foundIdx = errTxtLine.indexOf(foundClean);
+          if (foundIdx >= 0) tokCol = foundIdx + 1;
+        }
+        const head = fileName + ":" + (line || 1) + ":" + tokCol + ": error: " + msg;
+        return { line: line || 1, col: tokCol, text: head + "\n" + makeSnippet(line, tokCol, foundClean.length || 1, "") };
+      }
+
+      // 2. Undeclared variable or implicit function declaration
+      const varMatch = rawErr.match(/variable\s+([A-Za-z_]\w*)\s+does not exist/i);
+      if (varMatch) {
+        const ident = varMatch[1];
+        const srcLine = (line >= 1 && line <= srcLines.length) ? srcLines[line - 1] : "";
+        const idCol = srcLine ? (srcLine.indexOf(ident) + 1 || col || 1) : (col || 1);
+        const isCall = new RegExp("\\b" + ident + "\\s*\\(").test(srcLine);
+        if (isCall) {
+          const cFuncs = ["printf", "scanf", "putchar", "getchar", "puts", "gets", "strlen", "strcpy", "strcmp", "strcat", "malloc", "calloc", "free", "sqrt", "pow", "abs", "atoi", "exit", "main"];
+          let best = "", bestDist = 3;
+          for (const fn of cFuncs) {
+            const dist = editDist(ident, fn);
+            if (dist > 0 && dist < bestDist && dist <= 2) { bestDist = dist; best = fn; }
+          }
+          const didYouMean = best ? ("; did you mean '" + best + "'?") : "";
+          const head = fileName + ":" + (line || 1) + ":" + idCol + ": error: implicit declaration of function '" + ident + "'" + didYouMean;
+          return { line: line || 1, col: idCol, text: head + "\n" + makeSnippet(line, idCol, ident.length, best) };
+        }
+        const head = fileName + ":" + (line || 1) + ":" + idCol + ": error: '" + ident + "' undeclared (first use in this function)";
+        return { line: line || 1, col: idCol, text: head + "\n" + makeSnippet(line, idCol, ident.length, "") };
+      }
+
+      // 3. Other C runtime or compiler errors (clean, no JS stack traces)
+      const cleanedMsg = rawErr.replace(/^\d+:\d+\s+/, "").split(/\r?\n/).filter(l => !/^at\s+/.test(l.trim())).join("\n").trim();
+      const head = (line ? (fileName + ":" + line + ":" + (col || 1) + ": ") : "") + "error: " + cleanedMsg;
+      const snip = line ? makeSnippet(line, col || 1, 1, "") : "";
+      return { line, col: col || 1, text: head + (snip ? "\n" + snip : "") };
+    }
     function renderStructuredDiagHtml(r, code, lang) {
-      const L = errLine(r);
       const rawErr = compilerMsg(r, code);
-      const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
-      const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
+      const isCompile = !!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr));
       const kindLabel = lang === "sql"
         ? "SQL Error"
-        : (r && r.compile)
+        : isCompile
           ? "Compilation Error"
           : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
+      if (lang === "c" || lang === "cpp") {
+        const gcc = formatGccDiagnostic(r, code, lang);
+        if (r && gcc.line > 0) r._diagLine = gcc.line;
+        const locBadge = gcc.line > 0 ? ("Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
+        return '<div class="diag">' +
+          '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
+          '<pre class="gvp-gcc-diag">' + esc(gcc.text) + '</pre>' +
+          '</div>';
+      }
+      const L = errLine(r);
+      const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
+      const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
       const friendly = friendlyDiagList(rawErr, L, lang);
-      const ds = (r && r.compile) ? extraDiagnostics(code, lang) : [];
-      const allItems = [];
-      const seenDiag = new Set();
-      [...friendly, ...ds].forEach(d => {
-        const k = (d.line || 0) + ":" + d.msg;
-        if (!seenDiag.has(k)) { seenDiag.add(k); allItems.push(d); }
-      });
       const locBadge = (L > 0 ? 'Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
-      const itemsHtml = allItems.length
-        ? allItems.map(d => {
-            const exp = explainDiagDetail(d.msg, lang);
-            return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">' +
-              '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
-              (exp ? '<div style="margin-top:4px;color:var(--mu)"><b>Why:</b> ' + esc(exp.why) + '<br><b>Fix:</b> ' + esc(exp.fix) + '</div>' : '') +
-              '</div>';
-          }).join('')
-        : '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">We could not automatically explain this error. Please check the original compiler message below.</div>';
+      const itemsHtml = friendly.length
+        ? friendly.map(d => '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">' +
+            '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div></div>').join('')
+        : '';
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
         itemsHtml +
-        '<details open style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Error Message</summary>' +
-        '<pre style="margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.4);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(rawErr) + '</pre>' +
-        '</details>' +
+        '<pre class="gvp-gcc-diag">' + esc(rawErr) + '</pre>' +
         '</div>';
     }
     function explainDiagDetail(msg, lang) {
@@ -7393,30 +7596,11 @@
       if (/Division by zero/i.test(m)) return { why: "Dividing or taking modulo by 0 is undefined at runtime.", fix: "Guard the denominator so it cannot be 0." };
       return null;
     }
-    const MOB_KEY_ROW_HTML = '<div class="ws-mob-keys" id="ws-mob-keys">' +
-      ["(", ")", "{", "}", "[", "]", ";", ":", "=", "+", "-", "*", "/", "#", "\"", "'"].map(k =>
-        '<button type="button" data-mkey="' + esc(k) + '">' + esc(k) + '</button>'
-      ).join("") + '</div>';
-    function wireMobKeyRow(ta, onEdit) {
-      const row = $("ws-mob-keys");
-      if (!row || !ta) return;
-      row.querySelectorAll("[data-mkey]").forEach(btn => {
-        btn.onmousedown = e => e.preventDefault();
-        btn.onclick = () => {
-          const ch = btn.dataset.mkey || "";
-          const s = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-          const e = ta.selectionEnd != null ? ta.selectionEnd : s;
-          ta.value = ta.value.slice(0, s) + ch + ta.value.slice(e);
-          ta.selectionStart = ta.selectionEnd = s + ch.length;
-          ta.focus();
-          ta.dispatchEvent(new Event("input"));
-          if (onEdit) onEdit();
-        };
-      });
-    }
+    const PRACTICE_UI = {};
     function rPractice() {
       const lang = PRACTICE_LANG || "c";
       const draft = PRACTICE_DRAFTS[lang] != null ? PRACTICE_DRAFTS[lang] : (PRACTICE_TPLS[lang] || "");
+      const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0 });
       const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL" };
       app.innerHTML = topbar('<span>Practice — Own Code Editor</span>') +
         '<div class="exam" data-mob-tab="code">' +
@@ -7430,31 +7614,41 @@
         '<select id="prac-lang-sel" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
         Object.entries(langNames).map(([k, lbl]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + lbl + '</option>').join("") +
         '</select>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+        '</div>' +
+        '<div class="pr">' +
+        '<div class="ws-ed-actions">' +
         '<button type="button" class="btn" id="prac-run">Run Code</button>' +
         '<button type="button" class="btn o" id="prac-clear">Clear Code</button>' +
         '</div>' +
-        '</div>' +
-        '<div class="pr">' +
-        MOB_KEY_ROW_HTML +
-        '<div class="ed-layout" id="ed-layout">' +
+        '<div class="ed-layout' + (pui.diag ? ' has-diag' : '') + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
-        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er"></div></div>' +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (pui.diag || '') + '</div></div>' +
         '</div>' +
-        '<div class="bot">' + (lang === "sql" ? '' : '<h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea>') + '<h3 style="margin:0">Output</h3><pre id="out" style="min-height:80px"></pre></div>' +
+        '<div class="bot">' +
+        (lang === "sql" ? '' : '<div class="ws-in-box"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea></div>') +
+        '<div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:80px"></pre></div>' +
+        '</div>' +
         '</div></div></div>' + foot;
       wireTop();
       const ta = $("code");
       ta.value = draft;
+      if ($("cin")) {
+        $("cin").value = pui.cin || "";
+        $("cin").oninput = () => { pui.cin = $("cin").value; };
+      }
+      if ($("out")) $("out").textContent = pui.out || "";
       const runPractice = async () => {
         const outEl = $("out");
         const erEl = $("er");
         const lay = $("ed-layout");
         if (erEl) erEl.innerHTML = "";
         if (lay) lay.classList.remove("has-diag");
+        pui.diag = "";
+        pui.errLine = 0;
         edCtl.setErrLine(0);
         outEl.textContent = "Running...";
         const cinVal = $("cin") ? $("cin").value : "";
+        pui.cin = cinVal;
         if (lang === "sql") {
           try {
             const sr = await authFetch("/api/sql/practice", {
@@ -7467,45 +7661,62 @@
             if (!sd || !sd.ok) {
               const errTxt = (sd && sd.err) || "SQL execution failed.";
               outEl.textContent = "";
-              if (erEl && lay) { erEl.innerHTML = renderStructuredDiagHtml({ ok: false, err: errTxt, compile: false }, ta.value, "sql"); lay.classList.add("has-diag"); }
+              pui.out = "";
+              if (erEl && lay) {
+                pui.diag = renderStructuredDiagHtml({ ok: false, err: errTxt, compile: false }, ta.value, "sql");
+                erEl.innerHTML = pui.diag;
+                lay.classList.add("has-diag");
+              }
             } else {
               const cols = Array.isArray(sd.columns) ? sd.columns : [];
               const rows = Array.isArray(sd.rows) ? sd.rows : [];
-              if (!rows.length) outEl.textContent = "Query executed successfully (0 rows).";
-              else outEl.textContent = cols.join(" | ") + "\n" + rows.map(rw => cols.map(c => rw[c]).join(" | ")).join("\n");
+              outEl.textContent = !rows.length
+                ? "Query executed successfully (0 rows)."
+                : cols.join(" | ") + "\n" + rows.map(rw => cols.map(c => rw[c]).join(" | ")).join("\n");
+              pui.out = outEl.textContent;
             }
           } catch (e) {
-            outEl.textContent = "SQL error: " + ((e && e.message) || "network error");
+            outEl.textContent = "";
+            pui.out = "";
+            if (erEl && lay) {
+              pui.diag = renderStructuredDiagHtml({ ok: false, err: "SQL error: " + ((e && e.message) || "network error"), compile: false }, ta.value, "sql");
+              erEl.innerHTML = pui.diag;
+              lay.classList.add("has-diag");
+            }
           }
           return;
         }
         const r = await runLangCode(lang, ta.value, cinVal);
         if (!r.ok && r.err) {
           outEl.textContent = r.out || "";
+          pui.out = outEl.textContent;
           if (erEl && lay) {
-            erEl.innerHTML = renderStructuredDiagHtml(r, ta.value, lang);
+            pui.diag = renderStructuredDiagHtml(r, ta.value, lang);
+            pui.errLine = Number(r._diagLine || errLine(r) || 0);
+            erEl.innerHTML = pui.diag;
             lay.classList.add("has-diag");
-            edCtl.setErrLine(errLine(r));
+            edCtl.setErrLine(pui.errLine);
           }
         } else {
           outEl.textContent = r.out || "";
+          pui.out = outEl.textContent;
         }
       };
       const edCtl = wire(ta, $("gut"), $("pop"), runPractice, () => {
         PRACTICE_DRAFTS[lang] = ta.value;
       }, lang);
-      wireMobKeyRow(ta, () => { PRACTICE_DRAFTS[lang] = ta.value; });
-      if ($("ws-mob-tabs")) {
-        $("ws-mob-tabs").querySelectorAll("[data-mtab]").forEach(b => b.onclick = () => {
-          const tab = b.dataset.mtab;
-          const exEl = app.querySelector(".exam");
-          if (exEl) exEl.setAttribute("data-mob-tab", tab);
-          $("ws-mob-tabs").querySelectorAll("[data-mtab]").forEach(x => x.classList.toggle("on", x === b));
-        });
-      }
+      if (pui.errLine > 0) edCtl.setErrLine(pui.errLine);
       $("prac-lang-sel").onchange = e => { PRACTICE_DRAFTS[lang] = ta.value; PRACTICE_LANG = e.target.value; rPractice(); };
       $("prac-run").onclick = runPractice;
-      $("prac-clear").onclick = () => { ta.value = ""; PRACTICE_DRAFTS[lang] = ""; ta.dispatchEvent(new Event("input")); $("out").textContent = ""; if ($("er")) $("er").innerHTML = ""; if ($("ed-layout")) $("ed-layout").classList.remove("has-diag"); };
+      $("prac-clear").onclick = () => {
+        ta.value = "";
+        PRACTICE_DRAFTS[lang] = "";
+        pui.out = ""; pui.diag = ""; pui.errLine = 0;
+        ta.dispatchEvent(new Event("input"));
+        $("out").textContent = "";
+        if ($("er")) $("er").innerHTML = "";
+        if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
+      };
       $("prac-back").onclick = () => goBack();
     }
     function rLang() {
@@ -8183,20 +8394,18 @@
       app.innerHTML = '<div class="exam" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + "</span></div><h2>" + esc(q.t) + "</h2>" + (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + "<h3>Sample Test Case</h3>" + open + '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + "</div>" + foot + "</div>" +
-        '<div class="pr"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn" id="sub">Submit</button></div>' +
-        MOB_KEY_ROW_HTML +
+        '<div class="pr"><div class="ws-ed-actions"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn" id="sub">Submit</button></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
         "</div>" +
-        '<div class="bot"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div>';
+        '<div class="bot"><div class="ws-in-box"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea></div><div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div></div>';
       const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "";
       const edCtl = wire(ta, $("gut"), $("pop"), () => run(), () => {
         att.code[qi] = ta.value;
         ui.errLine = 0;
         save();
       }, lang);
-      wireMobKeyRow(ta, () => { att.code[qi] = ta.value; ui.errLine = 0; save(); });
       if ($("ws-mob-tabs")) {
         $("ws-mob-tabs").querySelectorAll("[data-mtab]").forEach(b => b.onclick = () => {
           ui.mobTab = b.dataset.mtab;
@@ -8208,9 +8417,9 @@
       if (ui.errLine > 0) edCtl.setErrLine(ui.errLine);
       $("cin").oninput = () => { ui.cin = $("cin").value; save() };
       const showDiag = (r) => {
-        const L = errLine(r);
         const rawErr = compilerMsg(r, ta.value);
         const html = renderStructuredDiagHtml(r, ta.value, lang);
+        const L = Number((r && r._diagLine) || errLine(r) || 0);
         $("er").innerHTML = html;
         $("ed-layout").classList.add("has-diag");
         edCtl.setErrLine(L);
@@ -8283,7 +8492,7 @@
         let cerr = 0, firstErrRes = null, openFail = null;
         if (!opRes.ok) firstErrRes = opRes;
         if (opRes.compile) cerr = errLine(opRes) || -1;
-        const opOk = opRes.ok && norm(opRes.out) === norm(ex(q, T.op[0]));
+        const opOk = opRes.ok && normAns(q, opRes.out) === normAns(q, ex(q, T.op[0]));
         if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "") + "(" + String(opRes.err).split("\n")[0] + ")") };
         if (cerr) {
           for (let i = 0; i < T.hd.length; i++) hd.push(false);
@@ -8291,7 +8500,7 @@
           for (let i = 0; i < T.hd.length; i++) {
             const o = allRes[i + 1] || { ok: false, out: "", err: "No output" };
             if (!o.ok && !firstErrRes) firstErrRes = o;
-            hd.push(o.ok && norm(o.out) === norm(ex(q, T.hd[i])));
+            hd.push(o.ok && normAns(q, o.out) === normAns(q, ex(q, T.hd[i])));
           }
         }
         if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
@@ -8345,9 +8554,10 @@
             status: qEval.status
           }
         };
+        let srvVerifyNote = "";
         if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
           try {
-            await authFetch("/api/assess/submit", {
+            const postSub = () => authFetch("/api/assess/submit", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
@@ -8356,9 +8566,42 @@
                 cat: c,
                 setNum: att.l,
                 qIdx: qi,
+                attemptStartedAt: att.startedAt,
                 sourceCode: code
               })
             });
+            let subRes = await postSub();
+            let subData = await subRes.json().catch(() => ({}));
+            if (!subRes.ok && (subData.code === "NO_ACTIVE_ATTEMPT" || subData.code === "STALE_ATTEMPT")) {
+              const stRes = await authFetch("/api/assess/start", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user: U, cat: c, setNum: att.l })
+              });
+              const stData = await stRes.json().catch(() => ({}));
+              if (stRes.ok && stData.ok && stData.attemptStartedAt) {
+                att.startedAt = stData.attemptStartedAt;
+                saveLocalOnly();
+                subRes = await postSub();
+                subData = await subRes.json().catch(() => ({}));
+              }
+            }
+            if (subRes.ok && subData.ok && subData.recorded) {
+              const rec = subData.recorded;
+              att.res[qi] = Object.assign({}, att.res[qi], {
+                score: Number(rec.score != null ? rec.score : att.res[qi].score),
+                maxScore: Number(rec.maxScore != null ? rec.maxScore : att.res[qi].maxScore),
+                hp: Number(rec.hp != null ? rec.hp : att.res[qi].hp),
+                totalHd: Number(rec.totalCount != null ? rec.totalCount : att.res[qi].totalHd),
+                completed: !!rec.completed,
+                status: rec.status || att.res[qi].status,
+                op: [rec.opOk != null ? !!rec.opOk : !!(att.res[qi].op && att.res[qi].op[0])]
+              });
+              saveLocalOnly();
+            } else if (!subRes.ok) {
+              srvVerifyNote = '<div class="warn" style="margin-top:8px">Server verification warning: ' + esc(subData.err || ("HTTP " + subRes.status)) + '</div>';
+            }
           } catch (_) { }
           try {
             const clRes = await authFetch("/api/code-library/save", {
@@ -8392,7 +8635,9 @@
             clStatusHtml = '<div id="cl-save-banner" class="warn" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Code Library save failed: ' + esc((clErr && clErr.message) || "Network error") + '. Your submitted code is preserved.</span><button type="button" class="btn o" id="cl-retry-save">Retry Save</button></div>';
           }
         }
-        $("rs").innerHTML = resBox(att.res[qi]) + clStatusHtml;
+        if (CUR === c && att.qs[att.cur] === qi && $("rs")) {
+          $("rs").innerHTML = resBox(att.res[qi]) + srvVerifyNote + clStatusHtml;
+        }
         if ($("cl-retry-save")) {
           $("cl-retry-save").onclick = async () => {
             const btn = $("cl-retry-save");
@@ -8495,6 +8740,7 @@
           };
         })
       };
+      const hadDoneBefore = (P[c] && P[c].done && P[c].done[att.l] != null) ? P[c].done[att.l] : null;
       if (elig) {
         P[c].done[att.l] = Math.max(Number(P[c].done[att.l] || 0), score);
         P[c].unlocked = Math.max(P[c].unlocked, Math.min(nLv(c), att.l + 1));
@@ -8518,7 +8764,10 @@
             if (data.status) R.status = data.status;
             if (typeof data.score === "number") R.score = data.score;
             if (typeof data.maxScore === "number") R.maxScore = data.maxScore;
-            if (!R.elig && P[c] && P[c].done) delete P[c].done[att.l];
+            if (!R.elig && P[c] && P[c].done) {
+              if (hadDoneBefore != null) P[c].done[att.l] = hadDoneBefore;
+              else delete P[c].done[att.l];
+            }
             if (data.locks) applyBackendLockMap(data.locks);
             saveLocalOnly();
             scheduleCloudSave(true);
