@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
-    { "source": "/(.*)", "destination": "/$1" }
-  ],
   "functions": {
+    "server.js": {
+      "maxDuration": 30,
+      "includeFiles": "{index.html,manifest.json,sw.js,ws-logo.svg,robots.txt,sitemap.xml,firebase-client-config.json,assets/**}"
+    },
     "api/index.js": {
       "maxDuration": 30
     }

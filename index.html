@@ -3382,50 +3382,29 @@
     @media (max-width: 520px) {
       .gvp-hero-showcase { grid-template-columns: 1fr }
     }
+    #out:empty::before { content: "No output yet. Run your code to see output."; color: var(--mu); font-style: italic; }
     .ws-mob-tabs, .ws-mob-keys { display: none }
     @media (max-width: 767px) {
-      body.ex { overflow: auto; height: auto }
-      .exam { height: auto; min-height: 100dvh }
+      body.ex { overflow-x: hidden; overflow-y: auto; height: auto }
+      .exam { height: auto; min-height: 100dvh; max-width: 100vw; overflow-x: hidden }
       .split { display: block; height: auto; overflow: visible }
-      .pl, .pr { width: 100% !important; height: auto !important; overflow: visible !important; padding: 12px !important; border: 0 !important }
-      .ws-mob-tabs {
-        display: flex;
-        gap: 6px;
-        padding: 8px 12px;
-        background: var(--c1);
-        border-bottom: 1px solid var(--bd);
-        position: sticky;
-        top: 0;
-        z-index: 15;
-        overflow-x: auto
-      }
-      .ws-mob-tabs button {
-        flex: 1 0 auto;
-        padding: 8px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--bd);
-        background: var(--c2);
-        color: var(--mu);
-        font-weight: 600;
-        font-size: 13px;
-        cursor: pointer
-      }
-      .ws-mob-tabs button.on {
-        background: linear-gradient(135deg, var(--ac), #6d28d9);
-        color: #fff;
-        border-color: transparent
-      }
+      .pl, .pr { width: 100% !important; max-width: 100% !important; height: auto !important; overflow: visible !important; padding: 12px !important; border: 0 !important; box-sizing: border-box }
+      .pr { display: flex !important; flex-direction: column; gap: 10px }
+      .pr > div:first-child { order: 0 }
+      .ws-mob-tabs { display: none !important }
       .ws-mob-keys {
+        order: 1;
         display: flex;
         gap: 5px;
         overflow-x: auto;
         padding: 6px 0;
-        -webkit-overflow-scrolling: touch
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%
       }
       .ws-mob-keys button {
         flex: 0 0 auto;
-        min-width: 34px;
-        height: 34px;
+        min-width: 38px;
+        height: 38px;
         border-radius: 8px;
         border: 1px solid var(--bd);
         background: var(--c2);
@@ -3433,19 +3412,13 @@
         font: 600 14px/1 Consolas, monospace;
         cursor: pointer
       }
-      .exam[data-mob-tab="problem"] .pr { display: none !important }
-      .exam[data-mob-tab="code"] .pl,
-      .exam[data-mob-tab="code"] .bot,
-      .exam[data-mob-tab="code"] #diag-panel { display: none !important }
-      .exam[data-mob-tab="input"] .pl,
-      .exam[data-mob-tab="input"] .ed-layout,
-      .exam[data-mob-tab="input"] #out,
-      .exam[data-mob-tab="input"] .ws-mob-keys { display: none !important }
-      .exam[data-mob-tab="output"] .pl,
-      .exam[data-mob-tab="output"] .ed,
-      .exam[data-mob-tab="output"] #cin,
-      .exam[data-mob-tab="output"] .ws-mob-keys { display: none !important }
-      .ed { min-height: 280px }
+      .ed-layout { display: contents !important }
+      .ed { order: 2; min-height: 260px; height: 280px; max-height: 55vh; overflow: auto; max-width: 100%; width: 100% }
+      .bot { order: 3; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 100%; box-sizing: border-box }
+      .bot #cin, .bot #out { width: 100%; max-width: 100%; box-sizing: border-box }
+      .bot #out { white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace }
+      .diag-panel, #diag-panel { order: 4; width: 100% !important; max-width: 100% !important; box-sizing: border-box; margin-top: 2px }
+      .ed-layout.has-diag .diag-panel { display: block !important }
     }
   </style>
 </head>
@@ -7405,7 +7378,7 @@
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
         itemsHtml +
-        '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Technical Error Details</summary>' +
+        '<details open style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Error Message</summary>' +
         '<pre style="margin:6px 0 0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.4);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(rawErr) + '</pre>' +
         '</details>' +
         '</div>';
@@ -7466,7 +7439,7 @@
         MOB_KEY_ROW_HTML +
         '<div class="ed-layout" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
-        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Compiler / Runtime Output</h3><div id="er"></div></div>' +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er"></div></div>' +
         '</div>' +
         '<div class="bot">' + (lang === "sql" ? '' : '<h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea>') + '<h3 style="margin:0">Output</h3><pre id="out" style="min-height:80px"></pre></div>' +
         '</div></div></div>' + foot;
@@ -7493,7 +7466,7 @@
             const sd = await sr.json().catch(() => ({}));
             if (!sd || !sd.ok) {
               const errTxt = (sd && sd.err) || "SQL execution failed.";
-              outEl.textContent = "[SQL Error]\n" + errTxt;
+              outEl.textContent = "";
               if (erEl && lay) { erEl.innerHTML = renderStructuredDiagHtml({ ok: false, err: errTxt, compile: false }, ta.value, "sql"); lay.classList.add("has-diag"); }
             } else {
               const cols = Array.isArray(sd.columns) ? sd.columns : [];
@@ -7508,8 +7481,7 @@
         }
         const r = await runLangCode(lang, ta.value, cinVal);
         if (!r.ok && r.err) {
-          const kind = r.compile ? "Compilation Error" : (/Time limit/i.test(r.err) ? "Time Limit Exceeded" : "Runtime Error");
-          outEl.textContent = (r.out ? r.out + "\n\n" : "") + "[" + kind + "]\n" + r.err;
+          outEl.textContent = r.out || "";
           if (erEl && lay) {
             erEl.innerHTML = renderStructuredDiagHtml(r, ta.value, lang);
             lay.classList.add("has-diag");
@@ -8215,7 +8187,7 @@
         MOB_KEY_ROW_HTML +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
-        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Compiler / Runtime Output</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
         "</div>" +
         '<div class="bot"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div>';
       const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "";
@@ -8261,8 +8233,7 @@
         ui.cin = $("cin").value;
         const r = await runLangCode(lang, ta.value, ui.cin);
         if (!r.ok && r.err) {
-          const kind = r.compile ? "Compilation Error" : (/Time limit/i.test(r.err) ? "Time Limit Exceeded" : "Runtime Error");
-          outEl.textContent = (r.out ? r.out + "\n\n" : "") + "[" + kind + "]\n" + r.err;
+          outEl.textContent = r.out || "";
           showDiag(r);
           if (errLine(r)) {
             const L = errLine(r), ls = ta.value.split("\n");
