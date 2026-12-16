@@ -34,14 +34,38 @@ function readEnvVal(key) {
   return '';
 }
 
-const DATABASE_URL = readEnvVal('DATABASE_URL') || readEnvVal('POSTGRES_URL');
+const IS_VERCEL = !!(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
 
-let mode = 'sqlite';
+function resolvePostgresUrl() {
+  const keys = [
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'POSTGRES_PRISMA_URL',
+    'POSTGRES_URL_NON_POOLING',
+    'STORAGE_DATABASE_URL',
+    'STORAGE_POSTGRES_URL',
+    'NEON_DATABASE_URL'
+  ];
+  for (const k of keys) {
+    const val = readEnvVal(k);
+    if (val) return val;
+  }
+  return '';
+}
+
+const DATABASE_URL = resolvePostgresUrl();
+
+let mode = DATABASE_URL ? 'postgres' : 'sqlite';
 let pgPool = null;
 let sqliteDb = null;
 let initPromise = null;
 
 function createSqliteDb() {
+  if (IS_VERCEL) {
+    const err = new Error('SQLite local file storage is disabled on Vercel read-only filesystem. Configure DATABASE_URL (PostgreSQL) in Vercel Environment Variables.');
+    err.code = 'VERCEL_DB_CONFIG_MISSING';
+    throw err;
+  }
   const { DatabaseSync } = require('node:sqlite');
   fs.mkdirSync(path.dirname(SQLITE_PATH), { recursive: true });
   const db = new DatabaseSync(SQLITE_PATH);
@@ -358,8 +382,8 @@ async function migrateExistingJsonStoresOnce() {
     }
   }
 
-  // 4. If running PostgreSQL, non-destructively migrate any existing SQLite records (ON CONFLICT DO NOTHING)
-  if (mode === 'postgres') {
+  // 4. If running PostgreSQL locally/Render (non-Vercel), non-destructively migrate any existing SQLite records (ON CONFLICT DO NOTHING)
+  if (mode === 'postgres' && !IS_VERCEL) {
     const sqliteCandidates = [...new Set([path.join(DATA_DIR, 'gv-portal.sqlite'), path.join(__dirname, 'gv-portal.sqlite')])];
     for (const sp of sqliteCandidates) {
       if (!fs.existsSync(sp)) continue;
@@ -462,11 +486,12 @@ async function getDbInfoRaw() {
 async function initCentralDb() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    if (DATABASE_URL) {
+    const pgUrl = resolvePostgresUrl();
+    if (pgUrl) {
       const { Pool } = require('pg');
-      const isLocalPg = /localhost|127\.0\.0\.1/i.test(DATABASE_URL);
+      const isLocalPg = /localhost|127\.0\.0\.1/i.test(pgUrl);
       pgPool = new Pool({
-        connectionString: DATABASE_URL,
+        connectionString: pgUrl,
         ssl: isLocalPg ? false : { rejectUnauthorized: false },
         max: Number(process.env.PG_POOL_MAX || 20),
         idleTimeoutMillis: 30000,
@@ -477,12 +502,18 @@ async function initCentralDb() {
       });
       await pgPool.query('SELECT 1');
       mode = 'postgres';
+    } else if (IS_VERCEL) {
+      const err = new Error('PostgreSQL DATABASE_URL is not configured for this Vercel environment. Add DATABASE_URL to Vercel Project Settings -> Environment Variables (Production & Preview).');
+      err.code = 'VERCEL_DB_CONFIG_MISSING';
+      throw err;
     } else {
       sqliteDb = createSqliteDb();
       mode = 'sqlite';
     }
     await initSchema();
-    await migrateExistingJsonStoresOnce();
+    if (!IS_VERCEL) {
+      await migrateExistingJsonStoresOnce();
+    }
     return getDbInfoRaw();
   })().catch((err) => {
     initPromise = null;
