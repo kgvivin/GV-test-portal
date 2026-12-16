@@ -173,11 +173,14 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
   const out = await dispatchToWorker(lang, code, inputs, BATCH_TIMEOUT_MS);
   if (out.error) {
     sendJson(res, 200, {
-      results: [{ ok: false, out: '', err: out.error, line: 0, compile: false }]
+      results: inputs.map(() => ({ ok: false, out: '', err: out.error, line: 0, compile: false }))
     });
     return;
   }
-  sendJson(res, 200, { results: out.results || [] });
+  const rawResults = Array.isArray(out.results) ? out.results : [];
+  const fallbackErr = (rawResults[0] && rawResults[0].err) || 'Execution did not return a result for this test case.';
+  const padded = inputs.map((_, idx) => rawResults[idx] || { ok: false, out: '', err: fallbackErr, line: 0, compile: false });
+  sendJson(res, 200, { results: padded });
 }
 
 function shutdownRunner() {

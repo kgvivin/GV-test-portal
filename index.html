@@ -23,19 +23,19 @@
   <meta property="og:title" content="Way to Success Portal (WS Portal)">
   <meta property="og:description" content="Welcome to Way to Success Portal (WS Portal) — Learn. Practice. Improve. Achieve. Practice C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and DSA.">
   <meta property="og:url" content="https://gv-test-portal.onrender.com/">
-  <meta property="og:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png">
+  <meta property="og:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png?v=ws27">
   <meta property="og:image:alt" content="Way to Success Portal (WS Portal) Logo">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Way to Success Portal (WS Portal)">
   <meta name="twitter:description" content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
-  <meta name="twitter:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png">
+  <meta name="twitter:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png?v=ws27">
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/assets/css/ws-brand.css">
-  <link rel="icon" type="image/svg+xml" href="/assets/images/ws-logo.svg">
-  <link rel="shortcut icon" type="image/png" href="/assets/images/icon-192.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icon-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/assets/images/icon-512.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/assets/images/ws-logo.svg?v=ws27">
+  <link rel="shortcut icon" type="image/png" href="/assets/images/icon-192.png?v=ws27">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icon-192.png?v=ws27">
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/images/icon-512.png?v=ws27">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png?v=ws27">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -3405,6 +3405,14 @@
       .ws-out-box #out { white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 72px }
       .diag-panel, #diag-panel { order: 5; width: 100% !important; max-width: 100% !important; box-sizing: border-box; margin-top: 2px }
       .ed-layout.has-diag .diag-panel { display: block !important }
+      .exam[data-ws-mob-ux="off"] .pr { display: block !important }
+      .exam[data-ws-mob-ux="off"] .ed-layout { display: block !important }
+      .exam[data-ws-mob-ux="off"] .bot { display: block !important }
+      .exam[data-ws-mob-ux="off"] .ed { height: 260px; min-height: 220px; margin-bottom: 10px }
+      .exam[data-ws-mob-ux="off"] .ws-in-box,
+      .exam[data-ws-mob-ux="off"] .ws-ed-actions,
+      .exam[data-ws-mob-ux="off"] .ws-out-box { display: block; margin-bottom: 10px }
+      .exam[data-ws-mob-ux="off"] .ws-ed-actions .btn { margin: 0 6px 6px 0 }
     }
   </style>
 </head>
@@ -3430,7 +3438,7 @@
         var btn = document.getElementById('gvp-boot-retry');
         if (el) {
           var p = el.querySelector('p');
-          if (p) p.textContent = msg || 'Unable to finish loading GV Skill Portal. Please tap Retry Loading.';
+          if (p) p.textContent = msg || 'Unable to finish loading WS Portal. Please tap Retry Loading.';
         }
         if (btn) btn.style.display = 'block';
       };
@@ -5617,7 +5625,49 @@
     // ===== users / storage =====
     let U = null, USER_EMAIL = "", USER_NAME = "", USER_ROLE = "student", P = null, V = "login", CUR = "c2", tick = null, LVC = "c2", LANG_CUR = "py";
     let C3_COMPLETED = false;
-    let PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false };
+    let PORTAL_SETTINGS = {
+      unlockPython: false,
+      unlockJava: false,
+      unlockCpp: false,
+      unlockDsa: false,
+      hideGoogleSyncUi: false,
+      mobileUiUx: { global: true, courses: { c: true, cpp: true, python: true, java: true, sql: true }, levels: {} }
+    };
+    function normalizeMobileUiUx(raw) {
+      const s = (raw && typeof raw === "object") ? raw : {};
+      const rc = (s.courses && typeof s.courses === "object") ? s.courses : {};
+      const rl = (s.levels && typeof s.levels === "object") ? s.levels : {};
+      const levels = {};
+      Object.keys(rl).forEach(k => { if (typeof rl[k] === "boolean") levels[k] = rl[k]; });
+      return {
+        global: s.global !== false,
+        courses: {
+          c: rc.c !== false,
+          cpp: rc.cpp !== false,
+          python: rc.python !== false,
+          java: rc.java !== false,
+          sql: rc.sql !== false
+        },
+        levels
+      };
+    }
+    function mapCatToMobileCourse(catKey) {
+      const k = String(catKey || "").toLowerCase();
+      if (k === "sql" || k.startsWith("sql")) return "sql";
+      if (k === "cpp" || k.startsWith("cpp")) return "cpp";
+      if (k === "py" || k === "python" || k.startsWith("py")) return "python";
+      if (k === "java" || k.startsWith("jv")) return "java";
+      return "c";
+    }
+    function isMobileUiUxEnabled(catKey) {
+      const m = normalizeMobileUiUx(PORTAL_SETTINGS && PORTAL_SETTINGS.mobileUiUx);
+      if (!m.global) return false;
+      const ck = mapCatToMobileCourse(catKey);
+      if (m.courses[ck] === false) return false;
+      const lk = String(catKey || "").trim();
+      if (lk && m.levels[lk] === false) return false;
+      return true;
+    }
     let COURSE_CATALOG_OVERRIDES = {};
     let PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
     let CLOUD_SAVE_TIMER = null;
@@ -5748,6 +5798,7 @@
               PORTAL_SETTINGS.unlockCpp = !!data.settings.unlockCpp;
               PORTAL_SETTINGS.unlockDsa = !!data.settings.unlockDsa;
               PORTAL_SETTINGS.hideGoogleSyncUi = !!data.settings.hideGoogleSyncUi;
+              if (data.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(data.settings.mobileUiUx);
             }
             if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
             LINUX_STATE.unlocked = true;
@@ -7187,7 +7238,7 @@
         '<div class="card dash-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(dsaMeta.img) + '" alt="' + esc(dsaMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.dsa + '</span><h2>' + esc(dsaMeta.title) + '</h2></div>' +
         '<p>' + esc(dsaMeta.desc) + '</p>' +
-        statusBadge(dsaUnlocked, !!PORTAL_SETTINGS.unlockDsa, 'Coding-Only Track', 'Prerequisite Active') +
+        statusBadge(dsaUnlocked, !!PORTAL_SETTINGS.unlockDsa, 'Video Lessons', 'Prerequisite Active') +
         '<button type="button" class="btn" id="dsa-open">Continue Learning</button></div>';
 
       return [
@@ -7615,7 +7666,7 @@
       const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0 });
       const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL" };
       app.innerHTML = topbar('<span>Practice — Own Code Editor</span>') +
-        '<div class="exam" data-mob-tab="code">' +
+        '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled(lang) ? 'on' : 'off') + '" data-mob-tab="code">' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="code" class="on">Code Editor</button><button type="button" data-mtab="input">Input</button><button type="button" data-mtab="output">Output</button></div>' +
         '<div class="split">' +
         '<div class="pl" style="max-width:340px">' +
@@ -8410,7 +8461,7 @@
       const open = '<div class="given">Sample Input:<pre>' + esc(T.op[0]) + '</pre>Sample Output:<pre>' + esc(ex(q, T.op[0])) + "</pre></div>";
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:8px"><b>Constraints:</b> ' + q.con.map(esc).join(" · ") + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      app.innerHTML = '<div class="exam" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+      app.innerHTML = '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + "</span></div><h2>" + esc(q.t) + "</h2>" + (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + "<h3>Sample Test Case</h3>" + open + '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + "</div>" + foot + "</div>" +
         '<div class="pr"><div class="ws-ed-actions"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn" id="sub">Submit</button></div>' +
@@ -8500,7 +8551,16 @@
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
       if (att._submittingQ) return;
       att._submittingQ = true;
-      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), code = att.code[qi] || cat.tpl || TPL, b = $("sub");
+      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), taEl = $("code");
+      const liveCode = taEl ? taEl.value : (att.code[qi] != null ? att.code[qi] : (cat.tpl || TPL));
+      att.code[qi] = liveCode;
+      const code = liveCode, b = $("sub");
+      if (!String(code || "").trim()) {
+        if ($("er")) $("er").innerHTML = renderStructuredDiagHtml({ ok: false, err: "Input / Code Error: Your code editor is empty. Write a valid solution before submitting.", line: 0, compile: false }, "", lang);
+        if ($("ed-layout")) $("ed-layout").classList.add("has-diag");
+        if ($("rs")) $("rs").innerHTML = '<div class="warn">Submission blocked: Code editor is empty. Write your solution first.</div>';
+        return;
+      }
       b.disabled = true;
       try {
         $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
@@ -8619,7 +8679,10 @@
               });
               saveLocalOnly();
             } else if (!subRes.ok) {
-              srvVerifyNote = '<div class="warn" style="margin-top:8px">Server verification warning: ' + esc(subData.err || ("HTTP " + subRes.status)) + '</div>';
+              const lockPrefix = (subRes.status === 403 || subData.code === "LEVEL_LOCKED")
+                ? "Level Access Denied: "
+                : "Server verification warning: ";
+              srvVerifyNote = '<div class="warn" style="margin-top:8px">' + lockPrefix + esc(subData.err || ("HTTP " + subRes.status)) + '</div>';
             }
           } catch (_) { }
           try {
@@ -8917,6 +8980,7 @@
             PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
             PORTAL_SETTINGS.unlockDsa = !!ds.settings.unlockDsa;
             PORTAL_SETTINGS.hideGoogleSyncUi = !!ds.settings.hideGoogleSyncUi;
+            if (ds.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(ds.settings.mobileUiUx);
           }
         } catch (_) { }
         try {
@@ -9047,6 +9111,44 @@
           makeSwitch("adm-dsa", "Unlock Data Structures & Algorithms (DSA)", "unlockDsa", !!PORTAL_SETTINGS.unlockDsa) +
           makeSwitch("adm-hide-gsync", "Hide Google Sync Banner (PostgreSQL Primary Mode)", "hideGoogleSyncUi", !!PORTAL_SETTINGS.hideGoogleSyncUi) +
           '</div>' +
+          (() => {
+            const mob = normalizeMobileUiUx(PORTAL_SETTINGS && PORTAL_SETTINGS.mobileUiUx);
+            const mobCourses = [
+              { key: "c", label: "C Programming", levels: [["c1", "Level 1"], ["c2", "Level 2"], ["c3", "Level 3A"], ["c3b", "Level 3B"], ["c4", "Level 4"], ["c5", "Level 5"], ["c6", "Level 6"]] },
+              { key: "cpp", label: "C++", levels: [["cpp1", "Level 1"], ["cpp2", "Level 2"], ["cpp3", "Level 3"], ["cpp4", "Level 4"], ["cpp5", "Level 5"]] },
+              { key: "python", label: "Python", levels: [["py1", "Level 1"], ["py2", "Level 2"], ["py3", "Level 3"], ["py4", "Level 4"], ["py5", "Level 5"], ["py6", "Level 6"]] },
+              { key: "java", label: "Java", levels: [["jv1", "Level 1"], ["jv2", "Level 2"], ["jv3", "Level 3"], ["jv4", "Level 4"], ["jv5", "Level 5"]] },
+              { key: "sql", label: "SQL", levels: [["sql1", "Level 1"], ["sql2", "Level 2"], ["sql3", "Level 3"], ["sql4", "Level 4"], ["sql5", "Level 5"]] }
+            ];
+            return '<div class="card" style="margin-top:16px" id="adm-mobux-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+              '<div><h2 style="margin:0">Mobile UI/UX Management</h2>' +
+              '<p style="color:var(--mu);font-size:13px;margin:4px 0 0">Control mobile-optimized editor &amp; output layout globally, per course, or per level. OFF uses the standard responsive layout without affecting Desktop.</p></div>' +
+              '<button type="button" class="btn o" id="adm-mobux-reset">Restore Defaults (All ON)</button>' +
+              '</div>' +
+              (ADM_STATE.mobUxMsg ? '<div class="mob-banner" id="adm-mobux-msg" style="margin-top:10px">' + esc(ADM_STATE.mobUxMsg) + '</div>' : '') +
+              '<div class="adm-switch" style="margin-top:12px">' +
+              '<div style="flex:1;min-width:220px"><b>Global Mobile UI/UX</b>' +
+              '<div style="font-size:12.5px;color:var(--mu);margin-top:3px">Master switch for mobile-optimized UI/UX across all programming courses.</div>' +
+              '<div style="margin-top:6px"><span class="tag ' + (mob.global ? 'Completed' : 'Locked') + '" id="adm-mobux-global-status">' + (mob.global ? 'ON · Mobile UI/UX Active' : 'OFF · Standard Responsive Layout') + '</span></div></div>' +
+              '<button type="button" class="btn ' + (mob.global ? 'r' : '') + '" id="adm-mobux-global-btn">' + (mob.global ? 'Turn OFF Global' : 'Turn ON Global') + '</button>' +
+              '</div>' +
+              mobCourses.map(mc => {
+                const cOn = mob.courses[mc.key] !== false;
+                const lvButtons = mc.levels.map(([lk, ll]) => {
+                  const lOn = mob.levels[lk] !== false;
+                  return '<button type="button" class="btn ' + (lOn ? 'o' : 'r') + '" style="padding:4px 10px;font-size:12px" data-mobux-level="' + esc(lk) + '" data-mobux-label="' + esc(mc.label + ' ' + ll) + '">' + esc(ll) + ': ' + (lOn ? 'ON' : 'OFF') + '</button>';
+                }).join("");
+                return '<div class="tc" style="margin-top:10px">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+                  '<div><b>' + esc(mc.label) + '</b> <span class="tag ' + (cOn ? 'Completed' : 'Locked') + '" style="margin-left:6px">' + (cOn ? 'Course ON' : 'Course OFF') + '</span></div>' +
+                  '<button type="button" class="btn ' + (cOn ? 'r' : '') + '" style="padding:5px 12px;font-size:12.5px" data-mobux-course="' + esc(mc.key) + '">' + (cOn ? 'Turn Course OFF' : 'Turn Course ON') + '</button>' +
+                  '</div>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + lvButtons + '</div>' +
+                  '</div>';
+              }).join("") +
+              '</div>';
+          })() +
           '<div class="card" style="margin-top:16px"><h2>Admin Password Security</h2>' +
           '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">Change your Admin Settings password securely. Changing the admin password does not change your student account password.</p>' +
           (ADM_STATE.pwMsg ? '<div class="mob-banner" id="adm-pw-msg">' + esc(ADM_STATE.pwMsg) + '</div>' : '') +
@@ -9390,6 +9492,7 @@
             PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
             PORTAL_SETTINGS.unlockDsa = !!d.settings.unlockDsa;
             PORTAL_SETTINGS.hideGoogleSyncUi = !!d.settings.hideGoogleSyncUi;
+            if (d.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(d.settings.mobileUiUx);
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
             const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : key === "unlockCpp" ? "C++" : key === "hideGoogleSyncUi" ? "Hide Google Sync Banner" : "DSA";
@@ -9398,6 +9501,50 @@
               : `${nice} manual unlock turned OFF.`;
             rAdminPanel();
           }
+        });
+        const saveMobileUiUx = async (nextMob, msg) => {
+          const r = await fetch("/api/admin/settings", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: admHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ mobileUiUx: nextMob })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.settings) {
+            PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(d.settings.mobileUiUx);
+            ADM_STATE.mobUxMsg = msg;
+            rAdminPanel();
+          } else {
+            ADM_STATE.mobUxMsg = (d && d.err) || "Failed to update Mobile UI/UX settings.";
+            rAdminPanel();
+          }
+        };
+        if ($("adm-mobux-global-btn")) $("adm-mobux-global-btn").onclick = async () => {
+          const cur = normalizeMobileUiUx(PORTAL_SETTINGS.mobileUiUx);
+          const nextVal = !cur.global;
+          if (!confirm(`Confirm turning ${nextVal ? "ON" : "OFF"} Global Mobile UI/UX for all programming courses?`)) return;
+          cur.global = nextVal;
+          await saveMobileUiUx(cur, `Global Mobile UI/UX turned ${nextVal ? "ON" : "OFF"}.`);
+        };
+        if ($("adm-mobux-reset")) $("adm-mobux-reset").onclick = async () => {
+          if (!confirm("Restore default Mobile UI/UX settings (All ON)?")) return;
+          const defMob = { global: true, courses: { c: true, cpp: true, python: true, java: true, sql: true }, levels: {} };
+          await saveMobileUiUx(defMob, "Mobile UI/UX settings restored to defaults (All ON).");
+        };
+        app.querySelectorAll("[data-mobux-course]").forEach(btn => btn.onclick = async () => {
+          const ck = btn.dataset.mobuxCourse;
+          const cur = normalizeMobileUiUx(PORTAL_SETTINGS.mobileUiUx);
+          const nextVal = !(cur.courses[ck] !== false);
+          cur.courses[ck] = nextVal;
+          await saveMobileUiUx(cur, `${ck.toUpperCase()} Mobile UI/UX turned ${nextVal ? "ON" : "OFF"}.`);
+        });
+        app.querySelectorAll("[data-mobux-level]").forEach(btn => btn.onclick = async () => {
+          const lk = btn.dataset.mobuxLevel;
+          const lbl = btn.dataset.mobuxLabel || lk;
+          const cur = normalizeMobileUiUx(PORTAL_SETTINGS.mobileUiUx);
+          const nextVal = !(cur.levels[lk] !== false);
+          cur.levels[lk] = nextVal;
+          await saveMobileUiUx(cur, `${lbl} Mobile UI/UX turned ${nextVal ? "ON" : "OFF"}.`);
         });
         if ($("adm-demo-dur")) $("adm-demo-dur").onchange = async () => {
           const val = Number($("adm-demo-dur").value) || 25;
@@ -9504,2056 +9651,4 @@
           postDsaAdmin({ action: "upsert-level", id, title, topics, overview }, "DSA level saved ✓");
         };
         app.querySelectorAll("[data-dsa-edit-lv]").forEach(b => b.onclick = () => {
-          const lv = (ADM_STATE.dsaData && ADM_STATE.dsaData.levels || []).find(x => x.id === b.dataset.dsaEditLv);
-          if (!lv) return;
-          if ($("adm-dsa-lv-id")) $("adm-dsa-lv-id").value = lv.id || "";
-          if ($("adm-dsa-lv-title")) $("adm-dsa-lv-title").value = lv.title || "";
-          if ($("adm-dsa-lv-topics")) $("adm-dsa-lv-topics").value = (lv.topics || []).join(", ");
-          if ($("adm-dsa-lv-overview")) $("adm-dsa-lv-overview").value = lv.overview || "";
-        });
-        app.querySelectorAll("[data-dsa-del-lv]").forEach(b => b.onclick = () => postDsaAdmin({ action: "remove-level", id: b.dataset.dsaDelLv }, "Removed DSA level."));
-        if ($("adm-dsa-add-vid")) $("adm-dsa-add-vid").onclick = () => {
-          const id = ($("adm-dsa-vid-lv") && $("adm-dsa-vid-lv").value) || "";
-          const videoTitle = ($("adm-dsa-vid-title") && $("adm-dsa-vid-title").value.trim()) || "";
-          const videoUrl = ($("adm-dsa-vid-url") && $("adm-dsa-vid-url").value.trim()) || "";
-          if (!videoTitle || !videoUrl) { ADM_STATE.dsaMsg = "Enter both DSA video title and YouTube URL."; rAdminPanel(); return; }
-          postDsaAdmin({ action: "add-video", id, videoTitle, videoUrl }, "Added DSA video ✓");
-        };
-        app.querySelectorAll("[data-dsa-del-vid]").forEach(b => b.onclick = () => postDsaAdmin({ action: "remove-video", id: b.dataset.dsaDelVid, videoId: b.dataset.dsaVidId }, "Removed DSA video."));
-      } else if (ADM_STATE.tab === "content") {
-        const postContent = async (payload, okMsg) => {
-          const r = await fetch("/api/admin/content", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify(payload)
-          });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.managedContent) {
-            ADM_STATE.contentData = d.managedContent;
-            PORTAL_CONTENT = Object.assign({ loaded: true }, d.managedContent);
-            ADM_STATE.contentMsg = okMsg;
-            rAdminPanel();
-          }
-        };
-        app.querySelectorAll("[data-adm-cv-save]").forEach(b => b.onclick = () => {
-          const ck = b.dataset.admCvSave;
-          const title = ($("adm-cv-title-" + ck) && $("adm-cv-title-" + ck).value.trim()) || "";
-          const url = ($("adm-cv-url-" + ck) && $("adm-cv-url-" + ck).value.trim()) || "";
-          postContent({ action: "override-course-video", course: ck, title, url }, "Course video settings updated ✓");
-        });
-        if ($("adm-add-vid-btn")) $("adm-add-vid-btn").onclick = () => {
-          const course = ($("adm-add-vid-course") && $("adm-add-vid-course").value) || "general";
-          const title = ($("adm-add-vid-title") && $("adm-add-vid-title").value.trim()) || "";
-          const url = ($("adm-add-vid-url") && $("adm-add-vid-url").value.trim()) || "";
-          if (!title || !url) { ADM_STATE.contentMsg = "Enter both video title and URL."; rAdminPanel(); return; }
-          postContent({ action: "add-video", course, title, url }, "Video added ✓");
-        };
-        app.querySelectorAll("[data-adm-vid-del]").forEach(b => b.onclick = () => postContent({ action: "remove-video", id: b.dataset.admVidDel }, "Video removed."));
-        if ($("adm-add-res-btn")) $("adm-add-res-btn").onclick = () => {
-          const course = ($("adm-add-res-course") && $("adm-add-res-course").value) || "general";
-          const title = ($("adm-add-res-title") && $("adm-add-res-title").value.trim()) || "";
-          const url = ($("adm-add-res-url") && $("adm-add-res-url").value.trim()) || "";
-          if (!title || !url) { ADM_STATE.contentMsg = "Enter both resource title and URL."; rAdminPanel(); return; }
-          postContent({ action: "add-resource", course, title, url }, "Resource link added ✓");
-        };
-        app.querySelectorAll("[data-adm-res-del]").forEach(b => b.onclick = () => postContent({ action: "remove-resource", id: b.dataset.admResDel }, "Resource link removed."));
-      } else if (ADM_STATE.tab === "activity") {
-        app.querySelectorAll("[data-stu-acc]").forEach(b => b.onclick = async () => {
-          const storageKey = b.dataset.stuAcc;
-          const uid = b.dataset.stuUid || undefined;
-          const email = b.dataset.stuEmail || storageKey;
-          const lang = b.dataset.stuLang;
-          const val = b.dataset.stuVal === "1";
-          const r = await fetch("/api/admin/student-access", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ uid, storageKey, email, [lang]: val })
-          });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.ok) {
-            ADM_STATE.actMsg = "Updated " + lang.toUpperCase() + " access for " + email + ".";
-            ADM_STATE.actData = null;
-            loadAdminActivity(true);
-            await syncProgressWithBackend();
-          }
-        });
-        if ($("adm-stu-search")) $("adm-stu-search").oninput = (ev) => {
-          ADM_STATE.stuSearch = ev.target.value;
-          rAdminPanel();
-          const inp = $("adm-stu-search");
-          if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-        };
-        if ($("adm-export-stu-csv")) $("adm-export-stu-csv").onclick = async () => {
-          const r = await fetch("/api/admin/students/export", { credentials: "same-origin", headers: admHeaders() });
-          if (!r.ok) { ADM_STATE.actMsg = "Unable to export students CSV."; rAdminPanel(); return; }
-          const blob = await r.blob();
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "gv-portal-students.csv";
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
-        };
-        app.querySelectorAll("[data-stu-block]").forEach(b => b.onclick = () => {
-          const email = b.dataset.stuBlock;
-          const blocked = b.dataset.stuBlocked === "1";
-          modal(
-            (blocked ? "Block Google Sign-In and revoke active sessions for " : "Unblock account for ") + esc(email) + "?",
-            [
-              ["Cancel", null, "o"],
-              [blocked ? "Block Account" : "Unblock Account", async () => {
-                const r = await fetch("/api/admin/students/block", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  headers: admHeaders({ "Content-Type": "application/json" }),
-                  body: JSON.stringify({ email, blocked })
-                });
-                const d = await r.json().catch(() => ({}));
-                ADM_STATE.actMsg = d.message || d.err || "Updated account.";
-                ADM_STATE.actData = null;
-                loadAdminActivity(true);
-              }, blocked ? "r" : ""]
-            ]
-          );
-        });
-        app.querySelectorAll("[data-stu-del]").forEach(b => b.onclick = () => {
-          const email = b.dataset.stuDel;
-          modal(
-            "Soft-delete student account " + esc(email) + "? This revokes active sessions and blocks sign-in while preserving historical records for recovery.",
-            [
-              ["Cancel", null, "o"],
-              ["Soft Delete", async () => {
-                const r = await fetch("/api/admin/students/delete", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  headers: admHeaders({ "Content-Type": "application/json" }),
-                  body: JSON.stringify({ email })
-                });
-                const d = await r.json().catch(() => ({}));
-                ADM_STATE.actMsg = d.message || d.err || "Soft-deleted account.";
-                ADM_STATE.actData = null;
-                loadAdminActivity(true);
-              }, "r"]
-            ]
-          );
-        });
-        const getActFilters = () => {
-          const email = ($("adm-act-filter-email") && $("adm-act-filter-email").value.trim().toLowerCase()) || "";
-          const fromVal = ($("adm-act-from-date") && $("adm-act-from-date").value) || "";
-          const toVal = ($("adm-act-to-date") && $("adm-act-to-date").value) || "";
-          ADM_STATE.actEmail = email; ADM_STATE.actFrom = fromVal; ADM_STATE.actTo = toVal;
-          const fromTs = fromVal ? new Date(fromVal + "T00:00:00").getTime() : 0;
-          const toTs = toVal ? new Date(toVal + "T23:59:59.999").getTime() : 0;
-          return { email, fromTs, toTs };
-        };
-        if ($("adm-act-preview-btn")) $("adm-act-preview-btn").onclick = async () => {
-          const { email, fromTs, toTs } = getActFilters();
-          const qs = new URLSearchParams();
-          if (email) qs.set("email", email);
-          if (fromTs) qs.set("fromTs", String(fromTs));
-          if (toTs) qs.set("toTs", String(toTs));
-          const r = await fetch("/api/admin/activity/preview?" + qs.toString(), { credentials: "same-origin", headers: admHeaders() });
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok || !d.ok) {
-            ADM_STATE.actMsg = (d && d.err) || "Unable to preview activity records.";
-            rAdminPanel();
-            return;
-          }
-          const matched = Array.isArray(d.preview) ? d.preview : [];
-          const total = Number(d.totalMatching || 0);
-          ADM_STATE.actPreviewHtml = '<div class="tc" style="margin-top:8px"><b>Preview: ' + total + ' matching record(s)</b>' +
-            (matched.length ? '<div style="font-size:12px;color:var(--mu);margin-top:4px">' + matched.map(m => esc(m.type || 'login') + ' · ' + esc(m.email || '—') + ' · ' + esc(m.ist || new Date(m.at || m.ts || 0).toLocaleString())).join('<br>') + (total > matched.length ? '<br>...and ' + (total - matched.length) + ' more' : '') + '</div>' : '') +
-            '</div>';
-          rAdminPanel();
-        };
-        if ($("adm-act-export-btn")) $("adm-act-export-btn").onclick = async () => {
-          const { email, fromTs, toTs } = getActFilters();
-          const qs = new URLSearchParams();
-          if (email) qs.set("email", email);
-          if (fromTs) qs.set("fromTs", String(fromTs));
-          if (toTs) qs.set("toTs", String(toTs));
-          const r = await fetch("/api/admin/activity/export?" + qs.toString(), { credentials: "same-origin", headers: admHeaders() });
-          if (!r.ok) { ADM_STATE.actMsg = "Unable to export activity CSV."; rAdminPanel(); return; }
-          const blob = await r.blob();
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "gv-portal-activity-logs.csv";
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
-        };
-        if ($("adm-clear-act-btn")) $("adm-clear-act-btn").onclick = () => {
-          const { email: filterEmail, fromTs, toTs } = getActFilters();
-          modal(
-            "Clear " + (filterEmail || fromTs || toTs ? "matching" : "all historical") + " student login and registration activity records? This preserves all course content, assessments, student progress, and Admin/Student accounts.",
-            [
-              ["Cancel", null, "o"],
-              ["Confirm Cleanup", async () => {
-                const r = await fetch("/api/admin/clear-activity", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  headers: admHeaders({ "Content-Type": "application/json" }),
-                  body: JSON.stringify({ confirm: true, email: filterEmail, fromTs, toTs })
-                });
-                const d = await r.json().catch(() => ({}));
-                if (r.ok && d.ok) {
-                  ADM_STATE.actMsg = d.message || ("Cleared " + Number(d.clearedCount || 0) + " historical activity records ✓");
-                  ADM_STATE.actPreviewHtml = "";
-                  ADM_STATE.actData = null;
-                  loadAdminActivity(true);
-                } else {
-                  ADM_STATE.actMsg = d.err || "Failed to clear activity records.";
-                  rAdminPanel();
-                }
-              }, "r"]
-            ]
-          );
-        };
-      } else if (ADM_STATE.tab === "aptmcq") {
-        if ($("adm-mcq-sel")) $("adm-mcq-sel").onchange = e => { ADM_STATE.mcqSelVid = e.target.value; ADM_STATE.mcqDetail = null; ADM_STATE.mcqMsg = ""; rAdminPanel(); };
-        if ($("adm-mcq-audit")) $("adm-mcq-audit").onclick = async () => {
-          const r = await fetch("/api/admin/aptitude/mcq/audit", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid }) });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "YouTube metadata refreshed."; rAdminPanel(); }
-        };
-        if ($("adm-mcq-save-src")) $("adm-mcq-save-src").onclick = async () => {
-          const txt = ($("adm-mcq-src") || {}).value || "";
-          const r = await fetch("/api/admin/aptitude/mcq/source", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, transcriptText: txt }) });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Source check: " + d.record.verificationStatus; rAdminPanel(); }
-        };
-        if ($("adm-mcq-gen")) $("adm-mcq-gen").onclick = async () => {
-          const r = await fetch("/api/admin/aptitude/mcq/generate", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid }) });
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) { ADM_STATE.mcqMsg = d.err || "Generation blocked"; rAdminPanel(); return; }
-          ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Generated 30 verified MCQs (5 sets x 6)."; rAdminPanel();
-        };
-        if ($("adm-mcq-app")) $("adm-mcq-app").onclick = async () => {
-          const nextApp = !(ADM_STATE.mcqDetail && ADM_STATE.mcqDetail.approved);
-          const r = await fetch("/api/admin/aptitude/mcq/approve", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, approved: nextApp }) });
-          const d = await r.json().catch(() => ({}));
-          if (!r.ok) { ADM_STATE.mcqMsg = d.err || "Approval blocked"; rAdminPanel(); return; }
-          ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; aptMcqCatalogLoaded = false; ADM_STATE.mcqMsg = nextApp ? "Published to students ✓" : "Unpublished from students."; rAdminPanel();
-        };
-        app.querySelectorAll("[data-mcq-save]").forEach(b => b.onclick = async () => {
-          const qid = b.dataset.mcqSave;
-          const qt = ($("mq-q-" + qid) || {}).value || "";
-          const exp = ($("mq-exp-" + qid) || {}).value || "";
-          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: qid, action: "edit", question: qt, explanation: exp }) });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqMsg = "Question edit saved ✓"; rAdminPanel(); }
-        });
-        app.querySelectorAll("[data-mcq-regen]").forEach(b => b.onclick = async () => {
-          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: b.dataset.mcqRegen, action: "regenerate" }) });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqMsg = "Question regenerated ✓"; rAdminPanel(); }
-        });
-        app.querySelectorAll("[data-mcq-del]").forEach(b => b.onclick = async () => {
-          const r = await fetch("/api/admin/aptitude/mcq/question", { method: "POST", credentials: "same-origin", headers: admHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ videoId: ADM_STATE.mcqSelVid, questionId: b.dataset.mcqDel, action: "delete" }) });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Question deleted."; rAdminPanel(); }
-        });
-      }
-    }
-
-    async function toggleLinuxWatch(videoId) {
-      if (!P.linuxWatched || typeof P.linuxWatched !== "object") P.linuxWatched = {};
-      const next = !P.linuxWatched[videoId];
-      if (next) P.linuxWatched[videoId] = Date.now();
-      else delete P.linuxWatched[videoId];
-      if (!LINUX_STATE.linuxWatched) LINUX_STATE.linuxWatched = {};
-      if (next) LINUX_STATE.linuxWatched[videoId] = P.linuxWatched[videoId];
-      else delete LINUX_STATE.linuxWatched[videoId];
-      saveLocalOnly();
-      scheduleCloudSave(true);
-      if (U && typeof fetch === "function" && location.protocol !== "file:") {
-        try {
-          const r = await fetch("/api/linux/watch", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ videoId, watched: next })
-          });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.ok && d.linuxWatched) {
-            LINUX_STATE.linuxWatched = d.linuxWatched;
-            P.linuxWatched = Object.assign({}, d.linuxWatched);
-            saveLocalOnly();
-            scheduleCloudSave(true);
-          }
-        } catch (_) { }
-      }
-      if (V === "linux") rLinux();
-      else if (V === "home") rHome();
-    }
-
-    function rLinux() {
-      if (!U) { go("login"); return; }
-      if (!LINUX_STATE.loaded && !LINUX_STATE.loading) {
-        loadLinuxData(true);
-      }
-      const watchedMap = (P && P.linuxWatched) || LINUX_STATE.linuxWatched || {};
-      const videos = Array.isArray(LINUX_STATE.videos) && LINUX_STATE.videos.length ? LINUX_STATE.videos : LINUX_COURSE_VIDEOS;
-      const doneCount = videos.filter(v => !!watchedMap[v.videoId]).length;
-      const customLinVids = (PORTAL_CONTENT.videos || []).filter(v => v.course === "linux");
-      const tamilLinVids = (PORTAL_CONTENT.videos || []).filter(v => v.course === "linux-tamil");
-      const customLinRes = (PORTAL_CONTENT.resources || []).filter(r => r.course === "linux" || r.course === "linux-tamil");
-
-      const cardsHtml = videos.map(v => {
-        const isWatched = !!watchedMap[v.videoId];
-        const vidUrl = v.url || ("https://youtu.be/" + v.videoId);
-        return '<div class="card dash-card">' +
-          '<div class="gvp-img-wrap"><img src="https://i.ytimg.com/vi/' + esc(v.videoId) + '/hqdefault.jpg" alt="' + esc(v.title) + '" loading="lazy"></div>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">' +
-          '<span class="tag Unlocked" style="margin:0">Lesson ' + v.order + ' · ' + esc(v.duration || '') + '</span>' +
-          '<span class="tag ' + (isWatched ? 'Completed' : 'InProgress') + '" style="margin:0">' + (isWatched ? 'Watched ✓' : 'Unwatched') + '</span>' +
-          '</div>' +
-          '<h2 style="font-size:16px;margin:6px 0 4px">' + esc(v.title) + '</h2>' +
-          '<p style="font-size:13px;margin:0 0 8px">Channel: ' + esc(v.channel || v.channelTitle || '') + '</p>' +
-          '<div style="font-size:12px;color:var(--mu);margin-bottom:10px;word-break:break-all">Video URL: <a href="' + esc(vidUrl) + '" target="_blank" rel="noopener" style="color:var(--lav-tx)">' + esc(vidUrl) + '</a></div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button type="button" class="btn" data-lin-play="' + esc(v.videoId) + '">Watch Lesson ▶</button>' +
-          '<button type="button" class="btn o" data-lin-watch="' + esc(v.videoId) + '">' + (isWatched ? 'Watched ✓' : 'Mark Watched') + '</button>' +
-          '</div>' +
-          '<div id="lin-emb-' + esc(v.videoId) + '" style="display:none;margin-top:12px"></div>' +
-          '</div>';
-      }).join("");
-
-      const tamilLinHtml =
-        '<div class="card" id="linux-tamil-section" style="margin-top:18px;border-left:4px solid var(--ac)">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<div><h2 style="margin:0">Linux Tamil Video Learning Section (தமிழ்)</h2>' +
-        '<p style="margin:4px 0 0;color:var(--mu);font-size:13px">Dedicated Tamil Linux tutorial lessons managed from Admin Settings → Videos &amp; Resources → Linux (Tamil).</p></div>' +
-        '<span class="tag Unlocked" style="margin:0">' + tamilLinVids.length + ' Tamil Lesson(s)</span></div>' +
-        (tamilLinVids.length
-          ? '<div class="cards" style="margin-top:12px">' + tamilLinVids.map(v => {
-            const vidId = extractYtId(v.url);
-            return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(v.url) + '</div>' +
-              (vidId ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Tamil Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>' : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
-              '</div>';
-          }).join("") + '</div>'
-          : '<div class="tc" style="margin-top:12px;font-size:13px;color:var(--mu)">No verified Tamil Linux YouTube URLs added yet. Add verified Tamil Linux YouTube links under <b>Admin Settings → Videos &amp; Resources → Course: Linux (Tamil)</b> so every embedded lesson is authentic.</div>') +
-        '</div>';
-
-      const extraLinHtml = (customLinVids.length || customLinRes.length)
-        ? '<div class="card" style="margin-top:18px"><h2>Additional Linux Resources</h2><div class="cards">' +
-        customLinVids.map(v => {
-          const vidId = extractYtId(v.url);
-          return '<div class="card"><b>' + esc(v.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(v.url) + '</div>' +
-            (vidId ? '<button type="button" class="btn" data-mount-cv="' + esc(vidId) + '">Watch Video Lesson ▶</button><div id="cv-host-' + esc(vidId) + '" style="margin-top:10px;display:none"></div>' : '<a class="btn o" href="' + esc(v.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Video ↗</a>') +
-            '</div>';
-        }).join("") +
-        customLinRes.map(rs => '<div class="card"><b>' + esc(rs.title) + '</b><div style="font-size:12px;color:var(--mu);margin:4px 0 8px">' + esc(rs.url) + '</div><a class="btn o" href="' + esc(rs.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Resource ↗</a></div>').join("") +
-        '</div></div>'
-        : '';
-
-      app.innerHTML =
-        topbar('<span>LINUX VIDEOS</span><span style="color:var(--mu);font-size:13px">' + doneCount + ' / ' + videos.length + ' Watched</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head">' +
-        '<div><button type="button" class="btn o" id="lin-back">← Back to Dashboard</button></div>' +
-        '<span class="tag Unlocked" style="margin:0">' + doneCount + ' / ' + videos.length + ' Lessons Completed</span>' +
-        '</div>' +
-        '<div style="margin:6px 0 14px"><h2 style="margin:0 0 4px">Linux – Level 1 &amp; Tamil Video Section</h2><p style="margin:0;color:var(--mu);font-size:13.5px">All 5 existing Linux video lessons in Level 1 plus your dedicated Tamil Linux Video Learning section.</p></div>' +
-        '<div class="cards">' + cardsHtml + '</div>' +
-        tamilLinHtml +
-        extraLinHtml +
-        '</div>' + foot;
-
-      wireTop();
-      wireCourseVideoBoxes();
-      $("lin-back").onclick = () => go("home");
-      app.querySelectorAll("[data-lin-play]").forEach(btn => btn.onclick = () => {
-        const vid = btn.dataset.linPlay;
-        const box = $("lin-emb-" + vid);
-        if (!box) return;
-        if (box.style.display === "block") {
-          box.style.display = "none";
-          box.innerHTML = "";
-          btn.textContent = "Watch Lesson ▶";
-        } else {
-          box.style.display = "block";
-          box.innerHTML = '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Linux Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
-          btn.textContent = "Hide Player";
-        }
-      });
-      app.querySelectorAll("[data-lin-watch]").forEach(btn => btn.onclick = () => toggleLinuxWatch(btn.dataset.linWatch));
-    }
-    // ===== Aptitude (14 Levels: 1A - 1N) =====
-    const APT_LEVELS = [
-      {
-        code: "1A", name: "LEVEL 1A", img: "assets/images/apt-1a.svg", topics: [
-          {
-            id: "1a-ns", name: "Number System",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZwXdLa2ghwSpyR2nnlzSPh", title: "Number System (Tamil)", count: 11 },
-            cr: { kind: "video", id: "Hn2eBHIJW2k", title: "Numbers - Model Questions and Explanations", duration: "7:25", noteUrl: "https://www.careerride.com/number-system.aspx" }
-          },
-          {
-            id: "1a-rp", name: "Ratio & Proportion",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h", title: "Ratio and Proportion (Tamil)", count: 13 },
-            cr: { kind: "video", id: "jfoJBivWlnQ", title: "Ratio and Proportion - Shortcuts & Tricks", duration: "58:31", noteUrl: "https://www.careerride.com/ratio-and-proportion.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1B", name: "LEVEL 1B", img: "assets/images/apt-1b.svg", topics: [
-          {
-            id: "1b-am", name: "Alligation & Mixtures",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89Hay0YzztKPXArTSOD7EJBM9", title: "Alligation and Mixture (Tamil)", count: 4 },
-            cr: { kind: "video", id: "OKSJDDAyqP0", title: "Mixture and Alligation - Shortcuts & Tricks", duration: "1:00:48", noteUrl: "https://www.careerride.com/alligation-or-mixture.aspx" }
-          },
-          {
-            id: "1b-pt", name: "Partnership",
-            fftl: null,
-            cr: { kind: "video", id: "hn9TKnr8L_8", title: "Partnership - Shortcuts & Tricks", duration: "30:50" }
-          }
-        ]
-      },
-      {
-        code: "1C", name: "LEVEL 1C", img: "assets/images/apt-1c.svg", topics: [
-          {
-            id: "1c-pc", name: "Percentage",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89Hb9OB0BVOKAgya76G1ID5-k", title: "PERCENTAGE (Tamil)", count: 6 },
-            cr: { kind: "video", id: "RWdNhJWwzSs", title: "Percentage - Shortcuts & Tricks", duration: "51:46", noteUrl: "https://www.careerride.com/percentage.aspx" }
-          },
-          {
-            id: "1c-pl", name: "Profit & Loss",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZJLYTNvTx2fWfQRlv7K4Sc", title: "Profit and Loss (Tamil)", count: 13, extra: { kind: "playlist", id: "PL1lPSVzW89HbYdXC-jc8BwCVxsB_ld-Bx", title: "Discount (Tamil)", count: 6 } },
-            cr: { kind: "video", id: "T2odvmxqi1I", title: "Profit and Loss - Shortcuts & Tricks", duration: "54:02", noteUrl: "https://www.careerride.com/profit-and-loss.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1D", name: "LEVEL 1D", img: "assets/images/apt-1d.svg", topics: [
-          {
-            id: "1d-tw", name: "Time & Work",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HbbNNM-EYQDpvuqW0BxkpzB", title: "TIME AND WORK (Tamil)", count: 7 },
-            cr: { kind: "video", id: "KE7tQf9spPg", title: "Time and Work - Shortcuts & Tricks", duration: "43:15", noteUrl: "https://www.careerride.com/time-and-work.aspx" }
-          },
-          {
-            id: "1d-pi", name: "Pipes & Cisterns",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89Hb_KEyB25cPEqsD_wTeLXHc", title: "Pipes and Cisterns (Tamil)", count: 7 },
-            cr: { kind: "video", id: "mBtBD1N7ywQ", title: "Pipes and Cisterns - Shortcuts & Tricks", duration: "46:55", noteUrl: "https://www.careerride.com/pipes-and-cistern.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1E", name: "LEVEL 1E", img: "assets/images/apt-1e.svg", topics: [
-          {
-            id: "1e-av", name: "Averages",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZSU-2nTJm47pt8GveJBjAE", title: "AVERAGE (Tamil)", count: 7 },
-            cr: { kind: "video", id: "rhSxQ4ieAYc", title: "Averages - Shortcuts & Tricks", duration: "50:53", noteUrl: "https://www.careerride.com/average.aspx" }
-          },
-          {
-            id: "1e-si", name: "Simple Interest (SI)",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HYTitAcAMUT6UjBWgia1eKn", title: "Simple Interest (Tamil)", count: 8 },
-            cr: { kind: "video", id: "jvRq87ZWzIk", title: "Simple Interest - Shortcuts & Tricks", duration: "48:00", noteUrl: "https://www.careerride.com/simple-interest.aspx" }
-          },
-          {
-            id: "1e-ci", name: "Compound Interest (CI)",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZIenqeZCBh8hJN60O0xNAm", title: "COMPOUND INTEREST (Tamil)", count: 5 },
-            cr: { kind: "video", id: "PbUZnzncmR4", title: "Compound Interest - Shortcuts & Tricks", duration: "49:24", noteUrl: "https://www.careerride.com/compound-interest.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1F", name: "LEVEL 1F", img: "assets/images/apt-1f.svg", topics: [
-          {
-            id: "1f-tsd", name: "Time, Speed and Distance",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZGFBi2k5ZeCI0yGezmVPkY", title: "TIME AND DISTANCE (Tamil)", count: 4 },
-            cr: { kind: "video", id: "jzNxXm5twx4", title: "Speed, Distance & Time - Shortcuts & Tricks", duration: "41:42", noteUrl: "https://www.careerride.com/time-and-distance.aspx" }
-          },
-          {
-            id: "1f-tr", name: "Problems on Trains",
-            fftl: null,
-            cr: { kind: "video", id: "78b4Jn4rw44", title: "Problems on Trains - Shortcuts & Tricks", duration: "44:07", noteUrl: "https://www.careerride.com/problems-on-trains.aspx" }
-          },
-          {
-            id: "1f-bs", name: "Boats and Streams",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZ9P7R2fi1U-l7zi2a60yJ3", title: "Boats and Streams (Tamil)", count: 4 },
-            cr: { kind: "video", id: "e7Cb6AWOJ4g", title: "Boats and Streams in Hindi - Simple Aptitude Tricks", duration: "44:19", noteUrl: "https://www.careerride.com/boats-and-streams.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1G", name: "LEVEL 1G", img: "assets/images/apt-1g.svg", topics: [
-          {
-            id: "1g-pm", name: "Permutation",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HbCMNZotVw9IkwaWb5yckli", title: "PERMUTATION (Tamil)", count: 9 },
-            cr: { kind: "video", id: "ETiRE7N7pEI", title: "Permutation and Combination - Shortcuts & Tricks", duration: "1:11:34", noteUrl: "https://www.careerride.com/permutation-and-combination.aspx" }
-          },
-          {
-            id: "1g-cb", name: "Combination",
-            fftl: null,
-            cr: { kind: "video", id: "ETiRE7N7pEI", title: "Permutation and Combination - Shortcuts & Tricks", duration: "1:11:34", noteUrl: "https://www.careerride.com/permutation-and-combination.aspx" }
-          },
-          {
-            id: "1g-pr", name: "Probability",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89Hao59JXdgQTEoRPkJhXFcQQ", title: "PROBABILITY (Tamil)", count: 7 },
-            cr: { kind: "video", id: "ximxxERGSUc", title: "Probability - Shortcuts & Tricks", duration: "1:07:38", noteUrl: "https://www.careerride.com/probability.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1H", name: "LEVEL 1H", img: "assets/images/apt-1h.svg", topics: [
-          {
-            id: "1h-ag", name: "Problems on Ages",
-            fftl: null,
-            cr: { kind: "video", id: "tJHl73PBnwY", title: "Problems on Ages - Shortcuts & Tricks", duration: "27:13", noteUrl: "https://www.careerride.com/problems-on-ages.aspx" }
-          },
-          {
-            id: "1h-ca", name: "Calendar",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89Hbj7dW7FSf30KYzn-dIODzu", title: "CALENDAR (Tamil)", count: 4 },
-            cr: { kind: "video", id: "oxc4G14nyUY", title: "Calendar - Tricks & Shortcuts", duration: "56:52", noteUrl: "https://www.careerride.com/calendar.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1I", name: "LEVEL 1I", img: "assets/images/apt-1i.svg", topics: [
-          {
-            id: "1i-cl", name: "Clocks",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZ_YJcLmHs3Sb7HLRvuDAqr", title: "Clock (Tamil)", count: 6 },
-            cr: { kind: "video", id: "edEvlh0tqzk", title: "Clocks - Tricks & Shortcuts", duration: "1:11:48", noteUrl: "https://www.careerride.com/clock.aspx" }
-          },
-          {
-            id: "1i-dr", name: "Directions / Direction Sense",
-            fftl: null,
-            cr: { kind: "video", id: "x0WkptLF6oE", title: "Direction Sense Test - Tricks & Shortcuts", duration: "51:05", noteUrl: "https://www.careerride.com/direction-sense-test.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1J", name: "LEVEL 1J", img: "assets/images/apt-1j.svg", topics: [
-          {
-            id: "1j-hl", name: "HCF and LCM",
-            fftl: { kind: "playlist", id: "PL1lPSVzW89HZUIV_DTXKNldP3BKNlaEkO", title: "LCM and HCF (Tamil)", count: 9 },
-            cr: { kind: "video", id: "xyyejJYeILM", title: "HCF and LCM - Shortcuts & Tricks", duration: "1:10:04", noteUrl: "https://www.careerride.com/HCF-and-LCM.aspx" }
-          },
-          {
-            id: "1j-pn", name: "Problems on Numbers",
-            fftl: null,
-            cr: { kind: "video", id: "vsBpWgNYjtQ", title: "Problems on Numbers - Shortcuts & Tricks", duration: "32:16" }
-          }
-        ]
-      },
-      {
-        code: "1K", name: "LEVEL 1K", img: "assets/images/apt-1k.svg", topics: [
-          {
-            id: "1k-df", name: "Decimals and Fractions",
-            fftl: null,
-            cr: { kind: "video", id: "tnc9ojITRg4", title: "Fractions and Decimals - Shortcuts & Tricks", duration: "46:18" }
-          },
-          {
-            id: "1k-sm", name: "Simplification",
-            fftl: null,
-            cr: { kind: "video", id: "ZuMJFleXmiw", title: "Simplification - Shortcuts & Tricks", duration: "51:20", noteUrl: "https://www.careerride.com/simplification.aspx" }
-          }
-        ]
-      },
-      {
-        code: "1L", name: "LEVEL 1L", img: "assets/images/apt-1l.svg", topics: [
-          {
-            id: "1l-sq", name: "Square and Cubic Roots",
-            fftl: null,
-            cr: { kind: "video", id: "_HyhwS8P9KY", title: "Square & Cube Roots - Shortcuts & Tricks", duration: "44:05", noteUrl: "https://www.careerride.com/square-root-and-cube-root.aspx" }
-          },
-          {
-            id: "1l-lg", name: "Logarithm",
-            fftl: null,
-            cr: { kind: "video", id: "w-7mbazOx6o", title: "Logarithms - Shortcuts & Tricks", duration: "1:03:01" }
-          }
-        ]
-      },
-      {
-        code: "1M", name: "LEVEL 1M", img: "assets/images/apt-1m.svg", topics: [
-          {
-            id: "1m-ss", name: "Stocks and Shares",
-            fftl: null,
-            cr: { kind: "video", id: "nuJ_znWpEmQ", title: "Stocks & Shares - Model Questions and Explanations", duration: "5:15" }
-          },
-          {
-            id: "1m-bd", name: "Banker's Discount",
-            fftl: null,
-            cr: { kind: "link", url: "https://www.careerride.com/banker-discount.aspx", title: "CareerRide – Banker's Discount Learning Resource" }
-          }
-        ]
-      },
-      {
-        code: "1N", name: "LEVEL 1N", img: "assets/images/apt-1n.svg", topics: [
-          {
-            id: "1n-ar", name: "Area",
-            fftl: null,
-            cr: { kind: "video", id: "xwqUyOT-cmU", title: "Area & Perimeter - Shortcuts & Tricks | Mensuration", duration: "53:29", noteUrl: "https://www.careerride.com/area.aspx" }
-          },
-          {
-            id: "1n-vl", name: "Volume",
-            fftl: null,
-            cr: { kind: "video", id: "4O0asrXymfI", title: "Volume - Model Questions & Explanations", duration: "6:04", noteUrl: "https://www.careerride.com/volume-and-surface-area.aspx" }
-          },
-          {
-            id: "1n-sa", name: "Surface Area / Mensuration",
-            fftl: null,
-            cr: { kind: "video", id: "2rp_-h6PnFo", title: "Volume & Surface Area - Shortcuts & Tricks | Mensuration", duration: "48:27", noteUrl: "https://www.careerride.com/volume-and-surface-area.aspx" }
-          }
-        ]
-      }
-    ];
-
-    const APT_STATE = {
-      levelCode: "1A",
-      allLevel: "all",
-      allProv: "all",
-      allSearch: "",
-      plId: "",
-      plTitle: "",
-      plTopicName: "",
-      plBack: "aptlevel",
-      plSearch: "",
-      plCache: {},
-      plLoading: {},
-      plError: {},
-      plConfigured: {},
-      plMsg: {},
-      playerMode: "video",
-      playerTitle: "",
-      playerProvider: "",
-      playerTopicName: "",
-      playerPlaylistId: "",
-      playerItems: [],
-      selectedId: null,
-      playerBack: "aptlevel",
-      plLevelCode: "",
-      playerLevelCode: ""
-    };
-    let aptMcqCatalogMap = {}, aptMcqCatalogLoaded = false;
-    const APT_MCQ_STATE = { videoId: "", title: "", topicName: "", backView: "aptlevel", levelCode: "1A", data: null, loading: false, err: "", curSet: 1 };
-    let aptLevelStatusMap = {}, aptLevelStatusLoaded = false;
-    const APT_LEVEL_TEST_STATE = { levelCode: "1A", data: null, loading: false, err: "", filterTopic: "all", result: null };
-
-    function aptEnsureStore() {
-      if (!P) return { topics: {}, overrides: {}, mcq: {}, watched: {}, levelDrafts: {}, levelResults: {} };
-      if (!P.apt || typeof P.apt !== "object") P.apt = {};
-      if (!P.apt.topics || typeof P.apt.topics !== "object") P.apt.topics = {};
-      if (!P.apt.overrides || typeof P.apt.overrides !== "object") P.apt.overrides = {};
-      if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
-      if (!P.apt.watched || typeof P.apt.watched !== "object") P.apt.watched = {};
-      if (!P.apt.levelDrafts || typeof P.apt.levelDrafts !== "object") P.apt.levelDrafts = {};
-      if (!P.apt.levelResults || typeof P.apt.levelResults !== "object") P.apt.levelResults = {};
-      return P.apt;
-    }
-
-    function aptVideoResourceKey(res) {
-      if (!res || res.kind === "link") return "";
-      if (res.kind === "playlist" && res.id) return "pl:" + res.id;
-      if (res.kind === "video" && res.id) return "vid:" + res.id;
-      return "";
-    }
-
-    function aptGetLevelRequiredKeys(lv) {
-      const keys = [];
-      const seen = new Set();
-      (lv && lv.topics || []).forEach(tp => {
-        ["fftl", "cr"].forEach(pk => {
-          const k = aptVideoResourceKey(tp[pk]);
-          if (k && !seen.has(k)) {
-            seen.add(k);
-            keys.push(k);
-          }
-        });
-      });
-      return keys;
-    }
-
-    function aptIsKeyWatched(resKey) {
-      if (!resKey) return false;
-      const st = aptEnsureStore();
-      return !!(st.watched && st.watched[resKey]);
-    }
-
-    function aptLevelWatchProgress(lv) {
-      const req = aptGetLevelRequiredKeys(lv);
-      const srv = aptLevelStatusMap[lv.code];
-      let watched = req.filter(k => aptIsKeyWatched(k)).length;
-      if (srv && srv.watchedCount > watched) watched = srv.watchedCount;
-      const total = srv ? srv.totalRequired : req.length;
-      const unlocked = (srv && srv.assessmentUnlocked) || (total > 0 ? watched >= total : true);
-      const result = (srv && srv.result) || (P && P.apt && P.apt.levelResults && P.apt.levelResults[lv.code]) || null;
-      return { watched: Math.min(watched, total), total, unlocked, result };
-    }
-
-    async function fetchAptLevelStatus(force = false) {
-      if ((aptLevelStatusLoaded && !force) || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
-      aptLevelStatusLoaded = true;
-      const st = aptEnsureStore();
-      try {
-        const localKeys = Object.keys(st.watched || {}).filter(k => st.watched[k]);
-        if (localKeys.length) {
-          await fetch("/api/aptitude/level/video-complete", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", keys: localKeys })
-          }).catch(() => { });
-        }
-        const res = await fetch("/api/aptitude/level/status?user=" + encodeURIComponent(U || "student"), { credentials: "same-origin" });
-        const d = await res.json().catch(() => ({}));
-        if (d && d.ok && Array.isArray(d.levels)) {
-          aptLevelStatusMap = {};
-          d.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
-          if (d.watched && typeof d.watched === "object") {
-            Object.entries(d.watched).forEach(([k, v]) => { if (v) st.watched[k] = v; });
-          }
-          d.levels.forEach(x => { if (x.result) st.levelResults[x.code] = x.result; });
-          save();
-          if (V === "aptitude" || V === "aptlevel") render();
-        }
-      } catch (_) {
-        aptLevelStatusLoaded = false;
-      }
-    }
-
-    async function aptMarkVideoWatched(resKey) {
-      if (!resKey) return;
-      const st = aptEnsureStore();
-      if (!st.watched[resKey]) {
-        st.watched[resKey] = Date.now();
-        saveLocalOnly();
-        scheduleCloudSave(true);
-      }
-      if (typeof fetch === "function" && (!location || location.protocol !== "file:")) {
-        try {
-          const res = await fetch("/api/aptitude/level/video-complete", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", keys: [resKey] })
-          });
-          const d = await res.json().catch(() => ({}));
-          if (d && d.ok && Array.isArray(d.levels)) {
-            aptLevelStatusMap = {};
-            d.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
-          }
-        } catch (_) { }
-      }
-      if (V === "aptplayer") {
-        const mb = $("apt-mark-done");
-        if (mb) {
-          mb.classList.add("o");
-          mb.textContent = "Lesson Watched ✓";
-        }
-      } else if (V === "aptlevel" || V === "aptitude") {
-        render();
-      }
-    }
-
-    async function openAptLevelTest(levelCode) {
-      const code = String(levelCode || APT_STATE.levelCode || "1A").toUpperCase();
-      APT_STATE.levelCode = code;
-      APT_LEVEL_TEST_STATE.levelCode = code;
-      if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.openLevelStart === "function") {
-        await GvpAptExamUI.openLevelStart(code);
-        return;
-      }
-    }
-
-    function fetchAptMcqCatalog(force = false) {
-      if ((aptMcqCatalogLoaded && !force) || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
-      aptMcqCatalogLoaded = true;
-      fetch("/api/aptitude/mcq/catalog").then(r => r.json()).then(d => {
-        if (d && Array.isArray(d.videos)) {
-          aptMcqCatalogMap = {};
-          d.videos.forEach(v => { aptMcqCatalogMap[v.videoId] = v; });
-          if (V === "aptlevel") render();
-        }
-      }).catch(() => { aptMcqCatalogLoaded = false; });
-    }
-
-    async function openAptMcq(videoId, title, topicName, backView, levelCode) {
-      APT_MCQ_STATE.videoId = String(videoId || "").trim();
-      APT_MCQ_STATE.title = title || "Aptitude Video";
-      APT_MCQ_STATE.topicName = topicName || "";
-      APT_MCQ_STATE.backView = backView || "aptlevel";
-      APT_MCQ_STATE.levelCode = levelCode || APT_STATE.levelCode || "1A";
-      APT_MCQ_STATE.curSet = 1;
-      APT_MCQ_STATE.data = null;
-      APT_MCQ_STATE.err = "";
-      APT_MCQ_STATE.loading = true;
-      go("aptmcq");
-      if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) {
-        APT_MCQ_STATE.loading = false;
-        APT_MCQ_STATE.err = "Start the WS Portal server (npm start) to load verified video-based MCQ practice sets.";
-        if (V === "aptmcq") rAptMcq();
-        return;
-      }
-      try {
-        const res = await fetch("/api/aptitude/mcq/video?videoId=" + encodeURIComponent(APT_MCQ_STATE.videoId));
-        const d = await res.json().catch(() => ({}));
-        APT_MCQ_STATE.loading = false;
-        if (!res.ok && res.status !== 404) {
-          APT_MCQ_STATE.err = d.err || ("Unable to load video MCQs (HTTP " + res.status + ").");
-        } else {
-          APT_MCQ_STATE.data = d;
-        }
-      } catch (e) {
-        APT_MCQ_STATE.loading = false;
-        APT_MCQ_STATE.err = "Network error reaching Aptitude MCQ service.";
-      }
-      if (V === "aptmcq") rAptMcq();
-    }
-    let ytPlayer = null, ytMountToken = 0, ytApiLoading = false, ytWaiters = [];
-
-    function aptFindTopic(topicId) {
-      for (const lv of APT_LEVELS) {
-        const tp = lv.topics.find(t => t.id === topicId);
-        if (tp) return { lv, tp };
-      }
-      return null;
-    }
-    function aptGetRes(topicId, prov) {
-      const ov = P && P.apt && P.apt.overrides && P.apt.overrides[topicId];
-      if (ov && Object.prototype.hasOwnProperty.call(ov, prov)) return ov[prov];
-      const f = aptFindTopic(topicId);
-      return f ? f.tp[prov] : null;
-    }
-    function aptIsOverridden(topicId, prov) {
-      const ov = P && P.apt && P.apt.overrides && P.apt.overrides[topicId];
-      return !!(ov && Object.prototype.hasOwnProperty.call(ov, prov));
-    }
-    function aptSetOverride(topicId, prov, val) {
-      if (!P.apt) P.apt = { topics: {}, overrides: {} };
-      if (!P.apt.overrides) P.apt.overrides = {};
-      if (!P.apt.overrides[topicId]) P.apt.overrides[topicId] = {};
-      P.apt.overrides[topicId][prov] = val;
-      save();
-    }
-    function aptResetOverride(topicId, prov) {
-      if (P && P.apt && P.apt.overrides && P.apt.overrides[topicId]) {
-        delete P.apt.overrides[topicId][prov];
-        if (!Object.keys(P.apt.overrides[topicId]).length) delete P.apt.overrides[topicId];
-        save();
-      }
-    }
-    function aptResUrl(res) {
-      if (!res) return "";
-      if (res.kind === "playlist") return "https://www.youtube.com/playlist?list=" + res.id;
-      if (res.kind === "video") return "https://www.youtube.com/watch?v=" + res.id;
-      return res.url || "";
-    }
-    function aptParseInput(raw, customTitle) {
-      const s = String(raw || "").trim();
-      if (!s) return null;
-      const t = String(customTitle || "").trim();
-      const plMatch = s.match(/[?&]list=([A-Za-z0-9_-]{10,64})/) || (/^(PL|UU|LL|FL|OL)[A-Za-z0-9_-]{10,64}$/.test(s) ? [null, s] : null);
-      if (plMatch) return { kind: "playlist", id: plMatch[1], title: t || "Custom YouTube Playlist" };
-      const vidMatch =
-        s.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ||
-        s.match(/[?&]v=([A-Za-z0-9_-]{11})/) ||
-        s.match(/youtube\.com\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/) ||
-        (/^[A-Za-z0-9_-]{11}$/.test(s) ? [null, s] : null);
-      if (vidMatch) return { kind: "video", id: vidMatch[1], title: t || "Custom YouTube Video" };
-      if (/^https?:\/\/\S+$/i.test(s)) return { kind: "link", url: s, title: t || "Learning Resource" };
-      return { invalid: true };
-    }
-    function aptOpenEditModal(topicId, prov, onDone) {
-      const found = aptFindTopic(topicId);
-      if (!found) return;
-      const cur = aptGetRes(topicId, prov);
-      const provLabel = prov === "fftl" ? "Feel Free to Learn (Tamil)" : "CareerRide";
-      const m = document.createElement("div");
-      m.className = "mod";
-      m.innerHTML =
-        '<div class="mbox" style="width:min(480px,92vw);max-width:480px">' +
-        '<h3>Edit ' + esc(provLabel) + ' Link</h3>' +
-        '<p style="color:var(--mu);font-size:13px;margin:0 0 10px">Topic: <b>' + esc(found.tp.name) + '</b> (' + esc(found.lv.name) + ')</p>' +
-        '<label style="display:block;font-size:13px;color:var(--mu);margin:8px 0 4px">YouTube Video URL / Playlist URL / Resource URL</label>' +
-        '<input id="ed-url" type="text" placeholder="https://www.youtube.com/watch?v=... or playlist URL" value="' + esc(aptResUrl(cur)) + '" style="width:100%;padding:8px 10px;background:var(--c2);border:1px solid var(--bd);border-radius:7px">' +
-        '<label style="display:block;font-size:13px;color:var(--mu);margin:10px 0 4px">Resource Title (optional)</label>' +
-        '<input id="ed-title" type="text" placeholder="Lesson or video title" value="' + esc((cur && cur.title) || "") + '" style="width:100%;padding:8px 10px;background:var(--c2);border:1px solid var(--bd);border-radius:7px">' +
-        '<div class="err" id="ed-err"></div>' +
-        '<div class="mb" style="flex-wrap:wrap">' +
-        (aptIsOverridden(topicId, prov) ? '<button type="button" class="btn o" id="ed-rst">Reset Default</button>' : '') +
-        '<button type="button" class="btn o" id="ed-clr">Mark Unavailable</button>' +
-        '<button type="button" class="btn o" id="ed-can">Cancel</button>' +
-        '<button type="button" class="btn" id="ed-sav">Save</button>' +
-        '</div></div>';
-      document.body.appendChild(m);
-      $("ed-can").onclick = () => m.remove();
-      $("ed-clr").onclick = () => { aptSetOverride(topicId, prov, null); m.remove(); onDone && onDone(); };
-      if ($("ed-rst")) $("ed-rst").onclick = () => { aptResetOverride(topicId, prov); m.remove(); onDone && onDone(); };
-      $("ed-sav").onclick = () => {
-        const parsed = aptParseInput($("ed-url").value, $("ed-title").value);
-        if (!parsed) { aptSetOverride(topicId, prov, null); m.remove(); onDone && onDone(); return; }
-        if (parsed.invalid) { $("ed-err").textContent = "Enter a valid YouTube video URL/ID, YouTube playlist URL, or http(s) URL."; return; }
-        if (cur && cur.noteUrl && parsed.kind === "video") parsed.noteUrl = cur.noteUrl;
-        aptSetOverride(topicId, prov, parsed);
-        m.remove();
-        onDone && onDone();
-      };
-    }
-
-    async function fetchAptPlaylist(playlistId, forceRefresh) {
-      if (APT_STATE.plLoading[playlistId]) return;
-      APT_STATE.plLoading[playlistId] = true;
-      APT_STATE.plError[playlistId] = "";
-      try {
-        if (location.protocol === "file:") throw new Error("FILE_PROTOCOL");
-        const res = await fetch("/api/aptitude/playlist?list=" + encodeURIComponent(playlistId) + (forceRefresh ? "&refresh=1" : ""));
-        const data = await res.json();
-        APT_STATE.plConfigured[playlistId] = !!data.configured;
-        if (!data.configured) {
-          APT_STATE.plCache[playlistId] = [];
-          APT_STATE.plMsg[playlistId] = data.message || "YouTube Data API key is not configured.";
-        } else if (data.error) {
-          APT_STATE.plError[playlistId] = data.message || "Failed to load YouTube playlist.";
-          APT_STATE.plCache[playlistId] = [];
-        } else {
-          APT_STATE.plCache[playlistId] = Array.isArray(data.videos) ? data.videos : [];
-          APT_STATE.plMsg[playlistId] = "";
-        }
-      } catch (err) {
-        APT_STATE.plConfigured[playlistId] = false;
-        APT_STATE.plCache[playlistId] = [];
-        APT_STATE.plMsg[playlistId] = "Unable to connect to the WS Portal playlist API. Start with npm start and open http://localhost:3000.";
-      } finally {
-        APT_STATE.plLoading[playlistId] = false;
-        if (V === "aptplaylist" && APT_STATE.plId === playlistId) render();
-        if (V === "aptplayer" && APT_STATE.playerMode === "playlist" && APT_STATE.playerPlaylistId === playlistId) render();
-      }
-    }
-
-    function aptWatchPlaylist(playlistId, title, topicName, backView, startVideoId, levelCode) {
-      APT_STATE.playerMode = "playlist";
-      APT_STATE.playerPlaylistId = playlistId;
-      APT_STATE.playerTitle = title || "YouTube Playlist";
-      APT_STATE.playerProvider = "Feel Free to Learn (Tamil)";
-      APT_STATE.playerTopicName = topicName || "";
-      APT_STATE.playerLevelCode = levelCode || "";
-      APT_STATE.playerBack = backView || "aptlevel";
-      APT_STATE.selectedId = startVideoId || null;
-      if (!APT_STATE.plCache[playlistId] && !APT_STATE.plLoading[playlistId]) fetchAptPlaylist(playlistId, false);
-      go("aptplayer");
-    }
-    function aptBrowsePlaylist(playlistId, title, topicName, backView, levelCode) {
-      APT_STATE.plId = playlistId;
-      APT_STATE.plTitle = title || "YouTube Playlist";
-      APT_STATE.plTopicName = topicName || "";
-      APT_STATE.plLevelCode = levelCode || "";
-      APT_STATE.plBack = backView || "aptlevel";
-      APT_STATE.plSearch = "";
-      if (!APT_STATE.plCache[playlistId] && !APT_STATE.plLoading[playlistId]) fetchAptPlaylist(playlistId, false);
-      go("aptplaylist");
-    }
-    function aptWatchVideo(videoObj, itemsList, backView, levelCode) {
-      APT_STATE.playerMode = "video";
-      APT_STATE.playerPlaylistId = "";
-      APT_STATE.playerTitle = videoObj.title || "Aptitude Video";
-      APT_STATE.playerProvider = videoObj.provider || "CareerRide";
-      APT_STATE.playerTopicName = videoObj.topicName || "";
-      APT_STATE.playerLevelCode = videoObj.levelCode || levelCode || "";
-      APT_STATE.playerItems = Array.isArray(itemsList) && itemsList.length ? itemsList : [videoObj];
-      APT_STATE.selectedId = videoObj.videoId;
-      APT_STATE.playerBack = backView || "aptlevel";
-      go("aptplayer");
-    }
-
-    function rAptitude() {
-      fetchAptLevelStatus();
-      app.innerHTML = topbar('<span>APTITUDE</span><span style="color:var(--mu);font-size:13px">14 Levels (1A – 1N)</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><button class="btn o" id="bk">← Home</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
-        '<h2>Aptitude Level 1 (1A – 1N)</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 12px">14 structured aptitude levels (50 unique MCQs per level, 700 total). Complete each level’s required lessons to unlock its 50-MCQ assessment.</p>' +
-        '<div class="apt-levels">' +
-        APT_LEVELS.map(lv => {
-          const prog = aptLevelWatchProgress(lv);
-          const statTxt = prog.unlocked
-            ? ('Completed – All Videos Watched' + (prog.result ? (' · Score: ' + prog.result.score + '/50 (' + prog.result.pct + '%)') : ''))
-            : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos');
-          const statClr = prog.unlocked ? 'var(--ok)' : '#f59e0b';
-          const btnLbl = prog.unlocked
-            ? (prog.result ? 'Open ' + lv.name + ' (Start Test / Retake)' : 'Open ' + lv.name + ' · Start Test')
-            : 'Watch All Videos';
-          return '<div class="apt-lcard">' +
-            '<div>' +
-            (lv.img ? '<div class="gvp-img-wrap"><img src="' + esc(lv.img) + '" alt="' + esc(lv.name) + '" loading="lazy"></div>' : '') +
-            '<b>' + esc(lv.name) + '</b>' +
-            '<ul>' + lv.topics.map(t => '<li>' + esc(t.name) + '</li>').join("") + '</ul></div>' +
-            '<div><div style="font-size:12px;font-weight:700;color:' + statClr + ';margin-bottom:8px">' + esc(statTxt) + '</div>' +
-            '<button type="button" class="btn' + (prog.unlocked ? '' : ' o') + '" style="width:100%" data-lv="' + esc(lv.code) + '">' + esc(btnLbl) + '</button></div>' +
-            '</div>';
-        }).join("") +
-        '</div></div>' + foot;
-      wireTop();
-      $("bk").onclick = () => go("home");
-      $("apt-all-btn").onclick = () => go("aptall");
-      app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { APT_STATE.levelCode = b.dataset.lv; go("aptlevel") });
-    }
-
-    function aptRenderProvBox(topic, provKey, res) {
-      const isFftl = provKey === "fftl";
-      const label = isFftl ? "Feel Free to Learn – Tamil Video / Playlist" : "CareerRide – Video / Learning Resource";
-      const resKey = aptVideoResourceKey(res);
-      const isWatched = resKey ? aptIsKeyWatched(resKey) : false;
-      let content = "";
-      if (!res) {
-        content = '<div class="apt-unavail">Resource Not Available</div>';
-      } else if (res.kind === "playlist") {
-        const extra = res.extra;
-        content =
-          '<div class="apt-prov-name">' + esc(res.title) + '</div>' +
-          '<div class="apt-prov-meta">YouTube Playlist' + (res.count ? ' · ' + res.count + ' videos' : '') + '</div>' +
-          '<div class="apt-actions">' +
-          '<button type="button" class="btn" data-watch-pl="' + esc(res.id) + '" data-pl-title="' + esc(res.title) + '" data-tp-name="' + esc(topic.name) + '">Watch Video</button>' +
-          '<button type="button" class="btn o" data-browse-pl="' + esc(res.id) + '" data-pl-title="' + esc(res.title) + '" data-tp-name="' + esc(topic.name) + '">Browse Playlist</button>' +
-          '</div>' +
-          (extra ? '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)"><div class="apt-prov-meta" style="margin-bottom:6px">Related Playlist: <b>' + esc(extra.title) + '</b> (' + extra.count + ' videos)</div>' +
-            '<div class="apt-actions"><button type="button" class="btn o" data-watch-pl="' + esc(extra.id) + '" data-pl-title="' + esc(extra.title) + '" data-tp-name="' + esc(topic.name) + '">Watch Discount</button>' +
-            '<button type="button" class="btn o" data-browse-pl="' + esc(extra.id) + '" data-pl-title="' + esc(extra.title) + '" data-tp-name="' + esc(topic.name) + '">Browse</button></div></div>' : '');
-      } else if (res.kind === "video") {
-        const catInfo = aptMcqCatalogMap[res.id];
-        const canMcq = !!(catInfo && catInfo.approved && Number(catInfo.questionCount || 0) > 0);
-        const mcqLbl = canMcq ? ("Practice Video MCQs (" + catInfo.questionCount + " Qs · 5 Sets)") : "";
-        content =
-          '<div class="apt-prov-name">' + esc(res.title) + '</div>' +
-          '<div class="apt-prov-meta">YouTube Video' + (res.duration ? ' · ' + esc(res.duration) : '') + '</div>' +
-          '<div class="apt-actions">' +
-          '<button type="button" class="btn" data-watch-vid="' + esc(res.id) + '" data-tp-id="' + esc(topic.id) + '" data-prov="' + provKey + '">Watch Video</button>' +
-          (canMcq ? '<button type="button" class="btn o" data-open-mcq="' + esc(res.id) + '" data-mcq-title="' + esc(res.title) + '" data-mcq-tp="' + esc(topic.name) + '">' + mcqLbl + '</button>' : '') +
-          (res.noteUrl ? '<a class="btn o" href="' + esc(res.noteUrl) + '" target="_blank" rel="noopener" style="text-decoration:none">Topic Notes ↗</a>' : '') +
-          '</div>';
-      } else if (res.kind === "link") {
-        content =
-          '<div class="apt-unavail" style="margin-bottom:4px">Video: Resource Not Available</div>' +
-          '<div class="apt-prov-name">' + esc(res.title || "CareerRide Learning Resource") + '</div>' +
-          '<div class="apt-prov-meta">Learning Resource (Web Page)</div>' +
-          '<div class="apt-actions">' +
-          '<a class="btn" href="' + esc(res.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open Learning Resource ↗</a>' +
-          '</div>';
-      }
-      return '<div class="apt-prov">' +
-        '<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">' +
-        '<span class="apt-prov-title">' + label + '</span>' +
-        '<div style="display:flex;align-items:center;gap:6px">' +
-        (resKey ? '<span class="tag ' + (isWatched ? 'Completed' : 'Unlocked') + '" style="margin:0">' + (isWatched ? 'Watched ✓' : 'Required') + '</span>' : '') +
-        '<button type="button" class="btn o" style="padding:3px 9px;font-size:12px" data-edit-tp="' + esc(topic.id) + '" data-edit-prov="' + provKey + '">Edit Link</button>' +
-        '</div></div>' + content + '</div></div>';
-    }
-
-    function aptLevelPlayableVideos(lv) {
-      const items = [];
-      lv.topics.forEach(tp => {
-        ["fftl", "cr"].forEach(pk => {
-          const r = aptGetRes(tp.id, pk);
-          if (r && r.kind === "video") {
-            items.push({
-              videoId: r.id,
-              title: r.title,
-              duration: r.duration || "",
-              provider: pk === "fftl" ? "Feel Free to Learn (Tamil)" : "CareerRide",
-              topicName: tp.name,
-              levelCode: lv.code
-            });
-          }
-        });
-      });
-      return items;
-    }
-
-    function rAptLevel() {
-      const lv = APT_LEVELS.find(l => l.code === APT_STATE.levelCode) || APT_LEVELS[0];
-      APT_STATE.levelCode = lv.code;
-      const levelVideos = aptLevelPlayableVideos(lv);
-      fetchAptMcqCatalog();
-      fetchAptLevelStatus();
-      const prog = aptLevelWatchProgress(lv);
-      const topicCounts = lv.topics.length === 2 ? [25, 25] : [17, 17, 16];
-      const topicSummary = lv.topics.map((tp, i) => tp.name + " (" + (topicCounts[i] || 0) + " MCQs)").join(" + ");
-
-      app.innerHTML = topbar('<span>APTITUDE · ' + esc(lv.name) + '</span><span style="color:var(--mu);font-size:13px">' + lv.topics.length + ' Topics · 50 MCQs</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="bk">← All Levels</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
-        '</div>' +
-        '<div class="apt-pills">' + APT_LEVELS.map(x => '<button type="button" data-sw-lv="' + esc(x.code) + '" class="' + (x.code === lv.code ? "on" : "") + '">' + esc(x.code) + '</button>').join("") + '</div>' +
-        '<h2>Aptitude ' + esc(lv.name) + '</h2>' +
-        '<div class="card" style="margin:10px 0 14px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<div><b>' + esc(lv.name) + ' Assessment (50 MCQs)</b>' +
-        '<div style="font-size:13px;color:var(--mu);margin-top:4px">Topics: ' + esc(topicSummary) + '</div>' +
-        '<div style="font-size:13px;margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<span class="tag ' + (prog.unlocked ? 'Completed' : 'Locked') + '">' + (prog.unlocked ? 'Completed – All Videos Watched' : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos')) + '</span>' +
-        (prog.result ? '<span style="color:var(--mu)">Latest Score: <b style="color:var(--ok)">' + prog.result.score + ' / 50 (' + prog.result.pct + '%)</b></span>' : '') +
-        '</div></div>' +
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-        (prog.unlocked
-          ? '<button type="button" class="btn" id="apt-start-lv-test">' + (prog.result ? 'Start Test (Retake / Review)' : 'Start Test') + '</button>'
-          : '<button type="button" class="btn o" id="apt-watch-all-btn">Watch All Videos</button><button type="button" class="btn" id="apt-start-lv-test" disabled title="Watch all required videos first">Start Test (Locked – ' + prog.watched + '/' + prog.total + ' Videos)</button>') +
-        '</div></div>' +
-        (!prog.unlocked ? '<div style="margin-top:8px;font-size:12px;color:var(--mu)">Watch all ' + prog.total + ' required video lessons below to unlock Start Test (50 MCQs).</div>' : '') +
-        '</div>' +
-        lv.topics.map((tp, idx) =>
-          '<div class="apt-tcard">' +
-          '<h3 style="margin:0;font-size:16px;color:var(--tx)">' + (idx + 1) + '. ' + esc(tp.name) + '</h3>' +
-          '<div class="apt-providers">' +
-          aptRenderProvBox(tp, "fftl", aptGetRes(tp.id, "fftl")) +
-          aptRenderProvBox(tp, "cr", aptGetRes(tp.id, "cr")) +
-          '</div></div>'
-        ).join("") +
-        '<div class="card gvp-panel" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
-        '<div><b>Ready for ' + esc(lv.name) + ' Examination?</b>' +
-        '<div style="font-size:13px;color:var(--mu);margin-top:3px">50 Unique MCQs · 25 Minutes · Passing Score: 30 / 50 · Status: <b>' + (prog.unlocked ? 'Completed – All Videos Watched' : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos')) + '</b></div></div>' +
-        (prog.unlocked
-          ? '<button type="button" class="btn" id="apt-bottom-start-test">' + (prog.result ? 'Start Test (Retake / History)' : 'Start Test') + '</button>'
-          : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="apt-bottom-watch-btn">Watch All Videos</button><button type="button" class="btn" id="apt-bottom-start-test" disabled title="Watch all required videos first">Start Test (Locked – ' + prog.watched + '/' + prog.total + ' Videos)</button></div>') +
-        '</div>' +
-        '</div>' + foot;
-
-      wireTop();
-      $("bk").onclick = () => go("aptitude");
-      $("apt-all-btn").onclick = () => go("aptall");
-      if ($("apt-start-lv-test") && prog.unlocked) $("apt-start-lv-test").onclick = () => openAptLevelTest(lv.code);
-      if ($("apt-bottom-start-test") && prog.unlocked) $("apt-bottom-start-test").onclick = () => openAptLevelTest(lv.code);
-      const scrollVideos = () => { const el = app.querySelector(".apt-tcard"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
-      if ($("apt-watch-all-btn")) $("apt-watch-all-btn").onclick = scrollVideos;
-      if ($("apt-bottom-watch-btn")) $("apt-bottom-watch-btn").onclick = scrollVideos;
-      app.querySelectorAll("[data-sw-lv]").forEach(b => b.onclick = () => { APT_STATE.levelCode = b.dataset.swLv; rAptLevel() });
-      app.querySelectorAll("[data-watch-pl]").forEach(b => b.onclick = () => aptWatchPlaylist(b.dataset.watchPl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", null, lv.code));
-      app.querySelectorAll("[data-browse-pl]").forEach(b => b.onclick = () => aptBrowsePlaylist(b.dataset.browsePl, b.dataset.plTitle, b.dataset.tpName, "aptlevel", lv.code));
-      app.querySelectorAll("[data-watch-vid]").forEach(b => b.onclick = () => {
-        const vid = b.dataset.watchVid;
-        const found = levelVideos.find(x => x.videoId === vid) || { videoId: vid, title: "Aptitude Video", provider: b.dataset.prov === "fftl" ? "Feel Free to Learn" : "CareerRide", topicName: "", levelCode: lv.code };
-        aptWatchVideo(found, levelVideos, "aptlevel", lv.code);
-      });
-      app.querySelectorAll("[data-open-mcq]").forEach(b => b.onclick = () => {
-        openAptMcq(b.dataset.openMcq, b.dataset.mcqTitle, b.dataset.mcqTp, "aptlevel", lv.code);
-      });
-      app.querySelectorAll("[data-edit-tp]").forEach(b => b.onclick = () => aptOpenEditModal(b.dataset.editTp, b.dataset.editProv, rAptLevel));
-    }
-
-    function aptCollectAllResources() {
-      const items = [];
-      APT_LEVELS.forEach(lv => {
-        lv.topics.forEach(tp => {
-          [["fftl", "Feel Free to Learn"], ["cr", "CareerRide"]].forEach(([pk, pName]) => {
-            const r = aptGetRes(tp.id, pk);
-            if (!r || r.kind === "link") return;
-            items.push({
-              levelCode: lv.code,
-              levelName: lv.name,
-              topicId: tp.id,
-              topicName: tp.name,
-              providerKey: pk,
-              providerName: pName,
-              kind: r.kind,
-              id: r.id,
-              title: r.title,
-              count: r.count || 0,
-              duration: r.duration || ""
-            });
-            if (r.extra && r.extra.kind === "playlist") {
-              items.push({
-                levelCode: lv.code,
-                levelName: lv.name,
-                topicId: tp.id,
-                topicName: tp.name,
-                providerKey: pk,
-                providerName: pName,
-                kind: "playlist",
-                id: r.extra.id,
-                title: r.extra.title,
-                count: r.extra.count || 0,
-                duration: ""
-              });
-            }
-          });
-        });
-      });
-      return items;
-    }
-
-    function renderAptAllGrid() {
-      const host = $("apt-all-host");
-      if (!host) return;
-      const all = aptCollectAllResources();
-      const q = APT_STATE.allSearch.trim().toLowerCase();
-      const filtered = all.filter(it => {
-        if (APT_STATE.allLevel !== "all" && it.levelCode !== APT_STATE.allLevel) return false;
-        if (APT_STATE.allProv !== "all" && it.providerKey !== APT_STATE.allProv) return false;
-        if (q && !it.title.toLowerCase().includes(q) && !it.topicName.toLowerCase().includes(q) && !it.levelName.toLowerCase().includes(q) && !it.providerName.toLowerCase().includes(q)) return false;
-        return true;
-      });
-      if (!filtered.length) {
-        host.innerHTML = '<div class="card"><p style="margin:0">No matching videos found for the selected filter.</p></div>';
-        return;
-      }
-      const singleVideos = filtered.filter(it => it.kind === "video").map(it => ({
-        videoId: it.id, title: it.title, duration: it.duration, provider: it.providerName, topicName: it.topicName, levelCode: it.levelCode
-      }));
-      host.innerHTML = '<div class="apt-grid">' + filtered.map((it, idx) => {
-        const cachedPl = it.kind === "playlist" ? APT_STATE.plCache[it.id] : null;
-        const thumbUrl = it.kind === "video"
-          ? "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + "/hqdefault.jpg"
-          : (cachedPl && cachedPl[0] && cachedPl[0].thumbnail) || "";
-        const thumbHtml = thumbUrl
-          ? '<img src="' + esc(thumbUrl) + '" alt="' + esc(it.title) + '" loading="lazy">'
-          : '<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#2a2159,#7b5cf0);color:#fff;padding:14px;text-align:center"><b style="font-size:15px">' + esc(it.topicName) + '</b><span style="font-size:12px;opacity:.9;margin-top:4px">' + (it.count ? it.count + ' Tamil Lessons' : 'YouTube Playlist') + '</span></div>';
-        const badge = it.kind === "playlist" ? (it.count ? it.count + " videos" : "Playlist") : (it.duration || "Video");
-        return '<div class="apt-vcard">' +
-          '<div class="apt-thumb">' + thumbHtml +
-          '<span class="apt-idx">' + esc(it.levelCode) + ' · ' + esc(it.providerName) + '</span>' +
-          '<span class="apt-dur">' + esc(badge) + '</span></div>' +
-          '<div class="apt-vinfo">' +
-          '<div class="apt-vtitle">' + esc(it.title) + '</div>' +
-          '<div class="apt-vmeta"><span>' + esc(it.topicName) + '</span></div>' +
-          '</div>' +
-          '<div class="apt-topic-row" style="justify-content:space-between">' +
-          (it.kind === "playlist"
-            ? '<button type="button" class="btn" data-all-pl="' + idx + '">Watch Video</button><button type="button" class="btn o" data-all-br="' + idx + '">Browse</button>'
-            : '<button type="button" class="btn" style="width:100%" data-all-vid="' + idx + '">Watch Video</button>') +
-          '</div></div>';
-      }).join("") + '</div>';
-
-      host.querySelectorAll("[data-all-pl]").forEach(b => b.onclick = () => {
-        const it = filtered[+b.dataset.allPl];
-        aptWatchPlaylist(it.id, it.title, it.topicName, "aptall", null, it.levelCode);
-      });
-      host.querySelectorAll("[data-all-br]").forEach(b => b.onclick = () => {
-        const it = filtered[+b.dataset.allBr];
-        aptBrowsePlaylist(it.id, it.title, it.topicName, "aptall", it.levelCode);
-      });
-      host.querySelectorAll("[data-all-vid]").forEach(b => b.onclick = () => {
-        const it = filtered[+b.dataset.allVid];
-        aptWatchVideo({ videoId: it.id, title: it.title, duration: it.duration, provider: it.providerName, topicName: it.topicName, levelCode: it.levelCode }, singleVideos, "aptall", it.levelCode);
-      });
-    }
-
-    function rAptAll() {
-      app.innerHTML = topbar('<span>APTITUDE · All Videos</span><span style="color:var(--mu);font-size:13px">14 Levels · Feel Free to Learn &amp; CareerRide</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head"><button class="btn o" id="bk">← All Levels</button></div>' +
-        '<h2>All Aptitude Videos</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Filter by level, learning provider, or topic name across Levels 1A–1N.</p>' +
-        '<div class="apt-bar">' +
-        '<div class="tabs">' +
-        '<button type="button" data-ap="all" class="' + (APT_STATE.allProv === "all" ? "on" : "") + '">All Providers</button>' +
-        '<button type="button" data-ap="fftl" class="' + (APT_STATE.allProv === "fftl" ? "on" : "") + '">Feel Free to Learn (Tamil)</button>' +
-        '<button type="button" data-ap="cr" class="' + (APT_STATE.allProv === "cr" ? "on" : "") + '">CareerRide</button>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1;justify-content:flex-end">' +
-        '<select id="apt-all-lv" style="padding:8px 10px;background:var(--c1);border:1px solid var(--bd);border-radius:7px">' +
-        '<option value="all"' + (APT_STATE.allLevel === "all" ? " selected" : "") + '>All 14 Levels</option>' +
-        APT_LEVELS.map(l => '<option value="' + esc(l.code) + '"' + (APT_STATE.allLevel === l.code ? " selected" : "") + '>' + esc(l.name) + '</option>').join("") +
-        '</select>' +
-        '<input id="apt-all-q" class="apt-search" type="search" placeholder="Search topics or videos..." value="' + esc(APT_STATE.allSearch) + '">' +
-        '</div></div>' +
-        '<div id="apt-all-host"></div></div>' + foot;
-      wireTop();
-      $("bk").onclick = () => go("aptitude");
-      renderAptAllGrid();
-      app.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => {
-        APT_STATE.allProv = b.dataset.ap;
-        app.querySelectorAll("[data-ap]").forEach(x => x.classList.toggle("on", x.dataset.ap === APT_STATE.allProv));
-        renderAptAllGrid();
-      });
-      $("apt-all-lv").onchange = e => { APT_STATE.allLevel = e.target.value; renderAptAllGrid(); };
-      $("apt-all-q").addEventListener("input", e => { APT_STATE.allSearch = e.target.value; renderAptAllGrid(); });
-    }
-
-    function renderAptPlaylistGrid() {
-      const host = $("apt-pl-host");
-      if (!host) return;
-      const videos = APT_STATE.plCache[APT_STATE.plId] || [];
-      const q = APT_STATE.plSearch.trim().toLowerCase();
-      const filtered = videos.filter(v => !q || v.title.toLowerCase().includes(q));
-      if (!filtered.length) {
-        host.innerHTML = '<div class="card"><p style="margin:0">No playlist videos matched your search.</p></div>';
-        return;
-      }
-      host.innerHTML = '<div class="apt-grid">' + filtered.map(v =>
-        '<div class="apt-vcard">' +
-        '<button type="button" class="apt-vclick" data-pl-vid="' + esc(v.videoId) + '">' +
-        '<div class="apt-thumb">' +
-        '<img src="' + esc(v.thumbnail) + '" alt="' + esc(v.title) + '" loading="lazy">' +
-        '<span class="apt-idx">#' + v.index + '</span>' +
-        (v.duration ? '<span class="apt-dur">' + esc(v.duration) + '</span>' : '') +
-        '</div>' +
-        '<div class="apt-vinfo">' +
-        '<div class="apt-vtitle">' + esc(v.title) + '</div>' +
-        '<div class="apt-vmeta">' + (v.channelTitle ? '<span>' + esc(v.channelTitle) + '</span>' : '') +
-        (!v.embeddable ? '<span class="tag" style="margin:0;color:var(--bad);border-color:var(--bad)">Embed restricted</span>' : '') +
-        '</div></div></button></div>'
-      ).join("") + '</div>';
-      host.querySelectorAll("[data-pl-vid]").forEach(b => b.onclick = () => {
-        aptWatchPlaylist(APT_STATE.plId, APT_STATE.plTitle, APT_STATE.plTopicName, "aptplaylist", b.dataset.plVid, APT_STATE.plLevelCode);
-      });
-    }
-
-    function rAptPlaylist() {
-      const pid = APT_STATE.plId;
-      if (!pid) { go("aptitude"); return; }
-      const loading = !!APT_STATE.plLoading[pid];
-      const configured = APT_STATE.plConfigured[pid];
-      const err = APT_STATE.plError[pid];
-      let body = "";
-      if (loading) {
-        body = '<div class="card"><p style="margin:0">Loading playlist videos...</p></div>';
-      } else if (configured === false || err) {
-        const msg = err ? '<b>Playlist API Error:</b> ' + esc(err) : '<b>YouTube API Notice:</b> ' + esc(APT_STATE.plMsg[pid] || "Configure YOUTUBE_API_KEY in .env to list individual videos.");
-        body = '<div class="warn">' + msg + '<div style="margin-top:10px"><button class="btn o" id="pl-retry">Retry</button></div></div>' +
-          '<div class="card" style="margin-top:16px"><h3>Embedded Playlist Fallback</h3>' +
-          '<div class="yt-wrap"><iframe src="https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(pid) + '&rel=0" title="' + esc(APT_STATE.plTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>';
-      } else {
-        body = '<div class="apt-bar"><input id="pl-q" class="apt-search" type="search" placeholder="Search lessons in this playlist..." value="' + esc(APT_STATE.plSearch) + '">' +
-          '<button type="button" class="btn o" id="pl-refresh">Refresh</button></div>' +
-          '<div id="apt-pl-host"></div>';
-      }
-      app.innerHTML = topbar('<span>APTITUDE · Feel Free to Learn</span><span style="color:var(--mu);font-size:13px">' + esc(APT_STATE.plTopicName) + '</span>') +
-        '<div class="wrap"><div class="apt-head"><button class="btn o" id="bk">← Back</button></div>' +
-        '<h2>' + esc(APT_STATE.plTitle) + '</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">' + (APT_STATE.plTopicName ? 'Topic: ' + esc(APT_STATE.plTopicName) + ' · ' : '') + 'Click any lesson to watch inside WS Portal.</p>' +
-        body + '</div>' + foot;
-      wireTop();
-      $("bk").onclick = () => go(APT_STATE.plBack || "aptlevel");
-      if ($("pl-retry")) $("pl-retry").onclick = () => { fetchAptPlaylist(pid, true); rAptPlaylist() };
-      if ($("pl-refresh")) $("pl-refresh").onclick = () => { fetchAptPlaylist(pid, true); rAptPlaylist() };
-      if ($("apt-pl-host")) {
-        renderAptPlaylistGrid();
-        $("pl-q").addEventListener("input", e => { APT_STATE.plSearch = e.target.value; renderAptPlaylistGrid(); });
-      }
-    }
-
-    function destroyYtPlayer() {
-      ytMountToken++;
-      if (ytPlayer && typeof ytPlayer.destroy === "function") {
-        try { ytPlayer.destroy(); } catch (_) { }
-      }
-      ytPlayer = null;
-    }
-    function showYtEmbedError(msg) {
-      const box = $("yt-err");
-      if (!box) return;
-      if (ytPlayer && typeof ytPlayer.destroy === "function") {
-        try { ytPlayer.destroy(); } catch (_) { }
-      }
-      ytPlayer = null;
-      box.innerHTML = '<b>Video Playback Unavailable</b><p style="margin:0;max-width:520px;color:#d7d9eb;font-size:14px">' + esc(msg) + '</p>';
-      box.style.display = "flex";
-    }
-    function ensureYtApi(cb) {
-      if (window.YT && typeof window.YT.Player === "function") { cb(true); return; }
-      ytWaiters.push(cb);
-      if (ytApiLoading) return;
-      ytApiLoading = true;
-      const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof prev === "function") try { prev(); } catch (_) { }
-        const list = ytWaiters.splice(0);
-        list.forEach(fn => fn(true));
-      };
-      const s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      s.async = true;
-      s.onerror = () => {
-        ytApiLoading = false;
-        const list = ytWaiters.splice(0);
-        list.forEach(fn => fn(false));
-      };
-      document.head.appendChild(s);
-    }
-    function mountYtPlayer(videoId, expectedView = "aptplayer", onEndedCb = null) {
-      destroyYtPlayer();
-      const token = ytMountToken;
-      ensureYtApi(ok => {
-        if (token !== ytMountToken || V !== expectedView) return;
-        const host = $("yt-player");
-        if (!host) return;
-        if (!ok || !window.YT || typeof window.YT.Player !== "function") {
-          host.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(videoId) + '?rel=0&playsinline=1" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
-          return;
-        }
-        const vars = { rel: 0, modestbranding: 1, playsinline: 1 };
-        if (location.protocol === "http:" || location.protocol === "https:") vars.origin = location.origin;
-        ytPlayer = new YT.Player("yt-player", {
-          videoId,
-          width: "100%",
-          height: "100%",
-          playerVars: vars,
-          events: {
-            onStateChange: e => {
-              if (token !== ytMountToken) return;
-              if (e && e.data === 0 && typeof onEndedCb === "function") onEndedCb();
-            },
-            onError: e => {
-              if (token !== ytMountToken) return;
-              const code = e && e.data;
-              if (code === 101 || code === 150) {
-                showYtEmbedError("This video cannot be played inside WS Portal because the video owner has disabled embedding on external websites (YouTube error " + code + ").");
-              } else if (code === 100) {
-                showYtEmbedError("This video is unavailable, private, or has been removed from YouTube (YouTube error 100).");
-              } else {
-                showYtEmbedError("Unable to play this video in the embedded player (YouTube error " + code + ").");
-              }
-            }
-          }
-        });
-      });
-    }
-
-    function rAptPlayer() {
-      const backTarget = APT_STATE.playerBack || "aptlevel";
-      fetchAptMcqCatalog();
-      if (APT_STATE.playerMode === "playlist") {
-        const pid = APT_STATE.playerPlaylistId;
-        const plKey = "pl:" + pid;
-        const plDone = aptIsKeyWatched(plKey);
-        const loading = !!APT_STATE.plLoading[pid];
-        const list = APT_STATE.plCache[pid] || [];
-        if (loading) {
-          app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span>') +
-            '<div class="wrap"><div class="apt-head"><button class="btn o" id="apt-back">← Back</button></div>' +
-            '<div class="card"><p style="margin:0">Loading playlist lessons...</p></div></div>' + foot;
-          wireTop();
-          $("apt-back").onclick = () => go(backTarget);
-          return;
-        }
-        if (!list.length) {
-          app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span>') +
-            '<div id="apt-player-wrap" class="wrap">' +
-            '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button></div>' +
-            '<button type="button" class="btn ' + (plDone ? 'o' : '') + '" id="apt-mark-done">' + (plDone ? 'Lesson Watched ✓' : 'Mark Lesson Completed ✓') + '</button></div>' +
-            '<div class="warn">Playlist details could not be loaded from the API (' + esc(APT_STATE.plError[pid] || APT_STATE.plMsg[pid] || "using embedded playlist fallback") + ').</div>' +
-            '<div class="yt-wrap" style="margin-top:12px"><iframe src="https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(pid) + '&rel=0" title="' + esc(APT_STATE.playerTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
-            '<div class="card" style="margin-top:16px"><h2>' + esc(APT_STATE.playerTitle) + '</h2><p style="margin:6px 0 0">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + '</p></div>' +
-            '</div>' + foot;
-          wireTop();
-          $("apt-back").onclick = () => go(backTarget);
-          $("apt-mark-done").onclick = () => aptMarkVideoWatched(plKey);
-          return;
-        }
-        if (!APT_STATE.selectedId || !list.some(v => v.videoId === APT_STATE.selectedId)) {
-          APT_STATE.selectedId = list[0].videoId;
-        }
-        const idx = list.findIndex(v => v.videoId === APT_STATE.selectedId);
-        const video = list[idx];
-        const prevVideo = idx > 0 ? list[idx - 1] : null;
-        const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
-        const plCat = aptMcqCatalogMap[video.videoId];
-        const plCanMcq = !!(plCat && plCat.approved && Number(plCat.questionCount || 0) > 0);
-
-        app.innerHTML = topbar('<span>APTITUDE · ' + esc(APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Lesson ' + (idx + 1) + ' of ' + list.length + '</span>') +
-          '<div id="apt-player-wrap" class="wrap">' +
-          '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button><button class="btn o" id="apt-all-lessons">Browse All Lessons (' + list.length + ')</button></div>' +
-          '<button type="button" class="btn ' + (plDone ? 'o' : '') + '" id="apt-mark-done">' + (plDone ? 'Lesson Watched ✓' : 'Mark Lesson Completed ✓') + '</button></div>' +
-          '<div class="yt-wrap">' +
-          (video.embeddable === false
-            ? '<div class="apt-embed-err"><b>Embedding Restricted</b><p style="margin:0;max-width:520px;color:#d7d9eb;font-size:14px">This video cannot be played inside WS Portal because the uploader disabled embedding on external websites.</p></div>'
-            : '<div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div>') +
-          '</div>' +
-          '<div class="card" style="margin-top:16px">' +
-          '<h2>' + esc(video.title) + '</h2>' +
-          '<p style="margin:6px 0 10px">' + esc(APT_STATE.playerProvider) + (APT_STATE.playerTopicName ? ' · ' + esc(APT_STATE.playerTopicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-          '<div class="apt-pnav">' +
-          '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-          '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
-          (plCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
-          '</div></div></div>' + foot;
-
-        wireTop();
-        $("apt-back").onclick = () => go(backTarget);
-        $("apt-mark-done").onclick = () => aptMarkVideoWatched(plKey);
-        $("apt-all-lessons").onclick = () => aptBrowsePlaylist(pid, APT_STATE.playerTitle, APT_STATE.playerTopicName, backTarget, APT_STATE.playerLevelCode);
-        if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
-        if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
-        if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, APT_STATE.playerTopicName, "aptplayer", APT_STATE.playerLevelCode);
-        if (video.embeddable !== false) mountYtPlayer(video.videoId, "aptplayer", () => aptMarkVideoWatched(plKey));
-        return;
-      }
-
-      const list = APT_STATE.playerItems && APT_STATE.playerItems.length ? APT_STATE.playerItems : [];
-      const idx = list.findIndex(v => v.videoId === APT_STATE.selectedId);
-      if (idx < 0) { go(backTarget); return; }
-      const video = list[idx];
-      const prevVideo = idx > 0 ? list[idx - 1] : null;
-      const nextVideo = idx < list.length - 1 ? list[idx + 1] : null;
-      const vidCat = aptMcqCatalogMap[video.videoId];
-      const vidCanMcq = !!(vidCat && vidCat.approved && Number(vidCat.questionCount || 0) > 0);
-      const vidKey = "vid:" + video.videoId;
-      const vidDone = aptIsKeyWatched(vidKey);
-
-      app.innerHTML = topbar('<span>APTITUDE · ' + esc(video.provider || APT_STATE.playerProvider) + '</span><span style="color:var(--mu);font-size:13px">Video ' + (idx + 1) + ' of ' + list.length + '</span>') +
-        '<div id="apt-player-wrap" class="wrap">' +
-        '<div class="apt-head"><div class="apt-actions"><button class="btn o" id="apt-back">← Back</button></div>' +
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-        (video.topicName ? '<span style="color:var(--mu);font-size:13px">Topic: ' + esc(video.topicName) + (video.duration ? ' · ' + esc(video.duration) : '') + '</span>' : '') +
-        '<button type="button" class="btn ' + (vidDone ? 'o' : '') + '" id="apt-mark-done">' + (vidDone ? 'Video Watched ✓' : 'Mark Video Watched ✓') + '</button>' +
-        '</div></div>' +
-        '<div class="yt-wrap"><div id="yt-player"></div><div id="yt-err" class="apt-embed-err" style="display:none"></div></div>' +
-        '<div class="card" style="margin-top:16px">' +
-        '<h2>' + esc(video.title) + '</h2>' +
-        '<p style="margin:6px 0 10px">' + esc(video.provider || APT_STATE.playerProvider) + (video.topicName ? ' · ' + esc(video.topicName) : '') + (video.duration ? ' · ' + esc(video.duration) : '') + '</p>' +
-        '<div class="apt-pnav">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="apt-prev"' + (prevVideo ? '' : ' disabled') + '>← Previous Video</button>' +
-        '<button type="button" class="btn" id="apt-next"' + (nextVideo ? '' : ' disabled') + '>Next Video →</button></div>' +
-        (vidCanMcq ? '<button type="button" class="btn o" id="apt-mcq-open">Practice Video MCQs (30 Qs)</button>' : '') +
-        '</div></div></div>' + foot;
-
-      wireTop();
-      $("apt-back").onclick = () => go(backTarget);
-      $("apt-mark-done").onclick = () => aptMarkVideoWatched(vidKey);
-      if ($("apt-prev") && prevVideo) $("apt-prev").onclick = () => { APT_STATE.selectedId = prevVideo.videoId; rAptPlayer() };
-      if ($("apt-next") && nextVideo) $("apt-next").onclick = () => { APT_STATE.selectedId = nextVideo.videoId; rAptPlayer() };
-      if ($("apt-mcq-open")) $("apt-mcq-open").onclick = () => openAptMcq(video.videoId, video.title, video.topicName || APT_STATE.playerTopicName, "aptplayer", video.levelCode || APT_STATE.playerLevelCode);
-      mountYtPlayer(video.videoId, "aptplayer", () => aptMarkVideoWatched(vidKey));
-    }
-
-    const APT_CALC_STATE = { open: false, expr: "0", err: false };
-
-    function aptCalcEval(raw) {
-      let s = String(raw || "").replace(/\s+/g, "").replace(/²/g, "^2").replace(/√\(/g, "sqrt(").replace(/e\^\(/g, "exp(");
-      if (!s || !/^[0-9+\-*/.^()%a-z]+$/i.test(s)) return null;
-      const tokens = [];
-      let i = 0;
-      while (i < s.length) {
-        const ch = s[i];
-        if (s.slice(i, i + 5).toLowerCase() === "sqrt(") {
-          tokens.push("FN_SQRT"); i += 5; continue;
-        }
-        if (s.slice(i, i + 4).toLowerCase() === "exp(") {
-          tokens.push("FN_EXP"); i += 4; continue;
-        }
-        const prev = tokens.length ? tokens[tokens.length - 1] : null;
-        const unary = (ch === "+" || ch === "-") && (prev === null || prev === "(" || prev === "FN_SQRT" || prev === "FN_EXP" || prev === "+" || prev === "-" || prev === "*" || prev === "/" || prev === "^");
-        if ((ch >= "0" && ch <= "9") || ch === "." || unary) {
-          let num = unary ? ch : "";
-          if (unary) i++;
-          let dots = 0, digits = 0;
-          while (i < s.length && ((s[i] >= "0" && s[i] <= "9") || s[i] === ".")) {
-            if (s[i] === ".") dots++; else digits++;
-            num += s[i++];
-          }
-          if (digits === 0 || dots > 1) return null;
-          const v = Number(num);
-          if (!Number.isFinite(v)) return null;
-          tokens.push(v);
-        } else if ("+-*/^()%".includes(ch)) {
-          tokens.push(ch);
-          i++;
-        } else {
-          return null;
-        }
-      }
-      let p = 0;
-      const parseExpr = () => {
-        let val = parseTerm();
-        if (val === null) return null;
-        while (p < tokens.length && (tokens[p] === "+" || tokens[p] === "-")) {
-          const op = tokens[p++];
-          const rhs = parseTerm();
-          if (rhs === null) return null;
-          val = op === "+" ? val + rhs : val - rhs;
-        }
-        return val;
-      };
-      const parseTerm = () => {
-        let val = parsePower();
-        if (val === null) return null;
-        while (p < tokens.length && (tokens[p] === "*" || tokens[p] === "/")) {
-          const op = tokens[p++];
-          const rhs = parsePower();
-          if (rhs === null) return null;
-          if (op === "/" && rhs === 0) return null;
-          val = op === "*" ? val * rhs : val / rhs;
-        }
-        return val;
-      };
-      const parsePower = () => {
-        const base = parsePostfix();
-        if (base === null) return null;
-        if (tokens[p] === "^") {
-          p++;
-          const exponent = parsePower();
-          if (exponent === null) return null;
-          return Math.pow(base, exponent);
-        }
-        return base;
-      };
-      const parsePostfix = () => {
-        let val = parseFactor();
-        if (val === null) return null;
-        while (tokens[p] === "%") {
-          p++;
-          val = val / 100;
-        }
-        return val;
-      };
-      const parseFactor = () => {
-        if (tokens[p] === "FN_SQRT") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")" || val === null || val < 0) return null;
-          p++;
-          return Math.sqrt(val);
-        }
-        if (tokens[p] === "FN_EXP") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")" || val === null) return null;
-          p++;
-          return Math.exp(val);
-        }
-        if (tokens[p] === "(") {
-          p++;
-          const val = parseExpr();
-          if (tokens[p] !== ")") return null;
-          p++;
-          return val;
-        }
-        if (typeof tokens[p] === "number") return tokens[p++];
-        return null;
-      };
-      const out = parseExpr();
-      if (out === null || p !== tokens.length || !Number.isFinite(out)) return null;
-      return String(parseFloat(out.toPrecision(12)));
-    }
-
-    function renderAptCalcParts() {
-      const calcKeys = [
-        ["C", "clr", "clear"], ["⌫", "op", "back"], ["(", "op", "key:("], [")", "op", "key:)"],
-        ["x²", "op", "fn:sq"], ["√", "op", "fn:sqrt"], ["xʸ", "op", "key:^"], ["exp", "op", "fn:exp"],
-        ["7", "", "key:7"], ["8", "", "key:8"], ["9", "", "key:9"], ["/", "op", "key:/"],
-        ["4", "", "key:4"], ["5", "", "key:5"], ["6", "", "key:6"], ["*", "op", "key:*"],
-        ["1", "", "key:1"], ["2", "", "key:2"], ["3", "", "key:3"], ["-", "op", "key:-"],
-        ["0", "", "key:0"], [".", "", "key:."], ["%", "op", "key:%"], ["+", "op", "key:+"],
-        ["=", "eq", "eval"]
-      ];
-      return {
-        btnHtml: '<button type="button" class="btn o" id="apt-calc-btn" aria-expanded="' + (APT_CALC_STATE.open ? 'true' : 'false') + '">Scientific Calculator</button>',
-        popHtml: '<div id="apt-calc-pop" class="apt-calc-pop" role="dialog" aria-label="Aptitude Scientific Calculator" style="display:' + (APT_CALC_STATE.open ? 'block' : 'none') + '">' +
-          '<div class="apt-calc-head"><span>Aptitude Scientific Calculator</span><button type="button" class="btn o" id="apt-calc-close" aria-label="Close calculator" style="padding:2px 8px;font-size:12px">✕</button></div>' +
-          '<div class="apt-calc-disp" id="apt-calc-disp">' + esc(APT_CALC_STATE.expr || "0") + '</div>' +
-          '<div class="apt-calc-grid">' +
-          calcKeys.map(([lbl, cls, act]) => '<button type="button" class="apt-calc-btn' + (cls ? ' ' + cls : '') + '" data-calc-act="' + act + '"' + (lbl === "=" ? ' style="grid-column:span 4"' : '') + '>' + esc(lbl) + '</button>').join("") +
-          '</div></div>'
-      };
-    }
-
-    function wireAptCalc() {
-      const syncCalcUI = () => {
-        const pop = $("apt-calc-pop"), btn = $("apt-calc-btn"), disp = $("apt-calc-disp");
-        if (pop) pop.style.display = APT_CALC_STATE.open ? "block" : "none";
-        if (btn) btn.setAttribute("aria-expanded", APT_CALC_STATE.open ? "true" : "false");
-        if (disp) disp.textContent = APT_CALC_STATE.expr || "0";
-      };
-      if ($("apt-calc-btn")) $("apt-calc-btn").onclick = () => { APT_CALC_STATE.open = !APT_CALC_STATE.open; syncCalcUI(); };
-      if ($("apt-calc-close")) $("apt-calc-close").onclick = () => { APT_CALC_STATE.open = false; syncCalcUI(); };
-      app.querySelectorAll("[data-calc-act]").forEach(b => b.onclick = () => {
-        const act = b.dataset.calcAct || "";
-        if (act === "clear") {
-          APT_CALC_STATE.expr = "0";
-          APT_CALC_STATE.err = false;
-        } else if (act === "back") {
-          if (APT_CALC_STATE.err || APT_CALC_STATE.expr.length <= 1) {
-            APT_CALC_STATE.expr = "0";
-            APT_CALC_STATE.err = false;
-          } else {
-            APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1);
-          }
-        } else if (act === "eval") {
-          const out = aptCalcEval(APT_CALC_STATE.expr);
-          if (out === null) {
-            APT_CALC_STATE.expr = "Error";
-            APT_CALC_STATE.err = true;
-          } else {
-            APT_CALC_STATE.expr = out;
-            APT_CALC_STATE.err = false;
-          }
-        } else if (act === "fn:sq") {
-          APT_CALC_STATE.expr = APT_CALC_STATE.err ? "0" : (APT_CALC_STATE.expr + "^2");
-          APT_CALC_STATE.err = false;
-        } else if (act === "fn:sqrt") {
-          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "sqrt(" : (APT_CALC_STATE.expr + "sqrt(");
-          APT_CALC_STATE.err = false;
-        } else if (act === "fn:exp") {
-          APT_CALC_STATE.expr = (APT_CALC_STATE.err || APT_CALC_STATE.expr === "0") ? "exp(" : (APT_CALC_STATE.expr + "exp(");
-          APT_CALC_STATE.err = false;
-        } else if (act.startsWith("key:")) {
-          const ch = act.slice(4);
-          const isBinOp = "+-*/^".includes(ch);
-          if (APT_CALC_STATE.err) {
-            APT_CALC_STATE.expr = isBinOp ? "0" : ch;
-            APT_CALC_STATE.err = false;
-          } else if (APT_CALC_STATE.expr === "0" && !isBinOp && ch !== "." && ch !== "%") {
-            APT_CALC_STATE.expr = ch;
-          } else {
-            const last = APT_CALC_STATE.expr.slice(-1);
-            if (isBinOp && "+-*/^".includes(last)) {
-              APT_CALC_STATE.expr = APT_CALC_STATE.expr.slice(0, -1) + ch;
-            } else {
-              APT_CALC_STATE.expr += ch;
-            }
-          }
-        }
-        syncCalcUI();
-      });
-    }
-
-    function rAptMcq() {
-      const vid = APT_MCQ_STATE.videoId;
-      const backTarget = APT_MCQ_STATE.backView || "aptlevel";
-      if (!P.apt) P.apt = { topics: {}, overrides: {}, mcq: {} };
-      if (!P.apt.mcq || typeof P.apt.mcq !== "object") P.apt.mcq = {};
-      const storeVid = P.apt.mcq[vid] || (P.apt.mcq[vid] = { draft: {}, results: {} });
-      if (!storeVid.draft || typeof storeVid.draft !== "object") storeVid.draft = {};
-      if (!storeVid.results || typeof storeVid.results !== "object") storeVid.results = {};
-
-      let body = "";
-      if (APT_MCQ_STATE.loading) {
-        body = '<div class="card"><p style="margin:0">Loading MCQ practice sets...</p></div>';
-      } else if (APT_MCQ_STATE.err) {
-        body = '<div class="warn">' + esc(APT_MCQ_STATE.err) + '</div>';
-      } else if (APT_MCQ_STATE.data && !APT_MCQ_STATE.data.available) {
-        const d = APT_MCQ_STATE.data;
-        body = '<div class="card"><h2>' + esc(d.topicName || APT_MCQ_STATE.topicName || "Aptitude Video") + '</h2>' +
-          '<p style="color:var(--mu);margin:4px 0 12px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</p>' +
-          '<div class="warn">Practice MCQs are not available for this video yet. Please select another Aptitude lesson to practice.</div></div>';
-      } else if (APT_MCQ_STATE.data && APT_MCQ_STATE.data.available) {
-        const d = APT_MCQ_STATE.data;
-        const curSet = Math.max(1, Math.min(5, APT_MCQ_STATE.curSet || 1));
-        APT_MCQ_STATE.curSet = curSet;
-        const setObj = (d.sets || []).find(s => s.set === curSet) || { set: curSet, questions: [] };
-        const draftSet = storeVid.draft[curSet] || (storeVid.draft[curSet] = {});
-        const resultSet = storeVid.results[curSet] || null;
-        const revMap = {};
-        if (resultSet && Array.isArray(resultSet.review)) {
-          resultSet.review.forEach(rv => { revMap[rv.id] = rv; });
-        }
-
-        const conceptHtml = d.conceptSummary
-          ? '<details class="given" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Concept &amp; Formula Summary (' + esc(d.topicName) + ')</summary>' +
-          '<div style="margin-top:8px;font-size:13px;line-height:1.55">' +
-          (d.conceptSummary.formulas && d.conceptSummary.formulas.length ? '<b>Key Formulas:</b> ' + d.conceptSummary.formulas.map(esc).join(' · ') + '<br>' : '') +
-          (d.conceptSummary.rules && d.conceptSummary.rules.length ? '<b>Shortcut Rules:</b> ' + d.conceptSummary.rules.map(esc).join(' · ') : '') +
-          '</div></details>'
-          : '';
-
-        const setPills = '<div class="mcq-sets">' + [1, 2, 3, 4, 5].map(sn => {
-          const rs = storeVid.results[sn];
-          return '<button type="button" class="mcq-set-btn' + (sn === curSet ? ' on' : '') + (rs ? ' done' : '') + '" data-mcq-set="' + sn + '">Set ' + sn + ' (6 Qs)' + (rs ? ' · ' + rs.score + '/' + rs.max + ' ✓' : '') + '</button>';
-        }).join("") + '</div>';
-
-        const qCards = setObj.questions.map((q, qi) => {
-          const rv = revMap[q.id];
-          const chosen = Object.prototype.hasOwnProperty.call(draftSet, q.id) ? Number(draftSet[q.id]) : null;
-          return '<div class="mcq-qcard">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<b>Q' + q.number + ' (Set ' + curSet + ' · ' + (qi + 1) + '/6)</b>' +
-            '<span class="tag Unlocked" style="margin:0">' + esc(q.difficulty || "Moderate") + '</span>' +
-            '</div>' +
-            '<p style="margin:10px 0 0;font-size:15px;line-height:1.5">' + esc(q.question) + '</p>' +
-            '<div class="mcq-opts">' +
-            q.options.map((opt, oi) => {
-              let cls = "mcq-opt";
-              if (rv) {
-                if (oi === rv.correctIndex) cls += " right";
-                else if (oi === chosen && oi !== rv.correctIndex) cls += " wrong";
-              } else if (chosen === oi) {
-                cls += " sel";
-              }
-              return '<button type="button" class="' + cls + '" data-mcq-opt="' + esc(q.id) + '" data-opt-idx="' + oi + '"' + (rv ? ' disabled' : '') + '>' +
-                '<b>' + String.fromCharCode(65 + oi) + '.</b> <span>' + esc(opt) + '</span></button>';
-            }).join("") +
-            '</div>' +
-            (rv ? '<div class="mcq-exp"><b>' + (rv.isCorrect ? '<span class="p">Correct ✓</span>' : '<span class="f">Incorrect ✗</span>') + ' · Answer: Option ' + String.fromCharCode(65 + rv.correctIndex) + '</b><br>' + esc(rv.explanation) + '</div>' : '') +
-            '</div>';
-        }).join("");
-
-        const summaryBanner = resultSet
-          ? '<div class="mob-banner" style="margin-top:12px"><b>Set ' + curSet + ' Result:</b> Score <b>' + resultSet.score + ' / ' + resultSet.max + '</b> (' + resultSet.pct + '%) · Explanations revealed below.' +
-          ' <button type="button" class="btn o" id="mcq-retry-set" style="margin-left:10px;padding:4px 12px;font-size:12px">Start Set ' + curSet + '</button></div>'
-          : '';
-
-        body =
-          '<div class="card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div><b>' + esc(d.topicName) + '</b> · ' + d.totalQuestions + ' IndiaBix-Style Video MCQs (5 Sets × 6)</div>' +
-          '</div>' +
-          '<h2 style="margin:6px 0 2px">' + esc(d.videoTitle || APT_MCQ_STATE.title) + '</h2>' +
-          conceptHtml +
-          setPills +
-          summaryBanner +
-          '</div>' +
-          qCards +
-          '<div class="apt-pnav" style="margin-top:16px">' +
-          '<div class="apt-actions"><button type="button" class="btn o" id="mcq-prev-set"' + (curSet <= 1 ? ' disabled' : '') + '>← Previous Set</button>' +
-          '<button type="button" class="btn o" id="mcq-next-set"' + (curSet >= 5 ? ' disabled' : '') + '>Next Set →</button></div>' +
-          (!resultSet ? '<button type="button" class="btn" id="mcq-sub-set">Submit Set ' + curSet + ' (6 Questions)</button>' : '<span style="color:var(--ok);font-weight:700">Set ' + curSet + ' Submitted ✓</span>') +
-          '</div>';
-      }
-
-      const calc = renderAptCalcParts();
-      app.innerHTML =
-        topbar('<span>APTITUDE · VIDEO MCQ PRACTICE</span><span style="color:var(--mu);font-size:13px">5 Sets × 6 Questions = 30 MCQs</span>') +
-        '<div class="wrap">' +
-        '<div class="apt-head">' +
-        '<div class="apt-actions"><button type="button" class="btn o" id="mcq-back">← Back</button><button type="button" class="btn o" id="mcq-home">← Home</button></div>' +
-        calc.btnHtml +
-        '</div>' +
-        body +
-        calc.popHtml +
-        '</div>' + foot;
-
-      wireTop();
-      $("mcq-back").onclick = () => go(backTarget === "aptplayer" ? "aptplayer" : "aptlevel");
-      $("mcq-home").onclick = () => go("home");
-      wireAptCalc();
-      app.querySelectorAll("[data-mcq-set]").forEach(b => b.onclick = () => {
-        APT_MCQ_STATE.curSet = +b.dataset.mcqSet;
-        rAptMcq();
-      });
-      if ($("mcq-prev-set")) $("mcq-prev-set").onclick = () => { if (APT_MCQ_STATE.curSet > 1) { APT_MCQ_STATE.curSet--; rAptMcq(); } };
-      if ($("mcq-next-set")) $("mcq-next-set").onclick = () => { if (APT_MCQ_STATE.curSet < 5) { APT_MCQ_STATE.curSet++; rAptMcq(); } };
-      app.querySelectorAll("[data-mcq-opt]").forEach(b => b.onclick = () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        storeVid.draft[cur] = storeVid.draft[cur] || {};
-        storeVid.draft[cur][b.dataset.mcqOpt] = +b.dataset.optIdx;
-        save();
-        rAptMcq();
-      });
-      if ($("mcq-retry-set")) $("mcq-retry-set").onclick = () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        delete storeVid.results[cur];
-        storeVid.draft[cur] = {};
-        save();
-        rAptMcq();
-      };
-      if ($("mcq-sub-set")) $("mcq-sub-set").onclick = async () => {
-        const cur = APT_MCQ_STATE.curSet || 1;
-        const ansObj = storeVid.draft[cur] || {};
-        $("mcq-sub-set").disabled = true;
-        try {
-          const res = await fetch("/api/aptitude/mcq/submit", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user: U || "student", videoId: vid, set: cur, answers: ansObj })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) {
-            modal(esc(data.err || "Could not submit set."), [["OK"]]);
-            rAptMcq();
-            return;
-          }
-          storeVid.results[cur] = { score: data.score, max: data.max, pct: data.pct, review: data.review, at: Date.now() };
-          saveLocalOnly();
-          scheduleCloudSave(true);
-          rAptMcq();
-        } catch (_) {
-          modal("Network error submitting MCQ set.", [["OK"]]);
-          rAptMcq();
-        }
-      };
-    }
-
-    function rAptLevelTest() {
-      if (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.render === "function") {
-        GvpAptExamUI.render();
-        return;
-      }
-    }
-    // ===== start =====
-    applyTheme(getTheme());
-    if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("keydown", (ev) => {
-        if (!ev.altKey || ev.key !== "ArrowLeft" || !U || V === "login" || V === "home") return;
-        const ae = document.activeElement;
-        const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : "";
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable)) return;
-        ev.preventDefault();
-        goBack();
-      });
-      let mobT = null, wasMob = isMobileRestricted();
-      window.addEventListener("resize", () => {
-        clearTimeout(mobT);
-        mobT = setTimeout(() => {
-          const nowMob = isMobileRestricted();
-          if (nowMob !== wasMob) {
-            wasMob = nowMob;
-            if (U && V !== "login") render();
-          }
-        }, 120);
-      });
-    }
-    async function initAuthSession() {
-      try { localStorage.removeItem("gvp_session"); } catch (e) { }
-      if (typeof document !== "undefined") {
-        if (document.documentElement) document.documentElement.classList.add("gvp-login-html");
-        if (document.body) document.body.classList.add("gvp-login-view");
-      }
-      if (app) {
-        app.innerHTML =
-          '<div class="gvp-login-screen"><div class="card login" style="text-align:center">' +
-          '<div style="text-align:center;margin-bottom:8px"><img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="44" height="44" style="border-radius:10px"></div>' +
-          '<div class="gvp-brand-eyebrow" style="text-align:center">WS Portal</div>' +
-          '<div class="gvp-loader" role="status" aria-label="Loading"></div>' +
-          '<p class="gvp-tagline" style="margin:4px 0">Loading Way to Success Portal...</p>' +
-          '</div></div>';
-      }
-      const applyBootUser = async (usr) => {
-        U = usr.uid || usr.username || usr.email;
-        USER_EMAIL = usr.email || "";
-        USER_NAME = (usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student")));
-        USER_ROLE = usr.role || "student";
-        await load();
-        if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
-          await GvpAptExamUI.openAdminDemo({ autoStart: false });
-          return;
-        }
-        const activeExamLv = (typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getActiveLevelMarker === "function")
-          ? GvpAptExamUI.getActiveLevelMarker()
-          : "";
-        if (activeExamLv) {
-          APT_STATE.levelCode = activeExamLv;
-          await openAptLevelTest(activeExamLv);
-          return;
-        }
-        if (typeof window !== "undefined") window.__gvpBootDone = true;
-        V = "home";
-        render();
-      };
-      let bootErr = "";
-      const fetchWithTimeout = async (url, opts, timeoutMs = 15000) => {
-        if (typeof AbortController === "undefined") return fetch(url, opts);
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, timeoutMs);
-        try {
-          return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
-        } finally {
-          clearTimeout(timer);
-        }
-      };
-      if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
-        try {
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
-            const redir = await Promise.race([
-              GvpFirebase.consumeRedirectResult(),
-              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 12000))
-            ]);
-            if (redir && redir.ok && redir.idToken) {
-              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  idToken: redir.idToken,
-                  displayName: (redir.user && redir.user.name) || "",
-                  remember: true
-                })
-              }, 15000);
-              const fbData = await fbRes.json().catch(() => ({}));
-              if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
-                return;
-              }
-              bootErr = fbData.err || "";
-            } else if (redir && !redir.none && redir.err) {
-              bootErr = redir.err;
-            }
-          }
-
-          const r = await fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 15000);
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.authenticated && d.user) {
-            await applyBootUser(d.user);
-            return;
-          }
-
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
-            const idToken = await GvpFirebase.getCurrentIdToken(false);
-            if (idToken) {
-              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idToken, remember: true })
-              }, 15000);
-              const fbData = await fbRes.json().catch(() => ({}));
-              if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
-                return;
-              }
-            }
-          }
-        } catch (err) {
-          if (err && err.name === "AbortError") {
-            bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
-          }
-        }
-      }
-      if (portalAdminToken && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
-        U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
-        await GvpAptExamUI.openAdminDemo({ autoStart: false });
-        return;
-      }
-      if (typeof window !== "undefined") window.__gvpBootDone = true;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
-      LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };
-      render();
-    }
-    let deferredInstallPrompt = null;
-    function isPwaStandalone() {
-      try {
-        return !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
-          (window.navigator && window.navigator.standalone === true));
-      } catch (_) { return false; }
-    }
-    function canInstallPwa() {
-      if (isPwaStandalone()) return false;
-      const hasWebInstall = typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function";
-      return hasWebInstall || !!deferredInstallPrompt;
-    }
-    if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("beforeinstallprompt", (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        if (U && V === "home") rHome();
-      });
-      window.addEventListener("appinstalled", () => {
-        deferredInstallPrompt = null;
-        if (U && V === "home") rHome();
-      });
-      if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:") && !window.__gvpSwRegistered) {
-        window.__gvpSwRegistered = true;
-        navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => { });
-      }
-    }
-    async function triggerPwaInstall() {
-      const btn = $("pwa-install-btn");
-      if (btn) btn.setAttribute("aria-disabled", "true");
-      try {
-        if (typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function") {
-          await navigator.install();
-          deferredInstallPrompt = null;
-          if (U && V === "home") rHome();
-          return;
-        }
-        if (deferredInstallPrompt) {
-          const promptEvent = deferredInstallPrompt;
-          deferredInstallPrompt = null;
-          await promptEvent.prompt();
-          await promptEvent.userChoice.catch(() => ({}));
-          if (U && V === "home") rHome();
-        }
-      } catch (_) {
-      } finally {
-        if (btn) btn.removeAttribute("aria-disabled");
-      }
-    }
-    initAuthSession();
-
-  </script>
-</body>
-
-</html>
+... [truncated for diff preview]

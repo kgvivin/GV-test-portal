@@ -42,6 +42,27 @@ const PROG_TRACKS = {
   cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' }
 };
 
+function normalizeMobileUiUx(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const rawCourses = (src.courses && typeof src.courses === 'object') ? src.courses : {};
+  const rawLevels = (src.levels && typeof src.levels === 'object') ? src.levels : {};
+  const levels = {};
+  for (const [k, v] of Object.entries(rawLevels)) {
+    if (/^[a-z0-9_]{1,20}$/i.test(k) && typeof v === 'boolean') levels[k] = v;
+  }
+  return {
+    global: src.global !== false,
+    courses: {
+      c: rawCourses.c !== false,
+      cpp: rawCourses.cpp !== false,
+      python: rawCourses.python !== false,
+      java: rawCourses.java !== false,
+      sql: rawCourses.sql !== false
+    },
+    levels
+  };
+}
+
 function normalizeSettings(raw) {
   const s = (raw && typeof raw === 'object') ? Object.assign({}, raw) : {};
   return {
@@ -49,7 +70,8 @@ function normalizeSettings(raw) {
     unlockJava: !!s.unlockJava,
     unlockCpp: !!s.unlockCpp,
     unlockDsa: !!s.unlockDsa,
-    hideGoogleSyncUi: !!s.hideGoogleSyncUi
+    hideGoogleSyncUi: !!s.hideGoogleSyncUi,
+    mobileUiUx: normalizeMobileUiUx(s.mobileUiUx)
   };
 }
 
@@ -247,10 +269,11 @@ function checkSetAccess(u, cat, setNum, settings, qIdx = null) {
   }
   const rec = u.prog[cat];
   if (l > rec.unlocked && rec.done[l] == null) {
-    const unit = meta.family ? 'Set' : 'Level';
+    const unit = meta.levelName ? `${meta.levelName} · Set` : (meta.family ? 'Set' : 'Level');
+    const reqUnit = (meta.levelName || meta.family) ? 'Set' : 'Level';
     return {
       ok: false,
-      reason: `${unit} ${l} is locked. Complete ${unit} ${rec.unlocked} first.`
+      reason: `${unit} ${l} is locked. Complete ${reqUnit} ${rec.unlocked} first.`
     };
   }
   return { ok: true, trialOnly: false };
@@ -316,6 +339,9 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
       if (typeof body.unlockDsa === 'boolean') settings.unlockDsa = body.unlockDsa;
       if (typeof body.hideGoogleSyncUi === 'boolean') settings.hideGoogleSyncUi = body.hideGoogleSyncUi;
+      if (body.mobileUiUx && typeof body.mobileUiUx === 'object') {
+        settings.mobileUiUx = normalizeMobileUiUx(body.mobileUiUx);
+      }
       await db.setPortalMeta('settings', settings);
       const sessOpt = await getAuthSession(req);
       let locks = null;

@@ -11,7 +11,7 @@
       lockReason: '',
       levels: [],
       selectedLevelId: '',
-      tab: 'coding',
+      tab: 'videos',
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -51,7 +51,7 @@
       lockReason: '',
       levels: [],
       selectedLevelId: '',
-      tab: 'coding',
+      tab: 'videos',
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -120,7 +120,7 @@
       const idx = Math.max(0, Math.min(problems.length - 1, state.dsa.problemIdx || 0));
       state.dsa.problemIdx = idx;
       const prob = problems[idx] || null;
-      const tab = ['videos', 'coding'].includes(state.dsa.tab) ? state.dsa.tab : 'coding';
+      const tab = 'videos';
       let inner = '';
 
       if (tab === 'videos') {
@@ -236,8 +236,7 @@
         '<span class="tag ' + (p.assessment && p.assessment.passed ? 'Completed' : 'Unlocked') + '">' + (p.assessment && p.assessment.passed ? 'Completed ✓' : (p.passedCount || 0) + ' / ' + (p.totalProblems || 0) + ' Problems') + '</span></div>' +
         '<h2 style="margin:0 0 8px">' + esc(selLv.title) + '</h2>' +
         '<div class="adm-tabs">' +
-        '<button type="button" class="adm-tab' + (tab === 'videos' ? ' on' : '') + '" data-dsa-tab="videos">1. Video Lessons</button>' +
-        '<button type="button" class="adm-tab' + (tab === 'coding' ? ' on' : '') + '" data-dsa-tab="coding">2. Coding Problems</button>' +
+        '<button type="button" class="adm-tab on" data-dsa-tab="videos">Video Lessons</button>' +
         '</div>' + inner + '</div>' + host.foot;
 
       host.wireTop();
@@ -365,8 +364,8 @@
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="dsa-home">← Home</button><span class="tag Unlocked">' + doneCount + ' / ' + levels.length + ' Levels Completed</span></div>' +
       '<div class="card gvp-panel" style="margin-bottom:14px">' +
-      '<h2 style="margin:0 0 6px">Data Structures &amp; Algorithms (DSA) — Coding Only</h2>' +
-      '<p style="color:var(--mu);margin:0">8 progressive coding levels covering recursion, arrays, linked lists, stacks, queues, sorting, trees, graphs, and dynamic programming. Pass every coding problem test case to unlock the next level.</p>' +
+      '<h2 style="margin:0 0 6px">Data Structures &amp; Algorithms (DSA) — Video Lessons</h2>' +
+      '<p style="color:var(--mu);margin:0">8 structured DSA modules featuring programming video lessons covering recursion, arrays, linked lists, stacks, queues, sorting, trees, graphs, and dynamic programming.</p>' +
       (!state.dsa.rootUnlocked ? '<div class="warn" style="margin-top:10px">' + esc(state.dsa.lockReason) + '</div>' : '') +
       (state.dsa.err ? '<div class="warn" style="margin-top:10px">' + esc(state.dsa.err) + '</div>' : '') +
       '</div>' +
@@ -374,15 +373,16 @@
         '<div class="cards">' + levels.map(lv => {
           const pr = lv.progress || {};
           const passed = pr.assessment && pr.assessment.passed;
-          const totalP = (lv.codingProblems || []).length;
-          const doneP = pr.passedCount || 0;
+          const totalV = (lv.videos || []).length;
+          const watchedV = Object.values(pr.videosWatched || {}).filter(Boolean).length;
+          const allVidDone = totalV > 0 && watchedV >= totalV;
           return '<div class="card gvp-course-card">' +
-            '<div class="gvp-bar-between"><span class="tag ' + (passed ? 'Completed' : lv.unlocked ? 'Unlocked' : 'Locked') + '" style="margin:0">' + (passed ? 'Completed ✓' : lv.unlocked ? 'Unlocked' : 'Locked') + '</span>' +
-            '<span style="font-size:12px;color:var(--mu)">' + doneP + ' / ' + totalP + ' Problems</span></div>' +
+            '<div class="gvp-bar-between"><span class="tag ' + ((passed || allVidDone) ? 'Completed' : lv.unlocked ? 'Unlocked' : 'Locked') + '" style="margin:0">' + ((passed || allVidDone) ? 'Watched ✓' : lv.unlocked ? 'Unlocked' : 'Locked') + '</span>' +
+            '<span style="font-size:12px;color:var(--mu)">' + watchedV + ' / ' + totalV + ' Videos</span></div>' +
             '<h3 style="margin:10px 0 6px">' + esc(lv.title) + '</h3>' +
             '<p style="color:var(--mu);font-size:13px;margin:0 0 8px">' + esc((lv.topics || []).join(' · ')) + '</p>' +
             (lv.unlocked
-              ? '<button type="button" class="btn gvp-btn-anim" data-dsa-open="' + esc(lv.id) + '">' + (passed ? 'Review Coding' : 'Start Coding') + '</button>'
+              ? '<button type="button" class="btn gvp-btn-anim" data-dsa-open="' + esc(lv.id) + '">' + ((passed || allVidDone) ? 'Review Videos' : 'Watch Videos') + '</button>'
               : '<div style="font-size:12px;color:var(--mu);margin-top:auto">' + esc(lv.lockReason || 'Locked') + '</div>') +
             '</div>';
         }).join('') + '</div>') +
@@ -393,7 +393,7 @@
     if (hb) hb.onclick = () => host.go('home');
     app.querySelectorAll('[data-dsa-open]').forEach(b => b.onclick = () => {
       state.dsa.selectedLevelId = b.dataset.dsaOpen;
-      state.dsa.tab = 'coding';
+      state.dsa.tab = 'videos';
       state.dsa.problemIdx = 0;
       const picked = (state.dsa.levels || []).find(l => l.id === state.dsa.selectedLevelId);
       const firstProb = picked && picked.codingProblems && picked.codingProblems[0];
