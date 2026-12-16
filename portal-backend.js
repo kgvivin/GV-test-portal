@@ -1526,11 +1526,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       return true;
     }
     const results = execOut.results;
-    const opExpected = qEntry.norm(qEntry.ex(q, openInput));
-    const opOk = !!(results[0] && results[0].ok && qEntry.norm(results[0].out) === opExpected);
+    const normOut = (val) => (typeof qEntry.normAns === 'function' ? qEntry.normAns(q, val) : qEntry.norm(val));
+    const opExpected = normOut(qEntry.ex(q, openInput));
+    const opOk = !!(results[0] && results[0].ok && normOut(results[0].out) === opExpected);
     const hd = hiddenInputs.map((tc, i) => {
       const r = results[i + 1];
-      return !!(r && r.ok && qEntry.norm(r.out) === qEntry.norm(qEntry.ex(q, tc)));
+      return !!(r && r.ok && normOut(r.out) === normOut(qEntry.ex(q, tc)));
     });
     const qEval = Scoring.evaluateQuestionSubmission({
       hd,
@@ -1580,7 +1581,9 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     u.prog[cat].hist = Array.isArray(u.prog[cat].hist) ? u.prog[cat].hist : [];
     const lastHist = u.prog[cat].hist[0];
     const isDuplicateFinish = (!att || Number(att.setNum) !== setNum) && lastHist && Number(lastHist.level) === setNum && (Date.now() - Number(lastHist.at || 0)) < 5000;
-    const expectedQIds = [2 * setNum - 2, 2 * setNum - 1];
+    const bankCats = QuestionBank.loadQuestionBank().CATS;
+    const totalQsInTrack = (bankCats && bankCats[cat] && Array.isArray(bankCats[cat].qs)) ? bankCats[cat].qs.length : (meta.sets * 2);
+    const expectedQIds = [2 * setNum - 2, 2 * setNum - 1].filter(id => id >= 0 && id < totalQsInTrack);
     if (body.qIndices !== undefined) {
       if (!Array.isArray(body.qIndices) || body.qIndices.length !== expectedQIds.length) {
         sendJson(res, 400, { ok: false, code: 'INVALID_QUESTION_IDS', err: 'Expected exact question IDs for this level.' });

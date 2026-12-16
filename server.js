@@ -295,6 +295,29 @@ async function requestHandler(req, res) {
       sendJson(res, 200, { ok: true, db: info });
       return;
     }
+    if (req.method === 'GET' && reqUrl.pathname === '/api/downloads') {
+      const dlDir = path.join(__dirname, 'assets', 'downloads');
+      let androidApk = null;
+      let windowsInstaller = null;
+      try {
+        if (fs.existsSync(dlDir)) {
+          const files = fs.readdirSync(dlDir);
+          for (const f of files) {
+            const fp = path.join(dlDir, f);
+            const st = fs.statSync(fp);
+            if (!st.isFile() || st.size <= 0) continue;
+            const low = f.toLowerCase();
+            if (!androidApk && low.endsWith('.apk')) {
+              androidApk = { name: f, url: `/assets/downloads/${encodeURIComponent(f)}`, sizeBytes: st.size };
+            } else if (!windowsInstaller && (low.endsWith('.exe') || low.endsWith('.msi'))) {
+              windowsInstaller = { name: f, url: `/assets/downloads/${encodeURIComponent(f)}`, sizeBytes: st.size };
+            }
+          }
+        }
+      } catch (_) { }
+      sendJson(res, 200, { ok: true, androidApk, windowsInstaller });
+      return;
+    }
     if (req.method === 'GET' && reqUrl.pathname === '/api/aptitude/playlist') {
       handlePlaylistApi(reqUrl, res);
       return;

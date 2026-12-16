@@ -22,7 +22,7 @@ function loadQuestionBank() {
   };
   sb.globalThis = sb;
   vm.runInNewContext(
-    slice + '\n; globalThis.__bank = { CATS, norm, ex, prep, tests };',
+    slice + '\n; globalThis.__bank = { CATS, norm, normAns, ex, prep, tests };',
     sb,
     { timeout: 3000 }
   );
@@ -45,6 +45,7 @@ function getQuestion(cat, qIdx) {
     q,
     lang: String(catObj.lang || 'c').toLowerCase(),
     norm: bank.norm,
+    normAns: bank.normAns,
     ex: bank.ex,
     prep: bank.prep,
     tests: bank.tests
