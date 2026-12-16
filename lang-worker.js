@@ -106,7 +106,8 @@ function prepCpp(rawCode) {
   const needsSort = /\bsort\s*\(/.test(s);
   const usesVector = /vector\s*<[^>]+>/.test(s);
 
-  s = s.replace(/^\s*#\s*include\s*<\s*(?:bits\/stdc\+\+\.h|vector|algorithm|string|numeric|utility)\s*>\s*$/gm, '');
+  s = s.replace(/^\s*#\s*include\s*<\s*(?:bits\/stdc\+\+\.h|vector|algorithm|string|numeric|utility)\s*>\s*$/gm, '')
+    .replace(/^\s*#\s*include\s*<\s*c(stdio|stdlib|string|math|ctype|time)\s*>\s*$/gm, '#include <$1.h>');
   if (!/#\s*include\s*<\s*iostream\s*>/.test(s)) {
     s = '#include <iostream>\n' + s;
   }
@@ -122,6 +123,9 @@ function prepCpp(rawCode) {
   }
 
   s = s.replace(/main\s*\(\s*void\s*\)/g, 'main()')
+    .replace(/\bscanf\s*\(\s*"\s*(?:%\d*s)\s*"\s*,\s*([A-Za-z_]\w*)\s*\)/g, (_, buf) => '{ char __tmp[1024]; scanf("%s", __tmp); int __si = 0; while (__tmp[__si] != \'\\0\' && __si < 1023) { ' + buf + '[__si] = __tmp[__si]; __si++; } ' + buf + '[__si] = \'\\0\'; }')
+    .replace(/\b(scanf)\s*\(\s*"([^"]*)"/g, (m, fn, fmt) => fn + '("' + fmt.replace(/%ll([dux])/gi, '%l$1') + '"')
+    .replace(/\b(printf)\s*\(\s*"([^"]*)"/g, (m, fn, fmt) => fn + '("' + fmt.replace(/%l{1,2}([dux])/gi, '%$1') + '"')
     .replace(/(\b(?:unsigned\s+|signed\s+|long\s+)?(?:int|short|long|char|float|double|bool)\s+)([^;{}()]+)(;)/g, (full, kw, body, semi) => {
       const parts = [];
       let cur = '', depth = 0;
@@ -145,6 +149,7 @@ function prepCpp(rawCode) {
   const helpers = [];
   if (/\bINT_MAX\b/.test(s) && !/#\s*define\s+INT_MAX\b/.test(s)) helpers.push('#define INT_MAX 2147483647');
   if (/\bINT_MIN\b/.test(s) && !/#\s*define\s+INT_MIN\b/.test(s)) helpers.push('#define INT_MIN (-2147483647 - 1)');
+  if (/\bEOF\b/.test(s) && !/#\s*define\s+EOF\b/.test(s)) helpers.push('#define EOF (-1)');
   if (/\bM_PI\b/.test(s) && !/#\s*define\s+M_PI\b/.test(s)) helpers.push('#define M_PI 3.14159265358979323846');
   if (needsSort && !/\bvoid\s+sort\s*\(/.test(s)) {
     helpers.push('void sort(int *bg, int *ed) { int n = (int)(ed - bg); for (int i = 0; i < n - 1; i++) for (int j = 0; j < n - i - 1; j++) if (bg[j] > bg[j+1]) { int t = bg[j]; bg[j] = bg[j+1]; bg[j+1] = t; } }');

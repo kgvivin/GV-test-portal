@@ -5435,7 +5435,10 @@
     const TY = { "%d": "int", "%ld": "long", "%f": "float", "%lf": "double", "%c": "char" };
     function prepWithOffset(c) {
       let s = c.replace(/main\s*\(\s*void\s*\)/g, "main()")
+        .replace(/\bscanf\s*\(\s*"\s*(?:%\d*s)\s*"\s*,\s*([A-Za-z_]\w*)\s*\)/g, (_, buf) => '{ char __tmp[1024]; scanf("%s", __tmp); int __si = 0; while (__tmp[__si] != \'\\0\' && __si < 1023) { ' + buf + '[__si] = __tmp[__si]; __si++; } ' + buf + '[__si] = \'\\0\'; }')
         .replace(/scanf\s*\(\s*"(%d|%ld|%f|%lf|%c)"\s*,\s*(?:&\s*(\w+)\s*\[([^\]]+)\]|(\w+)\s*\+\s*(\w+))\s*\)/g, (m, f, a, i, b, j) => "{ " + TY[f] + " __t; scanf(\"" + f + "\", &__t); " + (a || b) + "[" + (i || j) + "] = __t; }")
+        .replace(/\b(scanf)\s*\(\s*"([^"]*)"/g, (m, fn, fmt) => fn + '("' + fmt.replace(/%ll([dux])/gi, '%l$1') + '"')
+        .replace(/\b(printf)\s*\(\s*"([^"]*)"/g, (m, fn, fmt) => fn + '("' + fmt.replace(/%l{1,2}([dux])/gi, '%$1') + '"')
         .replace(/(\b(?:unsigned\s+|signed\s+|long\s+)?(?:int|short|long|char|float|double)\s+)([^;{}()]+)(;)/g, (full, kw, body, semi) => {
           const parts = [];
           let cur = "", depth = 0;
@@ -5453,6 +5456,7 @@
       if (/\bM_PI\b/.test(s) && !/#\s*define\s+M_PI\b/.test(s)) defs.push("#define M_PI 3.14159265358979323846");
       if (/\bINT_MAX\b/.test(s) && !/#\s*define\s+INT_MAX\b/.test(s)) defs.push("#define INT_MAX 2147483647");
       if (/\bINT_MIN\b/.test(s) && !/#\s*define\s+INT_MIN\b/.test(s)) defs.push("#define INT_MIN (-2147483647 - 1)");
+      if (/\bEOF\b/.test(s) && !/#\s*define\s+EOF\b/.test(s)) defs.push("#define EOF (-1)");
       if (defs.length) s = defs.join("\n") + "\n" + s;
       return { code: s, offsetLines: defs.length };
     }
@@ -7562,11 +7566,14 @@
     function renderStructuredDiagHtml(r, code, lang) {
       const rawErr = compilerMsg(r, code);
       const isCompile = !!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr));
+      const isInputErr = !isCompile && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(rawErr);
       const kindLabel = lang === "sql"
         ? "SQL Error"
         : isCompile
           ? "Compilation Error"
-          : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
+          : isInputErr
+            ? "Input Error"
+            : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
       if (lang === "c" || lang === "cpp") {
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
@@ -8307,6 +8314,8 @@
           const idm = rawLine.match(/['"]([A-Za-z_]\w*)['"]/) || rawLine.match(/symbol\s*:\s*\w+\s+([A-Za-z_]\w*)/i);
           msg = idm ? ("Undefined variable or symbol '" + idm[1] + "'.") : "Undefined variable or symbol.";
         } else if (/ZeroDivisionError|division by zero/i.test(rawLine)) msg = "Division by zero at runtime.";
+        else if (/EOFError|EOF when reading|NoSuchElementException/i.test(rawLine)) msg = "Missing or exhausted standard input (stdin).";
+        else if (/InputMismatchException|NumberFormatException|invalid literal for int/i.test(rawLine)) msg = "Invalid input format for the expected type.";
         else if (/SyntaxError|error:/i.test(rawLine)) {
           msg = rawLine.replace(/^(?:.*?error:\s*|SyntaxError:\s*)/i, "").slice(0, 140);
         }
@@ -8361,15 +8370,20 @@
       const dispMax = r ? (qEval ? qEval.maxScore : totalHd * 10) : (totalHd * 10);
       const dispHp = r ? (qEval ? qEval.passedCases : Number(r.hp || 0)) : 0;
       const dispStatus = r ? (qEval ? qEval.status : (r.completed ? "PASS" : "NOT PASS")) : "";
+      const errKind = (r && r.compile)
+        ? 'Compilation Error'
+        : (r && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(r.err || ''))
+          ? 'Input Error'
+          : (r && /Time limit/i.test(r.err || '') ? 'Time Limit Exceeded' : 'Runtime Error');
       const errTerm = (r && r.err)
         ? '<div class="given" style="margin:6px 0;border-color:rgba(248,113,113,.45)">' +
-          '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + (r.compile ? 'Compilation Error' : (/Time limit/i.test(r.err) ? 'Time Limit Exceeded' : 'Runtime Error')) + '</div>' +
+          '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + errKind + '</div>' +
           '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.35);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(r.err) + '</pre></div>'
         : "";
-      const diff = (r && r.openFail && !(r.compile && r.err))
+      const diff = (r && r.openFail && !r.err)
         ? '<div class="given" style="margin:6px 0;font-size:12.5px"><b>Test Case Failure (Expected vs Actual Output):</b>' +
         '<div style="margin-top:4px;color:var(--mu)">Expected Output:</div><pre style="margin:2px 0 6px">' + esc(r.openFail.exp || "") + '</pre>' +
-        '<div style="color:var(--mu)">Your Output:</div><pre style="margin:2px 0 0">' + esc(r.openFail.got || "(no output)") + '</pre></div>'
+        '<div style="color:var(--mu)">Your Output:</div><pre style="margin:2px 0 0">' + esc(r.openFail.got || "(empty output)") + '</pre></div>'
         : "";
       return '<div class="tc">Open Test Case (Sample)' + st(op) + "</div>" +
         errTerm +
@@ -8492,18 +8506,18 @@
         $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
         const allInputs = [T.op[0], ...T.hd];
         const allRes = await testLangCode(lang, code, allInputs);
-        const opRes = allRes[0] || { ok: false, out: "", err: "No output", compile: false, line: 0 };
+        const opRes = allRes[0] || { ok: false, out: "", err: "Execution engine did not return a response.", compile: false, line: 0 };
         const hd = [];
         let cerr = 0, firstErrRes = null, openFail = null;
         if (!opRes.ok) firstErrRes = opRes;
         if (opRes.compile) cerr = errLine(opRes) || -1;
         const opOk = opRes.ok && normAns(q, opRes.out) === normAns(q, ex(q, T.op[0]));
-        if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "") + "(" + String(opRes.err).split("\n")[0] + ")") };
+        if (!opOk) openFail = { name: "Open Test Case", input: T.op[0], exp: ex(q, T.op[0]), got: opRes.ok ? opRes.out : (opRes.compile ? "(compilation error)" : (opRes.out || "")) };
         if (cerr) {
           for (let i = 0; i < T.hd.length; i++) hd.push(false);
         } else {
           for (let i = 0; i < T.hd.length; i++) {
-            const o = allRes[i + 1] || { ok: false, out: "", err: "No output" };
+            const o = allRes[i + 1] || { ok: false, out: "", err: "Execution engine did not return a response." };
             if (!o.ok && !firstErrRes) firstErrRes = o;
             hd.push(o.ok && normAns(q, o.out) === normAns(q, ex(q, T.hd[i])));
           }
