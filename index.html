@@ -7492,20 +7492,25 @@
         const expRaw = parseMatch[1];
         const foundRaw = parseMatch[2].trim();
         const foundClean = foundRaw.replace(/^"|"$/g, "");
-        if (foundClean === "}" && /";"/ .test(expRaw)) {
-          // Point to end of previous non-empty line if missing semicolon before '}'
+        if (/";"/ .test(expRaw)) {
           let prevLn = line - 1;
           while (prevLn >= 1 && !srcLines[prevLn - 1].trim()) prevLn--;
           const prevTxt = prevLn >= 1 ? srcLines[prevLn - 1] : "";
-          if (prevLn >= 1 && prevTxt.trim() && !/[;{}]$/.test(prevTxt.trim())) {
+          const prevTrim = prevTxt.trim();
+          if (prevLn >= 1 && prevTrim && !prevTrim.startsWith("#") && !prevTrim.startsWith("//") && !/[;{}:\\]$/.test(prevTrim)) {
             const pCol = prevTxt.replace(/\s+$/, "").length + 1;
-            const head = fileName + ":" + prevLn + ":" + pCol + ": error: expected ';' before '}'";
+            const nextLineTxt = (line >= 1 && line <= srcLines.length) ? srcLines[line - 1] : "";
+            const nextTokMatch = nextLineTxt.slice(Math.max(0, (col || 1) - 1)).trimStart().match(/^([A-Za-z_]\w*|[^\s])/);
+            const beforeTok = (foundClean === "}" || !nextTokMatch) ? (foundClean || "}") : nextTokMatch[1];
+            const head = fileName + ":" + prevLn + ":" + pCol + ": error: expected ';' before '" + beforeTok + "'";
             let snip = makeSnippet(prevLn, pCol, 1, ";");
             if (line >= 1 && line <= srcLines.length) snip += "\n    " + String(line).padStart(String(prevLn).length, " ") + " | " + srcLines[line - 1];
             return { line: prevLn, col: pCol, text: head + (snip ? "\n" + snip : "") };
           }
-          const head = fileName + ":" + line + ":" + (col || 1) + ": error: expected ';' before '}'";
-          return { line, col: col || 1, text: head + "\n" + makeSnippet(line, col || 1, 1, ";") };
+          if (foundClean === "}") {
+            const head = fileName + ":" + line + ":" + (col || 1) + ": error: expected ';' before '}'";
+            return { line, col: col || 1, text: head + "\n" + makeSnippet(line, col || 1, 1, ";") };
+          }
         }
         if (/end of input/i.test(foundRaw) && /"\}"/.test(expRaw)) {
           const eofLn = Math.max(1, line || srcLines.length);
