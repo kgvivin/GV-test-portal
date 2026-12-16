@@ -80,14 +80,153 @@
         });
   }
 
+  var CONCEPT_GROUPS = [
+    {
+      id: 1,
+      title: 'Group 1 – Prime Number Concepts',
+      concepts: 'Common Concepts: Prime checking, divisibility, nested loops.'
+    },
+    {
+      id: 2,
+      title: 'Group 2 – Divisors & Number Properties',
+      concepts: 'Common Concepts: Divisors, remainder (%), number properties.'
+    },
+    {
+      id: 3,
+      title: 'Group 3 – Series & Sequence',
+      concepts: 'Common Concepts: Loop iteration, previous term, next term, cumulative sum.'
+    },
+    {
+      id: 4,
+      title: 'Group 4 – Digit Manipulation',
+      concepts: 'Common Concepts: % 10, / 10, digit extraction, digit counting.'
+    },
+    {
+      id: 5,
+      title: 'Group 5 – Palindrome Concepts',
+      concepts: 'Common Concepts: Reverse number, compare original and reversed number, palindrome checking.'
+    },
+    {
+      id: 6,
+      title: 'Group 6 – Pattern Printing',
+      concepts: 'Common Concepts: Nested loops, rows, columns, incrementing values.'
+    },
+    {
+      id: 7,
+      title: 'Group 7 – Mathematical Calculations',
+      concepts: 'Common Concepts: Mathematical formulas, conditions, counters, loops.'
+    },
+    {
+      id: 8,
+      title: 'Group 8 – Conditional & Special Loop Problems',
+      concepts: 'Common Concepts: if, else, %, loop conditions.'
+    }
+  ];
+
+  // Canonical C Level 2 question index (0-based, Q1=0 .. Q56=55) -> concept group ID(s)
+  var C2_INDEX_GROUPS = {
+    0: [3],    // Q1 Fibonacci Series
+    1: [1],    // Q2 Smallest Prime Number
+    2: [1],    // Q3 Prime or Composite Number
+    3: [3],    // Q4 Series Sum Calculator
+    4: [2],    // Q5 Divisor Sum and Equality Checker
+    5: [2],    // Q6 Abundant Number
+    6: [8],    // Q7 Leap and Non-Leap Years
+    7: [3],    // Q8 Geometric Series
+    8: [7],    // Q9 Sum of Squares
+    9: [3],    // Q10 Harmonic Series
+    10: [4],   // Q11 Digits Count
+    11: [6],   // Q12 Square Pattern
+    12: [6],   // Q13 Pyramid Pattern
+    13: [4],   // Q14 Swap the Digits
+    14: [7],   // Q15 Perfect Cubes
+    15: [7],   // Q16 Roman Numerals
+    16: [3],   // Q17 Sum of N Odd and Even Numbers
+    17: [4],   // Q18 Narcissistic Number
+    18: [4],   // Q19 Digit Sum Calculator
+    19: [6],   // Q20 Alphabet Triangle
+    20: [5],   // Q21 Finding the Next Palindrome
+    21: [5],   // Q22 Finding Consecutive Palindromic Numbers
+    22: [6],   // Q23 Palindromic Right-Angled Triangle
+    23: [5],   // Q24 The Palindromic Sum
+    24: [6],   // Q25 Multiples of 5 Pattern
+    25: [8],   // Q26 Squares of Even and Odd Numbers
+    26: [1, 6],// Q27 Prime Pattern (Group 1 & Group 6)
+    27: [7],   // Q28 LCM Finder
+    28: [2],   // Q29 Perfect Number Detective
+    29: [7],   // Q30 Handshake Simulation
+    30: [8],   // Q31 Odd or Even Numbers Series
+    31: [4],   // Q32 Digit Summation
+    32: [8],   // Q33 Vowel Counter (conditional loop)
+    33: [4],   // Q34 Digit Incrementer
+    34: [6],   // Q35 Printing Pattern in Reverse Order
+    35: [7],   // Q36 The Odd Factorial Quest
+    36: [3],   // Q37 Series Expansion
+    37: [3],   // Q38 Fibonacci Even Number Generator
+    38: [3],   // Q39 Exploring the Growth Series
+    39: [1],   // Q40 Sum of All Prime Factors
+    40: [3],   // Q41 Sum N Odd Natural Numbers
+    41: [8],   // Q42 Check Second Even Number
+    42: [6],   // Q43 Floyd's Triangle
+    43: [2],   // Q44 Automorphic Number
+    44: [4],   // Q45 Sum of First and Last Digit
+    45: [7],   // Q46 Sum of Even Numbers
+    46: [8],   // Q47 XOR Operations
+    47: [4],   // Q48 Sum of Middle Digits
+    48: [4],   // Q49 Reverse the Digits
+    49: [2],   // Q50 Perfect Square
+    50: [6],   // Q51 Alphabetical Pattern
+    51: [6],   // Q52 Multiples of 5 Pattern Printing
+    52: [4],   // Q53 Product of N Digits
+    53: [1],   // Q54 Prime Number in Range
+    54: [2],   // Q55 Harshad Number
+    55: [4]    // Q56 Strong Number
+  };
+
+  function classifyConceptGroups(item) {
+    var key = String((item && item.programKey) || '').trim();
+    var c2m = key.match(/^c2_q_(\d+)$/i);
+    if (c2m) {
+      var idx = Number(c2m[1]);
+      if (C2_INDEX_GROUPS[idx]) return C2_INDEX_GROUPS[idx].slice();
+    }
+    var title = sanitizeTitle(item).toLowerCase();
+    var qtext = String((item && item.questionText) || '').toLowerCase();
+    var src = String((item && item.sourceCode) || '').toLowerCase();
+    var text = title + ' ' + qtext;
+
+    if (/prime\s*pattern/.test(title)) return [1, 6];
+    if (/palindrome\s*check|check\s*palindrome/.test(title)) return [4, 5];
+    if (/\bprime\b|composite|prime factor/.test(text)) return [1];
+    if (/palindrom/.test(text) && !/triangle|pattern/.test(title)) return [5];
+    if (/pattern|triangle|pyramid|floyd|square pattern|reverse order/.test(title)) return [6];
+    if (/divisor|abundant|perfect number|automorphic|perfect square|harshad/.test(text)) return [2];
+    if (/fibonacci|geometric|harmonic|series|growth|odd and even numbers|odd natural/.test(text)) return [3];
+    if (/digit|narcissistic|armstrong|strong number|reverse the|\bswap\b/.test(text) || (/%\s*10/.test(src) && /\/\s*10/.test(src))) return [4];
+    if (/sum of squares|perfect cubes|roman|lcm|handshake|factorial|sum of even/.test(text)) return [7];
+    if (/leap|odd or even|second even|even and odd|vowel|xor/.test(text)) return [8];
+
+    // Fallback by source-code algorithmic characteristics
+    if (/%\s*10/.test(src) && /\/\s*10/.test(src)) return [4];
+    if (/(for|while)[\s\S]*?(for|while)/.test(src) && /printf\s*\(\s*"[*#\w\s]*\\n"|print\(/.test(src)) return [6];
+    if (/%\s*i\s*==\s*0|%\s*j\s*==\s*0/.test(src)) return [1];
+    if (/factorial|lcm|pow\s*\(|sqrt\s*\(/.test(src)) return [7];
+    if (/if\s*\(/.test(src)) return [8];
+    return [7];
+  }
+
+  function stripQPrefix(t) {
+    return String(t || '').replace(/^(?:Q\d+|Question\s+\d+)\s*(?:[-–—:]|\.)\s*/i, '').trim();
+  }
+
   function sanitizeTitle(item) {
-    var raw = String((item && item.programName) || '').split(/\r?\n/)[0].trim();
+    var raw = stripQPrefix(String((item && item.programName) || '').split(/\r?\n/)[0].trim());
     var looksLikeCode = /^(#include\b|import\s+|from\s+\S+\s+import\b|package\s+|public\s+class\b|class\s+\w+|using\s+namespace\b|int\s+main\s*\(|void\s+main\s*\(|def\s+\w+\s*\(|SELECT\s+|CREATE\s+|INSERT\s+|UPDATE\s+|DELETE\s+|\/\*|\/\/|--\s|\{|\})/i.test(raw) || raw.length > 140;
     if (raw && !looksLikeCode) return raw;
     var key = String((item && item.programKey) || '').trim();
     var lang = String((item && item.language) || 'Code').toUpperCase();
     var m = key.match(/_q_(\d+)$/i);
-    if (m) return lang + ' Program #' + (Number(m[1]) + 1);
+    if (m) return lang + ' Program';
     return key ? key.replace(/[_-]+/g, ' ') : (lang + ' Saved Program');
   }
 
@@ -343,33 +482,37 @@
       '</div>';
   }
 
-  function renderCHierarchy(filtered, activeCat) {
-    var levels = {};
-    filtered.forEach(function (item) {
-      var h = inferHierarchy(item);
-      var lvKey = String(h.levelNumber);
-      if (!levels[lvKey]) levels[lvKey] = { levelNumber: h.levelNumber, label: item.courseLevel || ('C Level ' + h.levelNumber), sets: {} };
-      var stKey = String(h.setNumber);
-      if (!levels[lvKey].sets[stKey]) levels[lvKey].sets[stKey] = [];
-      levels[lvKey].sets[stKey].push(Object.assign({}, item, { _h: h }));
+  function renderConceptGroups(filtered, activeCat) {
+    var buckets = {};
+    CONCEPT_GROUPS.forEach(function (g) { buckets[g.id] = []; });
+    var ordered = filtered.slice().sort(function (a, b) {
+      var ca = Number(a.createdAt || a.updatedAt || 0);
+      var cb = Number(b.createdAt || b.updatedAt || 0);
+      if (ca !== cb) return ca - cb;
+      return String(a.programKey || '').localeCompare(String(b.programKey || ''));
     });
-    var lvKeys = Object.keys(levels).sort(function (a, b) { return Number(a) - Number(b); });
-    return lvKeys.map(function (lk) {
-      var lvObj = levels[lk];
-      var setKeys = Object.keys(lvObj.sets).sort(function (a, b) { return Number(a) - Number(b); });
-      var setsHtml = setKeys.map(function (sk) {
-        var rows = lvObj.sets[sk].sort(function (a, b) { return a._h.questionNumber - b._h.questionNumber; });
-        return '<div class="gvp-cl-setgrp">' +
-          '<div class="gvp-cl-sethdr">Set ' + esc(sk) + ' (' + rows.length + ')</div>' +
-          '<div class="gvp-cl-list">' +
-          rows.map(function (it) {
-            return renderProgramRow(it, it._h.questionNumber, activeCat.badge, 'Question ' + it._h.questionNumber);
+    ordered.forEach(function (item) {
+      var gids = classifyConceptGroups(item);
+      var seen = {};
+      gids.forEach(function (gid) {
+        if (!buckets[gid] || seen[gid]) return;
+        seen[gid] = true;
+        buckets[gid].push(item);
+      });
+    });
+    return CONCEPT_GROUPS.map(function (g) {
+      var rows = buckets[g.id] || [];
+      var bodyHtml = rows.length
+        ? '<div class="gvp-cl-list">' +
+          rows.map(function (it, idx) {
+            return renderProgramRow(it, idx + 1, activeCat.badge, '');
           }).join('') +
-          '</div></div>';
-      }).join('');
-      return '<div class="gvp-cl-lvgrp">' +
-        '<h3 class="gvp-cl-lvhdr">Level ' + esc(lk) + ' — ' + esc(lvObj.label) + '</h3>' +
-        setsHtml +
+          '</div>'
+        : '<p style="margin:0;color:var(--mu);font-size:13px">No saved programs in this group yet.</p>';
+      return '<div class="gvp-cl-lvgrp" data-cl-group="' + g.id + '">' +
+        '<h3 class="gvp-cl-lvhdr">' + esc(g.title) + ' (' + rows.length + ')</h3>' +
+        '<p style="margin:0 0 10px;color:var(--mu);font-size:12.5px">' + esc(g.concepts) + '</p>' +
+        bodyHtml +
         '</div>';
     }).join('');
   }
@@ -422,31 +565,8 @@
           ? 'No saved programs match your search in ' + esc(activeCat.label) + '.'
           : 'No programs submitted in ' + esc(activeCat.label) + ' yet. Click <b>Submit</b> in any coding assessment to store your latest code permanently here.') +
         '</p></div>';
-    } else if (state.activeLang === 'c') {
-      listHtml = renderCHierarchy(filtered, activeCat);
     } else {
-      var byLv = {};
-      filtered.forEach(function (item) {
-        var h = inferHierarchy(item);
-        var lk = String(h.levelNumber);
-        if (!byLv[lk]) byLv[lk] = { levelNumber: h.levelNumber, label: item.courseLevel || (activeCat.badge + ' Level ' + h.levelNumber), rows: [] };
-        byLv[lk].rows.push(Object.assign({}, item, { _h: h }));
-      });
-      var lvNums = Object.keys(byLv).sort(function (a, b) { return Number(a) - Number(b); });
-      listHtml = lvNums.map(function (lk) {
-        var grp = byLv[lk];
-        var sortedRows = grp.rows.sort(function (a, b) {
-          if (a._h.setNumber !== b._h.setNumber) return a._h.setNumber - b._h.setNumber;
-          return a._h.questionNumber - b._h.questionNumber;
-        });
-        return '<div class="gvp-cl-lvgrp">' +
-          '<h3 class="gvp-cl-lvhdr">Level ' + esc(lk) + ' — ' + esc(grp.label) + '</h3>' +
-          '<div class="gvp-cl-list">' +
-          sortedRows.map(function (item, idx) {
-            return renderProgramRow(item, idx + 1, activeCat.badge, '');
-          }).join('') +
-          '</div></div>';
-      }).join('');
+      listHtml = renderConceptGroups(filtered, activeCat);
     }
 
     app.innerHTML = host.topbar('<span>CODE LIBRARY</span>') +
