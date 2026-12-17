@@ -19,18 +19,18 @@ const PROG_TRACKS = {
   c4: { sets: 5, lang: 'c', levelName: 'C Level 4', req: 'c3' },
   c5: { sets: 5, lang: 'c', levelName: 'C Level 5', req: 'c4' },
   c6: { sets: 3, lang: 'c', levelName: 'C Level 6', req: 'c5' },
-  py1: { sets: 5, lang: 'python', family: 'py', level: 1, req: 'c3' },
+  py1: { sets: 5, lang: 'python', family: 'py', level: 1, req: null },
   py2: { sets: 5, lang: 'python', family: 'py', level: 2, req: 'py1' },
   py3: { sets: 5, lang: 'python', family: 'py', level: 3, req: 'py2' },
   py4: { sets: 5, lang: 'python', family: 'py', level: 4, req: 'py3' },
   py5: { sets: 5, lang: 'python', family: 'py', level: 5, req: 'py4' },
   py6: { sets: 5, lang: 'python', family: 'py', level: 6, req: 'py5' },
-  jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: 'c3' },
+  jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: null },
   jv2: { sets: 5, lang: 'java', family: 'java', level: 2, req: 'jv1' },
   jv3: { sets: 5, lang: 'java', family: 'java', level: 3, req: 'jv2' },
   jv4: { sets: 5, lang: 'java', family: 'java', level: 4, req: 'jv3' },
   jv5: { sets: 5, lang: 'java', family: 'java', level: 5, req: 'jv4' },
-  cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: 'c3' },
+  cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: null },
   cpp2: { sets: 5, lang: 'cpp', family: 'cpp', level: 2, req: 'cpp1' },
   cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: 'cpp2' },
   cpp4: { sets: 5, lang: 'cpp', family: 'cpp', level: 4, req: 'cpp3' },
@@ -52,12 +52,14 @@ function normalizeMobileUiUx(raw) {
   }
   return {
     global: src.global !== false,
+    allowMobileProgramming: src.allowMobileProgramming === true,
     courses: {
       c: rawCourses.c !== false,
       cpp: rawCourses.cpp !== false,
       python: rawCourses.python !== false,
       java: rawCourses.java !== false,
-      sql: rawCourses.sql !== false
+      sql: rawCourses.sql !== false,
+      dsa: rawCourses.dsa !== false
     },
     levels
   };
@@ -216,22 +218,6 @@ function isTrackUnlocked(u, cat, settings) {
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
 
-  if (meta.family && ['py', 'java', 'cpp'].includes(meta.family)) {
-    const manual = isFamilyManuallyUnlocked(meta.family, settings, u);
-    const c3Done = isC3Completed(u);
-    const fullUnlocked = manual || c3Done;
-
-    if (!fullUnlocked) {
-      return {
-        ok: false,
-        reason: `${meta.family === 'py' ? 'Python' : meta.family === 'java' ? 'Java' : 'C++'} requires completing C Programming Level 3 first (or Admin unlock).`
-      };
-    }
-    if (meta.level === 1) {
-      return { ok: true, fullUnlocked: true, trialOnly: false, adminOverride: manual };
-    }
-  }
-
   if (!meta.req) return { ok: true, fullUnlocked: true, trialOnly: false };
   const prevMeta = PROG_TRACKS[meta.req];
   const prev = u.prog[meta.req];
@@ -339,7 +325,11 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
       if (typeof body.unlockDsa === 'boolean') settings.unlockDsa = body.unlockDsa;
       if (typeof body.hideGoogleSyncUi === 'boolean') settings.hideGoogleSyncUi = body.hideGoogleSyncUi;
-      if (body.mobileUiUx && typeof body.mobileUiUx === 'object') {
+      if (body.mobileUiUx !== undefined) {
+        if (!body.mobileUiUx || typeof body.mobileUiUx !== 'object' || Array.isArray(body.mobileUiUx)) {
+          sendJson(res, 400, { ok: false, code: 'INVALID_MOBILE_SETTINGS', err: 'mobileUiUx must be an object.' });
+          return true;
+        }
         settings.mobileUiUx = normalizeMobileUiUx(body.mobileUiUx);
       }
       await db.setPortalMeta('settings', settings);

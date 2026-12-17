@@ -2,6 +2,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { handleCodeRoute } = require('./lang-runner');
 const { handlePortalRoute, readPortalUsersMap } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
@@ -455,11 +456,14 @@ async function requestHandler(req, res) {
           res.end(`Server Error: ${err.code}`);
         }
       } else {
+        const isProdCache = !!(process.env.RENDER || process.env.NODE_ENV === 'production');
+        const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.json', '.svg', '.xml', '.txt']);
         const headers = {
           'Content-Type': reqUrl.pathname === '/manifest.json'
             ? 'application/manifest+json; charset=utf-8'
             : (MIME_TYPES[ext] || 'application/octet-stream'),
-          'X-Content-Type-Options': 'nosniff'
+          'X-Content-Type-Options': 'nosniff',
+          'Vary': 'Accept-Encoding'
         };
         if (ext === '.html' || reqPath === '/index.html') {
           headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups';
@@ -469,10 +473,27 @@ async function requestHandler(req, res) {
         } else if (reqUrl.pathname === '/robots.txt' || reqUrl.pathname === '/sitemap.xml') {
           headers['Cache-Control'] = 'public, max-age=3600';
         } else if (reqUrl.pathname === '/manifest.json' || reqPath === '/index.html' || reqUrl.pathname.startsWith('/assets/js/')) {
-          headers['Cache-Control'] = 'no-cache';
+          headers['Cache-Control'] = isProdCache ? 'public, max-age=60, must-revalidate' : 'no-cache';
+        } else if (reqUrl.pathname.startsWith('/assets/images/') || reqUrl.pathname.startsWith('/assets/css/')) {
+          headers['Cache-Control'] = 'public, max-age=86400';
         }
-        res.writeHead(200, headers);
-        res.end(content);
+        const acceptEnc = String((req.headers && req.headers['accept-encoding']) || '');
+        if (COMPRESSIBLE_EXTS.has(ext) && /\bgzip\b/i.test(acceptEnc) && content.length >= 1024) {
+          zlib.gzip(content, { level: 6 }, (gzErr, gzBuf) => {
+            if (gzErr || !gzBuf) {
+              res.writeHead(200, headers);
+              res.end(content);
+              return;
+            }
+            headers['Content-Encoding'] = 'gzip';
+            headers['Content-Length'] = gzBuf.length;
+            res.writeHead(200, headers);
+            res.end(gzBuf);
+          });
+        } else {
+          res.writeHead(200, headers);
+          res.end(content);
+        }
       }
     });
   } catch (err) {

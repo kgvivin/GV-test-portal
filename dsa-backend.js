@@ -472,29 +472,11 @@ async function getDsaCurriculumState(studentKey) {
   const saved = (await db.getPortalMeta('dsa_curriculum', null)) || {};
   const settings = (await db.getPortalMeta('settings', {})) || {};
   const levelsRaw = Array.isArray(saved.levels) && saved.levels.length ? saved.levels : DEFAULT_DSA_LEVELS;
-  const prereqMode = ['open', 'c2', 'c3', 'c2c3'].includes(saved.prereqMode) ? saved.prereqMode : 'open';
-
-  const [progMap, portalRec] = studentKey
-    ? await Promise.all([db.getDsaProgressMap(studentKey), db.getPortalUser(studentKey)])
-    : [{}, null];
-
-  const manualUnlock = !!settings.unlockDsa || !!(portalRec && portalRec.manualUnlocks && portalRec.manualUnlocks.dsa);
-
-  const cFlags = isC2C3DoneForDsa(portalRec);
-  let rootUnlocked = true;
-  let lockReason = '';
-  if (!manualUnlock) {
-    if (prereqMode === 'c2' && !cFlags.c2Ok) {
-      rootUnlocked = false;
-      lockReason = 'Complete C Programming Level 2 (all sets) or enable DSA Manual Unlock in Admin Settings.';
-    } else if (prereqMode === 'c3' && !cFlags.c3Ok) {
-      rootUnlocked = false;
-      lockReason = 'Complete C Programming Level 3 (all sets) or enable DSA Manual Unlock in Admin Settings.';
-    } else if (prereqMode === 'c2c3' && !cFlags.c2c3Ok) {
-      rootUnlocked = false;
-      lockReason = 'Complete C Programming Level 2 & Level 3 or enable DSA Manual Unlock in Admin Settings.';
-    }
-  }
+  const prereqMode = 'open';
+  const manualUnlock = true;
+  const rootUnlocked = true;
+  const lockReason = '';
+  const progMap = studentKey ? await db.getDsaProgressMap(studentKey) : {};
 
   const levels = levelsRaw.map((lv, idx) => {
     const lid = String(lv.id || `dsa${idx + 1}`);
