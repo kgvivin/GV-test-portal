@@ -9644,6 +9644,9 @@
             COURSE_CATALOG_OVERRIDES = d.overrides;
             ADM_STATE.courseMsg = "Saved customization for " + ck.toUpperCase() + " ✓";
             rAdminPanel();
+          } else {
+            ADM_STATE.courseMsg = (d && d.err) || ("Failed to save customization (HTTP " + r.status + ").");
+            rAdminPanel();
           }
         });
         app.querySelectorAll("[data-adm-cm-reset]").forEach(b => b.onclick = async () => {
@@ -9658,6 +9661,9 @@
           if (r.ok && d.overrides) {
             COURSE_CATALOG_OVERRIDES = d.overrides;
             ADM_STATE.courseMsg = "Reset customization for " + ck.toUpperCase() + " to default.";
+            rAdminPanel();
+          } else {
+            ADM_STATE.courseMsg = (d && d.err) || ("Failed to reset customization (HTTP " + r.status + ").");
             rAdminPanel();
           }
         });
@@ -9718,6 +9724,9 @@
             PORTAL_CONTENT = Object.assign({ loaded: true }, d.managedContent);
             ADM_STATE.contentMsg = okMsg;
             rAdminPanel();
+          } else {
+            ADM_STATE.contentMsg = (d && d.err) || ("Failed to update content (HTTP " + r.status + ").");
+            rAdminPanel();
           }
         };
         app.querySelectorAll("[data-adm-cv-save]").forEach(b => b.onclick = () => {
@@ -9757,10 +9766,13 @@
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.ok) {
-            ADM_STATE.actMsg = "Updated " + lang.toUpperCase() + " access for " + email + ".";
+            ADM_STATE.actMsg = "Updated " + lang.toUpperCase() + " access for " + email + " ✓";
             ADM_STATE.actData = null;
             loadAdminActivity(true);
             await syncProgressWithBackend();
+          } else {
+            ADM_STATE.actMsg = (d && d.err) || ("Failed to update access (HTTP " + r.status + ").");
+            rAdminPanel();
           }
         });
         if ($("adm-stu-search")) $("adm-stu-search").oninput = (ev) => {

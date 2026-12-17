@@ -656,13 +656,18 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
       if (!courseKey) { sendJson(res, 400, { ok: false, err: 'courseKey is required.' }); return true; }
-      managedContent.courseVideoOverrides[courseKey] = { title, url, updatedAt: Date.now() };
+      if (!title && !url) {
+        delete managedContent.courseVideoOverrides[courseKey];
+      } else {
+        managedContent.courseVideoOverrides[courseKey] = { title, url, updatedAt: Date.now() };
+      }
     } else if (action === 'add-video') {
       const course = String(body.course || 'General').trim().slice(0, 60);
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
-      if (!title || !url) { sendJson(res, 400, { ok: false, err: 'Video title and URL are required.' }); return true; }
-      managedContent.videos.unshift({ id: 'vid_' + Date.now(), course, title, url, addedAt: Date.now() });
+      const isValidVid = /^https?:\/\//i.test(url) || /^[A-Za-z0-9_-]{11}$/.test(url);
+      if (!title || !isValidVid) { sendJson(res, 400, { ok: false, err: 'Video title and valid YouTube URL/ID are required.' }); return true; }
+      managedContent.videos.unshift({ id: 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), course, title, url, addedAt: Date.now() });
     } else if (action === 'remove-video') {
       managedContent.videos = managedContent.videos.filter(v => v.id !== body.id);
     } else if (action === 'add-resource') {
@@ -670,9 +675,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       const title = String(body.title || '').trim().slice(0, 160);
       const url = String(body.url || '').trim().slice(0, 240);
       if (!title || !/^https?:\/\//i.test(url)) { sendJson(res, 400, { ok: false, err: 'Resource title and valid http(s) URL required.' }); return true; }
-      managedContent.resources.unshift({ id: 'res_' + Date.now(), course, title, url, addedAt: Date.now() });
+      managedContent.resources.unshift({ id: 'res_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), course, title, url, addedAt: Date.now() });
     } else if (action === 'remove-resource') {
       managedContent.resources = managedContent.resources.filter(r => r.id !== body.id);
+    } else {
+      sendJson(res, 400, { ok: false, err: 'Unsupported content action.' });
+      return true;
     }
     await db.setPortalMeta('managed_content', managedContent);
     sendJson(res, 200, { ok: true, managedContent });
