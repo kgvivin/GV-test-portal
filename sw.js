@@ -1,20 +1,20 @@
-const CACHE_NAME = 'ws-portal-v28';
+const CACHE_NAME = 'ws-portal-v29';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.ico?v=ws29',
   '/assets/css/ws-brand.css',
-  '/assets/images/ws-logo.svg',
-  '/assets/images/ws-logo-light.svg',
+  '/assets/images/ws-logo.svg?v=ws29',
   '/assets/js/scoring.js',
   '/assets/js/apt-exam-ui.js',
   '/assets/js/code-library-ui.js',
   '/assets/js/dsa-ui.js',
   '/assets/js/firebase-portal.js',
-  '/assets/images/icon-192.png',
-  '/assets/images/icon-512.png',
-  '/assets/images/icon-maskable-512.png',
-  '/assets/images/apple-touch-icon.png'
+  '/assets/images/icon-192.png?v=ws29',
+  '/assets/images/icon-512.png?v=ws29',
+  '/assets/images/icon-maskable-512.png?v=ws29',
+  '/assets/images/apple-touch-icon.png?v=ws29'
 ];
 
 function isSafeCacheableResponse(res) {

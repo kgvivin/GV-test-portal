@@ -3,7 +3,7 @@
   "functions": {
     "server.js": {
       "maxDuration": 30,
-      "includeFiles": "{index.html,manifest.json,sw.js,ws-logo.svg,robots.txt,sitemap.xml,firebase-client-config.json,assets/**}"
+      "includeFiles": "{index.html,favicon.ico,manifest.json,sw.js,ws-logo.svg,robots.txt,sitemap.xml,firebase-client-config.json,assets/**}"
     },
     "api/index.js": {
       "maxDuration": 30
