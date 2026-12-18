@@ -3427,6 +3427,15 @@
       .exam[data-ws-mob-ux="off"] .ws-out-box { display: block; margin-bottom: 10px }
       .exam[data-ws-mob-ux="off"] .ws-ed-actions .btn { margin: 0 6px 6px 0 }
     }
+    .ws-sql-sec-bar { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; padding: 8px 16px; border-bottom: 1px solid var(--bd); background: var(--c1) }
+    .ws-sql-sec-tab { flex: 1 1 0; min-width: 150px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--bd); background: var(--c2); color: var(--mu); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; transition: all .18s ease }
+    .ws-sql-sec-tab.on { background: var(--lav-bg); border-color: var(--lav); color: var(--lav-tx); box-shadow: 0 0 0 1px rgba(139,92,246,.35) }
+    .ws-q-pill { width: 100%; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1.5px solid #d4d4d8; background: #ffffff; color: #111827; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; transition: all .16s ease }
+    .ws-q-pill.is-submitted { background: rgba(34, 197, 94, .18); border-color: #22c55e; color: #22c55e }
+    .ws-q-pill.is-current { background: var(--lav-bg); border-color: var(--lav); color: var(--lav-tx); box-shadow: 0 0 0 2px rgba(139, 92, 246, .28) }
+    .ws-schema-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; border: 1px solid var(--bd); border-radius: 8px; overflow: hidden }
+    .ws-schema-tbl th { text-align: left; padding: 7px 10px; background: var(--c2); color: var(--lav-tx); border-bottom: 1px solid var(--bd); font-size: 12px }
+    .ws-schema-tbl td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.06) }
   </style>
 </head>
 
@@ -5722,7 +5731,7 @@
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "admin", "adminpanel"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "sqllevels", "sqlsets", "sqllab", "sqlfinish", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       if (typeof window === "undefined") return false;
@@ -6823,7 +6832,10 @@
           aptleveltest: "Aptitude Examination – WS Portal",
           linux: "Linux Essentials – WS Portal",
           practice: "Practice — Own Code Editor | WS Portal",
-          sqllab: "SQL Lab – Level 1 | WS Portal",
+          sqllevels: "SQL Level Selection | WS Portal",
+          sqlsets: "SQL Set Selection | WS Portal",
+          sqllab: "SQL Lab – Level 1 Set 1 | WS Portal",
+          sqlfinish: "SQL Test Result | WS Portal",
           admin: "Admin Lock – WS Portal",
           adminpanel: "Admin Settings – WS Portal"
         };
@@ -6859,7 +6871,10 @@
         aptleveltest: rAptLevelTest,
         linux: rLinux,
         practice: rPractice,
-        sqllab: rSqlLab
+        sqllevels: rSqlLevels,
+        sqlsets: rSqlSets,
+        sqllab: rSqlLab,
+        sqlfinish: rSqlFinish
       };
       (views[V] || rHome)();
     }
@@ -7272,10 +7287,10 @@
     }
     function wireSevenCoursesGrid() {
       if ($("home-sql-card")) {
-        $("home-sql-card").onclick = () => go("sqllab");
-        $("home-sql-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("sqllab"); } };
+        $("home-sql-card").onclick = () => go("sqllevels");
+        $("home-sql-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("sqllevels"); } };
       }
-      if ($("home-sql-open")) $("home-sql-open").onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); go("sqllab"); };
+      if ($("home-sql-open")) $("home-sql-open").onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); go("sqllevels"); };
       if ($("home-linux-card")) {
         $("home-linux-card").onclick = () => go("linux");
         $("home-linux-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("linux"); } };
@@ -7298,7 +7313,7 @@
       wireTop();
       wireSevenCoursesGrid();
       if ($("crs-back")) $("crs-back").onclick = () => go("home");
-      if ($("crs-sql-lab")) $("crs-sql-lab").onclick = () => go("sqllab");
+      if ($("crs-sql-lab")) $("crs-sql-lab").onclick = () => go("sqllevels");
       if ($("crs-practice-editor")) $("crs-practice-editor").onclick = () => openPracticeEditor("c");
     }
     function rDownload() {
@@ -7807,7 +7822,7 @@
       };
       $("prac-back").onclick = () => goBack();
     }
-    const SQL_LAB_STATE = { loaded: false, loading: false, data: null, err: "", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
+    const SQL_LAB_STATE = { loaded: false, loading: false, data: null, err: "", curLevel: 1, curSet: 1, curSecId: "sec1", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
     async function loadSqlLabLevel1(force = false) {
       if (SQL_LAB_STATE.loading || (SQL_LAB_STATE.loaded && !force)) return;
       SQL_LAB_STATE.loading = true;
@@ -7819,39 +7834,140 @@
           SQL_LAB_STATE.loaded = true;
           SQL_LAB_STATE.data = d.data;
         } else {
-          SQL_LAB_STATE.err = (d && d.err) || ("Unable to load SQL Lab (HTTP " + r.status + ").");
+          SQL_LAB_STATE.err = (d && d.err) || ("Unable to load SQL Learning Module (HTTP " + r.status + ").");
         }
       } catch (_) {
-        SQL_LAB_STATE.err = "Unable to connect to SQL Lab backend.";
+        SQL_LAB_STATE.err = "Unable to connect to SQL backend.";
       }
       SQL_LAB_STATE.loading = false;
-      if (V === "sqllab") rSqlLab();
+      if (V === "sqllevels") rSqlLevels();
+      else if (V === "sqlsets") rSqlSets();
+      else if (V === "sqllab") rSqlLab();
+      else if (V === "sqlfinish") rSqlFinish();
     }
     function renderSqlTableHtml(cols, rows) {
       if (!Array.isArray(cols) || !cols.length) return "";
-      const head = "<tr>" + cols.map(c => "<th style='text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd)'>" + esc(c) + "</th>").join("") + "</tr>";
-      const body = (rows || []).map(rw => "<tr>" + cols.map((_, i) => "<td style='padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.06)'>" + esc(rw[i] == null ? "NULL" : rw[i]) + "</td>").join("") + "</tr>").join("");
-      return "<div style='overflow-x:auto;margin-top:6px'><table style='width:100%;border-collapse:collapse;font-size:12.5px'>" + head + body + "</table></div>";
+      const head = "<tr>" + cols.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr>";
+      const body = (rows || []).map(rw => "<tr>" + cols.map((_, i) => "<td>" + esc(rw[i] == null ? "NULL" : rw[i]) + "</td>").join("") + "</tr>").join("");
+      return "<div style='overflow-x:auto;margin-top:6px'><table class='ws-schema-tbl'>" + head + body + "</table></div>";
+    }
+    function rSqlLevels() {
+      if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
+      const d = SQL_LAB_STATE.data;
+      const prog = (d && d.progress) || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, finished: false };
+      const levels = (d && Array.isArray(d.levels) && d.levels.length)
+        ? d.levels
+        : [{ level: 1, title: "SQL Level 1", subtitle: "DDL, DML & DQL Query Mastery", active: true }];
+      app.innerHTML = topbar('<span>SQL / DATABASE PROGRAMMING</span>') +
+        '<div class="wrap gvp-fade-in">' +
+        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+        '<button type="button" class="btn o" id="sql-lv-home">← Home</button>' +
+        '<button type="button" class="btn o" id="sql-lv-prac">SQL Practice Sandbox (Levels 2–7)</button>' +
+        '</div>' +
+        '<h2>SQL Learning – Level Selection</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">Select an SQL level to open sets, interactive table schemas, and scenario-based SQL assessments.</p>' +
+        (SQL_LAB_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_LAB_STATE.err) + '</div>' : '') +
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
+        levels.map(lv =>
+          '<div class="card lang-card gvp-course-card">' +
+          '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.title) + '" loading="lazy"></div>' +
+          '<div class="gvp-bar-between"><h2 style="margin:0">' + esc(lv.title) + '</h2><span class="tag ' + (prog.passed ? 'Completed' : 'Unlocked') + '">' + (prog.passed ? 'Completed ✓' : prog.totalScore + ' / ' + prog.maxScore + ' Marks') + '</span></div>' +
+          '<p style="margin:6px 0 12px">' + esc(lv.subtitle || 'DDL, DML & DQL Query Commands · 3 Sections · 10 Questions') + '</p>' +
+          '<button type="button" class="btn" data-sql-open-lv="' + Number(lv.level || 1) + '">' + (prog.passedCount > 0 ? 'Continue' : 'Open SQL Level ' + Number(lv.level || 1)) + '</button>' +
+          '</div>'
+        ).join("") +
+        '</div></div>' + foot;
+      wireTop();
+      if ($("sql-lv-home")) $("sql-lv-home").onclick = () => go("home");
+      if ($("sql-lv-prac")) $("sql-lv-prac").onclick = () => openPracticeEditor("sql");
+      app.querySelectorAll("[data-sql-open-lv]").forEach(b => b.onclick = () => {
+        SQL_LAB_STATE.curLevel = Number(b.dataset.sqlOpenLv || 1);
+        go("sqlsets");
+      });
+    }
+    function rSqlSets() {
+      if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
+      const d = SQL_LAB_STATE.data;
+      const prog = (d && d.progress) || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, finished: false };
+      const sets = (d && Array.isArray(d.sets) && d.sets.length)
+        ? d.sets
+        : [{ setNumber: 1, title: "Set 1 – DDL, DML & DQL Assessment", active: true, maxMarks: 100 }];
+      app.innerHTML = topbar('<span>SQL LEVEL ' + SQL_LAB_STATE.curLevel + ' · SET SELECTION</span>') +
+        '<div class="wrap gvp-fade-in">' +
+        '<div class="apt-head"><button type="button" class="btn o" id="sql-sets-bk">← SQL Levels</button></div>' +
+        '<h2>SQL Level ' + SQL_LAB_STATE.curLevel + ' – Set Selection</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">Complete all 3 sections (10 questions · 100 marks) in Set 1. Passing criteria: 100/100.</p>' +
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
+        sets.map(st => {
+          const isSet1 = st.setNumber === 1 && st.active;
+          return '<div class="card gvp-course-card">' +
+            '<div class="gvp-bar-between"><h3 style="margin:0">Set ' + st.setNumber + '</h3>' +
+            '<span class="tag ' + (isSet1 ? (prog.passed ? 'Completed' : 'Unlocked') : 'Locked') + '">' + (isSet1 ? (prog.passed ? 'Finished ✓' : prog.totalScore + ' / 100') : 'Coming Soon') + '</span></div>' +
+            '<p style="color:var(--mu);margin:8px 0 12px">' + esc(st.title) + '</p>' +
+            (isSet1
+              ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="sql-open-set1">' + (prog.passedCount > 0 ? 'Continue Set 1' : 'Start Set 1') + '</button>' + (prog.finished ? '<button type="button" class="btn o" id="sql-view-res1">View Result</button>' : '') + '</div>'
+              : '<button type="button" class="btn o" disabled>Locked (Future Set)</button>') +
+            '</div>';
+        }).join("") +
+        '</div></div>' + foot;
+      wireTop();
+      if ($("sql-sets-bk")) $("sql-sets-bk").onclick = () => go("sqllevels");
+      if ($("sql-open-set1")) $("sql-open-set1").onclick = () => { SQL_LAB_STATE.curSet = 1; go("sqllab"); };
+      if ($("sql-view-res1")) $("sql-view-res1").onclick = () => go("sqlfinish");
+    }
+    function rSqlFinish() {
+      if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
+      const d = SQL_LAB_STATE.data || { questions: [], progress: { totalScore: 0, maxScore: 100, passedCount: 0, failedCount: 10, totalQuestions: 10, passed: false, sections: [] } };
+      const prog = d.progress || { totalScore: 0, maxScore: 100, passedCount: 0, failedCount: 10, totalQuestions: 10, passed: false, sections: [] };
+      const secBreak = (prog.sections || []).map(s =>
+        '<div class="tc" style="display:flex;justify-content:space-between;align-items:center">' +
+        '<b>' + esc(s.title) + '</b>' +
+        '<span>' + s.passedCount + ' / ' + s.totalQuestions + ' Passed · <b>' + s.score + ' / ' + s.maxScore + ' Marks</b></span>' +
+        '</div>'
+      ).join("");
+      app.innerHTML = topbar('<span>SQL TEST RESULT</span>') +
+        '<div class="wrap gvp-fade-in">' +
+        '<div class="card" style="max-width:720px;margin:0 auto;border-top:3px solid ' + (prog.passed ? '#22c55e' : 'var(--lav)') + '">' +
+        '<div class="gvp-bar-between"><h2 style="margin:0">Test Completed</h2><span class="tag ' + (prog.passed ? 'Completed' : 'InProgress') + '">' + (prog.passed ? 'PASS ✓' : 'NOT PASS') + '</span></div>' +
+        '<p style="color:var(--mu);margin:6px 0 14px"><b>SQL Level ' + SQL_LAB_STATE.curLevel + ' · Set ' + SQL_LAB_STATE.curSet + '</b> (Passing Criteria: 100 / 100 Marks)</p>' +
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">' +
+        '<div class="tc"><b>Total Questions</b><div style="font-size:20px;font-weight:800;margin-top:4px">' + prog.totalQuestions + '</div></div>' +
+        '<div class="tc"><b>Passed</b><div style="font-size:20px;font-weight:800;color:#22c55e;margin-top:4px">' + prog.passedCount + '</div></div>' +
+        '<div class="tc"><b>Failed / Pending</b><div style="font-size:20px;font-weight:800;color:var(--bad);margin-top:4px">' + prog.failedCount + '</div></div>' +
+        '<div class="tc"><b>Total Marks</b><div style="font-size:20px;font-weight:800;color:var(--lav-tx);margin-top:4px">' + prog.totalScore + ' / 100</div></div>' +
+        '</div>' +
+        secBreak +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
+        '<button type="button" class="btn" id="sql-fin-review">Review Answers</button>' +
+        '<button type="button" class="btn o" id="sql-fin-levels">Back to SQL Levels</button>' +
+        '</div></div></div>' + foot;
+      wireTop();
+      if ($("sql-fin-review")) $("sql-fin-review").onclick = () => go("sqllab");
+      if ($("sql-fin-levels")) $("sql-fin-levels").onclick = () => go("sqllevels");
     }
     function rSqlLab() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
       if (SQL_LAB_STATE.loading && !SQL_LAB_STATE.data) {
-        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Level 1 – Set 1...</p></div></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Level 1 – Set 1...</p></div></div>' + foot;
         wireTop();
         return;
       }
       if (SQL_LAB_STATE.err && !SQL_LAB_STATE.data) {
-        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="warn">' + esc(SQL_LAB_STATE.err) + '</div><button type="button" class="btn o" id="sqllab-bk" style="margin-top:10px">← Back</button></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="warn">' + esc(SQL_LAB_STATE.err) + '</div><button type="button" class="btn o" id="sqllab-bk" style="margin-top:10px">← Back</button></div>' + foot;
         wireTop();
-        if ($("sqllab-bk")) $("sqllab-bk").onclick = () => go("home");
+        if ($("sqllab-bk")) $("sqllab-bk").onclick = () => go("sqllevels");
         return;
       }
-      const d = SQL_LAB_STATE.data || { sets: [], questions: [], progress: { totalScore: 0, maxScore: 40, passedCount: 0, totalQuestions: 4, finished: false } };
+      const d = SQL_LAB_STATE.data || { sets: [], questions: [], progress: { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, remainingQuestions: 10, finished: false } };
       const qs = d.questions || [];
       const set1 = (d.sets || []).find(s => s.setNumber === 1) || { sections: [] };
-      const q = qs.find(x => x.id === SQL_LAB_STATE.curId) || qs[0];
+      const sections = set1.sections || [];
+      const activeSec = sections.find(s => s.id === SQL_LAB_STATE.curSecId) || sections[0] || { id: "sec1", title: "Section 1", questionIds: [] };
+      SQL_LAB_STATE.curSecId = activeSec.id;
+      const secQs = (activeSec.questionIds || []).map(qid => qs.find(x => x.id === qid)).filter(Boolean);
+      const q = secQs.find(x => x.id === SQL_LAB_STATE.curId) || secQs[0] || qs[0];
       if (!q) {
-        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="card">No SQL questions available.</div></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="card">No SQL questions available.</div></div>' + foot;
         wireTop();
         return;
       }
@@ -7865,69 +7981,105 @@
       if (!SQL_LAB_STATE.outByQ[q.id] && savedDraft && savedDraft.outObj) SQL_LAB_STATE.outByQ[q.id] = savedDraft.outObj;
       if (!SQL_LAB_STATE.submitByQ[q.id] && savedDraft && savedDraft.submitObj) SQL_LAB_STATE.submitByQ[q.id] = savedDraft.submitObj;
 
-      const prog = d.progress || { totalScore: 0, maxScore: 40, passedCount: 0, totalQuestions: 4, finished: false };
-      const secHtml = (set1.sections || []).map(sec => {
-        const secQs = sec.questionIds.map(qid => qs.find(x => x.id === qid)).filter(Boolean);
-        return '<div class="tc" style="margin-top:8px">' +
-          '<div style="font-weight:700;font-size:13px;color:var(--lav-tx)">' + esc(sec.title) + ' (' + secQs.length + ' ' + (secQs.length === 1 ? 'Question' : 'Questions') + ')</div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
-          secQs.map(sq => {
-            const active = sq.id === q.id;
-            const markTag = sq.passed ? ' · 10/10 ✓' : ' · 0/10';
-            return '<button type="button" class="adm-tab' + (active ? ' on' : '') + '" data-sqllab-q="' + esc(sq.id) + '">Q' + sq.questionNumber + ': ' + esc(sq.title) + markTag + '</button>';
-          }).join("") +
-          '</div></div>';
-      }).join("");
+      const prog = d.progress || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, remainingQuestions: 10, finished: false };
+      const secTabsHtml = '<div class="ws-sql-sec-bar" id="sql-sec-bar">' +
+        sections.map(sec => {
+          const isOn = sec.id === activeSec.id;
+          return '<button type="button" class="ws-sql-sec-tab' + (isOn ? ' on' : '') + '" data-sql-sec="' + esc(sec.id) + '">' + esc(sec.title) + ' (' + sec.questionIds.length + ' Qs · ' + sec.maxMarks + 'M)</button>';
+        }).join("") +
+        '</div>';
+
+      const leftNavHtml =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+        '<b>' + esc(activeSec.title) + '</b><span style="font-size:12px;color:var(--mu)">Total: ' + secQs.length + ' Questions</span></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;margin-bottom:10px">' +
+        '<span style="color:var(--lav-tx)">■ Lavender: Current</span>' +
+        '<span style="color:#22c55e">■ Green: Submitted</span>' +
+        '<span style="color:#e5e7eb">□ White: Pending</span>' +
+        '</div>' +
+        '<div style="display:grid;gap:8px">' +
+        secQs.map((sq, idx) => {
+          const isCur = sq.id === q.id;
+          const isSub = !!sq.passed;
+          const cls = isCur ? 'is-current' : (isSub ? 'is-submitted' : 'is-pending');
+          const statusLbl = isSub ? '10/10 ✓' : (isCur ? 'Current' : 'Pending');
+          return '<button type="button" class="ws-q-pill ' + cls + '" data-sqllab-q="' + esc(sq.id) + '">' +
+            '<span>Question ' + (sq.questionNumber || (idx + 1)) + ': ' + esc(sq.title) + '</span>' +
+            '<span style="font-size:11.5px">' + statusLbl + '</span></button>';
+        }).join("") +
+        '</div>';
+
+      const schemaHtml = (Array.isArray(q.tableSchema) && q.tableSchema.length)
+        ? '<div style="margin-top:8px"><b>Table Name: ' + esc(q.tableName || '') + '</b>' +
+          '<div style="overflow-x:auto"><table class="ws-schema-tbl"><tr><th>Field Name</th><th>Data Type</th><th>Constraints</th></tr>' +
+          q.tableSchema.map(f => '<tr><td><code>' + esc(f.name) + '</code></td><td>' + esc(f.type) + '</td><td>' + esc(f.constraints || '—') + '</td></tr>').join("") +
+          '</table></div></div>'
+        : '';
+
+      const sampleRecHtml = (q.sampleRecords && Array.isArray(q.sampleRecords.columns))
+        ? '<div style="margin-top:8px"><b>Sample Records (' + esc(q.tableName || '') + '):</b>' + renderSqlTableHtml(q.sampleRecords.columns, q.sampleRecords.rows) + '</div>'
+        : '';
+
+      const condsHtml = (Array.isArray(q.conditions) && q.conditions.length)
+        ? '<div class="given" style="margin-top:8px"><b>Conditions:</b><ul style="margin:4px 0 0 18px;padding:0">' + q.conditions.map(c => '<li>' + esc(c) + '</li>').join("") + '</ul></div>'
+        : '';
 
       const runRes = SQL_LAB_STATE.outByQ[q.id] || null;
       const subRes = SQL_LAB_STATE.submitByQ[q.id] || null;
-      const renderSeq = ++SQL_LAB_STATE.seq;
+      ++SQL_LAB_STATE.seq;
+
+      const execLogsHtml = (runRes && Array.isArray(runRes.logs) && runRes.logs.length)
+        ? '<pre style="margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#0b0c14;color:#a7f3d0;border:1px solid rgba(52,211,153,.3);font:12.5px/1.5 Consolas,monospace;white-space:pre-wrap">' + esc(runRes.logs.join("\n")) + '</pre>'
+        : '';
+      const execTablesHtml = (runRes && Array.isArray(runRes.tablesOut) && runRes.tablesOut.length)
+        ? runRes.tablesOut.map(t => '<div style="margin-top:6px"><b>' + esc(t.label || 'Result') + '</b>' + renderSqlTableHtml(t.columns, t.rows) + '</div>').join("")
+        : (runRes ? renderSqlTableHtml(runRes.columns, runRes.rows) : '');
 
       app.innerHTML =
         '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled("sql1") ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed("sql1") ? 'on' : 'off') + '" data-mob-tab="problem">' +
-        topbar('<span>SQL · LEVEL 1 · SET 1</span>') +
+        '<div class="top"><button type="button" class="btn o top-back" id="sqllab-back">← Sets</button>' +
+        '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span>' +
+        '<span class="logo">WS Portal</span><span>SQL Level 1 · Set 1 · Total Marks: <b>' + prog.totalScore + ' / 100</b> (Remaining: ' + prog.remainingQuestions + ')</span>' +
+        '<div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        '<button type="button" class="btn r" id="sqllab-finish">Finish Test</button></div>' +
+        secTabsHtml +
         '<div class="split">' +
-        '<div class="pl">' +
-        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
-        '<button type="button" class="btn o" id="sqllab-back">← Courses</button>' +
-        '<span class="tag ' + (prog.finished ? 'Completed' : 'Unlocked') + '">Set 1 Score: ' + prog.totalScore + ' / ' + prog.maxScore + (prog.finished ? ' · FINISHED ✓' : ' (' + prog.passedCount + '/4 Passed)') + '</span>' +
+        '<div class="pl" style="max-width:340px">' + leftNavHtml +
+        '<div class="tc" style="margin-top:12px"><b>Marks Summary</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Question Marks: <b>' + (q.passed ? '10' : '0') + ' / 10</b><br>Total Set Marks: <b>' + prog.totalScore + ' / 100</b><br>Remaining Questions: <b>' + prog.remainingQuestions + '</b></div></div>' +
+        foot + '</div>' +
+        '<div class="pr" style="overflow-y:auto">' +
+        '<div style="background:var(--c1);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px">' +
+        '<div class="gvp-bar-between"><h2 style="margin:0;font-size:18px">Question ' + q.questionNumber + ' – ' + esc(q.title) + '</h2><span class="tag ' + (q.passed ? 'Completed' : 'InProgress') + '">' + (q.passed ? '10 / 10 Marks ✓' : '0 / 10 Marks') + '</span></div>' +
+        '<p style="margin:6px 0 0">' + esc(q.scenario || q.problem) + '</p>' +
+        schemaHtml + sampleRecHtml + condsHtml +
+        '<div style="margin-top:8px;font-size:13px"><b>Task:</b> ' + esc(q.expectedTask) + '</div>' +
         '</div>' +
-        secHtml +
-        '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
-        (d.sets || []).map(st => '<span class="tag ' + (st.active ? 'Completed' : 'Locked') + '" style="font-size:11.5px">' + esc(st.title) + '</span>').join("") +
-        '</div>' +
-        '<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">' +
-        '<div class="gvp-bar-between"><h2 style="margin:0">Question ' + q.questionNumber + ': ' + esc(q.title) + '</h2><span class="tag ' + (q.passed ? 'Completed' : 'InProgress') + '">' + (q.passed ? '10 / 10 Marks ✓' : '0 / 10 Marks') + '</span></div>' +
-        '<p style="white-space:pre-line;margin:8px 0">' + esc(q.problem) + '</p>' +
-        '<div class="given"><b>Expected Task:</b> ' + esc(q.expectedTask) + '<br><span style="color:var(--mu)">Commands: ' + esc((q.commands || []).join(', ')) + '</span></div>' +
-        '<div class="given" style="margin-top:8px"><b>Open Test Case:</b> ' + esc(q.openTestDesc) + '<br><span style="color:var(--mu)">Hidden Test Case: Server-side isolated validation</span></div>' +
-        '<div id="sqllab-sub-res" style="margin-top:10px">' +
-        (subRes
-          ? '<div class="tc" style="border-left:4px solid ' + (subRes.passed ? 'var(--ok)' : 'var(--bad)') + '">' +
-            '<b>Submission: ' + (subRes.passed ? 'PASSED (10 / 10 Marks) ✓' : 'FAILED (0 / 10 Marks) ✗') + '</b>' +
-            '<div style="font-size:12.5px;margin-top:4px">Open Test Case: <b>' + (subRes.openTest && subRes.openTest.passed ? 'Passed ✓' : 'Failed ✗') + '</b> · Hidden Test Case: <b>' + esc((subRes.hiddenTest && subRes.hiddenTest.status) || 'Failed ✗') + '</b></div>' +
-            (subRes.openTest && subRes.openTest.err ? '<div class="warn" style="margin-top:6px">' + esc(subRes.openTest.err) + '</div>' : '') +
-            '</div>'
-          : (q.passed ? '<div class="tc"><b>Saved Submission:</b> Passed (10 / 10 Marks ✓)</div>' : '')) +
-        '</div>' + foot +
-        '</div>' +
-        '<div class="pr">' +
-        '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>SQL editor on mobile is disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to code.</div>' +
+        '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>SQL editor on mobile is disabled by the Administrator. Course videos remain accessible, or open WS Portal on Desktop/Laptop to code.</div>' +
         '<div class="ws-ed-actions">' +
         '<button type="button" class="btn o" id="sqllab-run">Run Query</button>' +
         '<button type="button" class="btn o" id="sqllab-clear">Clear</button>' +
-        '<button type="button" class="btn" id="sqllab-submit">Submit</button>' +
+        '<button type="button" class="btn" id="sqllab-submit">Submit Answer</button>' +
         '</div>' +
         '<div class="ed-layout' + (runRes && runRes.err ? ' has-diag' : '') + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL Level 1 editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">SQL Error</h3><div id="er">' + (runRes && runRes.err ? renderStructuredDiagHtml({ ok: false, err: runRes.err, compile: false }, SQL_LAB_STATE.drafts[q.id] || "", "sql") : '') + '</div></div>' +
         '</div>' +
         '<div class="bot"><div class="ws-out-box"><h3 style="margin:0">Execution Output</h3><div id="out" style="min-height:84px">' +
-        (runRes ? (runRes.err ? '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : '<div><b>' + esc(runRes.message || 'Executed') + '</b>' + renderSqlTableHtml(runRes.columns, runRes.rows) + '</div>') : 'Run your SQL query to see schema or table results.') +
+        (runRes ? (runRes.err ? execLogsHtml + '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : execLogsHtml + execTablesHtml) : 'Run your SQL query to see database confirmations, schema, and table results.') +
         '</div></div></div>' +
-        '</div></div></div>';
+        '<div id="sqllab-sub-res" style="margin-top:10px">' +
+        (subRes
+          ? '<div class="tc" style="border-left:4px solid ' + (subRes.passed ? 'var(--ok)' : 'var(--bad)') + '">' +
+            '<b>' + (subRes.passed ? 'Passed · Marks Awarded: 10 / 10 ✓' : 'Failed · Marks Awarded: 0 / 10 ✗') + '</b>' +
+            '<div style="font-size:12.5px;margin-top:4px">Open Test Cases: <b>' + (subRes.openTest && subRes.openTest.passed ? 'Passed ✓' : 'Failed ✗') + '</b> · Hidden Test Cases: <b>' + esc((subRes.hiddenTest && subRes.hiddenTest.status) || 'Failed ✗') + '</b></div>' +
+            (subRes.openTest && subRes.openTest.err ? '<div class="warn" style="margin-top:6px">' + esc(subRes.openTest.err) + '</div>' : '') +
+            '</div>'
+          : (q.passed ? '<div class="tc" style="border-left:4px solid var(--ok)"><b>Saved Submission:</b> Passed · Marks Awarded: 10 / 10 ✓</div>' : '')) +
+        '</div></div></div></div>';
 
       wireTop();
+      applyTheme(getTheme());
+      if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
       const ta = $("code");
       ta.value = SQL_LAB_STATE.drafts[q.id] || "";
       const flushSqlDraft = () => {
@@ -7967,8 +8119,7 @@
             if (resData.ok && resData.progress && SQL_LAB_STATE.data) {
               SQL_LAB_STATE.data.progress = resData.progress;
               const qItem = (SQL_LAB_STATE.data.questions || []).find(x => x.id === targetId);
-              if (qItem && resData.passed) qItem.passed = true;
-              if (qItem && resData.passed) qItem.score = 10;
+              if (qItem && resData.passed) { qItem.passed = true; qItem.score = 10; }
             }
           } else {
             SQL_LAB_STATE.outByQ[targetId] = resData;
@@ -7998,7 +8149,26 @@
         flushSqlDraft();
         rSqlLab();
       };
-      if ($("sqllab-back")) $("sqllab-back").onclick = () => { flushSqlDraft(); go("courses"); };
+      if ($("sqllab-back")) $("sqllab-back").onclick = () => { flushSqlDraft(); go("sqlsets"); };
+      if ($("sqllab-finish")) $("sqllab-finish").onclick = async () => {
+        flushSqlDraft();
+        try {
+          const fr = await authFetch("/api/sql/lab/finish", { method: "POST", credentials: "same-origin" });
+          const fd = await fr.json().catch(() => ({}));
+          if (fr.ok && fd.ok && fd.progress && SQL_LAB_STATE.data) SQL_LAB_STATE.data.progress = fd.progress;
+        } catch (_) { }
+        go("sqlfinish");
+      };
+      app.querySelectorAll("[data-sql-sec]").forEach(btn => btn.onclick = () => {
+        flushSqlDraft();
+        const nextSecId = btn.dataset.sqlSec;
+        const nextSec = sections.find(s => s.id === nextSecId);
+        SQL_LAB_STATE.curSecId = nextSecId;
+        if (nextSec && nextSec.questionIds && nextSec.questionIds.length) {
+          SQL_LAB_STATE.curId = nextSec.questionIds[0];
+        }
+        rSqlLab();
+      });
       app.querySelectorAll("[data-sqllab-q]").forEach(btn => btn.onclick = () => {
         flushSqlDraft();
         SQL_LAB_STATE.curId = btn.dataset.sqllabQ;
