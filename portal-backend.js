@@ -1157,6 +1157,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       aptMcq: u.aptMcq,
       linuxWatched,
       dsa,
+      sqlLab: u.sqlLab || null,
       codeLib,
       manualUnlocks: u.manualUnlocks
     });

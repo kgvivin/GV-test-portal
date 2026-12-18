@@ -7202,7 +7202,8 @@
       const pyMeta = ov("py", "PYTHON", "Python Programming & Problem Solving · Levels 1 – 6", "assets/images/cat-python.svg");
       const javaMeta = ov("java", "JAVA", "Core Java & OOP Coding Assessments · Levels 1 – 5", "assets/images/cat-java.svg");
       const linMeta = ov("linux", "LINUX", "Command Line, File Systems & User Administration", "assets/images/cat-linux.svg");
-      const dsaMeta = ov("dsa", "DATA STRUCTURES & ALGORITHMS", "8 Coding-Only Levels · Real Test-Case Validation", "assets/images/cat-dsa.svg");
+      const dsaMeta = ov("dsa", "DATA STRUCTURES & ALGORITHMS", "8 Structured Modules · Programming Video Lessons", "assets/images/cat-dsa.svg");
+      const sqlMeta = ov("sql", "SQL / DATABASE PROGRAMMING", "Level 1 Set 1 (CREATE TABLE, DDL & DML) + Real SQLite Lab", "assets/images/cat-sql.svg");
 
       const statusBadge = (unlocked, manual, openMsg, lockMsg) => {
         if (unlocked) {
@@ -7250,17 +7251,31 @@
         statusBadge(true, false, 'Video Lessons', '') +
         '<button type="button" class="btn" id="dsa-open">Continue Learning</button></div>';
 
+      const sqlCourseCardHtml =
+        '<div class="card dash-card gvp-course-card" id="home-sql-card" role="button" tabindex="0" style="cursor:pointer">' +
+        '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
+        '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
+        '<p>' + esc(sqlMeta.desc) + '</p>' +
+        statusBadge(true, false, 'Open · Level 1 Set 1 Ready', '') +
+        '<button type="button" class="btn" id="home-sql-open">Continue Learning</button></div>';
+
       return [
         aptCardHtml,
         cCardHtml,
         makeLangCard("cpp", cppMeta),
         makeLangCard("py", pyMeta),
         makeLangCard("java", javaMeta),
+        sqlCourseCardHtml,
         linuxCourseCardHtml,
         dsaCardHtml
       ].join("");
     }
     function wireSevenCoursesGrid() {
+      if ($("home-sql-card")) {
+        $("home-sql-card").onclick = () => go("sqllab");
+        $("home-sql-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("sqllab"); } };
+      }
+      if ($("home-sql-open")) $("home-sql-open").onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); go("sqllab"); };
       if ($("home-linux-card")) {
         $("home-linux-card").onclick = () => go("linux");
         $("home-linux-card").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("linux"); } };
