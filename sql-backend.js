@@ -299,6 +299,10 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
 async function handleSqlRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
   if (!pathname.startsWith('/api/sql/')) return false;
+  if (pathname.startsWith('/api/sql/lab/')) {
+    const { handleSqlLabRoute } = require('./sql-lab-level1');
+    return await handleSqlLabRoute(req, reqUrl, res, sendJson);
+  }
 
   if (req.method === 'GET' && pathname === '/api/sql/questions') {
     sendJson(res, 200, { ok: true, engine: 'SQLite 3.50.4 (node:sqlite isolated memory DB)', levels: PUBLIC_SQL_LEVELS });
@@ -467,6 +471,9 @@ module.exports = {
   executeSingleCase,
   tablesMatch,
   evaluateSqlSet,
+  validateStudentSql,
+  splitTopLevelSql,
+  normalizeRows,
   PUBLIC_SQL_LEVELS,
   SQL_LEVEL_DEFS
 };

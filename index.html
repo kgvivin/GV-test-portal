@@ -6823,6 +6823,7 @@
           aptleveltest: "Aptitude Examination – WS Portal",
           linux: "Linux Essentials – WS Portal",
           practice: "Practice — Own Code Editor | WS Portal",
+          sqllab: "SQL Lab – Level 1 | WS Portal",
           admin: "Admin Lock – WS Portal",
           adminpanel: "Admin Settings – WS Portal"
         };
@@ -6857,7 +6858,8 @@
         aptmcq: rAptMcq,
         aptleveltest: rAptLevelTest,
         linux: rLinux,
-        practice: rPractice
+        practice: rPractice,
+        sqllab: rSqlLab
       };
       (views[V] || rHome)();
     }
@@ -7272,7 +7274,7 @@
     function rCourses() {
       app.innerHTML = topbar('<span>ALL 7 COURSES</span>') +
         '<div class="wrap gvp-fade-in">' +
-        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="crs-back">← Back to Dashboard</button><button type="button" class="btn" id="crs-practice-editor">Practice — Own Code Editor (C / C++ / Python / Java / SQL)</button></div>' +
+        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="crs-back">← Back to Dashboard</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="crs-sql-lab">SQL Lab · Level 1 Set 1</button><button type="button" class="btn" id="crs-practice-editor">Practice — Own Code Editor (C / C++ / Python / Java / SQL)</button></div></div>' +
         '<section id="courses-section">' +
         '<div class="gvp-sec-head"><div><h2 style="margin:0">All 7 Learning Areas</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Select any learning track below to open lessons, practice problems, or assessments.</p></div></div>' +
         '<div class="cards cards-7" id="home-courses-grid">' + buildSevenCoursesHtml() + '</div>' +
@@ -7281,6 +7283,7 @@
       wireTop();
       wireSevenCoursesGrid();
       if ($("crs-back")) $("crs-back").onclick = () => go("home");
+      if ($("crs-sql-lab")) $("crs-sql-lab").onclick = () => go("sqllab");
       if ($("crs-practice-editor")) $("crs-practice-editor").onclick = () => openPracticeEditor("c");
     }
     function rDownload() {
@@ -7788,6 +7791,204 @@
         if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
       };
       $("prac-back").onclick = () => goBack();
+    }
+    const SQL_LAB_STATE = { loaded: false, loading: false, data: null, err: "", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
+    async function loadSqlLabLevel1(force = false) {
+      if (SQL_LAB_STATE.loading || (SQL_LAB_STATE.loaded && !force)) return;
+      SQL_LAB_STATE.loading = true;
+      SQL_LAB_STATE.err = "";
+      try {
+        const r = await authFetch("/api/sql/lab/level1", { credentials: "same-origin" });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d && d.ok && d.data) {
+          SQL_LAB_STATE.loaded = true;
+          SQL_LAB_STATE.data = d.data;
+        } else {
+          SQL_LAB_STATE.err = (d && d.err) || ("Unable to load SQL Lab (HTTP " + r.status + ").");
+        }
+      } catch (_) {
+        SQL_LAB_STATE.err = "Unable to connect to SQL Lab backend.";
+      }
+      SQL_LAB_STATE.loading = false;
+      if (V === "sqllab") rSqlLab();
+    }
+    function renderSqlTableHtml(cols, rows) {
+      if (!Array.isArray(cols) || !cols.length) return "";
+      const head = "<tr>" + cols.map(c => "<th style='text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd)'>" + esc(c) + "</th>").join("") + "</tr>";
+      const body = (rows || []).map(rw => "<tr>" + cols.map((_, i) => "<td style='padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.06)'>" + esc(rw[i] == null ? "NULL" : rw[i]) + "</td>").join("") + "</tr>").join("");
+      return "<div style='overflow-x:auto;margin-top:6px'><table style='width:100%;border-collapse:collapse;font-size:12.5px'>" + head + body + "</table></div>";
+    }
+    function rSqlLab() {
+      if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
+      if (SQL_LAB_STATE.loading && !SQL_LAB_STATE.data) {
+        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Level 1 – Set 1...</p></div></div>' + foot;
+        wireTop();
+        return;
+      }
+      if (SQL_LAB_STATE.err && !SQL_LAB_STATE.data) {
+        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="warn">' + esc(SQL_LAB_STATE.err) + '</div><button type="button" class="btn o" id="sqllab-bk" style="margin-top:10px">← Back</button></div>' + foot;
+        wireTop();
+        if ($("sqllab-bk")) $("sqllab-bk").onclick = () => go("home");
+        return;
+      }
+      const d = SQL_LAB_STATE.data || { sets: [], questions: [], progress: { totalScore: 0, maxScore: 40, passedCount: 0, totalQuestions: 4, finished: false } };
+      const qs = d.questions || [];
+      const set1 = (d.sets || []).find(s => s.setNumber === 1) || { sections: [] };
+      const q = qs.find(x => x.id === SQL_LAB_STATE.curId) || qs[0];
+      if (!q) {
+        app.innerHTML = topbar('<span>SQL LAB · LEVEL 1</span>') + '<div class="wrap"><div class="card">No SQL questions available.</div></div>' + foot;
+        wireTop();
+        return;
+      }
+      SQL_LAB_STATE.curId = q.id;
+      const savedDraft = loadPerQuestionDraft("sql", "level1", "set1", q.id);
+      if (SQL_LAB_STATE.drafts[q.id] == null) {
+        SQL_LAB_STATE.drafts[q.id] = (savedDraft && typeof savedDraft.code === "string")
+          ? savedDraft.code
+          : (typeof q.savedCode === "string" ? q.savedCode : (q.tpl || ""));
+      }
+      if (!SQL_LAB_STATE.outByQ[q.id] && savedDraft && savedDraft.outObj) SQL_LAB_STATE.outByQ[q.id] = savedDraft.outObj;
+      if (!SQL_LAB_STATE.submitByQ[q.id] && savedDraft && savedDraft.submitObj) SQL_LAB_STATE.submitByQ[q.id] = savedDraft.submitObj;
+
+      const prog = d.progress || { totalScore: 0, maxScore: 40, passedCount: 0, totalQuestions: 4, finished: false };
+      const secHtml = (set1.sections || []).map(sec => {
+        const secQs = sec.questionIds.map(qid => qs.find(x => x.id === qid)).filter(Boolean);
+        return '<div class="tc" style="margin-top:8px">' +
+          '<div style="font-weight:700;font-size:13px;color:var(--lav-tx)">' + esc(sec.title) + ' (' + secQs.length + ' ' + (secQs.length === 1 ? 'Question' : 'Questions') + ')</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
+          secQs.map(sq => {
+            const active = sq.id === q.id;
+            const markTag = sq.passed ? ' · 10/10 ✓' : ' · 0/10';
+            return '<button type="button" class="adm-tab' + (active ? ' on' : '') + '" data-sqllab-q="' + esc(sq.id) + '">Q' + sq.questionNumber + ': ' + esc(sq.title) + markTag + '</button>';
+          }).join("") +
+          '</div></div>';
+      }).join("");
+
+      const runRes = SQL_LAB_STATE.outByQ[q.id] || null;
+      const subRes = SQL_LAB_STATE.submitByQ[q.id] || null;
+      const renderSeq = ++SQL_LAB_STATE.seq;
+
+      app.innerHTML =
+        '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled("sql1") ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed("sql1") ? 'on' : 'off') + '" data-mob-tab="problem">' +
+        topbar('<span>SQL · LEVEL 1 · SET 1</span>') +
+        '<div class="split">' +
+        '<div class="pl">' +
+        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+        '<button type="button" class="btn o" id="sqllab-back">← Courses</button>' +
+        '<span class="tag ' + (prog.finished ? 'Completed' : 'Unlocked') + '">Set 1 Score: ' + prog.totalScore + ' / ' + prog.maxScore + (prog.finished ? ' · FINISHED ✓' : ' (' + prog.passedCount + '/4 Passed)') + '</span>' +
+        '</div>' +
+        secHtml +
+        '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
+        (d.sets || []).map(st => '<span class="tag ' + (st.active ? 'Completed' : 'Locked') + '" style="font-size:11.5px">' + esc(st.title) + '</span>').join("") +
+        '</div>' +
+        '<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">' +
+        '<div class="gvp-bar-between"><h2 style="margin:0">Question ' + q.questionNumber + ': ' + esc(q.title) + '</h2><span class="tag ' + (q.passed ? 'Completed' : 'InProgress') + '">' + (q.passed ? '10 / 10 Marks ✓' : '0 / 10 Marks') + '</span></div>' +
+        '<p style="white-space:pre-line;margin:8px 0">' + esc(q.problem) + '</p>' +
+        '<div class="given"><b>Expected Task:</b> ' + esc(q.expectedTask) + '<br><span style="color:var(--mu)">Commands: ' + esc((q.commands || []).join(', ')) + '</span></div>' +
+        '<div class="given" style="margin-top:8px"><b>Open Test Case:</b> ' + esc(q.openTestDesc) + '<br><span style="color:var(--mu)">Hidden Test Case: Server-side isolated validation</span></div>' +
+        '<div id="sqllab-sub-res" style="margin-top:10px">' +
+        (subRes
+          ? '<div class="tc" style="border-left:4px solid ' + (subRes.passed ? 'var(--ok)' : 'var(--bad)') + '">' +
+            '<b>Submission: ' + (subRes.passed ? 'PASSED (10 / 10 Marks) ✓' : 'FAILED (0 / 10 Marks) ✗') + '</b>' +
+            '<div style="font-size:12.5px;margin-top:4px">Open Test Case: <b>' + (subRes.openTest && subRes.openTest.passed ? 'Passed ✓' : 'Failed ✗') + '</b> · Hidden Test Case: <b>' + esc((subRes.hiddenTest && subRes.hiddenTest.status) || 'Failed ✗') + '</b></div>' +
+            (subRes.openTest && subRes.openTest.err ? '<div class="warn" style="margin-top:6px">' + esc(subRes.openTest.err) + '</div>' : '') +
+            '</div>'
+          : (q.passed ? '<div class="tc"><b>Saved Submission:</b> Passed (10 / 10 Marks ✓)</div>' : '')) +
+        '</div>' + foot +
+        '</div>' +
+        '<div class="pr">' +
+        '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>SQL editor on mobile is disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to code.</div>' +
+        '<div class="ws-ed-actions">' +
+        '<button type="button" class="btn o" id="sqllab-run">Run Query</button>' +
+        '<button type="button" class="btn o" id="sqllab-clear">Clear</button>' +
+        '<button type="button" class="btn" id="sqllab-submit">Submit</button>' +
+        '</div>' +
+        '<div class="ed-layout' + (runRes && runRes.err ? ' has-diag' : '') + '" id="ed-layout">' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL Level 1 editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">SQL Error</h3><div id="er">' + (runRes && runRes.err ? renderStructuredDiagHtml({ ok: false, err: runRes.err, compile: false }, SQL_LAB_STATE.drafts[q.id] || "", "sql") : '') + '</div></div>' +
+        '</div>' +
+        '<div class="bot"><div class="ws-out-box"><h3 style="margin:0">Execution Output</h3><div id="out" style="min-height:84px">' +
+        (runRes ? (runRes.err ? '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : '<div><b>' + esc(runRes.message || 'Executed') + '</b>' + renderSqlTableHtml(runRes.columns, runRes.rows) + '</div>') : 'Run your SQL query to see schema or table results.') +
+        '</div></div></div>' +
+        '</div></div></div>';
+
+      wireTop();
+      const ta = $("code");
+      ta.value = SQL_LAB_STATE.drafts[q.id] || "";
+      const flushSqlDraft = () => {
+        if (ta) SQL_LAB_STATE.drafts[q.id] = ta.value;
+        savePerQuestionDraft("sql", "level1", "set1", q.id, {
+          code: SQL_LAB_STATE.drafts[q.id],
+          outObj: SQL_LAB_STATE.outByQ[q.id] || null,
+          submitObj: SQL_LAB_STATE.submitByQ[q.id] || null
+        });
+      };
+      const execSqlLab = async (isSubmit) => {
+        const callSeq = SQL_LAB_STATE.seq;
+        const targetId = q.id;
+        const code = ta.value;
+        SQL_LAB_STATE.drafts[targetId] = code;
+        flushSqlDraft();
+        if (!String(code || "").trim()) {
+          if (SQL_LAB_STATE.seq === callSeq && $("er") && $("ed-layout")) {
+            $("er").innerHTML = renderStructuredDiagHtml({ ok: false, err: "Input / SQL Error: Editor is empty.", compile: false }, "", "sql");
+            $("ed-layout").classList.add("has-diag");
+          }
+          return;
+        }
+        const endpoint = isSubmit ? "/api/sql/lab/submit" : "/api/sql/lab/run";
+        if (isSubmit && $("sqllab-submit")) $("sqllab-submit").disabled = true;
+        if (!isSubmit && $("sqllab-run")) $("sqllab-run").disabled = true;
+        try {
+          const r = await authFetch(endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qId: targetId, code })
+          });
+          const resData = await r.json().catch(() => ({ ok: false, err: "Invalid response from server." }));
+          if (isSubmit) {
+            SQL_LAB_STATE.submitByQ[targetId] = resData;
+            if (resData.ok && resData.progress && SQL_LAB_STATE.data) {
+              SQL_LAB_STATE.data.progress = resData.progress;
+              const qItem = (SQL_LAB_STATE.data.questions || []).find(x => x.id === targetId);
+              if (qItem && resData.passed) qItem.passed = true;
+              if (qItem && resData.passed) qItem.score = 10;
+            }
+          } else {
+            SQL_LAB_STATE.outByQ[targetId] = resData;
+          }
+          savePerQuestionDraft("sql", "level1", "set1", targetId, {
+            code,
+            outObj: SQL_LAB_STATE.outByQ[targetId] || null,
+            submitObj: SQL_LAB_STATE.submitByQ[targetId] || null
+          });
+          if (SQL_LAB_STATE.seq === callSeq && V === "sqllab" && SQL_LAB_STATE.curId === targetId) {
+            rSqlLab();
+          }
+        } finally {
+          if (SQL_LAB_STATE.seq === callSeq) {
+            if ($("sqllab-submit")) $("sqllab-submit").disabled = false;
+            if ($("sqllab-run")) $("sqllab-run").disabled = false;
+          }
+        }
+      };
+      wire(ta, $("gut"), $("pop"), () => execSqlLab(false), flushSqlDraft, "sql");
+      if ($("sqllab-run")) $("sqllab-run").onclick = () => execSqlLab(false);
+      if ($("sqllab-submit")) $("sqllab-submit").onclick = () => execSqlLab(true);
+      if ($("sqllab-clear")) $("sqllab-clear").onclick = () => {
+        ta.value = "";
+        SQL_LAB_STATE.drafts[q.id] = "";
+        SQL_LAB_STATE.outByQ[q.id] = null;
+        flushSqlDraft();
+        rSqlLab();
+      };
+      if ($("sqllab-back")) $("sqllab-back").onclick = () => { flushSqlDraft(); go("courses"); };
+      app.querySelectorAll("[data-sqllab-q]").forEach(btn => btn.onclick = () => {
+        flushSqlDraft();
+        SQL_LAB_STATE.curId = btn.dataset.sqllabQ;
+        rSqlLab();
+      });
     }
     function rLang() {
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
@@ -8444,6 +8645,26 @@
         hd.map((p, i) => '<div class="tc">Hidden Test Case ' + (i + 1) + st(p) + "</div>").join("") +
         (r ? '<div class="tc">Score: <b>' + dispScore + " / " + dispMax + '</b> · ' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
     }
+    function getPerQuestionStateKey(courseId, levelId, setId, qId) {
+      const stu = String(U || USER_EMAIL || "guest").trim().toLowerCase();
+      return "ws_qstate_v1:" + stu + ":" + String(courseId || "") + ":" + String(levelId || "") + ":" + String(setId || "") + ":" + String(qId || "");
+    }
+    function loadPerQuestionDraft(courseId, levelId, setId, qId) {
+      try {
+        if (typeof localStorage === "undefined") return null;
+        const raw = localStorage.getItem(getPerQuestionStateKey(courseId, levelId, setId, qId));
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function savePerQuestionDraft(courseId, levelId, setId, qId, patch) {
+      try {
+        if (typeof localStorage === "undefined") return;
+        const key = getPerQuestionStateKey(courseId, levelId, setId, qId);
+        const prev = loadPerQuestionDraft(courseId, levelId, setId, qId) || {};
+        const next = Object.assign({}, prev, patch || {}, { updatedAt: Date.now() });
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch (_) { }
+    }
     function rExam() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att;
       if (!att || !isTrackUnlocked(c) || (att.l > P[c].unlocked && P[c].done[att.l] == null)) {
@@ -8451,10 +8672,27 @@
         go("levels");
         return;
       }
-      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), rs = att.res[qi];
+      window.__wsExamRenderSeq = (window.__wsExamRenderSeq || 0) + 1;
+      const myRenderSeq = window.__wsExamRenderSeq;
+      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), lvId = cat.levelNum || 1;
+      const savedDraft = loadPerQuestionDraft(c, lvId, att.l, qi);
       att.ui = att.ui || {};
+      if (!att.ui[qi] && savedDraft) {
+        att.ui[qi] = {
+          cin: savedDraft.cin != null ? savedDraft.cin : q.s,
+          out: savedDraft.out || "",
+          diag: savedDraft.diag || "",
+          errLine: Number(savedDraft.errLine || 0),
+          rawErr: savedDraft.rawErr || "",
+          mobTab: savedDraft.mobTab || "problem"
+        };
+      }
       const ui = att.ui[qi] || (att.ui[qi] = { cin: q.s, out: "", diag: "", errLine: 0 });
-      if (att.code[qi] == null) att.code[qi] = cat.tpl || TPL;
+      if (att.code[qi] == null) {
+        att.code[qi] = (savedDraft && savedDraft.code != null) ? savedDraft.code : (cat.tpl || TPL);
+      }
+      if (!att.res[qi] && savedDraft && savedDraft.res) att.res[qi] = savedDraft.res;
+      const rs = att.res[qi];
       const fmtTm = ms => {
         const rem = Math.max(0, Number.isFinite(ms) ? ms : 30 * 60000);
         return String(Math.floor(rem / 60000)).padStart(2, "0") + ":" + String(Math.floor(rem / 1000) % 60).padStart(2, "0");
@@ -8473,9 +8711,24 @@
         "</div>" +
         '<div class="bot"><div class="ws-in-box"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea></div><div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div></div>';
       const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "";
+      const flushCurrentQ = () => {
+        if (ta) att.code[qi] = ta.value;
+        if ($("cin")) ui.cin = $("cin").value;
+        savePerQuestionDraft(c, lvId, att.l, qi, {
+          code: att.code[qi],
+          cin: ui.cin,
+          out: ui.out || "",
+          diag: ui.diag || "",
+          errLine: Number(ui.errLine || 0),
+          rawErr: ui.rawErr || "",
+          mobTab: ui.mobTab || "problem",
+          res: att.res[qi] || null
+        });
+      };
       const edCtl = wire(ta, $("gut"), $("pop"), () => run(), () => {
         att.code[qi] = ta.value;
         ui.errLine = 0;
+        savePerQuestionDraft(c, lvId, att.l, qi, { code: ta.value, errLine: 0 });
         save();
       }, lang);
       if ($("ws-mob-tabs")) {
@@ -8487,69 +8740,91 @@
         });
       }
       if (ui.errLine > 0) edCtl.setErrLine(ui.errLine);
-      $("cin").oninput = () => { ui.cin = $("cin").value; save() };
-      const showDiag = (r) => {
-        const rawErr = compilerMsg(r, ta.value);
-        const html = renderStructuredDiagHtml(r, ta.value, lang);
+      $("cin").oninput = () => { ui.cin = $("cin").value; savePerQuestionDraft(c, lvId, att.l, qi, { cin: ui.cin }); save() };
+      const showDiag = (r, srcCodeOverride) => {
+        const srcCode = srcCodeOverride != null ? srcCodeOverride : ta.value;
+        const rawErr = compilerMsg(r, srcCode);
+        const html = renderStructuredDiagHtml(r, srcCode, lang);
         const L = Number((r && r._diagLine) || errLine(r) || 0);
-        $("er").innerHTML = html;
-        $("ed-layout").classList.add("has-diag");
-        edCtl.setErrLine(L);
         ui.diag = html;
         ui.errLine = L;
         ui.rawErr = rawErr;
+        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi) {
+          if ($("er")) $("er").innerHTML = html;
+          if ($("ed-layout")) $("ed-layout").classList.add("has-diag");
+          edCtl.setErrLine(L);
+        }
       };
       const clearDiag = () => {
-        $("er").innerHTML = "";
-        $("ed-layout").classList.remove("has-diag");
-        edCtl.setErrLine(0);
         ui.diag = "";
         ui.errLine = 0;
         ui.rawErr = "";
+        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi) {
+          if ($("er")) $("er").innerHTML = "";
+          if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
+          edCtl.setErrLine(0);
+        }
       };
       let __wsRunSeq = 0;
       const run = async () => {
         const seq = ++__wsRunSeq;
-        const outEl = $("out");
-        outEl.textContent = "Running...";
-        clearDiag();
+        const runRenderSeq = myRenderSeq;
+        const runQi = qi;
+        const runCode = ta.value;
+        att.code[runQi] = runCode;
         ui.cin = $("cin").value;
-        const r = await runLangCode(lang, ta.value, ui.cin);
+        const isStillActive = () => (window.__wsExamRenderSeq === runRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === runQi);
+        if (isStillActive() && $("out")) $("out").textContent = "Running...";
+        clearDiag();
+        const r = await runLangCode(lang, runCode, ui.cin);
         if (seq !== __wsRunSeq) return;
         if (!r.ok && r.err) {
-          outEl.textContent = r.out || "";
-          showDiag(r);
-          if (errLine(r)) {
-            const L = errLine(r), ls = ta.value.split("\n");
-            let pos = 0;
-            for (let i = 0; i < L - 1; i++) pos += ls[i].length + 1;
-            ta.focus();
-            ta.setSelectionRange(pos, pos + (ls[L - 1] || "").length);
+          ui.out = r.out || "";
+          showDiag(r, runCode);
+          if (isStillActive()) {
+            if ($("out")) $("out").textContent = ui.out;
+            if (errLine(r)) {
+              const L = errLine(r), ls = runCode.split("\n");
+              let pos = 0;
+              for (let i = 0; i < L - 1; i++) pos += ls[i].length + 1;
+              ta.focus();
+              ta.setSelectionRange(pos, pos + (ls[L - 1] || "").length);
+            }
           }
         } else {
-          outEl.textContent = r.out || "";
+          ui.out = r.out || "";
+          if (isStillActive() && $("out")) $("out").textContent = ui.out;
         }
-        ui.out = outEl.textContent;
+        savePerQuestionDraft(c, lvId, att.l, runQi, {
+          code: att.code[runQi],
+          cin: ui.cin,
+          out: ui.out,
+          diag: ui.diag,
+          errLine: ui.errLine,
+          rawErr: ui.rawErr
+        });
         save();
       };
-      window.__cExamSetDiag = (r) => { if (!r || r.ok) clearDiag(); else showDiag(r); save(); };
+      window.__cExamSetDiag = (r, srcCodeOverride) => { if (!r || r.ok) clearDiag(); else showDiag(r, srcCodeOverride); save(); };
       $("run").onclick = run;
       if ($("clr-code")) $("clr-code").onclick = () => {
         ta.value = "";
         att.code[qi] = "";
         ta.dispatchEvent(new Event("input"));
         $("out").textContent = "";
+        ui.out = "";
         clearDiag();
+        savePerQuestionDraft(c, lvId, att.l, qi, { code: "", out: "", diag: "", errLine: 0, rawErr: "" });
         save();
       };
       $("sub").onclick = () => submitQ();
-      app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { att.cur = +b.dataset.q; save(); render() });
-      if ($("prevq")) $("prevq").onclick = () => { if (att.cur > 0) { att.cur--; save(); render() } };
-      if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { att.cur++; save(); render() } };
+      app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { flushCurrentQ(); att.cur = +b.dataset.q; save(); render(); });
+      if ($("prevq")) $("prevq").onclick = () => { if (att.cur > 0) { flushCurrentQ(); att.cur--; save(); render(); } };
+      if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { flushCurrentQ(); att.cur++; save(); render(); } };
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      if ($("gvp-back")) $("gvp-back").onclick = () => goBack();
-      $("fin").onclick = () => modal("Are you sure you want to finish this test?", [["Continue Test", null, "o"], ["Finish Test", () => finish(c), "r"]]);
+      if ($("gvp-back")) $("gvp-back").onclick = () => { flushCurrentQ(); goBack(); };
+      $("fin").onclick = () => { flushCurrentQ(); modal("Are you sure you want to finish this test?", [["Continue Test", null, "o"], ["Finish Test", () => finish(c), "r"]]); };
       const openedAt = Date.now();
       clearInterval(tick);
       tick = setInterval(() => {
@@ -8562,9 +8837,10 @@
     }
     async function submitQ() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
-      if (att._submittingQ) return;
-      att._submittingQ = true;
-      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), taEl = $("code");
+      if (!att || att._submittingQ) return;
+      const myRenderSeq = window.__wsExamRenderSeq || 0;
+      const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), taEl = $("code"), lvId = cat.levelNum || 1;
+      const isSameQuestionView = () => (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi);
       const liveCode = taEl ? taEl.value : (att.code[qi] != null ? att.code[qi] : (cat.tpl || TPL));
       att.code[qi] = liveCode;
       const code = liveCode, b = $("sub");
@@ -8574,7 +8850,8 @@
         if ($("rs")) $("rs").innerHTML = '<div class="warn">Submission blocked: Code editor is empty. Write your solution first.</div>';
         return;
       }
-      b.disabled = true;
+      att._submittingQ = true;
+      if (b) b.disabled = true;
       try {
         $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
         const allInputs = [T.op[0], ...T.hd];
@@ -8595,7 +8872,7 @@
             hd.push(o.ok && normAns(q, o.out) === normAns(q, ex(q, T.hd[i])));
           }
         }
-        if (typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes);
+        if (isSameQuestionView() && typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes, code);
         const qEval = window.GvpScoring.evaluateQuestionSubmission({ hd, opOk });
         const pr = att.res[qi];
         const prHp = pr ? (pr.hp != null ? pr.hp : Math.floor(Number(pr.score || 0) / window.GvpScoring.MARKS_PER_TEST_CASE)) : -1;
@@ -8612,8 +8889,10 @@
           cerr,
           err: firstErrRes ? String(firstErrRes.err || "") : "",
           compile: !!(firstErrRes && firstErrRes.compile),
-          openFail: best ? openFail : pr.openFail
+          openFail: best ? openFail : pr.openFail,
+          submittedAt: Date.now()
         };
+        savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: att.res[qi].submittedAt });
         saveLocalOnly();
         scheduleCloudSave(true);
         let clStatusHtml = "";
@@ -8730,9 +9009,10 @@
             clStatusHtml = '<div id="cl-save-banner" class="warn" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Code Library save failed: ' + esc((clErr && clErr.message) || "Network error") + '. Your submitted code is preserved.</span><button type="button" class="btn o" id="cl-retry-save">Retry Save</button></div>';
           }
         }
-        if (CUR === c && att.qs[att.cur] === qi && $("rs")) {
+        if (isSameQuestionView() && $("rs")) {
           $("rs").innerHTML = resBox(att.res[qi]) + srvVerifyNote + clStatusHtml;
         }
+        savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: Date.now() });
         if ($("cl-retry-save")) {
           $("cl-retry-save").onclick = async () => {
             const btn = $("cl-retry-save");

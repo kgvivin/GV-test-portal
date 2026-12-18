@@ -424,7 +424,7 @@ async function requestHandler(req, res) {
       'central-db.js', 'portal-backend.js', 'portal-store.json', 'auth-backend.js', 'auth-store.json',
       'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
       'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
-      'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js',
+      'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js', 'sql-lab-level1.js',
       'code-library-backend.js',
       'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
     ]);
