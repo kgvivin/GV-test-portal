@@ -9058,6 +9058,7 @@
           }
         }
         if (isSameQuestionView() && typeof window.__cExamSetDiag === "function") window.__cExamSetDiag(firstErrRes, code);
+        if (isSameQuestionView() && $("out")) $("out").textContent = opRes.out || "";
         const qEval = window.GvpScoring.evaluateQuestionSubmission({ hd, opOk });
         const pr = att.res[qi];
         const prHp = pr ? (pr.hp != null ? pr.hp : Math.floor(Number(pr.score || 0) / window.GvpScoring.MARKS_PER_TEST_CASE)) : -1;

@@ -55,7 +55,7 @@
       "functions": {
         "server.js": {
           "maxDuration": 30,
-          "includeFiles": "{index.html,favicon.ico,manifest.json,sw.js,robots.txt,sitemap.xml,firebase-client-config.json,apt-mcq-store.json,assets/**}"
+          "includeFiles": "{index.html,favicon.ico,manifest.json,sw.js,robots.txt,sitemap.xml,firebase-client-config.json,apt-mcq-store.json,assets/**,node_modules/pyodide/**,node_modules/java-parser/**}"
         }
       }
     }

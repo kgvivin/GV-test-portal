@@ -1,5 +1,17 @@
 const vm = require('vm');
-const javaParser = require('java-parser');
+let cachedJavaParser = null;
+let javaParserPromise = null;
+
+async function ensureJavaParser() {
+  if (cachedJavaParser) return cachedJavaParser;
+  if (!javaParserPromise) {
+    javaParserPromise = import('java-parser').then((mod) => {
+      cachedJavaParser = (mod && mod.parse) ? mod : (mod && mod.default ? mod.default : mod);
+      return cachedJavaParser;
+    });
+  }
+  return javaParserPromise;
+}
 
 const FORBIDDEN_PATTERNS = [
   { re: /\bjava\s*\.\s*lang\s*\.\s*(?:Runtime|ProcessBuilder|Process|Thread|ClassLoader|reflect)\b/, msg: 'Restricted system/reflection API in sandbox.' },
@@ -1481,8 +1493,11 @@ function compileJavaToJs(code) {
     }
   }
   let cst;
+  if (!cachedJavaParser) {
+    return { ok: false, compile: true, line: 0, err: 'Java parser not initialized.' };
+  }
   try {
-    cst = javaParser.parse(code);
+    cst = cachedJavaParser.parse(code);
   } catch (err) {
     const rawMsg = String(err && err.message ? err.message : 'Java syntax error');
     const lineMatch = rawMsg.match(/\bline:\s*(\d+)/i);
@@ -1518,4 +1533,4 @@ function runJavaProgram(code, inputStr) {
   }
 }
 
-module.exports = { compileJavaToJs, runJavaProgram };
+module.exports = { compileJavaToJs, runJavaProgram, ensureJavaParser };
