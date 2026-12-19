@@ -8,7 +8,10 @@
   },
   "scripts": {
     "start": "node server.js",
-    "admin:setup": "node scripts/reset-admin.js"
+    "admin:setup": "node scripts/reset-admin.js",
+    "vercel:build": "vercel build",
+    "vercel:preview": "vercel deploy",
+    "vercel:prod": "vercel deploy --prod"
   },
   "keywords": [
     "aptitude",
