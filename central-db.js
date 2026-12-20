@@ -237,6 +237,31 @@ async function initSchema() {
       updated_at BIGINT NOT NULL
     )`,
     `CREATE INDEX IF NOT EXISTS idx_ws_custom_q_course ON ws_custom_questions (course, level, set_num)`,
+    `CREATE TABLE IF NOT EXISTS ws_personal_access_requests (
+      email TEXT PRIMARY KEY,
+      uid TEXT DEFAULT '',
+      display_name TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      requested_at BIGINT NOT NULL,
+      last_attempt_at BIGINT NOT NULL,
+      reviewed_at BIGINT,
+      reviewed_by TEXT DEFAULT '',
+      decision_note TEXT DEFAULT ''
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ws_par_status ON ws_personal_access_requests (status, requested_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS ws_access_audit_log (
+      id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      target_email TEXT DEFAULT '',
+      target_uid TEXT DEFAULT '',
+      previous_value TEXT DEFAULT '',
+      new_value TEXT DEFAULT '',
+      actor_type TEXT NOT NULL DEFAULT 'admin',
+      actor_id TEXT NOT NULL DEFAULT '',
+      note TEXT DEFAULT '',
+      created_at BIGINT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ws_aal_created ON ws_access_audit_log (created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions (exp)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_email ON auth_sessions (email)`,
     `CREATE INDEX IF NOT EXISTS idx_portal_users_updated ON portal_users (updated_at DESC)`
@@ -507,6 +532,27 @@ async function migrateExistingJsonStoresOnce() {
             );
           }
         }
+        if (hasTable('ws_personal_access_requests')) {
+          for (const r of srcDb.prepare('SELECT * FROM ws_personal_access_requests').all()) {
+            const em = String(r.email || '').trim().toLowerCase();
+            if (!em) continue;
+            await execSql(
+              `INSERT INTO ws_personal_access_requests (email, uid, display_name, status, requested_at, last_attempt_at, reviewed_at, reviewed_by, decision_note)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (email) DO NOTHING`,
+              [em, r.uid || '', r.display_name || '', r.status || 'pending', Number(r.requested_at || now), Number(r.last_attempt_at || now), r.reviewed_at ? Number(r.reviewed_at) : null, r.reviewed_by || '', r.decision_note || '']
+            );
+          }
+        }
+        if (hasTable('ws_access_audit_log')) {
+          for (const r of srcDb.prepare('SELECT * FROM ws_access_audit_log').all()) {
+            if (!r.id) continue;
+            await execSql(
+              `INSERT INTO ws_access_audit_log (id, event_type, target_email, target_uid, previous_value, new_value, actor_type, actor_id, note, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING`,
+              [r.id, r.event_type || '', r.target_email || '', r.target_uid || '', r.previous_value || '', r.new_value || '', r.actor_type || 'admin', r.actor_id || '', r.note || '', Number(r.created_at || now)]
+            );
+          }
+        }
       } catch (err) {
         console.error('[DB MIGRATION WARN] SQLite->Postgres migration error:', err.message);
       } finally {
@@ -686,6 +732,19 @@ async function upsertAuthUser(userRec) {
     [email, uid, normRec.name || email, pwHash, normRec.role || 'student', createdAt, pwUpdAt, payloadStr]
   );
   return normRec;
+}
+
+async function deleteAuthUser(email, uid) {
+  await ensureDbReady();
+  const normEmail = String(email || '').trim().toLowerCase();
+  const normUid = uid ? String(uid).trim() : '';
+  if (normEmail) {
+    await execSql('DELETE FROM auth_users WHERE LOWER(TRIM(email)) = $1', [normEmail]);
+  }
+  if (normUid) {
+    await execSql('DELETE FROM auth_users WHERE uid = $1', [normUid]);
+  }
+  return true;
 }
 
 async function resolveStudentStorageKey(identifier) {
@@ -930,7 +989,138 @@ async function deleteSessionRow(sid) {
 async function deleteSessionsForEmail(email) {
   await ensureDbReady();
   const key = String(email || '').trim().toLowerCase();
-  await execSql('DELETE FROM auth_sessions WHERE email = $1', [key]);
+  await execSql('DELETE FROM auth_sessions WHERE LOWER(TRIM(email)) = $1', [key]);
+}
+
+async function deleteSessionsForUid(uid) {
+  await ensureDbReady();
+  const cleanUid = String(uid || '').trim();
+  if (!cleanUid) return;
+  await execSql('DELETE FROM auth_sessions WHERE uid = $1', [cleanUid]);
+}
+
+async function deleteNonInstitutionalStudentSessions() {
+  await ensureDbReady();
+  await execSql("DELETE FROM auth_sessions WHERE LOWER(role) = 'student' AND LOWER(TRIM(email)) NOT LIKE '%@bitsathy.ac.in'");
+}
+
+function mapPersonalAccessRow(r) {
+  if (!r) return null;
+  return {
+    email: String(r.email || '').trim().toLowerCase(),
+    uid: String(r.uid || '').trim(),
+    displayName: String(r.display_name || ''),
+    status: String(r.status || 'pending'),
+    requestedAt: Number(r.requested_at || 0),
+    lastAttemptAt: Number(r.last_attempt_at || r.requested_at || 0),
+    reviewedAt: r.reviewed_at != null ? Number(r.reviewed_at) : null,
+    reviewedBy: String(r.reviewed_by || ''),
+    decisionNote: String(r.decision_note || '')
+  };
+}
+
+async function getPersonalAccessRequest(email) {
+  await ensureDbReady();
+  const key = String(email || '').trim().toLowerCase();
+  if (!key) return null;
+  const row = await getOne(
+    'SELECT email, uid, display_name, status, requested_at, last_attempt_at, reviewed_at, reviewed_by, decision_note FROM ws_personal_access_requests WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+    [key]
+  );
+  return mapPersonalAccessRow(row);
+}
+
+async function listPersonalAccessRequests() {
+  await ensureDbReady();
+  const rows = await getAll(
+    `SELECT email, uid, display_name, status, requested_at, last_attempt_at, reviewed_at, reviewed_by, decision_note
+     FROM ws_personal_access_requests
+     ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'revoked' THEN 2 ELSE 3 END, last_attempt_at DESC, requested_at DESC`
+  );
+  return rows.map(mapPersonalAccessRow).filter(Boolean);
+}
+
+async function upsertPersonalAccessRequest(rec) {
+  await ensureDbReady();
+  const now = Date.now();
+  const email = String((rec && rec.email) || '').trim().toLowerCase();
+  if (!email) throw new Error('Email is required');
+  const allowedStatuses = new Set(['pending', 'approved', 'rejected', 'revoked']);
+  const status = allowedStatuses.has(String((rec && rec.status) || '')) ? String(rec.status) : 'pending';
+  const existing = await getPersonalAccessRequest(email);
+  const uid = String((rec && rec.uid !== undefined ? rec.uid : (existing && existing.uid)) || '').trim().slice(0, 128);
+  const displayName = String((rec && rec.displayName !== undefined ? rec.displayName : (existing && existing.displayName)) || '').trim().slice(0, 120);
+  const requestedAt = Number((rec && rec.requestedAt) || (existing && existing.requestedAt) || now);
+  const lastAttemptAt = Number((rec && rec.lastAttemptAt) || (existing && existing.lastAttemptAt) || now);
+  const reviewedAt = rec && rec.reviewedAt !== undefined
+    ? (rec.reviewedAt != null ? Number(rec.reviewedAt) : null)
+    : (existing ? existing.reviewedAt : null);
+  const reviewedBy = String((rec && rec.reviewedBy !== undefined ? rec.reviewedBy : (existing && existing.reviewedBy)) || '').trim().slice(0, 120);
+  const decisionNote = String((rec && rec.decisionNote !== undefined ? rec.decisionNote : (existing && existing.decisionNote)) || '').trim().slice(0, 400);
+
+  await execSql(
+    `INSERT INTO ws_personal_access_requests (email, uid, display_name, status, requested_at, last_attempt_at, reviewed_at, reviewed_by, decision_note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT (email) DO UPDATE SET
+       uid = CASE WHEN EXCLUDED.uid <> '' THEN EXCLUDED.uid ELSE ws_personal_access_requests.uid END,
+       display_name = CASE WHEN EXCLUDED.display_name <> '' THEN EXCLUDED.display_name ELSE ws_personal_access_requests.display_name END,
+       status = EXCLUDED.status,
+       requested_at = ws_personal_access_requests.requested_at,
+       last_attempt_at = EXCLUDED.last_attempt_at,
+       reviewed_at = EXCLUDED.reviewed_at,
+       reviewed_by = EXCLUDED.reviewed_by,
+       decision_note = EXCLUDED.decision_note`,
+    [email, uid, displayName, status, requestedAt, lastAttemptAt, reviewedAt, reviewedBy, decisionNote]
+  );
+  return getPersonalAccessRequest(email);
+}
+
+async function appendAccessAuditLog(entry) {
+  await ensureDbReady();
+  const now = Date.now();
+  const id = String((entry && entry.id) || ('aal_' + now + '_' + Math.random().toString(36).slice(2, 8)));
+  const rec = {
+    id,
+    eventType: String((entry && entry.eventType) || 'unknown').trim().slice(0, 48),
+    targetEmail: String((entry && entry.targetEmail) || '').trim().toLowerCase().slice(0, 200),
+    targetUid: String((entry && entry.targetUid) || '').trim().slice(0, 128),
+    previousValue: String((entry && entry.previousValue) || '').trim().slice(0, 120),
+    newValue: String((entry && entry.newValue) || '').trim().slice(0, 120),
+    actorType: String((entry && entry.actorType) || 'admin').trim().slice(0, 32),
+    actorId: String((entry && entry.actorId) || '').trim().slice(0, 120),
+    note: String((entry && entry.note) || '').trim().slice(0, 400),
+    createdAt: Number((entry && entry.createdAt) || now)
+  };
+  await execSql(
+    `INSERT INTO ws_access_audit_log (id, event_type, target_email, target_uid, previous_value, new_value, actor_type, actor_id, note, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [rec.id, rec.eventType, rec.targetEmail, rec.targetUid, rec.previousValue, rec.newValue, rec.actorType, rec.actorId, rec.note, rec.createdAt]
+  );
+  return rec;
+}
+
+async function listAccessAuditLog(limit = 100) {
+  await ensureDbReady();
+  const lim = Math.max(1, Math.min(300, Math.trunc(Number(limit) || 100)));
+  const rows = await getAll(
+    `SELECT id, event_type, target_email, target_uid, previous_value, new_value, actor_type, actor_id, note, created_at
+     FROM ws_access_audit_log
+     ORDER BY created_at DESC
+     LIMIT $1`,
+    [lim]
+  );
+  return rows.map(r => ({
+    id: r.id,
+    eventType: r.event_type,
+    targetEmail: r.target_email || '',
+    targetUid: r.target_uid || '',
+    previousValue: r.previous_value || '',
+    newValue: r.new_value || '',
+    actorType: r.actor_type || 'admin',
+    actorId: r.actor_id || '',
+    note: r.note || '',
+    createdAt: Number(r.created_at || 0)
+  }));
 }
 
 async function pruneExpiredSessions() {
@@ -1630,6 +1820,7 @@ module.exports = {
   getAuthUserByUid,
   getAllAuthUsers,
   upsertAuthUser,
+  deleteAuthUser,
   resolveStudentStorageKey,
   migrateStudentRecordsToUid,
   mergePortalPayloadSafe,
@@ -1640,6 +1831,13 @@ module.exports = {
   createSessionRow,
   deleteSessionRow,
   deleteSessionsForEmail,
+  deleteSessionsForUid,
+  deleteNonInstitutionalStudentSessions,
+  getPersonalAccessRequest,
+  listPersonalAccessRequests,
+  upsertPersonalAccessRequest,
+  appendAccessAuditLog,
+  listAccessAuditLog,
   pruneExpiredSessions,
   getAuthMeta,
   setAuthMeta,

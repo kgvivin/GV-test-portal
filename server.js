@@ -6,7 +6,7 @@ const zlib = require('zlib');
 const { handleCodeRoute } = require('./lang-runner');
 const { handlePortalRoute, readPortalUsersMap } = require('./portal-backend');
 const { handleAptMcqRoute } = require('./apt-mcq-backend');
-const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, handleAdminCoreRoute, checkAdminAuth, initAuthStore } = require('./auth-backend');
+const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, handleAdminCoreRoute, handleAdminLoginAccessRoute, checkAdminAuth, initAuthStore } = require('./auth-backend');
 const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 const { handleCodeLibraryRoute } = require('./code-library-backend');
@@ -362,6 +362,10 @@ async function requestHandler(req, res) {
     }
     if (reqUrl.pathname === '/api/admin/login' || reqUrl.pathname === '/api/admin/logout' || reqUrl.pathname === '/api/admin/overview' || reqUrl.pathname === '/api/admin/recover') {
       const handled = await handleAdminCoreRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
+    if (reqUrl.pathname.startsWith('/api/admin/login-access')) {
+      const handled = await handleAdminLoginAccessRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
     if (

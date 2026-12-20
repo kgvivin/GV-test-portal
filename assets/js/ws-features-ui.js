@@ -2,6 +2,7 @@
   'use strict';
 
   var SOUND_KEY = 'ws_sound_enabled';
+  var VOLUME_KEY = 'ws_sound_volume';
   var DISMISS_ANN_KEY = 'ws_dismissed_anns';
   var audioCtx = null;
 
@@ -20,6 +21,23 @@
     } catch (_) { }
   }
 
+  function getSoundVolume() {
+    try {
+      var v = parseFloat(localStorage.getItem(VOLUME_KEY));
+      return Number.isFinite(v) ? Math.max(0.05, Math.min(1, v)) : 0.8;
+    } catch (_) {
+      return 0.8;
+    }
+  }
+
+  function setSoundVolume(vol) {
+    var n = Math.max(0.05, Math.min(1, Number(vol) || 0.8));
+    try {
+      localStorage.setItem(VOLUME_KEY, String(n));
+    } catch (_) { }
+    return n;
+  }
+
   function playSound(kind) {
     if (!isSoundEnabled() || typeof window === 'undefined') return;
     var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -29,14 +47,16 @@
       if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(function () { });
       }
+      var volScale = getSoundVolume();
       var now = audioCtx.currentTime;
-      var tone = function (freq, dur, offset, type, gainVal) {
+      var tone = function (freq, dur, offset, type, baseGain) {
+        var peak = Math.max(0.005, (baseGain || 0.12) * volScale);
         var osc = audioCtx.createOscillator();
         var gain = audioCtx.createGain();
         osc.type = type || 'sine';
         osc.frequency.setValueAtTime(freq, now + (offset || 0));
         gain.gain.setValueAtTime(0.0001, now + (offset || 0));
-        gain.gain.exponentialRampToValueAtTime(gainVal || 0.05, now + (offset || 0) + 0.015);
+        gain.gain.exponentialRampToValueAtTime(peak, now + (offset || 0) + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + (offset || 0) + dur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -44,18 +64,39 @@
         osc.stop(now + (offset || 0) + dur + 0.02);
       };
       if (kind === 'pass') {
-        tone(523.25, 0.12, 0, 'triangle', 0.06);
-        tone(659.25, 0.12, 0.09, 'triangle', 0.06);
-        tone(783.99, 0.22, 0.18, 'triangle', 0.07);
-      } else if (kind === 'error') {
-        tone(250, 0.1, 0, 'sawtooth', 0.04);
-        tone(180, 0.16, 0.09, 'sawtooth', 0.04);
+        tone(523.25, 0.12, 0, 'triangle', 0.15);
+        tone(659.25, 0.12, 0.08, 'triangle', 0.16);
+        tone(783.99, 0.24, 0.17, 'triangle', 0.18);
+      } else if (kind === 'error' || kind === 'fail') {
+        tone(260, 0.11, 0, 'sawtooth', 0.11);
+        tone(175, 0.18, 0.09, 'sawtooth', 0.11);
       } else if (kind === 'notif') {
-        tone(880, 0.1, 0, 'sine', 0.045);
-        tone(1046.5, 0.16, 0.08, 'sine', 0.045);
+        tone(880, 0.1, 0, 'sine', 0.13);
+        tone(1108.73, 0.16, 0.08, 'sine', 0.14);
+      } else if (kind === 'save') {
+        tone(587.33, 0.08, 0, 'triangle', 0.13);
+        tone(880, 0.14, 0.07, 'triangle', 0.14);
+      } else if (kind === 'submit') {
+        tone(440, 0.08, 0, 'sine', 0.12);
+        tone(554.37, 0.1, 0.07, 'sine', 0.13);
+        tone(659.25, 0.16, 0.14, 'triangle', 0.15);
+      } else if (kind === 'accordion') {
+        tone(460, 0.05, 0, 'triangle', 0.08);
+        tone(580, 0.06, 0.03, 'triangle', 0.08);
+      } else if (kind === 'delete') {
+        tone(420, 0.06, 0, 'sine', 0.09);
+        tone(280, 0.09, 0.04, 'sine', 0.08);
+      } else if (kind === 'load') {
+        tone(523.25, 0.09, 0, 'sine', 0.08);
+        tone(659.25, 0.11, 0.07, 'sine', 0.08);
+        tone(783.99, 0.14, 0.14, 'sine', 0.09);
+      } else if (kind === 'open') {
+        tone(493.88, 0.07, 0, 'sine', 0.09);
+      } else if (kind === 'click') {
+        tone(620, 0.04, 0, 'sine', 0.07);
       } else {
-        tone(520, 0.07, 0, 'sine', 0.04);
-        tone(680, 0.08, 0.05, 'sine', 0.04);
+        tone(520, 0.07, 0, 'sine', 0.11);
+        tone(680, 0.09, 0.05, 'sine', 0.11);
       }
     } catch (_) { }
   }
@@ -212,15 +253,54 @@
 
     var sndBtn = document.getElementById('ws-sound-btn');
     if (sndBtn) {
-      sndBtn.onclick = function () {
-        var next = !isSoundEnabled();
-        setSoundEnabled(next);
-        sndBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
-        sndBtn.title = next ? 'Sound Effects: ON (click to mute)' : 'Sound Effects: OFF (click to enable)';
-        sndBtn.innerHTML = next
+      var updateSndBtnIcon = function () {
+        var on = isSoundEnabled();
+        var vol = Math.round(getSoundVolume() * 100);
+        sndBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        sndBtn.title = on ? ('Sound ON (' + vol + '%) · Click for sound & volume') : 'Sound OFF · Click for sound & volume';
+        sndBtn.innerHTML = on
           ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
           : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-        if (next) playSound('run');
+      };
+      updateSndBtnIcon();
+      sndBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var oldPop = document.getElementById('ws-sound-pop');
+        if (oldPop) { oldPop.remove(); return; }
+        var curOn = isSoundEnabled();
+        var curVol = Math.round(getSoundVolume() * 100);
+        sndBtn.insertAdjacentHTML('afterend',
+          '<div class="ws-mini-pop" id="ws-sound-pop" style="width:220px;right:120px;top:52px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Sound Settings</b>' +
+          '<button type="button" class="btn ' + (curOn ? '' : 'o') + '" id="ws-snd-toggle" style="padding:3px 10px;font-size:12px">' + (curOn ? 'ON' : 'OFF') + '</button></div>' +
+          '<label style="display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:4px"><span>Volume</span><b id="ws-snd-vol-lbl">' + curVol + '%</b></label>' +
+          '<input id="ws-snd-vol-inp" type="range" min="10" max="100" step="5" value="' + curVol + '" style="width:100%">' +
+          '<div style="display:flex;justify-content:space-between;margin-top:8px">' +
+          '<button type="button" class="btn o" id="ws-snd-test" style="padding:4px 9px;font-size:11.5px">Test</button>' +
+          '<button type="button" class="btn o" id="ws-snd-close" style="padding:4px 9px;font-size:11.5px">Close</button>' +
+          '</div></div>'
+        );
+        var tog = document.getElementById('ws-snd-toggle');
+        var rng = document.getElementById('ws-snd-vol-inp');
+        var lbl = document.getElementById('ws-snd-vol-lbl');
+        var tst = document.getElementById('ws-snd-test');
+        var cls = document.getElementById('ws-snd-close');
+        if (tog) tog.onclick = function () {
+          var nx = !isSoundEnabled();
+          setSoundEnabled(nx);
+          tog.textContent = nx ? 'ON' : 'OFF';
+          tog.className = 'btn ' + (nx ? '' : 'o');
+          updateSndBtnIcon();
+          if (nx) playSound('run');
+        };
+        if (rng) rng.oninput = function () {
+          var p = Number(rng.value || 80);
+          setSoundVolume(p / 100);
+          if (lbl) lbl.textContent = p + '%';
+          updateSndBtnIcon();
+        };
+        if (tst) tst.onclick = function () { playSound('pass'); };
+        if (cls) cls.onclick = function () { var sp = document.getElementById('ws-sound-pop'); if (sp) sp.remove(); };
       };
     }
 
@@ -324,14 +404,21 @@
       if (!document.getElementById('ws-ann-bar')) {
         var topEl = document.querySelector('#app > .top');
         var annHtml = renderAnnouncementBarHtml(esc);
+        var syncWelcomeToastOffset = function () {
+          var wt = document.getElementById('ws-welcome-toast');
+          var tb = document.querySelector('#app > .top');
+          if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 8) + 'px';
+        };
         if (topEl && annHtml) {
           topEl.insertAdjacentHTML('beforebegin', annHtml);
+          syncWelcomeToastOffset();
           var ab = document.getElementById('ws-ann-dismiss');
           if (ab) {
             ab.onclick = function () {
               dismissAnnouncement(ab.dataset.annId);
               var bar = document.getElementById('ws-ann-bar');
               if (bar) bar.remove();
+              syncWelcomeToastOffset();
             };
           }
         }
@@ -341,10 +428,24 @@
 
   function renderLinuxTerminalHtml(esc) {
     var st = uiState.termState;
+    try {
+      if (!st._loadedLocal && typeof localStorage !== 'undefined') {
+        st._loadedLocal = true;
+        var raw = localStorage.getItem('ws_linux_sim_v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && parsed.cwd && parsed.fs) {
+            st.cwd = parsed.cwd;
+            st.fs = parsed.fs;
+            if (Array.isArray(parsed.log) && parsed.log.length) st.log = parsed.log.slice(-80);
+          }
+        }
+      }
+    } catch (_) { }
     return '<div class="card gvp-panel" style="margin-top:16px">' +
       '<div class="gvp-bar-between" style="margin-bottom:10px">' +
-      '<div><h3 style="margin:0;color:var(--lav-tx)">Interactive Linux Terminal Lab</h3>' +
-      '<div style="font-size:12.5px;color:var(--mu);margin-top:3px">Practice bash file, directory, pipe, grep, and permission commands in a safe virtual Linux workspace.</div></div>' +
+      '<div><h3 style="margin:0;color:var(--lav-tx)">Interactive Linux Terminal Lab (Simulated Sandbox)</h3>' +
+      '<div style="font-size:12.5px;color:var(--mu);margin-top:3px">Safe simulated bash workspace (pwd, ls, cd, mkdir, touch, cat, grep, pipes, chmod). Virtual filesystem only — not a real OS kernel shell.</div></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="btn o" id="ws-term-help" style="padding:5px 10px;font-size:12px">help</button>' +
       '<button type="button" class="btn o" id="ws-term-ls" style="padding:5px 10px;font-size:12px">ls -la</button>' +
@@ -396,6 +497,11 @@
         playSound('error');
       }
       if (st.log.length > 160) st.log = st.log.slice(-160);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('ws_linux_sim_v1', JSON.stringify({ cwd: st.cwd, fs: st.fs, log: st.log.slice(-60) }));
+        }
+      } catch (_) { }
       logEl.textContent = st.log.join('\n');
       logEl.scrollTop = logEl.scrollHeight;
       var hdr = document.querySelector('.ws-term-head b');
@@ -416,8 +522,13 @@
     if (lsB) lsB.onclick = function () { execCmd('ls -la'); };
     var rsB = document.getElementById('ws-term-reset');
     if (rsB) rsB.onclick = function () {
-      uiState.termState = { cwd: '/home/student', fs: null, history: [], log: ['Workspace reset cleanly.'] };
+      uiState.termState = { _loadedLocal: true, cwd: '/home/student', fs: null, history: [], log: ['Workspace reset cleanly.'] };
+      try { if (typeof localStorage !== 'undefined') localStorage.removeItem('ws_linux_sim_v1'); } catch (_) { }
       logEl.textContent = uiState.termState.log.join('\n');
+      var hdr = document.querySelector('.ws-term-head b');
+      if (hdr) hdr.textContent = '/home/student';
+      var promptSpan = form.querySelector('span');
+      if (promptSpan) promptSpan.textContent = '/home/student $';
     };
     logEl.scrollTop = logEl.scrollHeight;
   }
@@ -855,6 +966,8 @@
   global.GvpSound = {
     isEnabled: isSoundEnabled,
     setEnabled: setSoundEnabled,
+    getVolume: getSoundVolume,
+    setVolume: setSoundVolume,
     play: playSound
   };
   global.GvpFullscreen = {

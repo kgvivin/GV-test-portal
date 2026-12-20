@@ -2,17 +2,17 @@
   'use strict';
 
   var CATEGORIES = [
-    { id: 'all', label: 'All Snippets', badge: 'ALL' },
+    { id: 'all', label: 'All Languages', badge: 'ALL' },
     { id: 'c', label: 'C', badge: 'C' },
     { id: 'cpp', label: 'C++', badge: 'C++' },
     { id: 'python', label: 'Python', badge: 'Python' },
     { id: 'java', label: 'Java', badge: 'Java' },
-    { id: 'javascript', label: 'JavaScript', badge: 'JS' },
     { id: 'sql', label: 'SQL', badge: 'SQL' }
   ];
 
   var STYLE_ID = 'gvp-cl-styles';
   var host = null;
+  var msgTimer = null;
   var state = {
     activeLang: 'all',
     search: '',
@@ -64,7 +64,35 @@
     ensureStyles();
   }
 
+  function clearTransientMsg() {
+    if (msgTimer) {
+      clearTimeout(msgTimer);
+      msgTimer = null;
+    }
+    state.msg = '';
+    if (typeof document !== 'undefined') {
+      var banner = document.getElementById('cl-toast-banner');
+      if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+    }
+  }
+
+  function setTransientMsg(text, ms) {
+    clearTransientMsg();
+    state.msg = String(text || '');
+    if (state.msg && typeof setTimeout === 'function') {
+      msgTimer = setTimeout(function () {
+        msgTimer = null;
+        state.msg = '';
+        if (typeof document !== 'undefined') {
+          var banner = document.getElementById('cl-toast-banner');
+          if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+        }
+      }, ms || 3800);
+    }
+  }
+
   function resetState() {
+    clearTransientMsg();
     state.loading = false;
     state.loaded = false;
     state.attempted = false;
@@ -536,7 +564,7 @@
       });
     }
 
-    var counts = { all: state.entries.length, c: 0, cpp: 0, python: 0, java: 0, javascript: 0, sql: 0 };
+    var counts = { all: state.entries.length, c: 0, cpp: 0, python: 0, java: 0, sql: 0 };
     state.entries.forEach(function (e) {
       if (counts[e.language] != null) counts[e.language]++;
     });
@@ -555,12 +583,17 @@
         metaSearch.includes(q);
     });
 
-    var tabsHtml = '<div class="adm-tabs" style="margin-bottom:14px">' +
+    var filterBarHtml = '<div class="ws-cl-filterbar">' +
+      '<div class="ws-cl-searchwrap">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+      '<input id="cl-search" type="search" placeholder="Search snippets by title or code..." value="' + esc(state.search) + '">' +
+      '</div>' +
+      '<select id="cl-lang-sel" class="ws-cl-langsel" aria-label="Filter saved snippets by language">' +
       CATEGORIES.map(function (cat) {
-        var on = cat.id === state.activeLang ? ' on' : '';
-        return '<button type="button" class="adm-tab' + on + '" data-cl-lang="' + esc(cat.id) + '">' +
-          esc(cat.label) + ' (' + (counts[cat.id] || 0) + ')</button>';
+        return '<option value="' + esc(cat.id) + '"' + (cat.id === state.activeLang ? ' selected' : '') + '>' +
+          esc(cat.label) + ' (' + (counts[cat.id] || 0) + ')</option>';
       }).join('') +
+      '</select>' +
       '</div>';
 
     var listHtml = '';
@@ -569,10 +602,12 @@
     } else if (state.err) {
       listHtml = '<div class="warn">' + esc(state.err) + '</div>';
     } else if (!filtered.length) {
-      listHtml = '<div class="card gvp-panel"><p style="margin:0;color:var(--mu)">' +
+      listHtml = '<div class="card gvp-panel" style="text-align:center;padding:34px 18px">' +
+        '<div style="font-size:20px;color:var(--lav-tx);font-weight:800;margin-bottom:6px">&lt;/&gt;</div>' +
+        '<p style="margin:0;color:var(--mu);font-size:13.5px">' +
         (state.entries.length
-          ? 'No saved programs match your filter/search.'
-          : 'No snippets saved yet. Click <b>+ New Snippet</b> to write and save code in Practice Arena, or submit a coding problem.') +
+          ? 'No snippets match your search or language filter.'
+          : 'No snippets found. Create some in the Practice Arena!') +
         '</p></div>';
     } else if (state.activeLang === 'c') {
       listHtml = renderConceptGroups(filtered, activeCat);
@@ -586,22 +621,14 @@
 
     app.innerHTML = host.topbar('<span>CODE LIBRARY</span>') +
       '<div class="wrap gvp-fade-in">' +
-      '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
-      '<button type="button" class="btn o" id="cl-home">← Home</button>' +
+      (state.msg ? '<div class="mob-banner" id="cl-toast-banner" style="margin-bottom:12px">' + esc(state.msg) + '</div>' : '') +
+      '<div class="gvp-bar-between" style="margin-bottom:14px">' +
+      '<div><h2 style="margin:0 0 4px">Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Your personal cloud-synced repository across devices.</p></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button type="button" class="btn" id="cl-new-snippet">+ New Snippet</button>' +
       '<button type="button" class="btn o" id="cl-refresh">Refresh</button>' +
-      (host && typeof host.canExportCodeLibBackup === 'function' && host.canExportCodeLibBackup()
-        ? '<button type="button" class="btn o" id="cl-export-backup">Export Backup (JSON)</button>'
-        : '') +
       '</div></div>' +
-      (state.msg ? '<div class="mob-banner" style="margin-bottom:12px">' + esc(state.msg) + '</div>' : '') +
-      '<div class="card gvp-panel" style="margin-bottom:14px">' +
-      '<div class="gvp-bar-between">' +
-      '<div><h2 style="margin:0 0 4px">Cloud Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Private per-account repository synced across devices. Search by title or code, open directly in Practice Arena, edit, copy, or delete snippets.</p></div>' +
-      '<input id="cl-search" type="search" placeholder="Search title, code, language..." value="' + esc(state.search) + '" style="min-width:240px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
-      '</div></div>' +
-      tabsHtml +
+      filterBarHtml +
       listHtml +
       '</div>' + host.foot;
 
@@ -613,32 +640,13 @@
         host.openPracticeSnippet({ language: l, programKey: '', programName: 'New ' + l.toUpperCase() + ' Snippet', sourceCode: '' });
       };
     }
-    var homeBtn = document.getElementById('cl-home');
-    if (homeBtn) homeBtn.onclick = function () { host.go('home'); };
     var refBtn = document.getElementById('cl-refresh');
     if (refBtn) refBtn.onclick = function () {
+      clearTransientMsg();
       state.loaded = false;
       state.attempted = false;
       loadEntries(true).then(render);
     };
-    var expBtn = document.getElementById('cl-export-backup');
-    if (expBtn && host && typeof host.getCodeLibBackupData === 'function') {
-      expBtn.onclick = function () {
-        var backupObj = host.getCodeLibBackupData();
-        var jsonText = JSON.stringify(backupObj, null, 2);
-        var blob = new Blob([jsonText], { type: 'application/json' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'gv-code-library-backup.json';
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () {
-          try { document.body.removeChild(a); } catch (_) { }
-          try { URL.revokeObjectURL(url); } catch (_) { }
-        }, 100);
-      };
-    }
     var srchEl = document.getElementById('cl-search');
     if (srchEl) srchEl.oninput = function () {
       state.search = srchEl.value;
@@ -650,12 +658,11 @@
         nextInput.setSelectionRange(len, len);
       }
     };
-    app.querySelectorAll('[data-cl-lang]').forEach(function (btn) {
-      btn.onclick = function () {
-        state.activeLang = btn.dataset.clLang || 'c';
-        render();
-      };
-    });
+    var langSel = document.getElementById('cl-lang-sel');
+    if (langSel) langSel.onchange = function () {
+      state.activeLang = langSel.value || 'all';
+      render();
+    };
     app.querySelectorAll('[data-cl-open-key]').forEach(function (btn) {
       btn.onclick = function () {
         openProgram(btn.dataset.clOpenLang || state.activeLang, btn.dataset.clOpenKey || '');
@@ -674,16 +681,26 @@
         var nm = it ? sanitizeTitle(it) : dk;
         var doDel = async function () {
           var fetcher = (host && typeof host.authFetch === 'function') ? host.authFetch : fetch;
-          var r = await fetcher('/api/code-library/delete', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ language: dl, programKey: dk })
-          });
-          if (r.ok) {
-            state.entries = state.entries.filter(function (x) { return !(x.language === dl && x.programKey === dk); });
-            state.msg = 'Deleted "' + nm + '" from Code Library.';
-            if (host && typeof host.onCodeLibDeleted === 'function') host.onCodeLibDeleted(dl, dk);
+          try {
+            var r = await fetcher('/api/code-library/delete', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ language: dl, programKey: dk })
+            });
+            var d = await r.json().catch(function () { return {}; });
+            if (r.ok && d.ok) {
+              state.err = '';
+              state.entries = state.entries.filter(function (x) { return !(x.language === dl && x.programKey === dk); });
+              setTransientMsg('Deleted "' + nm + '" from Cloud Code Library.');
+              if (host && typeof host.onCodeLibDeleted === 'function') host.onCodeLibDeleted(dl, dk);
+              render();
+            } else {
+              state.err = (d && d.err) || ('Delete failed (HTTP ' + r.status + ').');
+              render();
+            }
+          } catch (e) {
+            state.err = 'Network error deleting snippet: ' + ((e && e.message) || 'failed');
             render();
           }
         };
@@ -759,6 +776,7 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button type="button" class="btn" id="cl-view-copy">Copy Code</button>' +
         '<button type="button" class="btn o" id="cl-view-editor">Open in Practice Editor</button>' +
+        '<button type="button" class="btn r" id="cl-view-del">Delete</button>' +
         (reopenCat ? '<button type="button" class="btn o" id="cl-view-reopen">Reopen in Course</button>' : '') +
         '</div>' +
         '</div>' +
@@ -796,6 +814,38 @@
     var edBtn = document.getElementById('cl-view-editor');
     if (edBtn && state.viewerEntry && host && typeof host.openPracticeSnippet === 'function') {
       edBtn.onclick = function () { host.openPracticeSnippet(state.viewerEntry); };
+    }
+    var delV = document.getElementById('cl-view-del');
+    if (delV && state.viewerEntry) {
+      delV.onclick = function () {
+        var curIt = state.viewerEntry;
+        var nm = sanitizeTitle(curIt);
+        var execDel = async function () {
+          var fetcher = (host && typeof host.authFetch === 'function') ? host.authFetch : fetch;
+          var r = await fetcher('/api/code-library/delete', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: curIt.language, programKey: curIt.programKey })
+          });
+          var d = await r.json().catch(function () { return {}; });
+          if (r.ok && d.ok) {
+            state.entries = state.entries.filter(function (x) { return !(x.language === curIt.language && x.programKey === curIt.programKey); });
+            state.viewerEntry = null;
+            setTransientMsg('Deleted "' + nm + '" from Cloud Code Library.');
+            if (host && typeof host.onCodeLibDeleted === 'function') host.onCodeLibDeleted(curIt.language, curIt.programKey);
+            host.go('codelibrary');
+          } else {
+            state.viewerErr = (d && d.err) || 'Failed to delete snippet.';
+            renderViewer();
+          }
+        };
+        if (host && typeof host.modal === 'function') {
+          host.modal('Delete saved snippet <b>' + esc(nm) + '</b> from your Cloud Code Library?', [['Delete', execDel, 'r'], ['Cancel', null, 'o']]);
+        } else {
+          execDel();
+        }
+      };
     }
     var ro = document.getElementById('cl-view-reopen');
     if (ro && reopenCat) ro.onclick = function () {

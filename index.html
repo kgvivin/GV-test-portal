@@ -67,19 +67,19 @@
   </script>
   <style>
     :root {
-      --bg: #f7f7fb;
-      --c1: #ffffff;
-      --c2: #f1effa;
-      --bd: #ded8f2;
+      --bg: #eef1f8;
+      --c1: #f9faff;
+      --c2: #e3e7f3;
+      --bd: #c7cfe4;
       --tx: #0f172a;
-      --mu: #4b5563;
+      --mu: #475569;
       --ac: #6d4aff;
-      --ac2: #5b3fd9;
-      --btn-o: #ffffff;
-      --lav: #8f72ff;
-      --lav-bg: rgba(143, 114, 255, .12);
-      --lav-bd: rgba(143, 114, 255, .42);
-      --lav-tx: #5b3fd9;
+      --ac2: #5b21b6;
+      --btn-o: #f4f6fc;
+      --lav: #7c3aed;
+      --lav-bg: rgba(124, 58, 237, .10);
+      --lav-bd: rgba(124, 58, 237, .38);
+      --lav-tx: #4c1d95;
       --warn-bg: rgba(143, 114, 255, .12);
       --warn-bd: rgba(143, 114, 255, .42);
       --warn-tx: #5b3fd9;
@@ -3040,7 +3040,7 @@
     }
 
     /* ===== Header Notification Bell & Profile Menu ===== */
-    .gvp-top-nav { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap }
+    .gvp-top-nav { display: inline-flex; gap: 5px; align-items: center; flex-wrap: nowrap; white-space: nowrap }
     .gvp-top-nav-btn {
       padding: 6px 11px;
       border-radius: 8px;
@@ -5729,8 +5729,22 @@
     ];
     let LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
     let MOB_CLOCK_TIMER = null;
+    let LOGIN_ACCESS_MODE = "INSTITUTIONAL_ONLY";
+    let PENDING_PERSONAL_ACCESS = null;
+    function isInstitutionalEmailClient(em) {
+      return /^[a-z0-9._%+-]+@bitsathy\.ac\.in$/i.test(String(em || "").trim());
+    }
+    function setClientLoginAccessMode(mode) {
+      const m = String(mode || "").trim().toUpperCase();
+      LOGIN_ACCESS_MODE = (m === "INSTITUTIONAL_AND_PERSONAL_APPROVAL" || m === "INSTITUTIONAL_AND_PERSONAL") ? m : "INSTITUTIONAL_ONLY";
+      if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.setLoginAccessMode === "function") {
+        GvpFirebase.setLoginAccessMode(LOGIN_ACCESS_MODE);
+      }
+      return LOGIN_ACCESS_MODE;
+    }
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
     let LOGIN_WELCOME_PLAYED = false;
+    let DASHBOARD_WELCOME_SHOWN = false;
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
@@ -6081,7 +6095,7 @@
       }
       if (merged.uiPrefs && typeof merged.uiPrefs === "object") {
         try {
-          if (merged.uiPrefs.theme === "dark" || merged.uiPrefs.theme === "light") localStorage.setItem("gvp_theme", merged.uiPrefs.theme);
+          if (merged.uiPrefs.theme === "dark" || merged.uiPrefs.theme === "light" || merged.uiPrefs.theme === "auto") localStorage.setItem("gvp_theme", merged.uiPrefs.theme);
           if (merged.uiPrefs.comfort) localStorage.setItem("ws_comfort_mode", String(merged.uiPrefs.comfort));
         } catch (_) { }
       }
@@ -6196,6 +6210,7 @@
 
     function scheduleCloudSave(immediate = false) {
       if (SUPPRESS_CLOUD_SAVE || !U || USER_ROLE !== "student" || typeof GvpFirebase === "undefined") return;
+      if (!isInstitutionalEmailClient(USER_EMAIL)) return;
       if (typeof location !== "undefined" && location.protocol === "file:") return;
       if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
       const run = () => {
@@ -6209,13 +6224,13 @@
               CLOUD_SYNC_ERR = "";
               if (!BATCH_LOADING && V === "home") render();
             }
-          } else if (res && (res.err || res.unauthenticated)) {
-            CLOUD_SYNC_ERR = "Primary database active; Firebase secondary sync paused — " + (res.err || "sign in with Google again to sync across devices.");
-            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+          } else if (res && (res.err || res.unauthenticated || res.permissionDenied)) {
+            CLOUD_SYNC_ERR = "";
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save] Secondary Firebase sync paused:", res.err || "sign in again for cross-device Firestore sync");
           }
         }).catch((err) => {
-          CLOUD_SYNC_ERR = "Primary database active; Firebase secondary sync failed — " + ((err && err.message) || "retry needed.");
-          if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+          CLOUD_SYNC_ERR = "";
+          if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save] Secondary Firebase sync skipped:", (err && err.message) || "offline");
         });
       };
       if (immediate) run();
@@ -6224,6 +6239,7 @@
 
     async function syncCloudProgressAfterBoot() {
       if (!U || USER_ROLE !== "student" || typeof GvpFirebase === "undefined") return;
+      if (!isInstitutionalEmailClient(USER_EMAIL)) { CLOUD_SYNC_ERR = ""; return; }
       if (typeof location !== "undefined" && location.protocol === "file:") return;
       try {
         const cloudRes = await GvpFirebase.loadStudentProgress(U);
@@ -6239,9 +6255,9 @@
           );
           if (saveRes && saveRes.ok) {
             CLOUD_SYNC_ERR = "";
-          } else if (saveRes && saveRes.err) {
-            CLOUD_SYNC_ERR = "Primary database synced; Firebase secondary sync failed — " + saveRes.err;
-            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save]", CLOUD_SYNC_ERR);
+          } else if (saveRes && (saveRes.err || saveRes.permissionDenied)) {
+            CLOUD_SYNC_ERR = "";
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Save] Secondary Firebase sync paused:", saveRes.err || "permission");
           }
           if (!BATCH_LOADING && (V === "home" || V === "lang" || V === "levels" || V === "cprog" || V === "linux")) render();
         } else {
@@ -6250,12 +6266,14 @@
             const pgRes = await pushCloudMergeToBackend(buildLocalCloudSnapshot());
             pgSynced = !!(pgRes && pgRes.ok);
           } catch (_) { pgSynced = false; }
-          if (cloudRes && (cloudRes.err || cloudRes.unauthenticated)) {
+          if (cloudRes && (cloudRes.err || cloudRes.unauthenticated || cloudRes.permissionDenied)) {
             const fbReason = cloudRes.err || "sign in with Google again to sync progress across devices.";
-            CLOUD_SYNC_ERR = pgSynced
-              ? ("Primary PostgreSQL synced; Firebase secondary sync paused — " + fbReason)
-              : ("Sync error (primary & Firebase): " + fbReason);
-            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", CLOUD_SYNC_ERR);
+            if (pgSynced || cloudRes.permissionDenied || cloudRes.unauthenticated) {
+              CLOUD_SYNC_ERR = "";
+            } else {
+              CLOUD_SYNC_ERR = "Primary database offline; local backup active (" + fbReason + ")";
+            }
+            if (typeof console !== "undefined" && console.warn) console.warn("[GVP Cloud Load]", fbReason);
           }
         }
         await GvpFirebase.startCloudSync(U, async (cloudData, meta) => {
@@ -6326,8 +6344,8 @@
       scheduleBackendCloudMerge(false);
     }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link" id="ft-contact-admin">Contact Admin</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
-    const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><span class="ft-link ft-dev">Developed by Vivin K.G.</span><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
+    const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G.</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
     function extractYtId(urlOrId) {
       const s = String(urlOrId || "").trim();
       if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
@@ -6373,12 +6391,18 @@
     }
     if (typeof window !== "undefined") window.getKolkataGreetingData = getKolkataGreetingData;
     function updateMobileClock() {
-      const de = $("mob-ist-date"), te = $("mob-ist-time");
-      if (!de || !te) return false;
       const g = getKolkataGreetingData(new Date());
-      de.textContent = g.formattedDate;
-      te.textContent = g.formattedTime + " IST";
-      return true;
+      const de = $("mob-ist-date"), te = $("mob-ist-time");
+      if (de && te) {
+        de.textContent = g.formattedDate;
+        te.textContent = g.formattedTime + " IST";
+      }
+      const td = $("top-ist-date"), tt = $("top-ist-time");
+      if (td && tt) {
+        td.textContent = g.formattedDate;
+        tt.textContent = g.formattedTime;
+      }
+      return !!(de || tt);
     }
     async function loadLinuxData(force = false) {
       if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
@@ -6419,25 +6443,59 @@
     }
     if (app && app.addEventListener) {
       app.addEventListener("click", (e) => {
-        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-about-us, #ft-dev-vivin, #ft-download-app, #ft-contact-admin") : null;
+        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-download-app, #ft-contact-admin") : null;
         if (!t) return;
-        if (t.id === "ft-admin-settings") { go("admin"); }
+        if (t.id === "ft-admin-settings") { openAdminPanelModal(); }
         else if (t.id === "ft-download-app") { go("download"); }
-        else if (t.id === "ft-about-us" || t.id === "ft-dev-vivin") { go("about"); }
         else if (t.id === "ft-contact-admin") { go("contact"); }
       });
     }
     function modal(msg, btns) { const m = document.createElement("div"); m.className = "mod"; m.innerHTML = '<div class="mbox"><p>' + msg + '</p><div class="mb"></div></div>'; btns.forEach(([t, fn, c]) => { const b = document.createElement("button"); b.className = "btn " + (c || ""); b.textContent = t; b.onclick = () => { m.remove(); fn && fn() }; m.querySelector(".mb").appendChild(b) }); document.body.appendChild(m) }
-    function getTheme() { try { return localStorage.getItem("gvp_theme") === "light" ? "light" : "dark" } catch (e) { return "dark" } }
+    function getTheme() {
+      try {
+        const s = localStorage.getItem("gvp_theme");
+        if (s === "light" || s === "auto" || s === "dark") return s;
+      } catch (e) { }
+      return "dark";
+    }
+    function resolveEffectiveTheme(t) {
+      if (t === "auto") {
+        try {
+          if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
+        } catch (_) { }
+        return "dark";
+      }
+      return t === "light" ? "light" : "dark";
+    }
     function applyTheme(t) {
-      const mode = t === "light" ? "light" : "dark";
-      document.body.classList.toggle("dark", mode === "dark");
-      document.documentElement.style.colorScheme = mode;
-      try { localStorage.setItem("gvp_theme", mode) } catch (e) { }
+      const pref = (t === "light" || t === "auto") ? t : "dark";
+      const eff = resolveEffectiveTheme(pref);
+      document.body.classList.toggle("dark", eff === "dark");
+      document.documentElement.style.colorScheme = pref === "auto" ? "dark light" : eff;
+      try { localStorage.setItem("gvp_theme", pref) } catch (e) { }
       const b = $("themeToggle");
-      if (b) b.textContent = mode === "dark" ? "☀ Light Theme" : "🌙 Dark Theme";
+      if (b) b.textContent = eff === "dark" ? "☀ Light Theme" : "🌙 Dark Theme";
+      const ab = $("mob-theme-auto");
+      if (ab) ab.textContent = pref === "auto" ? "Auto Theme: ON ✓" : "Auto Theme";
     }
     function toggleTheme() { applyTheme(document.body.classList.contains("dark") ? "light" : "dark") }
+    function bindAutoThemeListeners() {
+      if (typeof window === "undefined" || !window.matchMedia || window.__gvpThemeBound) return;
+      try {
+        window.__gvpThemeBound = true;
+        window.__gvpThemeEvCount = 0;
+        const onPrefChange = () => { window.__gvpThemeEvCount++; if (getTheme() === "auto") applyTheme("auto"); };
+        const mqDark = window.matchMedia("(prefers-color-scheme: dark)");
+        const mqLight = window.matchMedia("(prefers-color-scheme: light)");
+        window.__gvpThemeMqs = [mqDark, mqLight];
+        [mqDark, mqLight].forEach((mq) => {
+          if (!mq) return;
+          if (mq.addEventListener) mq.addEventListener("change", onPrefChange);
+          else if (mq.addListener) mq.addListener(onPrefChange);
+        });
+      } catch (_) { }
+    }
+    bindAutoThemeListeners();
     const NAV_STACK = [];
     function getNavSnapshot() {
       const clSel = (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.getViewerSelection === "function")
@@ -6511,6 +6569,9 @@
           }
         }
       }
+      if (V === "codelibrary" && v !== "codelibrary" && typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
+        GvpCodeLibraryUI.resetState();
+      }
       V = v; if (c) CUR = c;
       clearInterval(tick);
       if (v !== "aptplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer();
@@ -6539,6 +6600,8 @@
       const showBack = U && V !== "login" && V !== "home";
       const displayName = USER_NAME || U || "";
       const isAdmin = USER_ROLE === "admin";
+      const gIstHead = typeof getKolkataGreetingData === "function" ? getKolkataGreetingData(new Date()) : { greeting: "Welcome" };
+      const headFirst = String(displayName || "").trim();
       const showAdminNav = isAdmin || (typeof portalAdminToken !== "undefined" && !!portalAdminToken);
       const gearSvg = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
       const profilePill = U
@@ -6551,6 +6614,7 @@
           '<button type="button" class="gvp-top-nav-btn' + (V === "aptitude" || V === "aptlevel" || V === "aptall" || V === "aptplaylist" || V === "aptplayer" || V === "aptmcq" || V === "aptleveltest" ? ' on' : '') + '" id="top-nav-apt">Aptitude</button>' +
           '<button type="button" class="gvp-top-nav-btn' + (V === "linux" ? ' on' : '') + '" id="top-nav-linux">Linux</button>' +
           '<button type="button" class="gvp-top-nav-btn' + (V === "codelibrary" ? ' on' : '') + '" id="top-nav-codelib">Code Library</button>' +
+          '<button type="button" class="gvp-top-nav-btn' + (V === "practice" ? ' on' : '') + '" id="top-nav-playground">Playground</button>' +
           '</nav>'
         : '';
       const mobClockHtml = U
@@ -6567,10 +6631,12 @@
         (extraHtml ? '<span class="top-desk-only" style="color:var(--mu);font-size:13px">' + extraHtml + '</span>' : '') +
         navLinks +
         '<div class="sp"></div>' +
-        '<button type="button" class="ws-nav-icon-btn top-desk-only" id="ws-sound-btn" aria-label="Toggle Sound Feedback" title="Sound Feedback">🔊</button>' +
+        (U ? '<span class="ws-top-clock top-desk-only" id="ws-top-clock" title="India Standard Time (IST)"><span class="ws-top-clock-date" id="top-ist-date"></span><span id="top-ist-time"></span></span>' : '') +
+        '<button type="button" class="ws-nav-icon-btn top-desk-only" id="ws-sound-btn" aria-label="Toggle Sound Feedback" title="Sound Effects & Volume">🔊</button>' +
         (U && USER_ROLE === "student" ? '<span id="ws-bell-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="ws-nav-icon-btn" id="ws-bell-btn" aria-label="Notifications" title="Messages &amp; Announcements">🔔<span class="ws-badge" id="ws-bell-badge" style="display:none">0</span></button></span>' : '') +
         '<button type="button" class="btn o top-desk-only" id="ws-comfort-btn" title="Adaptive Eye Comfort (Day/Evening/Night glare softening)">Eye Comfort</button>' +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        (U && V === "home" && headFirst ? '<span class="ws-header-welcome top-desk-only" id="ws-header-welcome"><b>Welcome, ' + esc(headFirst) + '!</b><span>' + esc(gIstHead.greeting || "") + '</span></span>' : '') +
         '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' +
         profilePill +
         (U ? '<span id="ws-lo-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="btn o" id="lo">Logout</button></span>' : '') +
@@ -6582,12 +6648,13 @@
           '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude</button>' +
           '<button type="button" class="btn o" id="mob-nav-linux" style="text-align:left">Linux</button>' +
           '<button type="button" class="btn o" id="mob-nav-codelib" style="text-align:left">Code Library</button>' +
+          '<button type="button" class="btn o" id="mob-nav-playground" style="text-align:left">Playground</button>' +
           '<button type="button" class="btn o" id="mob-nav-myprog" style="text-align:left">My Progress</button>' +
           '<button type="button" class="btn o" id="mob-nav-contact" style="text-align:left">Contact Admin</button>' +
           '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' +
-          '<button type="button" class="btn o" id="mob-nav-about" style="text-align:left">About Us</button>' +
           '<button type="button" class="btn o" id="mob-sound" style="text-align:left">Toggle Sound</button>' +
           '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
+          '<button type="button" class="btn o" id="mob-theme-auto" style="text-align:left">Auto Theme</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
     }
@@ -6604,7 +6671,7 @@
       if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
       if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
       portalAdminData = null;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false;
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false; PENDING_PERSONAL_ACCESS = null;
       PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false, mobileUiUx: normalizeMobileUiUx() };
       PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
       LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
@@ -6622,7 +6689,7 @@
         }
       } catch (_) { }
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-      LOGIN_WELCOME_PLAYED = false;
+      LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
       NAV_STACK.length = 0;
       go("login");
     };
@@ -6780,6 +6847,8 @@
           if (typeof PRACTICE_META !== "undefined") {
             PRACTICE_META.title = item.programName || "";
             PRACTICE_META.programKey = item.programKey || "";
+            PRACTICE_META.lastSyncedSource = item.sourceCode || "";
+            PRACTICE_META.syncState = "saved";
             PRACTICE_META.lastResult = null;
           }
           go("practice");
@@ -6814,7 +6883,16 @@
       });
     }
     function wireTop() {
-      applyTheme(getTheme());
+      if (typeof document !== "undefined" && !window.__wsGlobalClickSoundBound) {
+      window.__wsGlobalClickSoundBound = true;
+      document.addEventListener("click", (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("button.btn, button.gvp-top-nav-btn, button.ws-nav-icon-btn, button.ws-qa-card, button.ws-sql-sec-tab") : null;
+        if (!btn) return;
+        if (btn.id === "sub" || btn.id === "run" || btn.id === "ex-save" || btn.id === "prac-run" || btn.id === "prac-save" || btn.id === "sqllab-submit" || btn.id === "sqllab-run" || btn.id === "dsa-code-run" || btn.id === "dsa-code-sub") return;
+        if (window.GvpSound && typeof GvpSound.play === "function") GvpSound.play("click");
+      }, true);
+    }
+    applyTheme(getTheme());
       if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
       if (updateMobileClock()) {
         MOB_CLOCK_TIMER = setInterval(() => {
@@ -6848,6 +6926,7 @@
       if ($("top-nav-apt")) $("top-nav-apt").onclick = () => go("aptitude");
       if ($("top-nav-linux")) $("top-nav-linux").onclick = () => go("linux");
       if ($("top-nav-codelib")) $("top-nav-codelib").onclick = () => go("codelibrary");
+      if ($("top-nav-playground")) $("top-nav-playground").onclick = () => openPracticeEditor("c");
       if ($("top-nav-settings")) $("top-nav-settings").onclick = () => openAdminPanelModal();
       if (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.wireTopbarExtensions === "function") {
         GvpWsFeaturesUI.wireTopbarExtensions({ esc, go, authFetch, doLogout: doLogoutAction });
@@ -6864,12 +6943,13 @@
       if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
       if ($("mob-nav-linux")) $("mob-nav-linux").onclick = () => { if (md) md.classList.remove("open"); go("linux"); };
       if ($("mob-nav-codelib")) $("mob-nav-codelib").onclick = () => { if (md) md.classList.remove("open"); go("codelibrary"); };
+      if ($("mob-nav-playground")) $("mob-nav-playground").onclick = () => { if (md) md.classList.remove("open"); openPracticeEditor("c"); };
       if ($("mob-nav-myprog")) $("mob-nav-myprog").onclick = () => { if (md) md.classList.remove("open"); go("myprogress"); };
       if ($("mob-nav-contact")) $("mob-nav-contact").onclick = () => { if (md) md.classList.remove("open"); go("contact"); };
       if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); openAdminPanelModal(); };
-      if ($("mob-nav-about")) $("mob-nav-about").onclick = () => { if (md) md.classList.remove("open"); go("about"); };
-      if ($("mob-sound")) $("mob-sound").onclick = () => { if (window.GvpSound) { GvpSound.setEnabled(!GvpSound.isEnabled()); if ($("ws-sound-btn")) $("ws-sound-btn").textContent = GvpSound.isEnabled() ? "🔊" : "🔇"; } if (md) md.classList.remove("open"); };
+      if ($("mob-sound")) $("mob-sound").onclick = () => { if (window.GvpSound) { GvpSound.setEnabled(!GvpSound.isEnabled()); if (GvpSound.isEnabled()) GvpSound.play("click"); } if (md) md.classList.remove("open"); wireTop(); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
+      if ($("mob-theme-auto")) $("mob-theme-auto").onclick = () => { applyTheme(getTheme() === "auto" ? "dark" : "auto"); if (md) md.classList.remove("open"); };
       if ($("mob-lo")) $("mob-lo").onclick = doLogoutAction;
     }
     // ===== render =====
@@ -7006,8 +7086,26 @@
         '<div style="display:flex;justify-content:center;align-items:center;margin-top:9px">' +
         '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem" checked> Keep me signed in on this device</label>' +
         '</div>' +
+        (LOGIN_ACCESS_MODE === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
+          ? '<div style="margin-top:10px;text-align:center"><button type="button" class="btn o" id="google-request-access-btn" style="width:100%;font-size:13px"' + (LOGIN_STATE.busy ? ' disabled' : '') + '>Request Personal Email Access</button></div>'
+          : '') +
+        (PENDING_PERSONAL_ACCESS
+          ? '<div class="tc" id="personal-access-box" style="margin-top:10px;text-align:left;border-left:3px solid var(--lav)">' +
+            '<b>Personal Account: ' + esc(PENDING_PERSONAL_ACCESS.email || "") + '</b>' +
+            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(PENDING_PERSONAL_ACCESS.message || "") + '</div>' +
+            (PENDING_PERSONAL_ACCESS.canRequest && PENDING_PERSONAL_ACCESS.idToken
+              ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" id="submit-personal-req-btn" style="font-size:12.5px;padding:7px 14px">Submit Access Request</button><button type="button" class="btn o" id="cancel-personal-req-btn" style="font-size:12.5px;padding:7px 12px">Cancel</button></div>'
+              : '') +
+            '</div>'
+          : '') +
         '<div class="err" id="er" role="alert" aria-live="polite" style="text-align:center">' + esc(LOGIN_STATE.err || "") + '</div>' +
-        '<p class="gvp-login-note" style="margin-top:6px">Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Personal Gmail and external accounts are blocked. Progress syncs securely across devices.</p>' +
+        '<p class="gvp-login-note" id="login-policy-note" style="margin-top:6px">' +
+          (LOGIN_ACCESS_MODE === "INSTITUTIONAL_ONLY"
+            ? 'Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Personal Gmail and external accounts are blocked. Progress syncs securely across devices.'
+            : (LOGIN_ACCESS_MODE === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
+              ? '<b>@bitsathy.ac.in</b> accounts sign in directly. Personal email users may submit an access request (blocked until Admin approval).'
+              : 'Verified <b>@bitsathy.ac.in</b> institutional accounts and verified personal Google accounts are permitted (Student role only).')) +
+        '</p>' +
         '<div style="display:flex;justify-content:center;margin-top:4px">' +
         '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
         '</div>' +
@@ -7148,12 +7246,14 @@
       };
 
       const finishLogin = async (data) => {
+        PENDING_PERSONAL_ACCESS = null;
         U = data.user.uid || data.user.username || data.user.email;
         USER_EMAIL = data.user.email || "";
         USER_NAME = deriveLabel(data.user) || U;
         USER_ROLE = data.user.role || "student";
+        if (data.loginAccessMode) setClientLoginAccessMode(data.loginAccessMode);
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-        LOGIN_WELCOME_PLAYED = false;
+        LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
         await load();
         go(USER_ROLE === "admin" ? "adminpanel" : "home");
       };
@@ -7250,6 +7350,33 @@
           if (!res.ok || !data.ok || !data.user) {
             try { await GvpFirebase.signOutGoogle(); } catch (_) { }
             setLoginBusy(false);
+            if (data.mode) setClientLoginAccessMode(data.mode);
+            if (data.code === "PERSONAL_APPROVAL_REQUIRED" && data.canRequest) {
+              PENDING_PERSONAL_ACCESS = {
+                email: data.email || (gRes.user && gRes.user.email) || "",
+                displayName: (gRes.user && gRes.user.name) || "",
+                idToken: gRes.idToken,
+                canRequest: true,
+                requestStatus: "none",
+                message: data.err || "Administrator approval is required for personal email accounts."
+              };
+              LOGIN_STATE.err = "";
+              LOGIN_STATE.msg = "";
+              rLogin();
+              return;
+            }
+            if (data.code === "PERSONAL_APPROVAL_PENDING" || data.code === "PERSONAL_ACCESS_REJECTED" || data.code === "PERSONAL_ACCESS_REVOKED") {
+              PENDING_PERSONAL_ACCESS = {
+                email: data.email || (gRes.user && gRes.user.email) || "",
+                canRequest: false,
+                requestStatus: data.requestStatus || "",
+                message: data.err || "Personal email access is restricted."
+              };
+              LOGIN_STATE.err = "";
+              rLogin();
+              return;
+            }
+            PENDING_PERSONAL_ACCESS = null;
             setLoginErr(data.err || ("Sign-In verification failed (HTTP " + res.status + ")."));
             return;
           }
@@ -7262,7 +7389,76 @@
         }
       };
 
+      const submitVerifiedPersonalRequest = async (idToken, displayName) => {
+        if (!idToken) return;
+        setLoginBusy(true, "google");
+        setLoginErr("");
+        try {
+          const r = await fetch("/api/auth/personal-access-request", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken, displayName: displayName || "" })
+          });
+          const d = await r.json().catch(() => ({}));
+          try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+          setLoginBusy(false);
+          if (r.ok && d.ok) {
+            PENDING_PERSONAL_ACCESS = {
+              email: d.email || "",
+              canRequest: false,
+              requestStatus: d.status || "pending",
+              message: d.message || "Access request submitted. Wait for Admin approval before logging in."
+            };
+            LOGIN_STATE.msg = d.message || "Access request submitted cleanly.";
+            LOGIN_STATE.err = "";
+            rLogin();
+          } else {
+            PENDING_PERSONAL_ACCESS = null;
+            setLoginErr(d.err || "Unable to submit personal email access request.");
+          }
+        } catch (_) {
+          try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+          setLoginBusy(false);
+          setLoginErr("Unable to reach server to submit access request.");
+        }
+      };
+
       if ($("google-signin-btn")) $("google-signin-btn").onclick = startGoogleSignIn;
+      if ($("google-request-access-btn")) $("google-request-access-btn").onclick = async () => {
+        if (isFileProto || typeof GvpFirebase === "undefined") {
+          setLoginErr("Open the portal over http/https to request Google access.");
+          return;
+        }
+        setLoginErr("");
+        LOGIN_STATE.msg = "";
+        setLoginBusy(true, "google");
+        try {
+          const gRes = await GvpFirebase.signInWithGoogle();
+          if (gRes && gRes.redirected) return;
+          if (!gRes || !gRes.ok || !gRes.idToken) {
+            setLoginBusy(false);
+            setLoginErr((gRes && gRes.err) || "Google Sign-In did not complete.");
+            return;
+          }
+          await submitVerifiedPersonalRequest(gRes.idToken, (gRes.user && gRes.user.name) || "");
+        } catch (err) {
+          setLoginBusy(false);
+          setLoginErr("Google Sign-In error: " + ((err && err.message) || "Failed"));
+        }
+      };
+      if ($("submit-personal-req-btn")) $("submit-personal-req-btn").onclick = async () => {
+        const cur = PENDING_PERSONAL_ACCESS;
+        if (!cur || !cur.idToken) return;
+        const tok = cur.idToken;
+        const dn = cur.displayName || "";
+        cur.idToken = "";
+        await submitVerifiedPersonalRequest(tok, dn);
+      };
+      if ($("cancel-personal-req-btn")) $("cancel-personal-req-btn").onclick = () => {
+        PENDING_PERSONAL_ACCESS = null;
+        rLogin();
+      };
     }
     function cprog(c) {
       const p = P[c], d = Object.keys(p.done).length, cat = CATS[c] || {};
@@ -7314,51 +7510,51 @@
       };
 
       const aptCardHtml =
-        '<div class="card dash-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(aptMeta.img) + '" alt="' + esc(aptMeta.title) + '"></div>' +
+        '<div class="card dash-card gvp-course-card" data-track="aptitude"><div class="gvp-img-wrap"><img src="' + esc(aptMeta.img) + '" alt="' + esc(aptMeta.title) + '"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>' + esc(aptMeta.title) + '</h2></div>' +
         '<p>' + esc(aptMeta.desc) + '</p>' +
         statusBadge(true, false, 'Open · Ready', '') +
-        '<button type="button" class="btn" id="apt">Continue Learning</button></div>';
+        '<button type="button" class="btn" id="apt">Start to Level Up</button></div>';
 
       const cCardHtml =
-        '<div class="card dash-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(cMeta.img) + '" alt="' + esc(cMeta.title) + '" loading="lazy"></div>' +
+        '<div class="card dash-card gvp-course-card" data-track="c"><div class="gvp-img-wrap"><img src="' + esc(cMeta.img) + '" alt="' + esc(cMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>' + esc(cMeta.title) + '</h2></div>' +
         '<p>' + esc(cMeta.desc) + '</p>' +
         statusBadge(true, false, 'Open · Level 2 Ready', '') +
-        '<button type="button" class="btn" id="cprog">Continue Learning</button></div>';
+        '<button type="button" class="btn" id="cprog">Start to Level Up</button></div>';
 
       const makeLangCard = (k, metaObj) => {
         const lg = LANG_BY_KEY[k];
-        return '<div class="card lang-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(metaObj.img) + '" alt="' + esc(metaObj.title) + '" loading="lazy"></div>' +
+        const trk = k === "py" ? "python" : k;
+        return '<div class="card lang-card gvp-course-card" data-track="' + esc(trk) + '"><div class="gvp-img-wrap"><img src="' + esc(metaObj.img) + '" alt="' + esc(metaObj.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(metaObj.title) + '</h2></div>' +
           '<p>' + esc(metaObj.desc) + '</p>' +
           statusBadge(true, false, 'Open · All Levels Ready', '') +
-          '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Continue Learning</button></div>';
+          '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Start to Level Up</button></div>';
       };
 
       const linuxCourseCardHtml =
-        '<div class="card dash-card gvp-course-card" id="home-linux-card" role="button" tabindex="0" style="cursor:pointer">' +
+        '<div class="card dash-card gvp-course-card" data-track="linux" id="home-linux-card" role="button" tabindex="0" style="cursor:pointer">' +
         '<div class="gvp-img-wrap"><img src="' + esc(linMeta.img) + '" alt="' + esc(linMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.linux + '</span><h2>' + esc(linMeta.title) + '</h2></div>' +
         '<p>' + esc(linMeta.desc) + '</p>' +
         statusBadge(true, false, 'Open · Video Lessons Ready', '') +
-        '<button type="button" class="btn" id="home-linux-open">Continue Learning</button></div>';
+        '<button type="button" class="btn" id="home-linux-open">Start to Level Up</button></div>';
 
-      const dsaUnlocked = !(typeof GvpDsaUI !== "undefined" && GvpDsaUI.loadDsaCurriculum) ? true : !(PORTAL_SETTINGS.unlockDsa ? false : false);
       const dsaCardHtml =
-        '<div class="card dash-card gvp-course-card"><div class="gvp-img-wrap"><img src="' + esc(dsaMeta.img) + '" alt="' + esc(dsaMeta.title) + '" loading="lazy"></div>' +
+        '<div class="card dash-card gvp-course-card" data-track="dsa"><div class="gvp-img-wrap"><img src="' + esc(dsaMeta.img) + '" alt="' + esc(dsaMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.dsa + '</span><h2>' + esc(dsaMeta.title) + '</h2></div>' +
         '<p>' + esc(dsaMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Video Lessons', '') +
-        '<button type="button" class="btn" id="dsa-open">Continue Learning</button></div>';
+        statusBadge(true, false, 'Open · 8 Modules Ready', '') +
+        '<button type="button" class="btn" id="dsa-open">Start to Level Up</button></div>';
 
       const sqlCourseCardHtml =
-        '<div class="card dash-card gvp-course-card" id="home-sql-card" role="button" tabindex="0" style="cursor:pointer">' +
+        '<div class="card dash-card gvp-course-card" data-track="sql" id="home-sql-card" role="button" tabindex="0" style="cursor:pointer">' +
         '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
         '<p>' + esc(sqlMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · Level 1 Set 1 Ready', '') +
-        '<button type="button" class="btn" id="home-sql-open">Continue Learning</button></div>';
+        statusBadge(true, false, 'Open · 7 Levels Ready', '') +
+        '<button type="button" class="btn" id="home-sql-open">Start to Level Up</button></div>';
 
       return [
         aptCardHtml,
@@ -7390,17 +7586,13 @@
     function rCourses() {
       app.innerHTML = topbar('<span>ALL 8 COURSES</span>') +
         '<div class="wrap gvp-fade-in">' +
-        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="crs-back">← Back to Dashboard</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="crs-sql-lab">SQL Lab · Level 1 Set 1</button><button type="button" class="btn" id="crs-practice-editor">Practice — Own Code Editor (C / C++ / Python / Java / SQL)</button></div></div>' +
         '<section id="courses-section">' +
-        '<div class="gvp-sec-head"><div><h2 style="margin:0">All 7 Learning Areas</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Select any learning track below to open lessons, practice problems, or assessments.</p></div></div>' +
+        '<div class="gvp-sec-head"><div><h2 style="margin:0">All 8 Courses &amp; Skill Tracks</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Every track and level is unlocked. Choose a track below to start solving or watching lessons.</p></div></div>' +
         '<div class="cards cards-7" id="home-courses-grid">' + buildSevenCoursesHtml() + '</div>' +
         '</section>' +
         '</div>' + foot;
       wireTop();
       wireSevenCoursesGrid();
-      if ($("crs-back")) $("crs-back").onclick = () => go("home");
-      if ($("crs-sql-lab")) $("crs-sql-lab").onclick = () => go("sqllevels");
-      if ($("crs-practice-editor")) $("crs-practice-editor").onclick = () => openPracticeEditor("c");
     }
     function rDownload() {
       const topHtml = U
@@ -7491,30 +7683,38 @@
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
 
+      const showWelcomeToast = !DASHBOARD_WELCOME_SHOWN;
+      if (showWelcomeToast) DASHBOARD_WELCOME_SHOWN = true;
+      const gIstHome = typeof getKolkataGreetingData === "function" ? getKolkataGreetingData(new Date()) : { greeting: "Welcome" };
+      const welcomeToastHtml = showWelcomeToast
+        ? '<div class="ws-welcome-toast" id="ws-welcome-toast" role="status" aria-live="polite"><b>Welcome, ' + esc(studentFullName) + '!</b><span>' + esc(gIstHome.greeting || "") + ' · Ready to build your skills</span></div>'
+        : '';
+
       const heroHtml =
-        '<section class="gvp-hero">' +
+        '<section class="ws-dash-intro" aria-label="Dashboard Overview">' +
         '<div>' +
-        '<div class="ws-brand-lockup" style="margin-bottom:8px">' +
-        '<span class="ws-logo-badge" style="width:44px;height:44px;border-radius:12px"><img src="/assets/images/ws-logo.svg?v=ws29" alt="WS Portal" width="38" height="38" style="border-radius:10px;display:block"></span>' +
-        '<div><div class="gvp-brand-eyebrow">WS Portal · ' + esc(studentFullName) + '</div>' +
-        '<span class="ws-tagline-pill">Learn. Practice. Improve. Achieve.</span></div></div>' +
-        '<h1 class="gvp-hero-title">Welcome to Way to Success Portal</h1>' +
-        '<p class="gvp-hero-desc">Master Aptitude, C Programming, C++, Python, Java, SQL, Linux, and Data Structures &amp; Algorithms through structured roadmaps, randomized 50-MCQ tests, and real test-case validation.</p>' +
-        '<div class="gvp-hero-actions">' +
-        '<button type="button" class="btn" id="hero-start-learning">Start to Level Up</button>' +
-        '<button type="button" class="btn o" id="hero-explore-courses">Build Your Skills</button>' +
-        '<button type="button" class="btn o" id="hero-explore-prog">Explore Programming</button>' +
-        '<button type="button" class="btn o" id="hero-my-progress">My Progress</button>' +
-        '<button type="button" class="btn o" id="hero-practice-editor">Practice Arena</button>' +
-        '<button type="button" class="btn o" id="hero-open-codelib">Code Library</button>' +
+        '<h1 class="ws-dash-intro-title">Build Your Skills</h1>' +
+        '<p class="ws-dash-intro-sub">All tracks unlocked — practice coding, master SQL &amp; aptitude, and track genuine progress.</p>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<button type="button" class="btn" id="hero-explore-courses">Start to Level Up</button>' +
         installBtn +
-        '</div></div>' +
-        '<div class="gvp-hero-showcase">' +
-        '<div class="gvp-show-tile"><b>8 Core Courses</b><span>Structured curriculum across Aptitude, C, C++, Python, Java, SQL, Linux &amp; DSA</span></div>' +
-        '<div class="gvp-show-tile"><b>Real Code Execution</b><span>Validate C, C++, Python, Java, JavaScript &amp; SQL solutions against test cases</span></div>' +
-        '<div class="gvp-show-tile"><b>50-MCQ Aptitude</b><span>14 levels with randomized unique questions and explanations</span></div>' +
-        '<div class="gvp-show-tile"><b>DSA Coding Labs</b><span>Coding-only algorithmic assessments across 8 progressive levels</span></div>' +
-        '</div></section>';
+        '</div>' +
+        '</section>' +
+        '<section class="ws-qa-grid" aria-label="Quick Access">' +
+        '<button type="button" class="ws-qa-card" id="qa-practice">' +
+        '<span class="ws-qa-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="16" y2="15"/></svg></span>' +
+        '<span class="ws-qa-meta"><b>Playground</b><span>Standalone multi-language editor</span></span>' +
+        '</button>' +
+        '<button type="button" class="ws-qa-card" id="qa-codelib">' +
+        '<span class="ws-qa-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>' +
+        '<span class="ws-qa-meta"><b>Code Library</b><span>Saved snippets &amp; cloud sync</span></span>' +
+        '</button>' +
+        '<button type="button" class="ws-qa-card" id="qa-myprog">' +
+        '<span class="ws-qa-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>' +
+        '<span class="ws-qa-meta"><b>My Progress</b><span>Verified scores &amp; completions</span></span>' +
+        '</button>' +
+        '</section>';
 
       const extraAdminVideos = (PORTAL_CONTENT.videos || []).length
         ? '<section id="home-extra-videos" style="margin-top:26px"><h2 style="margin:0 0 8px">Course Video Lessons</h2><div class="cards">' +
@@ -7540,6 +7740,7 @@
         : '';
 
       app.innerHTML = topbar('') +
+        welcomeToastHtml +
         '<div class="wrap gvp-fade-in">' +
         syncWarnBanner +
         heroHtml +
@@ -7553,13 +7754,17 @@
       wireTop();
       wireCourseVideoBoxes();
       wireSevenCoursesGrid();
+      if (showWelcomeToast) {
+        const wt = $("ws-welcome-toast"), tb = app.querySelector(".top");
+        if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 8) + "px";
+        setTimeout(() => { const wt2 = $("ws-welcome-toast"); if (wt2 && wt2.parentNode) wt2.parentNode.removeChild(wt2); }, 2900);
+      }
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
-      if ($("hero-start-learning")) $("hero-start-learning").onclick = () => go("courses");
       if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); else go("courses"); };
-      if ($("hero-explore-prog")) $("hero-explore-prog").onclick = () => go("cprog");
-      if ($("hero-my-progress")) $("hero-my-progress").onclick = () => go("myprogress");
-      if ($("hero-open-codelib")) $("hero-open-codelib").onclick = () => go("codelibrary");
-      if ($("hero-practice-editor")) $("hero-practice-editor").onclick = () => openPracticeEditor("c");
+      if ($("qa-cprog")) $("qa-cprog").onclick = () => go("cprog");
+      if ($("qa-codelib")) $("qa-codelib").onclick = () => go("codelibrary");
+      if ($("qa-myprog")) $("qa-myprog").onclick = () => go("myprogress");
+      if ($("qa-practice")) $("qa-practice").onclick = () => openPracticeEditor("c");
       if ($("gvp-reconnect-sync")) $("gvp-reconnect-sync").onclick = async () => {
         const btn = $("gvp-reconnect-sync");
         if (btn) { btn.disabled = true; btn.textContent = "Connecting..."; }
@@ -7631,7 +7836,8 @@
       php: '<?php\necho "PHP Preview Template\\n";\n?>\n',
       sql: 'SELECT 1 AS ok;\n'
     };
-    const PRACTICE_META = { title: "", programKey: "", customIn: "", lastResult: null };
+    const PRACTICE_META = { title: "", programKey: "", customIn: "", lastSyncedSource: "", syncState: "idle", lastResult: null };
+    const PRACTICE_LIB_CACHE = { loaded: false, loading: false, items: [] };
     function openPracticeEditor(langKey) {
       const map = { c: "c", py: "python", python: "python", java: "java", cpp: "cpp", sql: "sql", js: "javascript", javascript: "javascript", php: "php" };
       PRACTICE_LANG = map[String(langKey || "c").toLowerCase()] || "c";
@@ -7793,19 +7999,24 @@
       return null;
     }
     const PRACTICE_UI = {};
+    function practiceDraftKey(lang) {
+      const uid = String(U || "anon").toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+      return "ws_prac_v2_" + uid + "_" + String(lang || "c");
+    }
     function loadPracticeAutosave(lang) {
       try {
         if (typeof localStorage !== "undefined") {
-          const k = "ws_prac_draft_" + lang;
-          const v = localStorage.getItem(k);
+          const v = localStorage.getItem(practiceDraftKey(lang));
           if (typeof v === "string") return v;
+          const leg = localStorage.getItem("ws_prac_draft_" + lang);
+          if (typeof leg === "string") return leg;
         }
       } catch (_) { }
       return null;
     }
     function savePracticeAutosave(lang, code) {
       try {
-        if (typeof localStorage !== "undefined") localStorage.setItem("ws_prac_draft_" + lang, String(code == null ? "" : code));
+        if (typeof localStorage !== "undefined") localStorage.setItem(practiceDraftKey(lang), String(code == null ? "" : code));
       } catch (_) { }
     }
     function rPractice() {
@@ -7813,63 +8024,147 @@
       const savedLocal = loadPracticeAutosave(lang);
       const draft = PRACTICE_DRAFTS[lang] != null ? PRACTICE_DRAFTS[lang] : (savedLocal != null ? savedLocal : (PRACTICE_TPLS[lang] || ""));
       PRACTICE_DRAFTS[lang] = draft;
-      const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0, msg: "" });
-      const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL", javascript: "JavaScript (Unavailable)", php: "PHP (Unavailable)" };
+      const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0, msg: "", botTab: "out" });
+      if (!pui.botTab) pui.botTab = "out";
+      const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL" };
       const isPhp = lang === "php";
       const isJsUnavail = lang === "javascript";
       const isRuntimeUnavail = isPhp || isJsUnavail;
+      const activeBotTab = (lang === "sql" || pui.botTab !== "stdin") ? "out" : "stdin";
+
+      const renderSnippetListHtml = () => {
+        const items = Array.isArray(PRACTICE_LIB_CACHE.items) ? PRACTICE_LIB_CACHE.items : [];
+        if (PRACTICE_LIB_CACHE.loading && !items.length) {
+          return '<div style="font-size:12.5px;color:var(--mu);padding:12px 4px">Loading saved snippets...</div>';
+        }
+        if (!items.length) {
+          return '<div style="text-align:center;padding:24px 8px;color:var(--mu);font-size:12.5px"><div style="font-weight:800;color:var(--lav-tx);margin-bottom:4px">&lt;/&gt;</div>No snippets yet.<br>Write code &amp; click Run or Save!</div>';
+        }
+        return items.slice(0, 30).map(it => {
+          const isCur = typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey && PRACTICE_META.programKey === it.programKey;
+          const badge = String(it.language || "c").toUpperCase();
+          return '<button type="button" class="ws-prac-snip-item' + (isCur ? ' on' : '') + '" data-prac-load-lang="' + esc(it.language || "c") + '" data-prac-load-key="' + esc(it.programKey || "") + '">' +
+            '<b>' + esc(it.programName || "Untitled Snippet") + '</b>' +
+            '<span>' + esc(badge) + ' · Cloud Snippet</span>' +
+            '</button>';
+        }).join("");
+      };
+
+      const wireSnippetSidebarButtons = () => {
+        app.querySelectorAll("[data-prac-load-key]").forEach(btn => {
+          btn.onclick = () => {
+            const k = btn.dataset.pracLoadKey, l = btn.dataset.pracLoadLang;
+            const hit = (PRACTICE_LIB_CACHE.items || []).find(x => x.programKey === k && (!l || x.language === l));
+            if (hit && window.GvpCodeLibraryUI) {
+              PRACTICE_LANG = (hit.language === "py" ? "python" : (hit.language || "c"));
+              PRACTICE_DRAFTS[PRACTICE_LANG] = hit.sourceCode || "";
+              if (typeof PRACTICE_META !== "undefined") {
+                PRACTICE_META.title = hit.programName || "";
+                PRACTICE_META.programKey = hit.programKey || "";
+                PRACTICE_META.lastSyncedSource = hit.sourceCode || "";
+                PRACTICE_META.syncState = "saved";
+              }
+              rPractice();
+            }
+          };
+        });
+      };
+
       app.innerHTML = topbar('<span>Practice Arena</span>') +
         '<div class="exam" id="prac-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(lang) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(lang) ? 'on' : 'off') + '" data-mob-tab="code">' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="code" class="on">Code Editor</button><button type="button" data-mtab="input">Input</button><button type="button" data-mtab="output">Output</button></div>' +
-        '<div class="split">' +
-        '<div class="pl" style="max-width:340px">' +
-        '<div class="apt-head" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="prac-back">← Back</button><button type="button" class="btn o" id="prac-fs-btn">⛶ Fullscreen</button></div>' +
-        '<h2>Practice Arena</h2>' +
-        '<p style="color:var(--mu);font-size:13.5px">Standalone editor with local autosave and Cloud Code Library sync. Supported runtimes: <b>C, C++, Python, Java, SQL</b>.</p>' +
-        '<label for="prac-lang-sel" style="display:block;margin:10px 0 6px;font-weight:600">Language</label>' +
-        '<select id="prac-lang-sel" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
-        Object.entries(langNames).map(([k, lbl]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + lbl + '</option>').join("") +
-        '</select>' +
-        '<label for="prac-title-inp" style="display:block;margin:12px 0 6px;font-weight:600">Snippet Title</label>' +
-        '<input id="prac-title-inp" type="text" placeholder="My ' + esc(langNames[lang] || lang) + ' Snippet" value="' + esc((typeof PRACTICE_META !== "undefined" && PRACTICE_META.title) || "") + '" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
-        '<button type="button" class="btn o" id="prac-new">New ' + esc(lang === "cpp" ? "C++" : lang.toUpperCase()) + ' Snippet</button>' +
-        '<button type="button" class="btn o" id="prac-open-lib">Open Code Library</button>' +
+        '<div class="split ws-prac-split">' +
+        '<aside class="pl ws-prac-side">' +
+        '<button type="button" class="btn" id="prac-new" style="width:100%">+ New ' + esc(langNames[lang] || lang.toUpperCase()) + ' Snippet</button>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px">' +
+        '<span style="font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.04em">Saved Snippets</span>' +
+        '<button type="button" class="btn o" id="prac-open-lib" style="padding:4px 9px;font-size:12px">Full Library ↗</button>' +
         '</div>' +
-        (isPhp ? '<div class="warn" style="margin-top:12px;font-size:12.5px"><b>PHP Runtime Unavailable on Node Serverless:</b> Editing and saving PHP snippets is supported, but live PHP execution is unavailable on this Node.js runtime (no fabricated output).</div>' : '') +
-        (isJsUnavail ? '<div class="warn" style="margin-top:12px;font-size:12.5px"><b>JavaScript Execution Disabled:</b> <code>node:vm</code> cannot safely isolate untrusted JS against host/env escapes and outbound network access on Node serverless. Editing and saving to Cloud Code Library remain active; use C, C++, Python, Java, or SQL to execute code.</div>' : '') +
-        (pui.msg ? '<div class="mob-banner" style="margin-top:10px;font-size:12.5px">' + esc(pui.msg) + '</div>' : '') +
-        '</div>' +
+        '<div class="ws-prac-snip-list" id="prac-snip-list">' + renderSnippetListHtml() + '</div>' +
+        (isPhp ? '<div class="warn" style="font-size:12px"><b>PHP Runtime Unavailable:</b> Live PHP execution is unavailable on Node serverless.</div>' : '') +
+        (isJsUnavail ? '<div class="warn" style="font-size:12px"><b>JavaScript Execution Disabled:</b> <code>node:vm</code> sandbox unavailable on Node serverless.</div>' : '') +
+        (pui.msg ? '<div class="mob-banner" style="font-size:12.5px">' + esc(pui.msg) + '</div>' : '') +
+        '</aside>' +
         '<div class="pr">' +
         '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and run code.</div>' +
-        '<div class="ws-ed-actions">' +
-        '<button type="button" class="btn" id="prac-run"' + (isRuntimeUnavail ? (' disabled title="' + esc(langNames[lang] || lang) + ' runtime unavailable"') : '') + '>Run Code</button>' +
-        '<button type="button" class="btn o" id="prac-save">Save to Library</button>' +
-        '<button type="button" class="btn o" id="prac-format">Format</button>' +
-        '<button type="button" class="btn o" id="prac-copy">Copy</button>' +
-        '<button type="button" class="btn o" id="prac-clear">Clear</button>' +
+        '<div class="ws-prac-toolbar ws-ed-actions">' +
+        '<div class="ws-prac-toolbar-left">' +
+        '<select id="prac-lang-sel" aria-label="Programming Language">' +
+        Object.entries(langNames).map(([k, lbl]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + lbl + '</option>').join("") +
+        (isRuntimeUnavail ? ('<option value="' + esc(lang) + '" selected>' + esc(lang.toUpperCase()) + ' (Read-Only)</option>') : '') +
+        '</select>' +
+        '<input id="prac-title-inp" type="text" placeholder="Untitled Snippet" value="' + esc((typeof PRACTICE_META !== "undefined" && PRACTICE_META.title) || "") + '" aria-label="Snippet Title">' +
+        '<span class="ws-sync-pill is-draft" id="prac-sync-status">Offline Draft</span>' +
+        '</div>' +
+        '<div class="ws-prac-toolbar-right">' +
+        '<button type="button" class="btn o" id="prac-restore"' + ((PRACTICE_META.programKey || PRACTICE_META.lastSyncedSource) ? '' : ' disabled') + ' title="Restore Saved Version">Restore Saved</button>' +
+        '<button type="button" class="btn o" id="prac-format" title="Format Code">Format</button>' +
+        '<button type="button" class="btn o" id="prac-copy" title="Copy Code">Copy</button>' +
+        '<button type="button" class="btn o" id="prac-clear" title="Reset Editor Content" style="border-radius:999px;padding:6px 11px">↺ Reset</button>' +
+        '<button type="button" class="btn o" id="prac-fs-btn" title="Fullscreen">⛶ Fullscreen</button>' +
+        '<button type="button" class="btn o" id="prac-save">Save to Cloud</button>' +
+        '<button type="button" class="btn o" id="prac-save-as">Save As New</button>' +
+        '<button type="button" class="btn" id="prac-run"' + (isRuntimeUnavail ? (' disabled title="' + esc(lang.toUpperCase()) + ' runtime unavailable"') : '') + '>▶ Run Code</button>' +
+        '</div>' +
         '</div>' +
         '<div class="ed-layout' + (pui.diag ? ' has-diag' : '') + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (pui.diag || '') + '</div></div>' +
         '</div>' +
         '<div class="bot">' +
-        (lang === "sql" ? '' : '<div class="ws-in-box"><h3 style="margin:0">Custom Input (STDIN)</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea></div>') +
-        '<div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:80px"></pre></div>' +
+        '<div class="ws-bot-bar">' +
+        '<div class="ws-bot-tabs">' +
+        '<button type="button" class="ws-bot-tab' + (activeBotTab === "out" ? " on" : "") + '" id="prac-tab-out">Output</button>' +
+        (lang === "sql" ? '' : '<button type="button" class="ws-bot-tab' + (activeBotTab === "stdin" ? " on" : "") + '" id="prac-tab-cin">STDIN</button>') +
         '</div>' +
-        '</div></div></div>' + foot;
+        '<span class="ws-bot-tabs" style="font-size:12px;color:var(--mu)">Supported runtimes: C · C++ · Python · Java · SQL</span>' +
+        '</div>' +
+        (lang === "sql" ? '' : '<div class="ws-in-box' + (activeBotTab === "stdin" ? "" : " ws-tab-hide") + '" id="prac-stdin-pane"><h3 style="margin:0;font-size:13px">Custom Input (STDIN)</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea></div>') +
+        '<div class="ws-out-box' + (activeBotTab === "out" ? "" : " ws-tab-hide") + '" id="prac-out-pane"><pre id="out" style="min-height:84px"></pre></div>' +
+        '</div>' +
+        '</div></div></div>';
       wireTop();
+      wireSnippetSidebarButtons();
+      if (U && !PRACTICE_LIB_CACHE.loaded && !PRACTICE_LIB_CACHE.loading) {
+        PRACTICE_LIB_CACHE.loading = true;
+        authFetch("/api/code-library", { credentials: "same-origin" })
+          .then(r => r.json().catch(() => ({})))
+          .then(d => {
+            PRACTICE_LIB_CACHE.loaded = true;
+            PRACTICE_LIB_CACHE.loading = false;
+            if (d && d.ok && Array.isArray(d.entries)) PRACTICE_LIB_CACHE.items = d.entries;
+            const listEl = $("prac-snip-list");
+            if (listEl && V === "practice") {
+              listEl.innerHTML = renderSnippetListHtml();
+              wireSnippetSidebarButtons();
+            }
+          })
+          .catch(() => { PRACTICE_LIB_CACHE.loading = false; });
+      }
+      const setBotTab = (tab) => {
+        pui.botTab = tab;
+        const ob = $("prac-tab-out"), cb = $("prac-tab-cin");
+        const op = $("prac-out-pane"), cp = $("prac-stdin-pane");
+        if (ob) ob.classList.toggle("on", tab === "out");
+        if (cb) cb.classList.toggle("on", tab === "stdin");
+        if (op) op.classList.toggle("ws-tab-hide", tab !== "out");
+        if (cp) cp.classList.toggle("ws-tab-hide", tab !== "stdin");
+      };
+      if ($("prac-tab-out")) $("prac-tab-out").onclick = () => setBotTab("out");
+      if ($("prac-tab-cin")) $("prac-tab-cin").onclick = () => setBotTab("stdin");
+
       const ta = $("code");
       ta.value = draft;
       if ($("cin")) {
         $("cin").value = pui.cin || "";
         $("cin").oninput = () => { pui.cin = $("cin").value; };
       }
-      if ($("out")) $("out").textContent = pui.out || (isPhp ? "PHP runtime unavailable on Node serverless." : (isJsUnavail ? "JavaScript execution is disabled on Node serverless (node:vm sandbox unavailable). Editing & saving snippets still work." : ""));
+      if ($("out")) $("out").textContent = pui.out || (isPhp ? "PHP runtime unavailable on Node serverless." : (isJsUnavail ? "JavaScript execution is disabled on Node serverless." : "Run your code to see output here..."));
       if ($("prac-title-inp")) {
         $("prac-title-inp").oninput = e => { if (typeof PRACTICE_META !== "undefined") PRACTICE_META.title = e.target.value; };
       }
       const runPractice = async () => {
+        setBotTab("out");
         if (lang === "php") {
           pui.out = "PHP runtime unavailable on Node serverless.";
           if ($("out")) $("out").textContent = pui.out;
@@ -7956,9 +8251,33 @@
           if (window.GvpSound) GvpSound.play("run");
         }
       };
+      const refreshSyncPill = (overrideState) => {
+        const el = $("prac-sync-status");
+        if (!el) return;
+        const st = overrideState || (typeof PRACTICE_META !== "undefined" ? PRACTICE_META.syncState : "idle");
+        el.classList.remove("is-saved", "is-draft", "is-saving", "is-err");
+        if (st === "saving") {
+          el.classList.add("is-saving");
+          el.textContent = "Saving...";
+        } else if (st === "error") {
+          el.classList.add("is-err");
+          el.textContent = "Save Failed";
+        } else if (typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey && ta.value === PRACTICE_META.lastSyncedSource) {
+          el.classList.add("is-saved");
+          el.textContent = "Saved to Cloud";
+        } else {
+          el.classList.add("is-draft");
+          el.textContent = "Offline Draft";
+        }
+      };
+      refreshSyncPill();
       const edCtl = wire(ta, $("gut"), $("pop"), runPractice, () => {
         PRACTICE_DRAFTS[lang] = ta.value;
         savePracticeAutosave(lang, ta.value);
+        if (typeof PRACTICE_META !== "undefined") {
+          PRACTICE_META.syncState = (PRACTICE_META.programKey && ta.value === PRACTICE_META.lastSyncedSource) ? "saved" : "draft";
+        }
+        refreshSyncPill();
       }, lang);
       if (pui.errLine > 0) edCtl.setErrLine(pui.errLine);
       $("prac-lang-sel").onchange = e => {
@@ -7975,16 +8294,21 @@
         ta.value = tpl;
         PRACTICE_DRAFTS[lang] = tpl;
         savePracticeAutosave(lang, tpl);
-        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; }
+        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "draft"; }
         pui.out = ""; pui.diag = ""; pui.errLine = 0; pui.msg = "Started fresh snippet template.";
         rPractice();
       };
       if ($("prac-format")) $("prac-format").onclick = () => {
+        if (lang === "python") {
+          pui.msg = "Auto-formatting is configured for C, C++, Java, and SQL; Python indentation is kept unchanged.";
+          rPractice();
+          return;
+        }
         const raw = String(ta.value || "").replace(/\r\n?/g, "\n");
         let out = raw;
         if (lang === "sql") {
           out = raw.replace(/\b(select|from|where|insert into|values|update|set|delete from|create table|alter table|drop table|order by|group by|having|join|inner join|left join|on|as|and|or|limit)\b/gi, m => m.toUpperCase());
-        } else if (lang === "c" || lang === "cpp" || lang === "java" || lang === "javascript" || lang === "php") {
+        } else if (lang === "c" || lang === "cpp" || lang === "java") {
           let indent = 0;
           out = raw.split("\n").map(line => {
             const tr = line.trim();
@@ -7995,7 +8319,9 @@
             return res;
           }).join("\n");
         } else {
-          out = raw.split("\n").map(l => l.replace(/[ \t]+$/g, "")).join("\n");
+          pui.msg = "No formatter configured for " + lang.toUpperCase() + ".";
+          rPractice();
+          return;
         }
         ta.value = out;
         PRACTICE_DRAFTS[lang] = out;
@@ -8005,13 +8331,19 @@
       if ($("prac-copy")) $("prac-copy").onclick = async () => {
         try { if (navigator.clipboard) await navigator.clipboard.writeText(ta.value || ""); pui.msg = "Copied snippet to clipboard."; rPractice(); } catch (_) { }
       };
-      if ($("prac-save")) $("prac-save").onclick = async () => {
+      const performCloudSave = async (asNew) => {
         if (!U) { modal("Please sign in to save snippets to Cloud Code Library.", [["OK"]]); return; }
         const codeText = String(ta.value || "");
         if (!codeText.trim()) { pui.msg = "Enter some code before saving."; rPractice(); return; }
-        const rawTitle = ($("prac-title-inp") && $("prac-title-inp").value.trim()) || ("Custom " + (langNames[lang] || lang) + " Snippet");
-        const pk = (typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey) || ("prac_" + lang + "_" + Date.now());
-        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.programKey = pk; PRACTICE_META.title = rawTitle; }
+        let rawTitle = ($("prac-title-inp") && $("prac-title-inp").value.trim()) || ("Custom " + (langNames[lang] || lang) + " Snippet");
+        if (asNew && typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey && rawTitle === (PRACTICE_META.title || "")) {
+          if (!/\(Copy\)$/i.test(rawTitle)) rawTitle = rawTitle + " (Copy)";
+        }
+        const pk = asNew
+          ? ("prac_" + lang + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6))
+          : ((typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey) || ("prac_" + lang + "_" + Date.now()));
+        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.programKey = pk; PRACTICE_META.title = rawTitle; PRACTICE_META.syncState = "saving"; }
+        refreshSyncPill("saving");
         const payload = {
           language: lang,
           programKey: pk,
@@ -8025,7 +8357,9 @@
           updatedAt: Date.now()
         };
         const btn = $("prac-save");
+        const btnAs = $("prac-save-as");
         if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+        if (btnAs) btnAs.disabled = true;
         try {
           const r = await authFetch("/api/code-library/save", {
             method: "POST",
@@ -8036,35 +8370,71 @@
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.ok && (d.entry || d.item)) {
             const savedEntry = d.entry || d.item;
+            if (typeof PRACTICE_META !== "undefined") {
+              PRACTICE_META.lastSyncedSource = savedEntry.sourceCode != null ? savedEntry.sourceCode : codeText;
+              PRACTICE_META.syncState = "saved";
+            }
             if (P) {
               P._codeLib = P._codeLib || {};
               P._codeLib[(savedEntry.language || lang) + ":" + (savedEntry.programKey || pk)] = savedEntry;
               saveLocalOnly();
               scheduleCloudSave(true);
             }
+            PRACTICE_LIB_CACHE.loaded = false;
             if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") GvpCodeLibraryUI.resetState();
-            pui.msg = "Saved '" + rawTitle + "' to Cloud Code Library ✓";
+            pui.msg = (asNew ? "Saved new program '" : "Saved '") + rawTitle + "' to Cloud Code Library ✓";
             if (window.GvpSound) GvpSound.play("pass");
           } else {
-            pui.msg = (d && d.err) || "Unable to save snippet.";
+            if (typeof PRACTICE_META !== "undefined") PRACTICE_META.syncState = "error";
+            pui.msg = (d && d.err) || "Save Failed — unable to save snippet to cloud.";
             if (window.GvpSound) GvpSound.play("error");
           }
         } catch (_) {
-          pui.msg = "Network error while saving snippet.";
+          if (typeof PRACTICE_META !== "undefined") PRACTICE_META.syncState = "error";
+          pui.msg = "Save Failed — network error while saving snippet.";
         }
         rPractice();
       };
-      $("prac-clear").onclick = () => {
-        ta.value = "";
-        PRACTICE_DRAFTS[lang] = "";
-        savePracticeAutosave(lang, "");
-        pui.out = ""; pui.diag = ""; pui.errLine = 0; pui.msg = "";
-        ta.dispatchEvent(new Event("input"));
-        $("out").textContent = "";
-        if ($("er")) $("er").innerHTML = "";
-        if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
+      if ($("prac-save")) $("prac-save").onclick = () => performCloudSave(false);
+      if ($("prac-save-as")) $("prac-save-as").onclick = () => performCloudSave(true);
+      if ($("prac-restore")) $("prac-restore").onclick = async () => {
+        if (typeof PRACTICE_META === "undefined") return;
+        let restored = PRACTICE_META.lastSyncedSource;
+        if (typeof restored !== "string" || (!restored && PRACTICE_META.programKey)) {
+          try {
+            const rr = await authFetch("/api/code-library/item?lang=" + encodeURIComponent(lang) + "&key=" + encodeURIComponent(PRACTICE_META.programKey), { credentials: "same-origin" });
+            const rd = await rr.json().catch(() => ({}));
+            const rec = rd && (rd.entry || rd.item);
+            if (rr.ok && rd.ok && rec && typeof rec.sourceCode === "string") restored = rec.sourceCode;
+          } catch (_) { }
+        }
+        if (typeof restored !== "string") {
+          pui.msg = "No saved cloud version available to restore.";
+          rPractice();
+          return;
+        }
+        PRACTICE_META.lastSyncedSource = restored;
+        PRACTICE_META.syncState = "saved";
+        PRACTICE_DRAFTS[lang] = restored;
+        savePracticeAutosave(lang, restored);
+        pui.msg = "Restored saved cloud version.";
+        rPractice();
       };
-      $("prac-back").onclick = () => goBack();
+      $("prac-clear").onclick = () => {
+        const doClearPrac = () => {
+          ta.value = "";
+          PRACTICE_DRAFTS[lang] = "";
+          savePracticeAutosave(lang, "");
+          if (typeof PRACTICE_META !== "undefined") PRACTICE_META.syncState = "draft";
+          pui.out = ""; pui.diag = ""; pui.errLine = 0; pui.msg = "Editor content cleared (saved Code Library snippets remain intact).";
+          ta.dispatchEvent(new Event("input"));
+          $("out").textContent = "";
+          if ($("er")) $("er").innerHTML = "";
+          if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
+          rPractice();
+        };
+        modal("Reset editor content for this snippet? Saved Cloud Code Library snippets will not be deleted.", [["Cancel", null, "o"], ["Reset Code", doClearPrac, "r"]]);
+      };
     }
     const SQL_LAB_STATE = { loaded: false, loading: false, data: null, err: "", curLevel: 1, curSet: 1, curSecId: "sec1", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
     async function loadSqlLabLevel1(force = false) {
@@ -8256,16 +8626,18 @@
       if (!SQL_LAB_STATE.submitByQ[q.id] && savedDraft && savedDraft.submitObj) SQL_LAB_STATE.submitByQ[q.id] = savedDraft.submitObj;
 
       const prog = (stObj && stObj.progress) || { totalScore: 0, maxScore: qs.length * 10, passedCount: 0, totalQuestions: qs.length, remainingQuestions: qs.length, finished: false };
+      const cleanSecLbl = (sec, si) => sec.shortTitle || ('Section ' + (sec.number || (si + 1)));
       const secTabsHtml = '<div class="ws-sql-sec-bar" id="sql-sec-bar">' +
-        sections.map(sec => {
+        sections.map((sec, si) => {
           const isOn = sec.id === activeSec.id;
-          return '<button type="button" class="ws-sql-sec-tab' + (isOn ? ' on' : '') + '" data-sql-sec="' + esc(sec.id) + '">' + esc(sec.title) + ' (' + sec.questionIds.length + ' Qs)</button>';
+          return '<button type="button" class="ws-sql-sec-tab' + (isOn ? ' on' : '') + '" data-sql-sec="' + esc(sec.id) + '">' + esc(cleanSecLbl(sec, si)) + '</button>';
         }).join("") +
         '</div>';
 
+      const activeSecIdx = Math.max(0, sections.findIndex(s => s.id === activeSec.id));
       const leftNavHtml =
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-        '<b>' + esc(activeSec.title) + '</b><span style="font-size:12px;color:var(--mu)">Total: ' + secQs.length + ' Qs</span></div>' +
+        '<b>' + esc(cleanSecLbl(activeSec, activeSecIdx)) + '</b><span style="font-size:12px;color:var(--mu)">Total: ' + secQs.length + ' Qs</span></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;margin-bottom:10px">' +
         '<span style="color:var(--lav-tx)">■ Current</span>' +
         '<span style="color:#22c55e">■ Passed</span>' +
@@ -8561,31 +8933,36 @@
     function rCProg() {
       const cVideo = { videoId: "5Bn8h6Id14U", title: "Learn C Programming In Tamil | Complete C Tutorial in One Video Tamil", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "7:45:34" };
       const cLvList = C_DEFS.filter(x => !x.hidden);
+      const codeLibMap = (P && P._codeLib && typeof P._codeLib === "object") ? P._codeLib : {};
       const roadmapHtml = '<div class="ws-roadmap">' +
         cLvList.map((x, idx) => {
           const catObj = CATS[x.cat] || {};
           const qs = Array.isArray(catObj.qs) ? catObj.qs : [];
-          const setsCount = Math.ceil(qs.length / 2);
           const pTr = (P && P[x.cat]) || { done: {} };
-          let solvedSets = 0;
-          for (let s = 1; s <= setsCount; s++) {
-            if (pTr.done && pTr.done[s] != null) solvedSets++;
-          }
+          let solvedCount = 0;
+          const isQuestionSolved = (qi) => {
+            const clRec = codeLibMap["c:" + x.cat + "_q_" + qi];
+            if (clRec && clRec.completionStatus === "Completed") return true;
+            const sn = Math.floor(qi / 2) + 1;
+            return !!(pTr.done && Number(pTr.done[sn]) >= 90);
+          };
+          qs.forEach((_, qi) => { if (isQuestionSolved(qi)) solvedCount++; });
           const diffLbl = idx === 0 ? "Easy" : (idx <= 2 ? "Medium" : "Hard");
           const diffCls = "ws-diff-badge ws-diff-" + diffLbl.toLowerCase();
-          const setsHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' + Array.from({ length: setsCount }, (_, si) => {
-            const sn = si + 1;
-            const doneSc = pTr.done ? pTr.done[sn] : null;
-            const inProg = !!(pTr.att && pTr.att.l === sn && doneSc == null);
-            const qSlice = [qs[2 * si], qs[2 * si + 1]].filter(Boolean);
-            const qNames = qSlice.map(q => q.title || q.t || "Program").join(" · ");
+          const qCardsHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + qs.map((q, qi) => {
+            const sn = Math.floor(qi / 2) + 1;
+            const qOff = qi % 2;
+            const solved = isQuestionSolved(qi);
+            const inProg = !solved && !!(pTr.att && pTr.att.l === sn && pTr.att.res && !pTr.att.res[qi]);
+            const qTitle = q.title || q.t || ("Program " + (qi + 1));
+            const qDiff = q.diff || diffLbl;
+            const qDiffCls = "ws-diff-badge ws-diff-" + String(qDiff).toLowerCase();
             return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
-              '<div class="gvp-bar-between"><b>Set ' + sn + ' (' + qSlice.length + ' Programs)</b>' +
-              '<span class="tag ' + (doneSc != null ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '">' + (doneSc != null ? ('Solved ✓ (' + doneSc + '/100)') : (inProg ? 'In Progress' : 'Open')) + '</span></div>' +
-              '<div style="font-size:12.5px;color:var(--mu)">' + esc(qNames || x.topic) + '</div>' +
+              '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">' + (qi + 1) + '. ' + esc(qTitle) + '</b>' +
+              '<span class="' + qDiffCls + '" style="flex-shrink:0">' + esc(qDiff) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-              '<span style="font-size:11.5px;color:var(--lav-tx)">2 Open Test Cases · Hidden Cases</span>' +
-              '<button type="button" class="btn" data-cp-open="' + esc(x.cat) + '" data-cp-set="' + sn + '">' + (doneSc != null ? 'Practice Again' : (inProg ? 'Continue' : 'Start Set ' + sn)) + '</button>' +
+              '<span class="tag ' + (solved ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '" style="margin:0">' + (solved ? 'Solved ✓' : (inProg ? 'In Progress' : 'Open')) + '</span>' +
+              '<button type="button" class="btn" data-cp-open="' + esc(x.cat) + '" data-cp-q="' + qi + '" data-cp-set="' + sn + '">' + (solved ? 'Practice Again' : 'Open Problem') + '</button>' +
               '</div></div>';
           }).join("") + '</div>';
           return '<div class="ws-roadmap-lv' + (idx === 0 ? ' open' : '') + '">' +
@@ -8596,16 +8973,15 @@
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<span class="' + diffCls + '">' + diffLbl + '</span>' +
-            '<span class="tag Unlocked" style="margin:0">' + solvedSets + ' / ' + setsCount + ' Solved</span>' +
-            '<button type="button" class="btn o" style="padding:5px 10px;font-size:12px" data-c="' + esc(x.cat) + '">All Sets</button>' +
+            '<span class="tag Unlocked" style="margin:0">' + solvedCount + ' / ' + qs.length + ' Solved</span>' +
             '</div></div>' +
-            '<div class="ws-roadmap-body">' + setsHtml + '</div></div>';
+            '<div class="ws-roadmap-body">' + qCardsHtml + '</div></div>';
         }).join("") + '</div>';
 
       app.innerHTML = topbar('<span>C PROGRAMMING</span>') +
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-c-practice">Open Practice Editor</button></div>' +
         '<h2>C Programming Roadmap</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">All C Programming levels (Fundamentals to Pointers &amp; File Handling) are open. Expand any level to solve sets directly.</p>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">Visible roadmap begins at Level 2 (Level 1 foundations remain preserved safely in backend storage). Every challenge opens directly in its coding workspace.</p>' +
         renderCourseVideoBox(cVideo, "c") +
         roadmapHtml +
         '</div>' + foot;
@@ -8613,22 +8989,18 @@
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-c-practice")) $("open-c-practice").onclick = () => openPracticeEditor("c");
-      app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = (ev) => {
-        if (ev.target && ev.target.closest && ev.target.closest("[data-c]")) return;
+      app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = () => {
         const card = btn.closest(".ws-roadmap-lv");
         if (card) card.classList.toggle("open");
       });
-      app.querySelectorAll("[data-c]").forEach(b => b.onclick = (ev) => {
-        ev.stopPropagation();
-        if (!isTrackUnlocked(b.dataset.c)) { modal(trackLockMsg(b.dataset.c, 1), [["OK"]]); return; }
-        LVC = b.dataset.c; go("levels", LVC);
-      });
       app.querySelectorAll("[data-cp-open]").forEach(b => b.onclick = () => {
         const ck = b.dataset.cpOpen;
-        const sn = Number(b.dataset.cpSet || 1);
+        const qi = b.dataset.cpQ != null ? Number(b.dataset.cpQ) : 0;
+        const sn = Number(b.dataset.cpSet || (Math.floor(qi / 2) + 1));
+        const qOff = qi % 2;
         LVC = ck;
-        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck); }
-        else startAtt(ck, sn);
+        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck, { qOffset: qOff }); }
+        else startAtt(ck, sn, { qOffset: qOff });
       });
     }
     function lvStatus(c, l) {
@@ -8670,8 +9042,11 @@
         return;
       }
       const q = [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
-      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: 0, end: Date.now() + 30 * 60000 };
+      const argOpt = arguments[2] || {};
+      const qOffset = Math.max(0, Math.min(Math.max(0, q.length - 1), Number(argOpt.qOffset || 0)));
+      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: qOffset, end: Date.now() + 30 * 60000 };
       save();
+      if (window.GvpSound) GvpSound.play("open");
       go("exam", c);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         authFetch("/api/assess/start", {
@@ -8696,16 +9071,21 @@
         }).catch(() => { });
       }
     }
-    function resume(c) {
+    function resume(c, argOpt) {
       if (!P[c] || !P[c].att) return;
       if (!isTrackUnlocked(c) || (P[c].att.l > P[c].unlocked && P[c].done[P[c].att.l] == null)) {
         P[c].att = null; save(); LVC = c; go("levels", c); modal(trackLockMsg(c, 1), [["OK"]]); return;
       }
       delete P[c].att._finishing;
+      if (argOpt && argOpt.qOffset != null && Array.isArray(P[c].att.qs)) {
+        P[c].att.cur = Math.max(0, Math.min(Math.max(0, P[c].att.qs.length - 1), Number(argOpt.qOffset || 0)));
+        save();
+      }
       if (!Number.isFinite(P[c].att.end) || P[c].att.end - Date.now() <= 2000) {
         P[c].att.end = Date.now() + 30 * 60000;
         save();
       }
+      if (window.GvpSound) GvpSound.play("open");
       go("exam", c);
     }
     // ===== exam =====
@@ -9169,10 +9549,12 @@
       const seen = new Set();
       return out.filter(d => { const k = d.line + ":" + d.msg; if (seen.has(k)) return false; seen.add(k); return true });
     }
-    function resBox(r) {
-      const st = p => p == null ? "" : ': <span class="' + (p ? "p" : "f") + '">' + (p ? "Passed ✓" : "Failed ✗") + "</span>";
-      const op = r && r.op ? r.op[0] : null, hd = r && r.hd ? r.hd : [null, null, null, null, null];
-      const totalHd = (r && r.totalHd) || hd.length || 5;
+    function resBox(r, hiddenCountHint) {
+      const st = p => p == null ? '<span style="color:var(--mu);font-size:11.5px">Pending</span>' : '<span class="' + (p ? "p" : "f") + '">' + (p ? "Passed ✓" : "Failed ✗") + "</span>";
+      const op = r && r.op ? r.op[0] : null;
+      const fallbackLen = Math.max(1, Number(hiddenCountHint || 5));
+      const hd = (r && Array.isArray(r.hd) && r.hd.length) ? r.hd : new Array(fallbackLen).fill(null);
+      const totalHd = (r && r.totalHd) || hd.length || fallbackLen;
       const Scorer = window.GvpScoring;
       const qEval = (r && Scorer) ? Scorer.evaluateQuestionSubmission({ hd, passedCount: r.hp, totalCount: totalHd, opOk: !!op }) : null;
       const dispScore = r ? (qEval ? qEval.score : Number(r.hp || 0) * 10) : 0;
@@ -9194,11 +9576,18 @@
         '<div style="margin-top:4px;color:var(--mu)">Expected Output:</div><pre style="margin:2px 0 6px">' + esc(r.openFail.exp || "") + '</pre>' +
         '<div style="color:var(--mu)">Your Output:</div><pre style="margin:2px 0 0">' + esc(r.openFail.got || "(empty output)") + '</pre></div>'
         : "";
-      return '<div class="tc">Open Test Case (Sample)' + st(op) + "</div>" +
-        errTerm +
+      const hdCards = hd.map((p, i) => {
+        const cls = p === true ? " is-pass" : (p === false ? " is-fail" : "");
+        return '<div class="ws-hd-card' + cls + '"><span>' + (p == null ? '🔒' : (p ? '✓' : '✗')) + ' Hidden Case ' + (i + 1) + '</span>' + st(p) + '</div>';
+      }).join("");
+      return '<div class="tc" style="display:flex;justify-content:space-between;align-items:center"><span>Open Test Case (Sample)</span>' + st(op) + "</div>" +
+        (r && r.err ? '<div class="tc" style="color:var(--bad);font-size:12.5px">✗ ' + esc(errKind) + ' — see Error / Output panel below editor.</div>' : '') +
         diff +
-        hd.map((p, i) => '<div class="tc">Hidden Test Case ' + (i + 1) + st(p) + "</div>").join("") +
-        (r ? '<div class="tc">Score: <b>' + dispScore + " / " + dispMax + '</b> · ' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "");
+        '<div class="ws-hd-panel">' +
+        '<div class="ws-hd-panel-head"><b style="font-size:13px">Hidden Test Cases</b><span class="tag ' + (r && r.completed ? 'Completed' : 'Unlocked') + '" style="margin:0">' + hd.length + ' Protected Cases</span></div>' +
+        '<div class="ws-hd-grid">' + hdCards + '</div>' +
+        (r ? '<div class="tc" style="margin:8px 0 0">' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "") +
+        '</div>';
     }
     function getPerQuestionStateKey(courseId, levelId, setId, qId) {
       const stu = String(U || USER_EMAIL || "guest").trim().toLowerCase();
@@ -9253,19 +9642,30 @@
         return String(Math.floor(rem / 60000)).padStart(2, "0") + ":" + String(Math.floor(rem / 1000) % 60).padStart(2, "0");
       };
       if (!Number.isFinite(att.end)) { att.end = Date.now() + 30 * 60000; save(); }
-      const open = '<div class="given">Sample Input:<pre>' + esc(T.op[0]) + '</pre>Sample Output:<pre>' + esc(ex(q, T.op[0])) + "</pre></div>";
-      const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:8px"><b>Constraints:</b> ' + q.con.map(esc).join(" · ") + '</div>' : '';
+      const diffLabel = q.diff || (lvId <= 2 ? "Easy" : (lvId <= 4 ? "Medium" : "Hard"));
+      const openExp = ex(q, T.op[0]);
+      const open = '<div class="given"><b>Input:</b><pre style="margin:3px 0 8px">' + esc(T.op[0]) + '</pre><b>Expected Output:</b><pre style="margin:3px 0 0">' + esc(openExp) + "</pre></div>";
+      const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
+      const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
       app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
-        '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + "</span></div><h2>" + esc(q.t) + "</h2>" + (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + "<h3>Sample Test Case</h3>" + open + '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + "</div>" + foot + "</div>" +
-        '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div><div class="ws-ed-actions"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn o" id="clr-code">Clear</button><button type="button" class="btn" id="sub">Submit</button></div>' +
+        '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + '</span></div>' +
+        '<div class="ws-q-meta-row"><h2 style="margin:0">' + esc(q.t) + '</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">LEVEL ' + esc(String(lvId)) + '</span><span class="tag ' + (diffLabel === "Easy" ? "Completed" : "InProgress") + '" style="margin:0">' + esc(diffLabel.toUpperCase()) + '</span></div></div>' +
+        (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + '<h3 style="margin-top:14px">Sample Test Cases</h3>' + open + '<div id="rs" style="margin-top:10px">' + resBox(rs, T.hd.length) + "</div>" + hintHtml + "</div>" +
+        '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div>' +
+        '<div class="ws-ed-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(lang.toUpperCase()) + '</span><span class="ws-sync-pill is-draft" id="ex-autosave-pill" style="margin-top:0">Saved Locally</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="ex-format" style="padding:4px 10px;font-size:12px">Format</button><button type="button" class="btn o" id="ex-save" style="padding:4px 10px;font-size:12px">Save Code</button><button type="button" class="btn o" id="clr-code" title="Reset Editor Content" style="border-radius:999px;padding:4px 10px;font-size:12px">↺ Reset</button></div></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
-        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
+        '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error Details</h3><div id="er">' + (ui.diag || "") + "</div></div>" +
         "</div>" +
-        '<div class="bot"><div class="ws-in-box"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false"></textarea></div><div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:64px"></pre></div></div></div></div></div>';
-      const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "";
+        '<div class="ws-ed-actions" style="justify-content:flex-end"><button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button></div>' +
+        '<div class="bot">' +
+        '<div class="ws-in-box"><h3 style="margin:0;font-size:13px">Custom Input (STDIN)</h3><textarea id="cin" spellcheck="false"></textarea></div>' +
+        '<div class="ws-out-box"><h3 style="margin:0;font-size:13px">Output / Execution Result</h3><pre id="out" style="min-height:64px"></pre></div>' +
+        '</div></div></div></div>';
+      if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
+      const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "Run your code to view output...";
       const flushCurrentQ = () => {
         if (ta) att.code[qi] = ta.value;
         if ($("cin")) ui.cin = $("cin").value;
@@ -9280,11 +9680,89 @@
           res: att.res[qi] || null
         });
       };
+      let examAutoTimer = null;
+      const setExamSyncPill = (cls, text) => {
+        const el = $("ex-autosave-pill");
+        if (!el) return;
+        el.className = "ws-sync-pill " + cls;
+        el.textContent = text;
+      };
+      const saveExamCodeToCloud = async (quiet) => {
+        if (!U) { setExamSyncPill("is-draft", "Offline Draft"); return false; }
+        const codeStr = String(ta.value || "");
+        if (!codeStr.trim()) return false;
+        setExamSyncPill("is-saving", "Saving...");
+        const progTitle = String(q.title || q.t || ("Question " + (qi + 1))).split(/\r?\n/)[0].trim();
+        const clPayload = {
+          language: lang,
+          programKey: c + "_q_" + qi,
+          courseName: lang === "c" ? "C Programming" : (cat.name || c),
+          courseLevel: cat.title || cat.name || c,
+          levelNumber: Number(cat.levelNum || 1),
+          setNumber: Number(att.l || 1),
+          questionNumber: Number(att.cur + 1),
+          programName: progTitle,
+          questionText: [q.sc, q.task].filter(Boolean).join("\n\n").trim() || progTitle,
+          sourceCode: codeStr,
+          latestOutput: ui.out || "",
+          submissionStatus: (att.res[qi] && att.res[qi].completed) ? "SUBMITTED" : "DRAFT",
+          updatedAt: Date.now()
+        };
+        try {
+          const r = await authFetch("/api/code-library/save", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(clPayload)
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok) {
+            if (P) {
+              P._codeLib = P._codeLib || {};
+              P._codeLib[lang + ":" + clPayload.programKey] = d.entry || clPayload;
+              saveLocalOnly();
+            }
+            if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") GvpCodeLibraryUI.resetState();
+            setExamSyncPill("is-saved", "Saved to Cloud ✓");
+            if (!quiet && window.GvpSound) GvpSound.play("save");
+            return true;
+          }
+          setExamSyncPill("is-err", "Save Failed");
+          return false;
+        } catch (_) {
+          setExamSyncPill("is-err", "Save Failed");
+          return false;
+        }
+      };
+      if ($("ex-save")) $("ex-save").onclick = () => saveExamCodeToCloud(false);
+      if ($("ex-format")) $("ex-format").onclick = () => {
+        if (lang === "python") {
+          if ($("out")) $("out").textContent = "Auto-formatting is configured for C, C++, and Java; Python indentation is kept as written.";
+          return;
+        }
+        const raw = String(ta.value || "").replace(/\r\n?/g, "\n");
+        let indent = 0;
+        const formatted = raw.split("\n").map(line => {
+          const tr = line.trim();
+          if (!tr) return "";
+          if (tr.startsWith("}")) indent = Math.max(0, indent - 1);
+          const res = "    ".repeat(indent) + tr;
+          if (tr.endsWith("{")) indent++;
+          return res;
+        }).join("\n");
+        ta.value = formatted;
+        ta.dispatchEvent(new Event("input"));
+      };
       const edCtl = wire(ta, $("gut"), $("pop"), () => run(), () => {
         att.code[qi] = ta.value;
         ui.errLine = 0;
         savePerQuestionDraft(c, lvId, att.l, qi, { code: ta.value, errLine: 0 });
         save();
+        setExamSyncPill("is-draft", "Saved Locally");
+        if (examAutoTimer) clearTimeout(examAutoTimer);
+        if (U && String(ta.value || "").trim()) {
+          examAutoTimer = setTimeout(() => { saveExamCodeToCloud(true); }, 1400);
+        }
       }, lang);
       if ($("ws-mob-tabs")) {
         $("ws-mob-tabs").querySelectorAll("[data-mtab]").forEach(b => b.onclick = () => {
@@ -9369,14 +9847,17 @@
       window.__cExamSetDiag = (r, srcCodeOverride) => { if (!r || r.ok) clearDiag(); else showDiag(r, srcCodeOverride); save(); };
       $("run").onclick = run;
       if ($("clr-code")) $("clr-code").onclick = () => {
-        ta.value = "";
-        att.code[qi] = "";
-        ta.dispatchEvent(new Event("input"));
-        $("out").textContent = "";
-        ui.out = "";
-        clearDiag();
-        savePerQuestionDraft(c, lvId, att.l, qi, { code: "", out: "", diag: "", errLine: 0, rawErr: "" });
-        save();
+        const doClearExam = () => {
+          ta.value = "";
+          att.code[qi] = "";
+          ta.dispatchEvent(new Event("input"));
+          $("out").textContent = "";
+          ui.out = "";
+          clearDiag();
+          savePerQuestionDraft(c, lvId, att.l, qi, { code: "", out: "", diag: "", errLine: 0, rawErr: "" });
+          save();
+        };
+        modal("Reset code in the current editor? Saved Code Library snippets and completed progress will not be deleted.", [["Cancel", null, "o"], ["Reset Code", doClearExam, "r"]]);
       };
       $("sub").onclick = () => submitQ();
       if ($("ex-fs-btn")) $("ex-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("exam-shell"));
@@ -9418,6 +9899,7 @@
       }
       att._submittingQ = true;
       if (b) b.disabled = true;
+      if (window.GvpSound) GvpSound.play("submit");
       try {
         $("rs").innerHTML = '<div class="tc">Running test cases...</div>';
         const allInputs = [T.op[0], ...T.hd];
@@ -9577,8 +10059,8 @@
           }
         }
         if (isSameQuestionView() && $("rs")) {
-          $("rs").innerHTML = resBox(att.res[qi]) + srvVerifyNote + clStatusHtml;
-      if (window.GvpSound) GvpSound.play(att.res[qi] && att.res[qi].completed ? "pass" : "error");
+          $("rs").innerHTML = resBox(att.res[qi], T.hd.length) + srvVerifyNote + clStatusHtml;
+          if (window.GvpSound) GvpSound.play(att.res[qi] && att.res[qi].completed ? "pass" : "fail");
         }
         savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: Date.now() });
         if ($("cl-retry-save")) {
@@ -9749,9 +10231,14 @@
       app.innerHTML =
         '<div class="adm-lock-bg">' +
         '<div class="adm-lock-card">' +
-        '<div class="adm-lock-eyebrow">Protected Administrator Area</div>' +
-        '<h1 class="adm-lock-title">Admin Lock Screen</h1>' +
-        '<p class="adm-lock-sub">Enter the administrator lock password to access Admin Settings, 8-Course &amp; DSA Customization, Videos &amp; Aptitude MCQs.</p>' +
+        '<div class="ws-adm-ring-wrap" aria-hidden="true">' +
+        '<div class="ws-adm-ring-outer"></div>' +
+        '<div class="ws-adm-ring-inner"></div>' +
+        '<div class="ws-adm-ring-core"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
+        '</div>' +
+        '<div class="adm-lock-eyebrow">Protected Administrator Portal</div>' +
+        '<h1 class="adm-lock-title">Admin Settings</h1>' +
+        '<p class="adm-lock-sub">Authenticate to manage portal settings, or send feedback directly to the administrator.</p>' +
         '<label class="adm-lock-lbl" for="admlock-pw">Admin Lock Password</label>' +
         '<div class="adm-lock-pw">' +
         '<input id="admlock-pw" type="password" autocomplete="current-password" placeholder="Enter admin password">' +
@@ -9759,7 +10246,10 @@
         '</div>' +
         '<div class="adm-lock-err" id="admlock-err"></div>' +
         '<button type="button" class="adm-lock-btn" id="admlock-go">Unlock Admin Settings</button>' +
-        '<button type="button" class="btn o" id="admlock-bk" style="width:100%;margin-top:10px;background:#1c1d28;color:#ffffff;border-color:#2e2a44">← Back</button>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' +
+        '<button type="button" class="btn o" id="admlock-bk" style="width:100%;background:#1c1d28;color:#ffffff;border-color:#2e2a44">← Back</button>' +
+        '<button type="button" class="btn o" id="admlock-contact" style="width:100%;background:#1c1d28;color:#c4b5fd;border-color:#2e2a44">Contact Admin</button>' +
+        '</div>' +
         '</div>' +
         '<div class="ft" style="color:#94a3b8;margin-top:18px"><div class="ft-links"><span class="ft-dev" id="ft-dev-vivin" style="color:#e2e8f0">Developed by Vivin 🖤</span></div></div>' +
         '</div>';
@@ -9770,6 +10260,7 @@
         inp.type = inp.type === "password" ? "text" : "password";
       };
       $("admlock-bk").onclick = () => go(U ? "home" : "login");
+      if ($("admlock-contact")) $("admlock-contact").onclick = () => go(U ? "contact" : "login");
       const submitLock = async () => {
         const pw = $("admlock-pw").value;
         if (!pw) { $("admlock-err").textContent = "Enter the admin lock password."; return; }
@@ -9841,6 +10332,17 @@
           }
         } catch (_) { }
         try {
+          const rla = await fetch("/api/admin/login-access", { credentials: "same-origin", headers: admHeaders() });
+          const dla = await rla.json().catch(() => ({}));
+          if (rla.ok && dla.ok) {
+            ADM_STATE.loginAccess = dla;
+            if (dla.policy && dla.policy.mode) {
+              setClientLoginAccessMode(dla.policy.mode);
+              if (!ADM_STATE.selectedLoginMode) ADM_STATE.selectedLoginMode = dla.policy.mode;
+            }
+          }
+        } catch (_) { }
+        try {
           const rd = await fetch("/api/admin/aptitude/demo", { credentials: "same-origin", headers: admHeaders() });
           const dd = await rd.json().catch(() => ({}));
           if (rd.ok && dd.ok) ADM_STATE.demoData = dd;
@@ -9856,7 +10358,8 @@
       tab: "settings", mcqVideos: null, mcqLoading: false, mcqSelVid: "", mcqDetail: null, mcqMsg: "", demoData: null, demoMsg: "",
       setMsg: "", pwMsg: "", pwErr: "", actData: null, actLoading: false, actMsg: "",
       contentData: null, contentLoading: false, contentMsg: "",
-      dsaData: null, dsaLoading: false, dsaMsg: "", courseMsg: ""
+      dsaData: null, dsaLoading: false, dsaMsg: "", courseMsg: "",
+      loginAccess: null, selectedLoginMode: "", lacFilter: "all", lacMsg: "", lacErr: ""
     };
 
     async function loadAdminActivity(force = false) {
@@ -9965,6 +10468,132 @@
           '</div>' +
           '</div>' +
           (() => {
+            const lac = ADM_STATE.loginAccess || { policy: { mode: LOGIN_ACCESS_MODE || "INSTITUTIONAL_ONLY", updatedAt: 0, updatedIst: "", updatedBy: "system (default)" }, requests: [], counts: { total: 0, pending: 0, approved: 0, rejected: 0, revoked: 0 }, auditLog: [] };
+            const pol = lac.policy || { mode: "INSTITUTIONAL_ONLY", updatedIst: "", updatedBy: "system (default)" };
+            const activeMode = pol.mode || "INSTITUTIONAL_ONLY";
+            const selMode = ADM_STATE.selectedLoginMode || activeMode;
+            const reqList = Array.isArray(lac.requests) ? lac.requests : [];
+            const cnt = lac.counts || { total: reqList.length, pending: 0, approved: 0, rejected: 0, revoked: 0 };
+            const auditList = Array.isArray(lac.auditLog) ? lac.auditLog : [];
+            const modeMeta = {
+              INSTITUTIONAL_ONLY: {
+                title: "Institutional Email Only (@bitsathy.ac.in)",
+                badge: "INSTITUTIONAL_ONLY · Strict (Default)",
+                tagCls: "Completed",
+                conseq: "Only verified @bitsathy.ac.in Google accounts may log in. Personal email accounts are rejected, and any active personal student sessions are ended (records & UIDs preserved)."
+              },
+              INSTITUTIONAL_AND_PERSONAL_APPROVAL: {
+                title: "Institutional + Personal Email with Admin Approval",
+                badge: "INSTITUTIONAL_AND_PERSONAL_APPROVAL · Approval Required",
+                tagCls: "InProgress",
+                conseq: "@bitsathy.ac.in accounts sign in normally. Personal Google users may submit an access request, remaining blocked until individually approved by Admin. Pending requests are never auto-approved."
+              },
+              INSTITUTIONAL_AND_PERSONAL: {
+                title: "Institutional + Personal Google Accounts (Unrestricted)",
+                badge: "INSTITUTIONAL_AND_PERSONAL · Open Google Login",
+                tagCls: "Locked",
+                conseq: "Both verified @bitsathy.ac.in and verified personal Google accounts (not explicitly revoked/blocked) can log in directly as Students. Never grants Admin privileges."
+              }
+            };
+            const curMeta = modeMeta[activeMode] || modeMeta.INSTITUTIONAL_ONLY;
+            const filterKey = ADM_STATE.lacFilter || "all";
+            const filteredReqs = reqList.filter(r => {
+              if (filterKey === "all") return true;
+              if (filterKey === "rejected_revoked") return r.status === "rejected" || r.status === "revoked";
+              return r.status === filterKey;
+            });
+            const showApprovalMgmt = activeMode === "INSTITUTIONAL_AND_PERSONAL_APPROVAL" || reqList.length > 0 || auditList.length > 0;
+            const reqCardsHtml = filteredReqs.length
+              ? filteredReqs.map(rq => {
+                  const st = rq.status || "pending";
+                  const tagCls = st === "approved" ? "Completed" : (st === "pending" ? "InProgress" : "Locked");
+                  const tagLabel = st === "approved" ? "Approved ✓" : (st === "pending" ? "Pending Approval" : (st === "revoked" ? "Revoked" : "Rejected"));
+                  return '<div class="ws-lac-req-card" data-lac-email-row="' + esc(rq.email) + '">' +
+                    '<div style="flex:1;min-width:210px">' +
+                    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(rq.email) + '</b><span class="tag ' + tagCls + '" style="margin:0">' + tagLabel + '</span></div>' +
+                    '<div style="font-size:12px;color:var(--mu);margin-top:4px">' +
+                      (rq.displayName ? 'Name: <b>' + esc(rq.displayName) + '</b> · ' : '') +
+                      'Requested: <b>' + esc(rq.requestedIst || (rq.requestedAt ? new Date(rq.requestedAt).toLocaleString() : "—")) + '</b>' +
+                      (rq.reviewedAt ? ' · Reviewed by <b>' + esc(rq.reviewedBy || "admin") + '</b> (' + esc(rq.reviewedIst || "") + ')' : '') +
+                    '</div>' +
+                    (rq.decisionNote ? '<div style="font-size:12px;color:var(--mu);margin-top:2px">Note: ' + esc(rq.decisionNote) + '</div>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                    (st === "pending"
+                      ? '<button type="button" class="btn" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>' +
+                        '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="reject" data-lac-email="' + esc(rq.email) + '">Reject</button>'
+                      : (st === "approved"
+                        ? '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="revoke" data-lac-email="' + esc(rq.email) + '">Revoke Access</button>'
+                        : '<button type="button" class="btn o" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>')) +
+                    '</div></div>';
+                }).join("")
+              : '<div class="tc" style="margin-top:8px;color:var(--mu)">No personal email access requests in this filter.</div>';
+
+            const auditHtml = auditList.length
+              ? '<div style="display:grid;gap:6px;margin-top:8px;max-height:240px;overflow-y:auto">' +
+                auditList.slice(0, 40).map(a =>
+                  '<div class="ws-lac-audit-item">' +
+                  '<b>' + esc(String(a.eventType || "").replace(/_/g, " ").toUpperCase()) + '</b> · ' +
+                  (a.targetEmail ? ('Target: <b>' + esc(a.targetEmail) + '</b> · ') : '') +
+                  ((a.previousValue || a.newValue) ? (esc(a.previousValue || "none") + ' → <b>' + esc(a.newValue || "") + '</b> · ') : '') +
+                  'By <b>' + esc(a.actorId || a.actorType || "admin") + '</b> at <span>' + esc(a.createdIst || "") + '</span>' +
+                  (a.note ? ('<div style="color:var(--mu);margin-top:2px">' + esc(a.note) + '</div>') : '') +
+                  '</div>'
+                ).join("") + '</div>'
+              : '<div style="font-size:12.5px;color:var(--mu);margin-top:6px">No access control decisions logged yet.</div>';
+
+            return '<div class="card" style="margin-top:16px" id="adm-login-access-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+              '<div><h2 style="margin:0">Student Login Access Control</h2>' +
+              '<p style="color:var(--mu);font-size:13px;margin:4px 0 0">Configure which verified Google accounts can sign into student views. Admin authentication stays strictly separate and unaffected.</p></div>' +
+              '<button type="button" class="btn o" id="adm-lac-refresh" style="font-size:12.5px">Refresh Access Data</button>' +
+              '</div>' +
+              '<div class="ws-lac-meta-bar">' +
+              '<div><span style="font-size:12.5px;color:var(--mu)">Current Active Mode:</span> <span class="tag ' + curMeta.tagCls + '" id="adm-lac-current-badge" style="margin:0 0 0 6px">' + esc(curMeta.badge) + '</span></div>' +
+              '<div style="font-size:12px;color:var(--mu)">Last changed by <b>' + esc(pol.updatedBy || "system (default)") + '</b>' + (pol.updatedIst ? (' · ' + esc(pol.updatedIst)) : '') + '</div>' +
+              '</div>' +
+              (ADM_STATE.lacMsg ? '<div class="mob-banner" id="adm-lac-msg" style="margin-top:10px">' + esc(ADM_STATE.lacMsg) + '</div>' : '') +
+              (ADM_STATE.lacErr ? '<div class="warn" id="adm-lac-err" style="margin-top:10px">' + esc(ADM_STATE.lacErr) + '</div>' : '') +
+              '<div class="ws-lac-modes" role="radiogroup" aria-label="Student Login Access Modes">' +
+              Object.entries(modeMeta).map(([mk, mObj]) =>
+                '<label class="ws-lac-opt' + (selMode === mk ? ' selected' : '') + '" data-lac-mode-card="' + mk + '">' +
+                '<input type="radio" name="adm-login-mode" value="' + mk + '"' + (selMode === mk ? ' checked' : '') + '>' +
+                '<div style="flex:1;min-width:0">' +
+                '<div style="font-weight:700;font-size:14px">' + esc(mObj.title) + ' <code style="font-size:11.5px;opacity:0.85">(' + mk + ')</code></div>' +
+                '<div style="font-size:12.5px;color:var(--mu);margin-top:4px;line-height:1.45">' + esc(mObj.conseq) + '</div>' +
+                '</div></label>'
+              ).join("") +
+              '</div>' +
+              (selMode === "INSTITUTIONAL_AND_PERSONAL"
+                ? '<div class="ws-lac-warn" id="adm-lac-unrestricted-warn"><b>Security Warning:</b> Enabling <code>INSTITUTIONAL_AND_PERSONAL</code> permits any verified Google account (unless explicitly revoked or blocked) to sign in as a student. Personal email users never gain Admin privileges.</div>'
+                : '') +
+              '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">' +
+              '<button type="button" class="btn" id="adm-login-mode-save">Save Changes</button>' +
+              '<span style="font-size:12.5px;color:var(--mu)">Changing login mode never deletes existing student UIDs, progress, submissions, or Code Library entries.</span>' +
+              '</div>' +
+              (showApprovalMgmt
+                ? '<div id="adm-personal-access-panel" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+                  '<h3 style="margin:0">Personal Email Approval Management</h3>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                  '<button type="button" class="btn ' + (filterKey === "all" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="all">All (' + cnt.total + ')</button>' +
+                  '<button type="button" class="btn ' + (filterKey === "pending" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="pending">Pending (' + cnt.pending + ')</button>' +
+                  '<button type="button" class="btn ' + (filterKey === "approved" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="approved">Approved (' + cnt.approved + ')</button>' +
+                  '<button type="button" class="btn ' + (filterKey === "rejected_revoked" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="rejected_revoked">Rejected / Revoked (' + (Number(cnt.rejected || 0) + Number(cnt.revoked || 0)) + ')</button>' +
+                  '</div></div>' +
+                  '<p style="color:var(--mu);font-size:12.5px;margin:4px 0 8px">' +
+                    (activeMode === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
+                      ? 'Pending personal email access requests stay blocked until you click Approve. Revoking an approved user immediately invalidates all active sessions.'
+                      : 'Review historical approvals, revoke access if needed (immediately invalidates active sessions), and inspect the access audit log.') +
+                  '</p>' +
+                  reqCardsHtml +
+                  '<h4 style="margin:14px 0 4px">Access Decisions &amp; Policy Audit Log (' + auditList.length + ')</h4>' +
+                  '<div id="adm-lac-audit-list">' + auditHtml + '</div>' +
+                  '</div>'
+                : '') +
+              '</div>';
+          })() +
+          (() => {
             const mob = normalizeMobileUiUx(PORTAL_SETTINGS && PORTAL_SETTINGS.mobileUiUx);
             const cLevels = (typeof C_LEVEL_DEFS !== "undefined" ? C_LEVEL_DEFS : []).map(x => [x.cat, x.name || x.cat]);
             const cppLevels = (LANG_BY_KEY.cpp ? LANG_BY_KEY.cpp.levels : []).filter(x => !x.blocked).map(x => [x.cat, x.name || x.cat]);
@@ -10049,6 +10678,31 @@
               (lr ? '<div style="font-size:12.5px;color:var(--mu);margin-top:6px">Last Isolated Demo Result: <b>' + Number(lr.score || 0) + '/50 (' + Number(lr.pct || 0) + '%)</b> · <b>' + esc(lr.status || (lr.passed ? 'PASS' : 'FAIL')) + '</b></div>' : '') +
               '</div>';
           })();
+        const sh = (portalAdminData && portalAdminData.systemHealth) ? portalAdminData.systemHealth : null;
+        if (sh) {
+          const integ = sh.integrations || {};
+          const dbInfo = sh.db || {};
+          const runnerInfo = sh.codeRunner || {};
+          const envBadge = (ok, label) => '<span class="tag ' + (ok ? 'Completed' : 'InProgress') + '" style="margin:0">' + esc(label) + ': ' + (ok ? 'Configured' : 'Not Set') + '</span>';
+          tabBody +=
+            '<div class="card" style="margin-top:16px" id="adm-sys-health-card">' +
+            '<h2 style="margin:0">System Health &amp; Vercel Readiness</h2>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 12px">Serverless platform checks and permanent storage status (no secret values exposed).</p>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">' +
+            '<div style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--c2)"><div style="font-size:12px;color:var(--mu)">Database Engine</div><b>' + esc(String(dbInfo.driver || "sqlite").toUpperCase()) + '</b><div style="font-size:12px;color:var(--mu);margin-top:3px">' + (dbInfo.persistentReady ? 'Persistent storage active' : 'Local fallback (non-persistent on Vercel)') + ' · Users: ' + esc(String(dbInfo.usersCount != null ? dbInfo.usersCount : 0)) + '</div></div>' +
+            '<div style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--c2)"><div style="font-size:12px;color:var(--mu)">Login Access Policy</div><b>' + esc(String(sh.loginAccessMode || "INSTITUTIONAL_ONLY")) + '</b><div style="font-size:12px;color:var(--mu);margin-top:3px">Runtime: ' + esc(String(sh.platform && sh.platform.nodeVersion || "")) + (sh.platform && sh.platform.isVercel ? ' · Vercel Serverless' : ' · Local Node') + '</div></div>' +
+            '<div style="padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--c2)"><div style="font-size:12px;color:var(--mu)">Code Runner Sandbox</div><b>' + esc((runnerInfo.available || []).join(", ").toUpperCase()) + '</b><div style="font-size:12px;color:var(--mu);margin-top:3px">Disabled for security: ' + esc((runnerInfo.unavailable || []).join(", ").toUpperCase()) + '</div></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+            envBadge(!!integ.databaseUrlConfigured, "DATABASE_URL") +
+            envBadge(!!integ.firebaseProjectId, "FIREBASE_PROJECT_ID") +
+            envBadge(!!integ.adminConfigured, "Admin Secret") +
+            envBadge(!!integ.youtubeConfigured, "YOUTUBE_API_KEY") +
+            envBadge(!!integ.ocrConfigured, "OCR_API_KEY") +
+            envBadge(!!integ.blobConfigured, "BLOB_READ_WRITE_TOKEN (Optional)") +
+            '</div>' +
+            '</div>';
+        }
       } else if (ADM_STATE.tab === "courses") {
         if (!ADM_STATE.dsaData && !ADM_STATE.dsaLoading) loadAdminDsaAndCourses(true);
         const courseDefs = [
@@ -10299,8 +10953,7 @@
       app.innerHTML =
         topbar('<span>PORTAL ADMIN</span>') +
         '<div class="wrap">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="adm-bk">← Back to Dashboard</button>' +
-        '<div style="display:flex;gap:8px"><button type="button" class="btn o" id="adm-ref">Refresh</button><button type="button" class="btn r" id="adm-out">Lock Admin</button></div></div>' +
+        '<div class="apt-head" style="justify-content:flex-end"><div style="display:flex;gap:8px"><button type="button" class="btn o" id="adm-ref">Refresh</button><button type="button" class="btn r" id="adm-out">Lock Admin</button></div></div>' +
         tabBar + tabBody +
         "</div>" + foot;
 
@@ -10313,7 +10966,6 @@
         }
         rAdminPanel();
       });
-      $("adm-bk").onclick = () => go(U ? "home" : "login");
       $("adm-ref").onclick = () => { portalAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.contentData = null; ADM_STATE.dsaData = null; ADM_STATE.setMsg = ""; rAdminPanel(); };
       $("adm-out").onclick = async () => {
         try { await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin", headers: admHeaders() }) } catch (_) { }
@@ -10323,6 +10975,101 @@
       };
 
       if (ADM_STATE.tab === "settings") {
+        app.querySelectorAll('input[name="adm-login-mode"]').forEach(rdo => rdo.onchange = () => {
+          ADM_STATE.selectedLoginMode = rdo.value;
+          ADM_STATE.lacErr = "";
+          rAdminPanel();
+        });
+        app.querySelectorAll("[data-lac-filter]").forEach(btn => btn.onclick = () => {
+          ADM_STATE.lacFilter = btn.dataset.lacFilter || "all";
+          rAdminPanel();
+        });
+        if ($("adm-lac-refresh")) $("adm-lac-refresh").onclick = async () => {
+          ADM_STATE.lacMsg = ""; ADM_STATE.lacErr = "";
+          await loadAdminOverview();
+        };
+        if ($("adm-login-mode-save")) $("adm-login-mode-save").onclick = () => {
+          const lacCur = ADM_STATE.loginAccess || { policy: { mode: LOGIN_ACCESS_MODE || "INSTITUTIONAL_ONLY" } };
+          const curMode = (lacCur.policy && lacCur.policy.mode) || "INSTITUTIONAL_ONLY";
+          const checkedEl = app.querySelector('input[name="adm-login-mode"]:checked');
+          const nextMode = (checkedEl && checkedEl.value) || ADM_STATE.selectedLoginMode || curMode;
+          const warnPrefix = nextMode === "INSTITUTIONAL_AND_PERSONAL"
+            ? "WARNING: Enabling INSTITUTIONAL_AND_PERSONAL allows any verified personal Google account (not revoked/blocked) to sign in as a student. Personal accounts never grant Admin privileges.\n\n"
+            : (nextMode === "INSTITUTIONAL_ONLY"
+              ? "Switching to INSTITUTIONAL_ONLY will block personal email sign-ins and end active personal student sessions while preserving all student progress records.\n\n"
+              : "Switching to INSTITUTIONAL_AND_PERSONAL_APPROVAL requires Admin approval for each personal email user. Existing pending requests will NOT be auto-approved.\n\n");
+          modal(
+            warnPrefix + "Confirm changing Student Login Access Mode from " + curMode + " to " + nextMode + "?",
+            [
+              ["Cancel", null, "o"],
+              [nextMode === "INSTITUTIONAL_AND_PERSONAL" ? "I Understand — Enable Unrestricted Mode" : "Confirm Policy Change", async () => {
+                ADM_STATE.lacErr = ""; ADM_STATE.lacMsg = "";
+                try {
+                  const r = await fetch("/api/admin/login-access/policy", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: admHeaders({ "Content-Type": "application/json" }),
+                    body: JSON.stringify({
+                      mode: nextMode,
+                      confirm: true,
+                      acknowledgeUnrestricted: nextMode === "INSTITUTIONAL_AND_PERSONAL"
+                    })
+                  });
+                  const d = await r.json().catch(() => ({}));
+                  if (!r.ok || !d.ok) {
+                    ADM_STATE.lacErr = (d && d.err) || ("Failed to update login access policy (HTTP " + r.status + ").");
+                    rAdminPanel();
+                    return;
+                  }
+                  ADM_STATE.loginAccess = d;
+                  ADM_STATE.selectedLoginMode = d.policy && d.policy.mode ? d.policy.mode : nextMode;
+                  setClientLoginAccessMode(ADM_STATE.selectedLoginMode);
+                  ADM_STATE.lacMsg = d.message || ("Login mode updated to " + ADM_STATE.selectedLoginMode + ".");
+                  rAdminPanel();
+                } catch (_) {
+                  ADM_STATE.lacErr = "Network error while saving login access policy.";
+                  rAdminPanel();
+                }
+              }, nextMode === "INSTITUTIONAL_AND_PERSONAL" ? "r" : ""]
+            ]
+          );
+        };
+        app.querySelectorAll("[data-lac-dec]").forEach(btn => btn.onclick = () => {
+          const action = btn.dataset.lacDec;
+          const targetEmail = btn.dataset.lacEmail;
+          if (!action || !targetEmail) return;
+          const verb = action === "approve" ? "Approve personal access for" : (action === "reject" ? "Reject access request for" : "Revoke access & invalidate active sessions for");
+          modal(verb + " " + targetEmail + "?", [
+            ["Cancel", null, "o"],
+            ["Confirm " + action.charAt(0).toUpperCase() + action.slice(1), async () => {
+              ADM_STATE.lacErr = ""; ADM_STATE.lacMsg = "";
+              try {
+                const r = await fetch("/api/admin/login-access/decision", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: admHeaders({ "Content-Type": "application/json" }),
+                  body: JSON.stringify({ email: targetEmail, action })
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok || !d.ok) {
+                  ADM_STATE.lacErr = (d && d.err) || ("Action failed (HTTP " + r.status + ").");
+                  rAdminPanel();
+                  return;
+                }
+                if (ADM_STATE.loginAccess) {
+                  ADM_STATE.loginAccess.requests = d.requests || [];
+                  ADM_STATE.loginAccess.counts = d.counts || {};
+                  ADM_STATE.loginAccess.auditLog = d.auditLog || [];
+                }
+                ADM_STATE.lacMsg = d.message || "Access decision recorded.";
+                rAdminPanel();
+              } catch (_) {
+                ADM_STATE.lacErr = "Network error while applying access decision.";
+                rAdminPanel();
+              }
+            }, (action === "reject" || action === "revoke") ? "r" : ""]
+          ]);
+        });
         if ($("adm-pw-save")) $("adm-pw-save").onclick = async () => {
           const cur = ($("adm-pw-cur") && $("adm-pw-cur").value) || "";
           const nw = ($("adm-pw-new") && $("adm-pw-new").value) || "";
@@ -12505,6 +13252,11 @@
       };
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
+          try {
+            const pr = await fetchWithTimeout("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 8000);
+            const pd = await pr.json().catch(() => ({}));
+            if (pr.ok && pd && pd.mode) setClientLoginAccessMode(pd.mode);
+          } catch (_) { }
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
             const redir = await Promise.race([
               GvpFirebase.consumeRedirectResult(),
@@ -12534,13 +13286,14 @@
 
           const r = await fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 15000);
           const d = await r.json().catch(() => ({}));
+          if (d && d.loginAccessMode) setClientLoginAccessMode(d.loginAccessMode);
           if (r.ok && d.authenticated && d.user) {
             await applyBootUser(d.user);
             return;
           }
 
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
-            const idToken = await GvpFirebase.getCurrentIdToken(false);
+            const idToken = await GvpFirebase.getCurrentIdToken(false, { accessMode: LOGIN_ACCESS_MODE });
             if (idToken) {
               const fbRes = await fetchWithTimeout("/api/auth/firebase", {
                 method: "POST",
@@ -12552,6 +13305,10 @@
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
                 return;
+              }
+              if (fbData && fbData.code && /^PERSONAL_/.test(fbData.code)) {
+                try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+                bootErr = fbData.err || "";
               }
             }
           }

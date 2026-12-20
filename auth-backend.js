@@ -489,7 +489,14 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
     err.httpStatus = 403;
     throw err;
   }
-  if (!isInstitutionalBitsathyEmail(cleanEmail)) {
+  if (!isValidEmail(cleanEmail)) {
+    const err = new Error('A valid verified Google email address is required.');
+    err.code = 'INVALID_EMAIL';
+    err.httpStatus = 400;
+    throw err;
+  }
+  const isInst = isInstitutionalBitsathyEmail(cleanEmail);
+  if (!opts.allowPersonal && !isInst) {
     const err = new Error(INSTITUTIONAL_EMAIL_ERROR_MESSAGE);
     err.code = 'INSTITUTIONAL_EMAIL_REQUIRED';
     err.httpStatus = 403;
@@ -503,6 +510,7 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
     uid,
     email: cleanEmail,
     name: cleanName,
+    isInstitutional: isInst,
     emailVerified: true,
     signInProvider,
     authTime: payload.auth_time
@@ -525,31 +533,50 @@ async function createSession(userObj, remember) {
   return sid;
 }
 
+async function getCookieStudentSessionOnly(req) {
+  const cookies = parseCookies(req);
+  const sid = cookies[COOKIE_NAME];
+  if (!sid) return null;
+  const s = await db.getSessionRow(sid);
+  if (!s || Date.now() > s.exp || s.role === 'admin') return null;
+  return {
+    sid,
+    uid: s.uid ? String(s.uid).trim() : null,
+    email: String(s.email || '').trim().toLowerCase(),
+    name: s.name || 'Student',
+    role: 'student'
+  };
+}
+
 async function getAuthSession(req) {
   const cookies = parseCookies(req);
   const sid = cookies[COOKIE_NAME];
+  const policy = await getLoginAccessPolicy().catch(() => ({ mode: LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY }));
   if (sid) {
     const s = await db.getSessionRow(sid);
     if (s && Date.now() <= s.exp) {
       const role = s.role === 'admin' ? 'admin' : 'student';
       let uid = s.uid ? String(s.uid).trim() : null;
       if (role === 'student') {
-        if (!isInstitutionalBitsathyEmail(s.email)) {
-          try { await db.deleteSessionRow(sid); } catch (_) { }
-          return null;
-        }
         const uRec = s.email ? await db.getAuthUser(s.email).catch(() => null) : null;
         if (uRec && (uRec.blocked || uRec.deletedAt)) {
           try { await db.deleteSessionRow(sid); } catch (_) { }
           return null;
         }
         if (!uid && uRec && uRec.uid) uid = String(uRec.uid).trim();
+        let effectiveEmail = String((uRec && uRec.email) || s.email || '').trim().toLowerCase();
         if (uid) {
           const byUid = await db.getAuthUserByUid(uid).catch(() => null);
-          if (byUid && (!isInstitutionalBitsathyEmail(byUid.email) || byUid.blocked || byUid.deletedAt)) {
+          if (byUid && (byUid.blocked || byUid.deletedAt)) {
             try { await db.deleteSessionRow(sid); } catch (_) { }
             return null;
           }
+          if (byUid && byUid.email) effectiveEmail = String(byUid.email).trim().toLowerCase();
+        }
+        const access = await checkEmailPolicyAccess(effectiveEmail, policy);
+        if (!access.allowed) {
+          try { await db.deleteSessionRow(sid); } catch (_) { }
+          return null;
         }
       }
       return {
@@ -572,15 +599,20 @@ async function getAuthSession(req) {
     const bearer = authHeader.slice(7).trim();
     if (bearer && bearer.includes('.')) {
       try {
-        const verified = await verifyFirebaseIdToken(bearer);
+        const verified = await verifyFirebaseIdToken(bearer, { allowPersonal: true });
         const existing = await db.getAuthUserByUid(verified.uid);
-        if (existing && (!isInstitutionalBitsathyEmail(existing.email) || existing.blocked || existing.deletedAt)) {
+        if (existing && (existing.blocked || existing.deletedAt)) {
+          return null;
+        }
+        const effectiveEmail = String((existing && existing.email) || verified.email || '').trim().toLowerCase();
+        const access = await checkEmailPolicyAccess(effectiveEmail, policy);
+        if (!access.allowed) {
           return null;
         }
         return {
           sid: null,
           uid: verified.uid,
-          email: (existing && existing.email) || verified.email,
+          email: effectiveEmail,
           name: (existing && existing.name) || 'Student',
           role: 'student',
           remember: false
@@ -593,7 +625,126 @@ async function getAuthSession(req) {
   return null;
 }
 
-const INSTITUTIONAL_EMAIL_ERROR_MESSAGE = 'Sign in using your verified @bitsathy.ac.in institutional Google account. Personal @gmail.com and external domains are not permitted.';
+const INSTITUTIONAL_EMAIL_ERROR_MESSAGE = 'Sign in using your verified @bitsathy.ac.in institutional Google account. Personal and external email accounts are currently blocked.';
+
+const LOGIN_ACCESS_MODES = {
+  INSTITUTIONAL_ONLY: 'INSTITUTIONAL_ONLY',
+  INSTITUTIONAL_AND_PERSONAL_APPROVAL: 'INSTITUTIONAL_AND_PERSONAL_APPROVAL',
+  INSTITUTIONAL_AND_PERSONAL: 'INSTITUTIONAL_AND_PERSONAL'
+};
+const VALID_LOGIN_ACCESS_MODES = new Set(Object.values(LOGIN_ACCESS_MODES));
+
+function normalizeLoginAccessMode(rawMode) {
+  const m = String(rawMode || '').trim().toUpperCase();
+  return VALID_LOGIN_ACCESS_MODES.has(m) ? m : LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY;
+}
+
+async function getLoginAccessPolicy() {
+  const stored = await db.getAuthMeta('login_access_policy', null);
+  const raw = (stored && typeof stored === 'object') ? stored : {};
+  const mode = normalizeLoginAccessMode(raw.mode);
+  const updatedAt = Number(raw.updatedAt || 0);
+  return {
+    mode,
+    previousMode: raw.previousMode ? normalizeLoginAccessMode(raw.previousMode) : null,
+    updatedAt,
+    updatedIst: updatedAt ? formatKolkataTime(updatedAt) : '',
+    updatedBy: String(raw.updatedBy || (updatedAt ? DEFAULT_ADMIN_USERNAME : 'system (default)')).trim()
+  };
+}
+
+async function checkEmailPolicyAccess(rawEmail, policyObj) {
+  const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+  if (!isValidEmail(cleanEmail)) {
+    return {
+      allowed: false,
+      status: 400,
+      code: 'INVALID_EMAIL',
+      err: 'A valid email address is required.'
+    };
+  }
+  if (isInstitutionalBitsathyEmail(cleanEmail)) {
+    return { allowed: true, isInstitutional: true, reason: 'institutional' };
+  }
+  const policy = policyObj && policyObj.mode ? policyObj : await getLoginAccessPolicy();
+  const mode = normalizeLoginAccessMode(policy.mode);
+  const reqRec = await db.getPersonalAccessRequest(cleanEmail).catch(() => null);
+
+  if (mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY) {
+    return {
+      allowed: false,
+      isInstitutional: false,
+      status: 403,
+      code: 'INSTITUTIONAL_EMAIL_REQUIRED',
+      canRequest: false,
+      requestStatus: reqRec ? reqRec.status : 'none',
+      err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE
+    };
+  }
+
+  if (mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL_APPROVAL) {
+    if (reqRec && reqRec.status === 'approved') {
+      return { allowed: true, isInstitutional: false, reason: 'approved_personal', reqRec };
+    }
+    if (reqRec && reqRec.status === 'pending') {
+      return {
+        allowed: false,
+        isInstitutional: false,
+        status: 403,
+        code: 'PERSONAL_APPROVAL_PENDING',
+        canRequest: false,
+        requestStatus: 'pending',
+        requestedAt: reqRec.requestedAt,
+        err: `Your personal email access request (${cleanEmail}) is pending administrator approval.`
+      };
+    }
+    if (reqRec && reqRec.status === 'rejected') {
+      return {
+        allowed: false,
+        isInstitutional: false,
+        status: 403,
+        code: 'PERSONAL_ACCESS_REJECTED',
+        canRequest: false,
+        requestStatus: 'rejected',
+        err: `Personal email access for ${cleanEmail} was rejected by an administrator.`
+      };
+    }
+    if (reqRec && reqRec.status === 'revoked') {
+      return {
+        allowed: false,
+        isInstitutional: false,
+        status: 403,
+        code: 'PERSONAL_ACCESS_REVOKED',
+        canRequest: false,
+        requestStatus: 'revoked',
+        err: `Personal email access for ${cleanEmail} has been revoked by an administrator.`
+      };
+    }
+    return {
+      allowed: false,
+      isInstitutional: false,
+      status: 403,
+      code: 'PERSONAL_APPROVAL_REQUIRED',
+      canRequest: true,
+      requestStatus: 'none',
+      err: `Administrator approval is required for personal account ${cleanEmail}. Submit an access request and wait for Admin approval.`
+    };
+  }
+
+  // INSTITUTIONAL_AND_PERSONAL: allow verified personal accounts unless explicitly revoked
+  if (reqRec && reqRec.status === 'revoked') {
+    return {
+      allowed: false,
+      isInstitutional: false,
+      status: 403,
+      code: 'PERSONAL_ACCESS_REVOKED',
+      canRequest: false,
+      requestStatus: 'revoked',
+      err: `Personal email access for ${cleanEmail} has been revoked by an administrator.`
+    };
+  }
+  return { allowed: true, isInstitutional: false, reason: 'unrestricted_personal', reqRec };
+}
 
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
@@ -674,6 +825,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     try {
       const info = await initAuthStore();
       const regSt = await db.getRegistrationStatus();
+      const policy = await getLoginAccessPolicy();
       const projectId = getFirebaseProjectId();
       sendJson(res, 200, {
         ok: true,
@@ -681,6 +833,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         personalMode: false,
         singleStudentMode: false,
         authMode: 'firebase_google',
+        loginAccessMode: policy.mode,
         firebaseProjectId: projectId,
         firebaseAuthDomain: `${projectId}.firebaseapp.com`,
         oauthRedirectUri: `https://${projectId}.firebaseapp.com/__/auth/handler`,
@@ -706,6 +859,22 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'GET' && pathname === '/api/auth/login-policy') {
+    try {
+      const policy = await getLoginAccessPolicy();
+      sendJson(res, 200, {
+        ok: true,
+        mode: policy.mode,
+        institutionalDomain: 'bitsathy.ac.in',
+        personalLoginAllowed: policy.mode !== LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY,
+        personalApprovalRequired: policy.mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL_APPROVAL
+      });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, err: 'Unable to read login access policy.' });
+    }
+    return true;
+  }
+
   if (req.method === 'GET' && pathname === '/api/auth/registration-status') {
     try {
       const regSt = await db.getRegistrationStatus();
@@ -726,19 +895,160 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   }
 
   if (req.method === 'GET' && pathname === '/api/auth/me') {
-    const sess = await getAuthSession(req);
+    const [sess, policy] = await Promise.all([
+      getAuthSession(req),
+      getLoginAccessPolicy().catch(() => ({ mode: LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY }))
+    ]);
     sendJson(res, 200, {
       ok: true,
       authenticated: !!sess,
       multiUserMode: true,
       registrationOpen: true,
       registrationLocked: false,
+      loginAccessMode: policy.mode,
       user: sess
         ? (sess.role === 'admin'
           ? { uid: null, username: sess.username, name: sess.name, role: 'admin', remember: sess.remember }
           : { uid: sess.uid || null, email: sess.email, name: sess.name, role: sess.role, remember: sess.remember })
         : null
     });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/personal-access-request') {
+    const rl = await checkDistributedRateLimit(req, 'personal_access_req', 20, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      sendJson(res, 429, { ok: false, err: `Too many access request attempts. Please try again in ${rl.retryAfterSec} seconds.` });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const authHeader = (req && req.headers && req.headers.authorization) || '';
+      const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const idToken = String(body.idToken || headerToken || '').trim();
+      if (!idToken) {
+        sendJson(res, 400, { ok: false, code: 'TOKEN_REQUIRED', err: 'Verified Google Sign-In token is required to submit an access request.' });
+        return true;
+      }
+
+      let verified;
+      try {
+        verified = await verifyFirebaseIdToken(idToken, { allowPersonal: true });
+      } catch (vErr) {
+        const status = Number(vErr && vErr.httpStatus) || 401;
+        sendJson(res, status, {
+          ok: false,
+          code: (vErr && vErr.code) || 'TOKEN_INVALID',
+          err: (vErr && vErr.message) || 'Invalid Google authentication token.'
+        });
+        return true;
+      }
+
+      if (!verified.emailVerified) {
+        sendJson(res, 403, { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Google email address must be verified.' });
+        return true;
+      }
+      if (isInstitutionalBitsathyEmail(verified.email)) {
+        sendJson(res, 400, { ok: false, code: 'INSTITUTIONAL_NO_REQUEST_NEEDED', err: 'Institutional @bitsathy.ac.in accounts can sign in directly without approval.' });
+        return true;
+      }
+
+      const policy = await getLoginAccessPolicy();
+      if (policy.mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY) {
+        sendJson(res, 403, { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE });
+        return true;
+      }
+      if (policy.mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL) {
+        sendJson(res, 400, { ok: false, code: 'APPROVAL_NOT_REQUIRED', err: 'Personal Google accounts are currently allowed without submitting a request. Click Continue with Google to sign in.' });
+        return true;
+      }
+
+      const bodyDisplayName = String(body.displayName || '').trim().slice(0, 80);
+      const displayName = verified.name || bodyDisplayName || verified.email.split('@')[0] || 'Student';
+      const existingReq = await db.getPersonalAccessRequest(verified.email);
+      const now = Date.now();
+
+      if (existingReq && existingReq.status === 'approved') {
+        sendJson(res, 200, {
+          ok: true,
+          status: 'approved',
+          alreadyApproved: true,
+          email: verified.email,
+          request: existingReq,
+          message: `Access for ${verified.email} is already approved. Click Continue with Google to sign in.`
+        });
+        return true;
+      }
+      if (existingReq && existingReq.status === 'revoked') {
+        await db.upsertPersonalAccessRequest({ email: verified.email, uid: verified.uid, displayName, status: 'revoked', lastAttemptAt: now });
+        sendJson(res, 403, {
+          ok: false,
+          code: 'PERSONAL_ACCESS_REVOKED',
+          requestStatus: 'revoked',
+          email: verified.email,
+          err: `Personal email access for ${verified.email} was revoked by an administrator.`
+        });
+        return true;
+      }
+      if (existingReq && existingReq.status === 'rejected') {
+        await db.upsertPersonalAccessRequest({ email: verified.email, uid: verified.uid, displayName, status: 'rejected', lastAttemptAt: now });
+        sendJson(res, 403, {
+          ok: false,
+          code: 'PERSONAL_ACCESS_REJECTED',
+          requestStatus: 'rejected',
+          email: verified.email,
+          err: `Access request for ${verified.email} was previously rejected by an administrator.`
+        });
+        return true;
+      }
+      if (existingReq && existingReq.status === 'pending') {
+        const upd = await db.upsertPersonalAccessRequest({
+          email: verified.email,
+          uid: verified.uid,
+          displayName,
+          status: 'pending',
+          lastAttemptAt: now
+        });
+        sendJson(res, 200, {
+          ok: true,
+          status: 'pending',
+          alreadyPending: true,
+          email: verified.email,
+          request: upd,
+          message: `Access request for ${verified.email} is already submitted and pending Admin approval.`
+        });
+        return true;
+      }
+
+      const saved = await db.upsertPersonalAccessRequest({
+        email: verified.email,
+        uid: verified.uid,
+        displayName,
+        status: 'pending',
+        requestedAt: now,
+        lastAttemptAt: now
+      });
+      await db.appendAccessAuditLog({
+        eventType: 'request_submitted',
+        targetEmail: verified.email,
+        targetUid: verified.uid,
+        previousValue: 'none',
+        newValue: 'pending',
+        actorType: 'student',
+        actorId: verified.email,
+        note: 'Submitted verified Google Sign-In personal access request'
+      });
+      sendJson(res, 200, {
+        ok: true,
+        status: 'pending',
+        email: verified.email,
+        request: saved,
+        message: `Access request submitted for ${verified.email}. Access stays blocked until an administrator approves it.`
+      });
+    } catch (err) {
+      const status = /Invalid JSON|too large/i.test(err.message) ? 400 : 500;
+      sendJson(res, status, { ok: false, err: status === 400 ? err.message : 'Unable to submit personal email access request.' });
+    }
     return true;
   }
 
@@ -761,7 +1071,9 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
 
       let verified;
       try {
-        verified = await verifyFirebaseIdToken(idToken);
+        // Verify Google token signature/claims first without trusting any browser-supplied email field;
+        // domain & approval policy is enforced strictly against verified.email below.
+        verified = await verifyFirebaseIdToken(idToken, { allowPersonal: true });
       } catch (vErr) {
         console.warn('[FIREBASE AUTH REJECTED]', vErr.code || 'TOKEN_INVALID', vErr.message);
         const status = Number(vErr && vErr.httpStatus) || 401;
@@ -777,15 +1089,36 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         sendJson(res, 403, { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Google email address must be verified.' });
         return true;
       }
-      if (!isInstitutionalBitsathyEmail(verified.email)) {
-        sendJson(res, 403, { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE });
+
+      const policy = await getLoginAccessPolicy();
+      const policyAccess = await checkEmailPolicyAccess(verified.email, policy);
+      if (!policyAccess.allowed) {
+        if (policyAccess.reqRec && (policyAccess.reqRec.status === 'pending' || policyAccess.reqRec.status === 'rejected' || policyAccess.reqRec.status === 'revoked')) {
+          await db.upsertPersonalAccessRequest({
+            email: verified.email,
+            uid: verified.uid,
+            displayName: verified.name || String(body.displayName || '').trim().slice(0, 80),
+            status: policyAccess.reqRec.status,
+            lastAttemptAt: Date.now()
+          }).catch(() => {});
+        }
+        sendJson(res, policyAccess.status || 403, {
+          ok: false,
+          code: policyAccess.code,
+          mode: policy.mode,
+          email: verified.email,
+          canRequest: !!policyAccess.canRequest,
+          requestStatus: policyAccess.requestStatus || 'none',
+          requestedAt: policyAccess.requestedAt || null,
+          err: policyAccess.err
+        });
         return true;
       }
 
       const adminRec = await db.getAuthMeta('admin_account', null);
       const admCfg = getAdminConfigStatus({ admin: adminRec });
       if (admCfg.email && verified.email === admCfg.email) {
-        sendJson(res, 409, { ok: false, err: 'Please sign in with your @bitsathy.ac.in student account rather than the Admin email.' });
+        sendJson(res, 409, { ok: false, err: 'Please sign in with your student Google account rather than the Admin email.' });
         return true;
       }
 
@@ -795,6 +1128,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       let migration = { migrated: false, portalMigrated: false, linuxMigrated: false, dsaMigrated: 0 };
       const bodyDisplayName = String(body.displayName || '').trim().slice(0, 80);
       const googleName = verified.name || bodyDisplayName;
+      const emailVerifTag = verified.isInstitutional ? 'firebase_bitsathy_verified' : 'firebase_personal_verified';
 
       if (userRec) {
         if (userRec.blocked || userRec.deletedAt) {
@@ -810,7 +1144,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           passwordHash: userRec.passwordHash || '',
           role: 'student',
           authProvider: 'google.com',
-          emailVerificationMode: 'firebase_bitsathy_verified',
+          emailVerificationMode: emailVerifTag,
           createdAt: userRec.createdAt || Date.now(),
           lastLoginAt: Date.now()
         };
@@ -829,7 +1163,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             return true;
           }
           if (byEmail.uid && byEmail.uid !== verified.uid) {
-            sendJson(res, 409, { ok: false, err: 'This @bitsathy.ac.in account is already linked to another Google UID.' });
+            sendJson(res, 409, { ok: false, err: 'This email account is already linked to another Google UID.' });
             return true;
           }
           isReturning = true;
@@ -841,7 +1175,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             passwordHash: byEmail.passwordHash || '',
             role: 'student',
             authProvider: 'google.com',
-            emailVerificationMode: 'firebase_bitsathy_verified',
+            emailVerificationMode: emailVerifTag,
             createdAt: byEmail.createdAt || Date.now(),
             lastLoginAt: Date.now()
           };
@@ -858,7 +1192,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             passwordHash: '',
             role: 'student',
             authProvider: 'google.com',
-            emailVerificationMode: 'firebase_bitsathy_verified',
+            emailVerificationMode: emailVerifTag,
             createdAt: Date.now(),
             lastLoginAt: Date.now()
           };
@@ -882,6 +1216,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           ok: true,
           isFirstTime,
           isReturning,
+          loginAccessMode: policy.mode,
           migration,
           user: {
             uid: verified.uid,
@@ -1058,7 +1393,7 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
     const rawLogins = await db.getAuthMeta('login_activity', []);
     const pUsers = (typeof readPortalUsersMapFn === 'function' ? await readPortalUsersMapFn() : {}) || {};
 
-    const studentUsers = allUsers.filter(u => (u.role || 'student') === 'student');
+    const studentUsers = allUsers.filter(u => (u.role || 'student') === 'student' && !u.deletedAt);
     const countPassedSets = (progMap, catKey) => {
       const done = (progMap && progMap[catKey] && progMap[catKey].done) || {};
       return Object.values(done).filter(v => Scoring.isPassingScore(v, 100)).length;
@@ -1186,18 +1521,14 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
       sendJson(res, 404, { ok: false, err: 'Student account not found.' });
       return true;
     }
-    const updated = Object.assign({}, stu, {
-      blocked: true,
-      deletedAt: Date.now(),
-      blockedReason: 'Soft-deleted by administrator'
-    });
-    await db.upsertAuthUser(updated);
     await db.deleteSessionsForEmail(email);
+    if (stu.uid) await db.deleteSessionsForUid(stu.uid);
+    await db.deleteAuthUser(email, stu.uid);
     const audit = await db.getAuthMeta('admin_audit_log', []);
     const nextAudit = Array.isArray(audit) ? audit.slice(-99) : [];
-    nextAudit.push({ action: 'soft_delete_student', targetEmail: email, at: Date.now(), ist: formatKolkataTime(Date.now()) });
+    nextAudit.push({ action: 'hard_delete_student', targetEmail: email, at: Date.now(), ist: formatKolkataTime(Date.now()) });
     await db.setAuthMeta('admin_audit_log', nextAudit);
-    sendJson(res, 200, { ok: true, email, deleted: true, message: `Soft-deleted ${email} (reversible via Unblock) and revoked active sessions.` });
+    sendJson(res, 200, { ok: true, email, deleted: true, hardDeleted: true, message: `Permanently deleted ${email} and revoked all active sessions.` });
     return true;
   }
 
@@ -1257,7 +1588,7 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
       return '"' + s.replace(/"/g, '""') + '"';
     };
     const header = ['Email', 'Name', 'Provider', 'Status', 'Registered (IST)', 'Last Login (IST)', 'C L2 Done', 'C L3 Done'].map(csvCell).join(',');
-    const rows = allUsers.filter(u => (u.role || 'student') === 'student').map(stu => {
+    const rows = allUsers.filter(u => (u.role || 'student') === 'student' && !u.deletedAt).map(stu => {
       const pu = (stu.uid && pUsers[stu.uid]) || pUsers[stu.email] || {};
       const c2Done = Object.keys((pu.prog && pu.prog.c2 && pu.prog.c2.done) || {}).length;
       const c3Done = Object.keys((pu.prog && pu.prog.c3 && pu.prog.c3.done) || {}).length;
@@ -1486,7 +1817,7 @@ async function checkAdminAuth(req) {
 
 async function handleAdminCoreRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
-  if (req.method === 'POST' && pathname === '/api/admin/login') {
+  if (req.method === 'POST' && (pathname === '/api/admin/login' || pathname === '/api/admin-auth')) {
     const rl = await checkDistributedRateLimit(req, 'admin-login', 15, 15 * 60 * 1000);
     if (!rl.allowed) {
       sendJson(res, 429, { ok: false, message: `Too many attempts. Try again in ${rl.retryAfterSec} seconds.` });
@@ -1584,7 +1915,305 @@ async function handleAdminCoreRoute(req, reqUrl, res, sendJson) {
       sendJson(res, 401, { error: true, message: 'Admin authentication required.' });
       return true;
     }
-    sendJson(res, 200, { ok: true, adminConfigured: true });
+    const [dbInfo, policy, allUsers] = await Promise.all([
+      db.getDbInfo().catch(() => ({ driver: 'unknown', persistentReady: false, usersCount: 0 })),
+      getLoginAccessPolicy().catch(() => ({ mode: LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY })),
+      db.getAllAuthUsers().catch(() => [])
+    ]);
+    const adminRec = await db.getAuthMeta('admin_account', null).catch(() => null);
+    const admCfg = getAdminConfigStatus({ admin: adminRec });
+    const hasEnv = (k) => !!(readEnvSetting(k) && String(readEnvSetting(k)).trim());
+    sendJson(res, 200, {
+      ok: true,
+      adminConfigured: admCfg.configured,
+      systemHealth: {
+        platform: {
+          name: process.env.VERCEL ? 'vercel-serverless' : 'node-local',
+          nodeVersion: process.version,
+          isVercel: !!process.env.VERCEL
+        },
+        db: {
+          driver: dbInfo.driver,
+          postgresConfigured: !!dbInfo.postgresConfigured,
+          persistentReady: !!dbInfo.persistentReady,
+          usersCount: Number(dbInfo.usersCount || allUsers.length || 0)
+        },
+        loginAccessMode: policy.mode,
+        codeRunner: {
+          available: ['c', 'cpp', 'python', 'java', 'sql'],
+          unavailable: ['javascript', 'php']
+        },
+        integrations: {
+          databaseUrlConfigured: !!dbInfo.postgresConfigured,
+          firebaseProjectId: getFirebaseProjectId(),
+          adminConfigured: !!admCfg.configured,
+          securityWordConfigured: isSecurityWordConfigured(),
+          youtubeConfigured: hasEnv('YOUTUBE_API_KEY'),
+          ocrConfigured: hasEnv('OCR_API_KEY'),
+          blobConfigured: hasEnv('BLOB_READ_WRITE_TOKEN')
+        }
+      }
+    });
+    return true;
+  }
+
+  return false;
+}
+
+async function resolveAdminActorId(req) {
+  const cookies = parseCookies(req);
+  const sid = cookies[COOKIE_NAME];
+  if (sid) {
+    const s = await db.getSessionRow(sid).catch(() => null);
+    if (s && s.role === 'admin' && Date.now() <= s.exp) {
+      const cfg = getAdminConfigStatus({ admin: await db.getAuthMeta('admin_account', null) });
+      return `admin:${cfg.username || s.email || DEFAULT_ADMIN_USERNAME}`;
+    }
+  }
+  const adminRec = await db.getAuthMeta('admin_account', null);
+  const cfg = getAdminConfigStatus({ admin: adminRec });
+  return `admin:${cfg.username || DEFAULT_ADMIN_USERNAME}`;
+}
+
+async function handleAdminLoginAccessRoute(req, reqUrl, res, sendJson, isAdminAuthorized) {
+  const pathname = reqUrl.pathname;
+  if (
+    pathname !== '/api/admin/login-access' &&
+    pathname !== '/api/admin/login-access/policy' &&
+    pathname !== '/api/admin/login-access/decision'
+  ) {
+    return false;
+  }
+  if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+    sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+    return true;
+  }
+
+  const formatReqRow = (r) => ({
+    email: r.email,
+    uid: r.uid || '',
+    displayName: r.displayName || '',
+    status: r.status || 'pending',
+    requestedAt: Number(r.requestedAt || 0),
+    requestedIst: r.requestedAt ? formatKolkataTime(r.requestedAt) : '',
+    lastAttemptAt: Number(r.lastAttemptAt || r.requestedAt || 0),
+    lastAttemptIst: r.lastAttemptAt ? formatKolkataTime(r.lastAttemptAt) : '',
+    reviewedAt: r.reviewedAt ? Number(r.reviewedAt) : null,
+    reviewedIst: r.reviewedAt ? formatKolkataTime(r.reviewedAt) : '',
+    reviewedBy: r.reviewedBy || '',
+    decisionNote: r.decisionNote || ''
+  });
+  const formatAuditRow = (a) => ({
+    id: a.id,
+    eventType: a.eventType,
+    targetEmail: a.targetEmail || '',
+    targetUid: a.targetUid || '',
+    previousValue: a.previousValue || '',
+    newValue: a.newValue || '',
+    actorType: a.actorType || 'admin',
+    actorId: a.actorId || '',
+    note: a.note || '',
+    createdAt: Number(a.createdAt || 0),
+    createdIst: a.createdAt ? formatKolkataTime(a.createdAt) : ''
+  });
+
+  if (req.method === 'GET' && pathname === '/api/admin/login-access') {
+    const [policy, rawReqs, rawAudit] = await Promise.all([
+      getLoginAccessPolicy(),
+      db.listPersonalAccessRequests(),
+      db.listAccessAuditLog(100)
+    ]);
+    const requests = rawReqs.map(formatReqRow);
+    const counts = {
+      total: requests.length,
+      pending: requests.filter(x => x.status === 'pending').length,
+      approved: requests.filter(x => x.status === 'approved').length,
+      rejected: requests.filter(x => x.status === 'rejected').length,
+      revoked: requests.filter(x => x.status === 'revoked').length
+    };
+    sendJson(res, 200, {
+      ok: true,
+      policy,
+      requests,
+      counts,
+      auditLog: rawAudit.map(formatAuditRow)
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/login-access/policy') {
+    let body;
+    try { body = await readJsonBody(req); } catch (e) {
+      sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' });
+      return true;
+    }
+    const rawMode = String(body.mode || '').trim().toUpperCase();
+    if (!VALID_LOGIN_ACCESS_MODES.has(rawMode)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_LOGIN_MODE', err: 'Unsupported login access mode.' });
+      return true;
+    }
+    if (body.confirm !== true) {
+      sendJson(res, 400, { ok: false, code: 'CONFIRMATION_REQUIRED', err: 'Explicit confirmation is required before changing the Student Login Access policy.' });
+      return true;
+    }
+    if (rawMode === LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL && body.acknowledgeUnrestricted !== true) {
+      sendJson(res, 400, {
+        ok: false,
+        code: 'UNRESTRICTED_WARNING_ACK_REQUIRED',
+        err: 'Acknowledge the security warning before enabling unrestricted personal email access.'
+      });
+      return true;
+    }
+
+    const current = await getLoginAccessPolicy();
+    const prevMode = current.mode;
+    const now = Date.now();
+    const actorId = await resolveAdminActorId(req);
+    const nextPolicy = {
+      mode: rawMode,
+      previousMode: prevMode,
+      updatedAt: now,
+      updatedBy: actorId
+    };
+    await db.setAuthMeta('login_access_policy', nextPolicy);
+    if (rawMode === LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY) {
+      // Immediately end active personal student sessions while preserving all student UIDs, progress, and records.
+      await db.deleteNonInstitutionalStudentSessions();
+    }
+    await db.appendAccessAuditLog({
+      eventType: 'policy_changed',
+      previousValue: prevMode,
+      newValue: rawMode,
+      actorType: 'admin',
+      actorId,
+      note: String(body.note || '').trim().slice(0, 300) || `Login policy set to ${rawMode}`,
+      createdAt: now
+    });
+
+    const [policy, rawReqs, rawAudit] = await Promise.all([
+      getLoginAccessPolicy(),
+      db.listPersonalAccessRequests(),
+      db.listAccessAuditLog(100)
+    ]);
+    const requests = rawReqs.map(formatReqRow);
+    sendJson(res, 200, {
+      ok: true,
+      policy,
+      requests,
+      counts: {
+        total: requests.length,
+        pending: requests.filter(x => x.status === 'pending').length,
+        approved: requests.filter(x => x.status === 'approved').length,
+        rejected: requests.filter(x => x.status === 'rejected').length,
+        revoked: requests.filter(x => x.status === 'revoked').length
+      },
+      auditLog: rawAudit.map(formatAuditRow),
+      message: `Student Login Access policy updated to ${rawMode} (existing pending requests were not auto-approved).`
+    });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/login-access/decision') {
+    let body;
+    try { body = await readJsonBody(req); } catch (e) {
+      sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' });
+      return true;
+    }
+    const targetEmail = String(body.email || '').trim().toLowerCase();
+    const action = String(body.action || '').trim().toLowerCase();
+    const note = String(body.note || '').trim().slice(0, 300);
+    if (!isValidEmail(targetEmail)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_EMAIL', err: 'A valid target email address is required.' });
+      return true;
+    }
+    if (isInstitutionalBitsathyEmail(targetEmail)) {
+      sendJson(res, 400, { ok: false, code: 'INSTITUTIONAL_ACCOUNT', err: 'Institutional @bitsathy.ac.in accounts do not require personal approval.' });
+      return true;
+    }
+    if (!['approve', 'reject', 'revoke'].includes(action)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_ACTION', err: 'Action must be approve, reject, or revoke.' });
+      return true;
+    }
+
+    // Prevent self-approval if caller also holds a student session or matches admin email
+    const existingReq = await db.getPersonalAccessRequest(targetEmail);
+    const existingAuthUser = await db.getAuthUser(targetEmail);
+    const callerStuSess = await getCookieStudentSessionOnly(req);
+    const adminRec = await db.getAuthMeta('admin_account', null);
+    const admCfg = getAdminConfigStatus({ admin: adminRec });
+    const targetUid = (existingReq && existingReq.uid) || (existingAuthUser && existingAuthUser.uid) || '';
+    if (
+      (callerStuSess && (callerStuSess.email === targetEmail || (targetUid && callerStuSess.uid && callerStuSess.uid === targetUid))) ||
+      (admCfg.email && admCfg.email === targetEmail)
+    ) {
+      sendJson(res, 403, { ok: false, code: 'SELF_APPROVAL_FORBIDDEN', err: 'Administrators cannot approve or manage their own student account.' });
+      return true;
+    }
+
+    if ((action === 'approve' || action === 'reject') && !existingReq) {
+      sendJson(res, 404, { ok: false, code: 'REQUEST_NOT_FOUND', err: 'Personal email access request not found.' });
+      return true;
+    }
+    if (action === 'revoke' && !existingReq && !existingAuthUser) {
+      sendJson(res, 404, { ok: false, code: 'USER_NOT_FOUND', err: 'No personal email request or account found for revocation.' });
+      return true;
+    }
+
+    const now = Date.now();
+    const actorId = await resolveAdminActorId(req);
+    const prevStatus = existingReq ? existingReq.status : 'none';
+    const nextStatus = action === 'approve' ? 'approved' : (action === 'reject' ? 'rejected' : 'revoked');
+
+    const updatedReq = await db.upsertPersonalAccessRequest({
+      email: targetEmail,
+      uid: targetUid,
+      displayName: (existingReq && existingReq.displayName) || (existingAuthUser && existingAuthUser.name) || '',
+      status: nextStatus,
+      requestedAt: (existingReq && existingReq.requestedAt) || now,
+      lastAttemptAt: (existingReq && existingReq.lastAttemptAt) || now,
+      reviewedAt: now,
+      reviewedBy: actorId,
+      decisionNote: note
+    });
+
+    if (action === 'reject' || action === 'revoke') {
+      await db.deleteSessionsForEmail(targetEmail);
+      if (targetUid) await db.deleteSessionsForUid(targetUid);
+    }
+
+    await db.appendAccessAuditLog({
+      eventType: action === 'approve' ? 'approved' : (action === 'reject' ? 'rejected' : 'revoked'),
+      targetEmail,
+      targetUid,
+      previousValue: prevStatus,
+      newValue: nextStatus,
+      actorType: 'admin',
+      actorId,
+      note: note || `${nextStatus} by ${actorId}`,
+      createdAt: now
+    });
+
+    const [rawReqs, rawAudit] = await Promise.all([
+      db.listPersonalAccessRequests(),
+      db.listAccessAuditLog(100)
+    ]);
+    const requests = rawReqs.map(formatReqRow);
+    sendJson(res, 200, {
+      ok: true,
+      request: formatReqRow(updatedReq),
+      requests,
+      counts: {
+        total: requests.length,
+        pending: requests.filter(x => x.status === 'pending').length,
+        approved: requests.filter(x => x.status === 'approved').length,
+        rejected: requests.filter(x => x.status === 'rejected').length,
+        revoked: requests.filter(x => x.status === 'revoked').length
+      },
+      auditLog: rawAudit.map(formatAuditRow),
+      message: action === 'approve'
+        ? `Approved personal access for ${targetEmail}.`
+        : (action === 'reject' ? `Rejected personal access request for ${targetEmail}.` : `Revoked personal access for ${targetEmail} and invalidated all active sessions (student progress preserved).`)
+    });
     return true;
   }
 
@@ -1596,8 +2225,11 @@ module.exports = {
   handleAdminActivityRoute,
   handleAdminPasswordRoute,
   handleAdminCoreRoute,
+  handleAdminLoginAccessRoute,
   checkAdminAuth,
   getAuthSession,
+  getLoginAccessPolicy,
+  LOGIN_ACCESS_MODES,
   readEnvSetting,
   initAuthStore,
   setupOwnerStudentAccount,

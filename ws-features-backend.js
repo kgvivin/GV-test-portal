@@ -582,7 +582,7 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
   if (pathname === '/api/feedback') {
     const sess = await getAuthSession(req);
     if (!sess || sess.role !== 'student') {
-      sendJson(res, 401, { ok: false, err: 'Student sign-in (@bitsathy.ac.in) required to submit feedback.' });
+      sendJson(res, 401, { ok: false, err: 'Student sign-in required to submit feedback.' });
       return true;
     }
     if (req.method === 'GET') {

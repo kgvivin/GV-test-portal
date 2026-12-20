@@ -35,6 +35,47 @@
   let onlineListenerBound = false;
   let authListenerBound = false;
   let flushInFlight = null;
+  let loginAccessMode = 'INSTITUTIONAL_ONLY';
+  const VALID_LOGIN_ACCESS_MODES = new Set([
+    'INSTITUTIONAL_ONLY',
+    'INSTITUTIONAL_AND_PERSONAL_APPROVAL',
+    'INSTITUTIONAL_AND_PERSONAL'
+  ]);
+
+  function normalizeLoginAccessMode(m) {
+    const clean = String(m || '').trim().toUpperCase();
+    return VALID_LOGIN_ACCESS_MODES.has(clean) ? clean : 'INSTITUTIONAL_ONLY';
+  }
+
+  function applyGoogleProviderParams() {
+    if (!googleProvider) return;
+    if (loginAccessMode === 'INSTITUTIONAL_ONLY') {
+      googleProvider.setCustomParameters({ prompt: 'select_account', hd: 'bitsathy.ac.in' });
+    } else {
+      googleProvider.setCustomParameters({ prompt: 'select_account' });
+    }
+  }
+
+  function setLoginAccessMode(mode) {
+    loginAccessMode = normalizeLoginAccessMode(mode);
+    applyGoogleProviderParams();
+    return loginAccessMode;
+  }
+
+  function getLoginAccessMode() {
+    return loginAccessMode;
+  }
+
+  async function refreshLoginAccessPolicyFromBackend() {
+    try {
+      const resp = await fetch('/api/auth/login-policy', { credentials: 'same-origin', cache: 'no-store' });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data && data.ok && data.mode) {
+        setLoginAccessMode(data.mode);
+      }
+    } catch (_) { }
+    return loginAccessMode;
+  }
 
   function clonePlain(obj, fallback) {
     try {
@@ -572,8 +613,9 @@
       // Request minimal OpenID email + profile displayName only; no Gmail inbox/Contacts/Drive/Calendar scopes
       googleProvider.addScope('email');
       googleProvider.addScope('profile');
-      // Never rely on Google `hd` parameter for security; domain enforcement happens on backend + Firestore rules
-      googleProvider.setCustomParameters({ prompt: 'select_account', hd: 'bitsathy.ac.in' });
+      // Dynamically adjust chooser hint while backend remains the strict enforcement authority
+      await refreshLoginAccessPolicyFromBackend();
+      applyGoogleProviderParams();
 
       try {
         fsDb = fsMod.initializeFirestore(app, {
@@ -648,7 +690,7 @@
     return code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
   }
 
-  async function validateAndExtractFirebaseUser(fbUser) {
+  async function validateAndExtractFirebaseUser(fbUser, opts = {}) {
     if (!fbUser) {
       return { ok: false, err: 'No Google user returned.' };
     }
@@ -658,7 +700,9 @@
       stopCloudSync();
       return { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Please verify your Google email address before signing in.' };
     }
-    if (!isInstitutionalBitsathyEmail(cleanEmail)) {
+    const mode = normalizeLoginAccessMode((opts && opts.accessMode) || loginAccessMode);
+    const isInst = isInstitutionalBitsathyEmail(cleanEmail);
+    if (mode === 'INSTITUTIONAL_ONLY' && !isInst) {
       try { await sdk.authMod.signOut(auth); } catch (_) { }
       stopCloudSync();
       return { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE };
@@ -671,7 +715,8 @@
       user: {
         uid: fbUser.uid,
         email: cleanEmail,
-        name: cleanName
+        name: cleanName,
+        isInstitutional: isInst
       }
     };
   }
@@ -679,8 +724,9 @@
   async function signInWithGoogle() {
     try {
       await init();
+      await refreshLoginAccessPolicyFromBackend();
       const cred = await sdk.authMod.signInWithPopup(auth, googleProvider);
-      return await validateAndExtractFirebaseUser(cred && cred.user);
+      return await validateAndExtractFirebaseUser(cred && cred.user, { accessMode: loginAccessMode });
     } catch (err) {
       if (typeof console !== 'undefined' && console.error) {
         console.error('[GvpFirebase] signInWithGoogle error:', err);
@@ -738,11 +784,12 @@
     });
   }
 
-  async function getCurrentIdToken(forceRefresh = false) {
+  async function getCurrentIdToken(forceRefresh = false, opts = {}) {
     try {
       const user = await waitForAuthCurrentUser();
       if (!user) return null;
-      if (!user.emailVerified || !isInstitutionalBitsathyEmail(user.email)) {
+      const mode = normalizeLoginAccessMode((opts && opts.accessMode) || loginAccessMode);
+      if (!user.emailVerified || (mode === 'INSTITUTIONAL_ONLY' && !isInstitutionalBitsathyEmail(user.email))) {
         try { await sdk.authMod.signOut(auth); } catch (_) { }
         stopCloudSync();
         return null;
@@ -885,7 +932,9 @@
       }
       return { ok: true, exists: false, data: null };
     } catch (err) {
-      return { ok: false, err: err && err.message, data: null };
+      const msg = (err && err.message) || '';
+      const permDenied = (err && err.code === 'permission-denied') || /Missing or insufficient permissions/i.test(msg);
+      return { ok: false, permissionDenied: permDenied, err: msg, data: null };
     }
   }
 
@@ -924,6 +973,11 @@
       clearRetryItem(uid);
       return { ok: true, updatedAt: docData.updatedAt };
     } catch (err) {
+      const msg = (err && err.message) || '';
+      const permDenied = (err && err.code === 'permission-denied') || /Missing or insufficient permissions/i.test(msg);
+      if (permDenied) {
+        return { ok: false, permissionDenied: true, err: msg };
+      }
       let retryDoc = docData;
       try {
         const fresh = await loadStudentProgress(uid);
@@ -933,7 +987,7 @@
       } catch (_) { }
       saveRetryItem(uid, retryDoc, 1);
       scheduleRetry(uid, 1);
-      return { ok: false, queued: true, err: err && err.message };
+      return { ok: false, queued: true, err: msg };
     }
   }
 
@@ -974,6 +1028,9 @@
     INSTITUTIONAL_EMAIL_ERROR_MESSAGE,
     PROG_TRACK_CAPS,
     isInstitutionalBitsathyEmail,
+    setLoginAccessMode,
+    getLoginAccessMode,
+    refreshLoginAccessPolicyFromBackend,
     init,
     signInWithGoogle,
     consumeRedirectResult,
