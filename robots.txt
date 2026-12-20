@@ -6,4 +6,4 @@ Disallow: /assets/js/
 Disallow: /backups/
 Disallow: /scripts/
 
-Sitemap: https://gv-test-portal.onrender.com/sitemap.xml
+Sitemap: https://gv-test-portal.vercel.app/sitemap.xml

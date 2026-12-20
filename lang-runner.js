@@ -1,9 +1,12 @@
 const path = require('path');
 const { Worker } = require('worker_threads');
+const { getAuthSession, checkAdminAuth } = require('./auth-backend');
 
 const SUPPORTED_LANGS = new Set(['c', 'python', 'java', 'cpp']);
+const LANG_ALIASES = { py: 'python', 'c++': 'cpp' };
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CODE_LEN = 32 * 1024;
+const MAX_INPUT_LEN = 64 * 1024;
 const SINGLE_TIMEOUT_MS = 5000;
 const BATCH_TIMEOUT_MS = 10000;
 const BOOT_GRACE_MS = 22000;
@@ -18,7 +21,8 @@ function createWorker() {
     resourceLimits: {
       maxOldGenerationSizeMb: 256,
       maxYoungGenerationSizeMb: 64,
-      codeRangeSizeMb: 32
+      codeRangeSizeMb: 32,
+      stackSizeMb: 4
     }
   });
   w.on('message', (msg) => {
@@ -118,9 +122,18 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
     sendJson(res, 200, {
       ok: true,
       languages: ['c', 'python', 'java', 'cpp'],
+      unavailableLanguages: [
+        {
+          id: 'javascript',
+          label: 'JavaScript',
+          reason: 'JavaScript execution is disabled on Node serverless because node:vm does not isolate prototype-chain host/env escapes and Node 24 lacks outbound network isolation. Requires an external isolated sandbox (Container/Firecracker/QuickJS WASM).'
+        },
+        { id: 'php', label: 'PHP', reason: 'PHP CLI binary is not installed in this serverless Node environment.' }
+      ],
       isolatedWorker: true,
       limits: {
         maxCodeBytes: MAX_CODE_LEN,
+        maxInputBytes: MAX_INPUT_LEN,
         singleTimeoutMs: SINGLE_TIMEOUT_MS,
         batchTimeoutMs: BATCH_TIMEOUT_MS,
         maxOldGenerationSizeMb: 256
@@ -134,6 +147,13 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
     return;
   }
 
+  const sess = await getAuthSession(req);
+  const isAdm = (sess && sess.role === 'admin') ? true : await checkAdminAuth(req);
+  if (!sess && !isAdm) {
+    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Authentication required to execute code.' });
+    return;
+  }
+
   let body;
   try {
     body = await readJsonBody(req);
@@ -142,10 +162,19 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
     return;
   }
 
-  const lang = String(body.lang || '').trim().toLowerCase();
+  const rawLang = String(body.lang || '').trim().toLowerCase();
+  const lang = LANG_ALIASES[rawLang] || rawLang;
   const code = String(body.code || '');
+  if (lang === 'javascript' || lang === 'js') {
+    sendJson(res, 403, {
+      ok: false,
+      code: 'SANDBOX_UNAVAILABLE',
+      err: 'JavaScript execution is disabled because node:vm cannot safely isolate untrusted JS against host/env escapes and outbound network SSRF in this serverless runtime. Runnable languages: C, C++, Python, Java.'
+    });
+    return;
+  }
   if (!SUPPORTED_LANGS.has(lang)) {
-    sendJson(res, 400, { ok: false, err: 'Unsupported language. Allowed: c, python, java, cpp.' });
+    sendJson(res, 400, { ok: false, err: `Unsupported runtime for "${rawLang || 'unknown'}". Runnable languages: C, C++, Python, Java.` });
     return;
   }
   if (!code.trim()) {
@@ -159,6 +188,10 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
 
   if (pathname === '/api/code/run') {
     const input = String(body.input == null ? '' : body.input);
+    if (Buffer.byteLength(input, 'utf8') > MAX_INPUT_LEN) {
+      sendJson(res, 400, { ok: false, err: 'Input size exceeds 64 KB limit.' });
+      return;
+    }
     const out = await dispatchToWorker(lang, code, [input], SINGLE_TIMEOUT_MS);
     if (out.error) {
       sendJson(res, 200, { ok: false, out: '', err: out.error, line: 0, compile: false });
@@ -169,7 +202,14 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
     return;
   }
 
-  const inputs = Array.isArray(body.inputs) ? body.inputs.slice(0, 12).map(x => String(x == null ? '' : x)) : [''];
+  const rawInputs = Array.isArray(body.inputs) ? body.inputs.slice(0, 12) : [''];
+  for (const item of rawInputs) {
+    if (Buffer.byteLength(String(item == null ? '' : item), 'utf8') > MAX_INPUT_LEN) {
+      sendJson(res, 400, { ok: false, err: 'One or more test inputs exceed 64 KB limit.' });
+      return;
+    }
+  }
+  const inputs = rawInputs.map(x => String(x == null ? '' : x));
   const out = await dispatchToWorker(lang, code, inputs, BATCH_TIMEOUT_MS);
   if (out.error) {
     sendJson(res, 200, {

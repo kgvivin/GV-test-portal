@@ -17,20 +17,19 @@
   <meta name="robots" content="index, follow">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="canonical" href="https://gv-test-portal.onrender.com/">
+  <link rel="canonical" href="https://gv-test-portal.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Way to Success Portal">
   <meta property="og:title" content="Way to Success Portal (WS Portal)">
   <meta property="og:description" content="Welcome to Way to Success Portal (WS Portal) — Learn. Practice. Improve. Achieve. Practice C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and DSA.">
-  <meta property="og:url" content="https://gv-test-portal.onrender.com/">
-  <meta property="og:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png?v=ws29">
+  <meta property="og:url" content="https://gv-test-portal.vercel.app/">
+  <meta property="og:image" content="https://gv-test-portal.vercel.app/assets/images/icon-512.png?v=ws30">
   <meta property="og:image:alt" content="Way to Success Portal (WS Portal) Logo">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Way to Success Portal (WS Portal)">
   <meta name="twitter:description" content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
-  <meta name="twitter:image" content="https://gv-test-portal.onrender.com/assets/images/icon-512.png?v=ws29">
+  <meta name="twitter:image" content="https://gv-test-portal.vercel.app/assets/images/icon-512.png?v=ws30">
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="/assets/css/ws-brand.css">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="icon" type="image/svg+xml" href="/assets/images/ws-logo.svg?v=ws29">
@@ -45,8 +44,8 @@
         "@type": "Organization",
         "name": "Way to Success Portal",
         "alternateName": ["WS Portal", "Way to Success"],
-        "url": "https://gv-test-portal.onrender.com/",
-        "logo": "https://gv-test-portal.onrender.com/assets/images/ws-logo.svg",
+        "url": "https://gv-test-portal.vercel.app/",
+        "logo": "https://gv-test-portal.vercel.app/assets/images/ws-logo.svg",
         "founder": {
           "@type": "Person",
           "name": "Vivin K.G."
@@ -56,7 +55,7 @@
         "@type": "WebSite",
         "name": "Way to Success Portal",
         "alternateName": ["WS Portal", "Way to Success"],
-        "url": "https://gv-test-portal.onrender.com/",
+        "url": "https://gv-test-portal.vercel.app/",
         "description": "Educational technology platform for learning and practicing C, C++, Python, Java, SQL, Aptitude MCQs, Linux, and Data Structures & Algorithms.",
         "publisher": {
           "@type": "Organization",
@@ -3389,6 +3388,7 @@
     #out:empty::before { content: "No output yet. Run your code to see output."; color: var(--mu); font-style: italic; }
     .gvp-gcc-diag { margin: 0; padding: 10px 12px; border-radius: 8px; background: #0b0c14; color: #fca5a5; border: 1px solid rgba(248,113,113,.4); font: 12.5px/1.55 Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: pre; max-width: 100%; box-sizing: border-box; -webkit-overflow-scrolling: touch }
     .ws-mob-tabs { display: none }
+    .ws-mob-prog-disabled { display: none }
     .ws-in-box, .ws-out-box { display: flex; flex-direction: column; gap: 6px }
     .ws-ed-actions { display: flex; gap: 8px; flex-wrap: wrap }
     @media (max-width: 767px) {
@@ -3410,14 +3410,6 @@
       .ws-out-box #out { white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 72px }
       .diag-panel, #diag-panel { order: 5; width: 100% !important; max-width: 100% !important; box-sizing: border-box; margin-top: 2px }
       .ed-layout.has-diag .diag-panel { display: block !important }
-      .ws-mob-prog-disabled { display: none }
-      .exam[data-ws-mob-prog="off"] .ws-mob-prog-disabled { display: block; padding: 14px; border-radius: 12px; border: 1px solid var(--lav-bd); background: var(--lav-bg); color: var(--tx); font-size: 13.5px; line-height: 1.5; margin-bottom: 10px }
-      .exam[data-ws-mob-prog="off"] .ws-ed-actions,
-      .exam[data-ws-mob-prog="off"] .ed-layout,
-      .exam[data-ws-mob-prog="off"] .bot,
-      .exam[data-ws-mob-prog="off"] .ws-in-box,
-      .exam[data-ws-mob-prog="off"] .ws-out-box,
-      .exam[data-ws-mob-prog="off"] .diag-panel { display: none !important }
       .exam[data-ws-mob-ux="off"] .pr { display: block !important }
       .exam[data-ws-mob-ux="off"] .ed-layout { display: block !important }
       .exam[data-ws-mob-ux="off"] .bot { display: block !important }
@@ -3426,6 +3418,15 @@
       .exam[data-ws-mob-ux="off"] .ws-ed-actions,
       .exam[data-ws-mob-ux="off"] .ws-out-box { display: block; margin-bottom: 10px }
       .exam[data-ws-mob-ux="off"] .ws-ed-actions .btn { margin: 0 6px 6px 0 }
+      .exam[data-ws-mob-prog="off"] .ws-mob-prog-disabled,
+      #dsa-workspace-root[data-ws-mob-prog="off"] .ws-mob-prog-disabled { display: block; padding: 14px; border-radius: 12px; border: 1px solid var(--lav-bd); background: var(--lav-bg); color: var(--tx); font-size: 13.5px; line-height: 1.5; margin-bottom: 10px }
+      .exam[data-ws-mob-prog="off"] .ws-ed-actions,
+      .exam[data-ws-mob-prog="off"] .ed-layout,
+      .exam[data-ws-mob-prog="off"] .bot,
+      .exam[data-ws-mob-prog="off"] .ws-in-box,
+      .exam[data-ws-mob-prog="off"] .ws-out-box,
+      .exam[data-ws-mob-prog="off"] .diag-panel,
+      #dsa-workspace-root[data-ws-mob-prog="off"] .ws-dsa-ed-wrap { display: none !important }
     }
     .ws-sql-sec-bar { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; padding: 8px 16px; border-bottom: 1px solid var(--bd); background: var(--c1) }
     .ws-sql-sec-tab { flex: 1 1 0; min-width: 150px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--bd); background: var(--c2); color: var(--mu); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; white-space: nowrap; transition: all .18s ease }
@@ -3437,6 +3438,7 @@
     .ws-schema-tbl th { text-align: left; padding: 7px 10px; background: var(--c2); color: var(--lav-tx); border-bottom: 1px solid var(--bd); font-size: 12px }
     .ws-schema-tbl td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.06) }
   </style>
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws30">
 </head>
 
 <body>
@@ -3475,6 +3477,7 @@
   <script src="/assets/js/code-library-ui.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
   <script src="/assets/js/firebase-portal.js"></script>
+  <script src="/assets/js/ws-features-ui.js?v=ws30"></script>
   <script>
     const num = s => s.trim().split(/\s+/).map(Number);
     const rd = x => { let r = 0; while (x > 9) { r = 0; while (x > 0) { r += x % 10; x = Math.floor(x / 10) } x = r } return x };
@@ -5734,11 +5737,6 @@
     const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "sqllevels", "sqlsets", "sqllab", "sqlfinish", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
-      if (typeof window === "undefined") return false;
-      const w = Number(window.innerWidth || 0);
-      if (w > 0 && w <= 767) return true;
-      const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
-      if (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) && !(w >= 768)) return true;
       return false;
     }
     let authRefreshPromise = null;
@@ -5904,6 +5902,15 @@
             if (data.dsa && typeof data.dsa === "object" && typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.applyCloudDsaMap === "function") {
               GvpDsaUI.applyCloudDsaMap(data.dsa);
             }
+            if (data.sqlLab && typeof data.sqlLab === "object" && P) {
+              P.sqlLab = P.sqlLab || { passed: {}, results: {}, drafts: {} };
+              if (data.sqlLab.passed) P.sqlLab.passed = Object.assign({}, P.sqlLab.passed, data.sqlLab.passed);
+              if (data.sqlLab.results) P.sqlLab.results = Object.assign({}, P.sqlLab.results, data.sqlLab.results);
+            }
+            if (data.codeLib && typeof data.codeLib === "object" && P) {
+              P._codeLib = P._codeLib || {};
+              Object.assign(P._codeLib, data.codeLib);
+            }
             if (data.codeLib && typeof data.codeLib === "object" && P) {
               P._codeLib = P._codeLib || {};
               for (const [ck, cItem] of Object.entries(data.codeLib)) {
@@ -5936,10 +5943,7 @@
       return true;
     }
     function isLangKeyManuallyUnlocked(langKey) {
-      if (langKey === "py") return !!PORTAL_SETTINGS.unlockPython;
-      if (langKey === "java") return !!PORTAL_SETTINGS.unlockJava;
-      if (langKey === "cpp") return !!PORTAL_SETTINGS.unlockCpp;
-      return false;
+      return langKey !== "cpp6";
     }
     function isLinuxUnlocked() {
       return true;
@@ -5952,29 +5956,12 @@
       const cat = CATS[c];
       if (!cat) return false;
       if (cat.blocked) return false;
-      if (BACKEND_LOCKS && BACKEND_LOCKS[c] && typeof BACKEND_LOCKS[c].levelUnlocked === "boolean") {
-        return BACKEND_LOCKS[c].levelUnlocked;
-      }
-      if (!cat.req) return true;
-      const reqCat = cat.req;
-      const totalSets = nLv(reqCat);
-      const doneMap = (P && P[reqCat] && P[reqCat].done) || {};
-      for (let s = 1; s <= totalSets; s++) {
-        if (doneMap[s] == null) return false;
-      }
       return true;
     }
     function trackLockMsg(c, l) {
       const cat = CATS[c] || {};
-      if (cat.blocked) return cat.blockedReason || "Blocked by sandbox runtime limitations.";
-      if (!isTrackUnlocked(c)) {
-        if (BACKEND_LOCKS && BACKEND_LOCKS[c] && BACKEND_LOCKS[c].lockReason) return BACKEND_LOCKS[c].lockReason;
-        const reqName = (CATS[cat.req] && CATS[cat.req].title) || (CATS[cat.req] && CATS[cat.req].topic) || "the previous level";
-        return (cat.title || cat.topic || cat.name || "This level") + " is locked. Complete all sets of " + reqName + " first.";
-      }
-      const unit = cat.unit || "Level";
-      const unl = (P && P[c] && P[c].unlocked) || 1;
-      return unit + " " + l + " is locked. Complete " + unit + " " + unl + " first.";
+      if (cat.blocked) return cat.blockedReason || "Runtime Unavailable on Node Serverless.";
+      return "";
     }
     async function loadCourseCatalogMeta(force = false) {
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return COURSE_CATALOG_OVERRIDES;
@@ -6009,6 +5996,12 @@
         aptMcq: Object.assign({}, (P && P.apt && P.apt.mcq) || {}),
         linuxWatched: Object.assign({}, (P && P.linuxWatched) || LINUX_STATE.linuxWatched || {}),
         dsa: (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {},
+        sqlLab: Object.assign({}, (P && P.sqlLab) || {}),
+        codeLib: Object.assign({}, (P && P._codeLib) || {}),
+        uiPrefs: {
+          theme: getTheme(),
+          comfort: (typeof localStorage !== "undefined" && localStorage.getItem("ws_comfort_mode")) || "off"
+        },
         last: (P && P.last) || null,
         updatedAt: Date.now()
       };
@@ -6063,6 +6056,34 @@
             GvpCodeLibraryUI.resetState();
           }
         }
+      }
+      if (merged.codeLib && typeof merged.codeLib === "object") {
+        P._codeLib = P._codeLib || {};
+        for (const [ck, cItem] of Object.entries(merged.codeLib)) {
+          if (!cItem || typeof cItem !== "object") continue;
+          const prevCl = P._codeLib[ck];
+          if (!prevCl || Number(cItem.updatedAt || 0) >= Number(prevCl.updatedAt || 0)) {
+            P._codeLib[ck] = cItem;
+          }
+        }
+      }
+      if (merged.sqlLab && typeof merged.sqlLab === "object") {
+        P.sqlLab = P.sqlLab || { passed: {}, results: {}, drafts: {} };
+        if (merged.sqlLab.passed && typeof merged.sqlLab.passed === "object") {
+          P.sqlLab.passed = Object.assign({}, P.sqlLab.passed || {}, merged.sqlLab.passed);
+        }
+        if (merged.sqlLab.results && typeof merged.sqlLab.results === "object") {
+          P.sqlLab.results = Object.assign({}, P.sqlLab.results || {}, merged.sqlLab.results);
+        }
+        if (merged.sqlLab.drafts && typeof merged.sqlLab.drafts === "object") {
+          P.sqlLab.drafts = Object.assign({}, P.sqlLab.drafts || {}, merged.sqlLab.drafts);
+        }
+      }
+      if (merged.uiPrefs && typeof merged.uiPrefs === "object") {
+        try {
+          if (merged.uiPrefs.theme === "dark" || merged.uiPrefs.theme === "light") localStorage.setItem("gvp_theme", merged.uiPrefs.theme);
+          if (merged.uiPrefs.comfort) localStorage.setItem("ws_comfort_mode", String(merged.uiPrefs.comfort));
+        } catch (_) { }
       }
       const st = aptEnsureStore();
       if (merged.aptLevels && typeof merged.aptLevels === "object") {
@@ -6132,7 +6153,10 @@
                 aptLevels: data.aptLevels,
                 aptMcq: data.aptMcq,
                 linuxWatched: data.linuxWatched,
-                dsa: data.dsa
+                dsa: data.dsa,
+                sqlLab: data.sqlLab,
+                codeLib: data.codeLib,
+                uiPrefs: data.uiPrefs
               });
               if (data.codeLib && typeof data.codeLib === "object" && P) {
                 P._codeLib = P._codeLib || {};
@@ -6302,7 +6326,7 @@
       scheduleBackendCloudMerge(false);
     }
     const app = $("app");
-    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
+    const foot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link" id="ft-contact-admin">Contact Admin</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button><button type="button" class="ft-link" id="ft-about-us">About Us</button></div></footer>';
     const loginFoot = '<footer class="ft"><div class="ft-links"><button type="button" class="ft-link ft-dev" id="ft-dev-vivin">Developed by Vivin K.G. 🖤</button><button type="button" class="ft-link" id="ft-download-app">📲 Download App</button><button type="button" class="ft-link ft-adm" id="ft-admin-settings">🔒 Admin Settings</button></div></footer>';
     function extractYtId(urlOrId) {
       const s = String(urlOrId || "").trim();
@@ -6395,11 +6419,12 @@
     }
     if (app && app.addEventListener) {
       app.addEventListener("click", (e) => {
-        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-about-us, #ft-dev-vivin, #ft-download-app") : null;
+        const t = e.target && e.target.closest ? e.target.closest("#ft-admin-settings, #ft-about-us, #ft-dev-vivin, #ft-download-app, #ft-contact-admin") : null;
         if (!t) return;
         if (t.id === "ft-admin-settings") { go("admin"); }
         else if (t.id === "ft-download-app") { go("download"); }
         else if (t.id === "ft-about-us" || t.id === "ft-dev-vivin") { go("about"); }
+        else if (t.id === "ft-contact-admin") { go("contact"); }
       });
     }
     function modal(msg, btns) { const m = document.createElement("div"); m.className = "mod"; m.innerHTML = '<div class="mbox"><p>' + msg + '</p><div class="mb"></div></div>'; btns.forEach(([t, fn, c]) => { const b = document.createElement("button"); b.className = "btn " + (c || ""); b.textContent = t; b.onclick = () => { m.remove(); fn && fn() }; m.querySelector(".mb").appendChild(b) }); document.body.appendChild(m) }
@@ -6531,7 +6556,10 @@
       const mobClockHtml = U
         ? '<div class="gvp-mob-ist-bar" id="gvp-mob-ist-bar" aria-live="polite"><span class="ist-date" id="mob-ist-date"></span><span class="ist-time" id="mob-ist-time"></span></div>'
         : '';
-      return '<div class="top">' +
+      const annHtml = (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.renderAnnouncementBarHtml === "function")
+        ? GvpWsFeaturesUI.renderAnnouncementBarHtml(esc)
+        : '';
+      return annHtml + '<div class="top">' +
         (U ? '<button type="button" class="mob-menu-btn" id="mob-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>' : '') +
         (showBack ? '<button type="button" class="btn o top-back" id="gvp-back">← Back</button>' : '') +
         '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="WS Portal Logo" width="30" height="30" style="border-radius:8px;display:block"></span>' +
@@ -6539,11 +6567,13 @@
         (extraHtml ? '<span class="top-desk-only" style="color:var(--mu);font-size:13px">' + extraHtml + '</span>' : '') +
         navLinks +
         '<div class="sp"></div>' +
+        '<button type="button" class="ws-nav-icon-btn top-desk-only" id="ws-sound-btn" aria-label="Toggle Sound Feedback" title="Sound Feedback">🔊</button>' +
+        (U && USER_ROLE === "student" ? '<span id="ws-bell-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="ws-nav-icon-btn" id="ws-bell-btn" aria-label="Notifications" title="Messages &amp; Announcements">🔔<span class="ws-badge" id="ws-bell-badge" style="display:none">0</span></button></span>' : '') +
         '<button type="button" class="btn o top-desk-only" id="ws-comfort-btn" title="Adaptive Eye Comfort (Day/Evening/Night glare softening)">Eye Comfort</button>' +
         '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
-        (showAdminNav ? '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' : '') +
+        '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' +
         profilePill +
-        (U ? '<button type="button" class="btn o top-desk-only" id="lo">Logout</button>' : '') +
+        (U ? '<span id="ws-lo-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="btn o" id="lo">Logout</button></span>' : '') +
         '</div>' +
         mobClockHtml +
         (U ? '<div class="mob-drawer" id="mob-drawer">' +
@@ -6552,8 +6582,11 @@
           '<button type="button" class="btn o" id="mob-nav-apt" style="text-align:left">Aptitude</button>' +
           '<button type="button" class="btn o" id="mob-nav-linux" style="text-align:left">Linux</button>' +
           '<button type="button" class="btn o" id="mob-nav-codelib" style="text-align:left">Code Library</button>' +
-          (showAdminNav ? '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' : '') +
+          '<button type="button" class="btn o" id="mob-nav-myprog" style="text-align:left">My Progress</button>' +
+          '<button type="button" class="btn o" id="mob-nav-contact" style="text-align:left">Contact Admin</button>' +
+          '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' +
           '<button type="button" class="btn o" id="mob-nav-about" style="text-align:left">About Us</button>' +
+          '<button type="button" class="btn o" id="mob-sound" style="text-align:left">Toggle Sound</button>' +
           '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
@@ -6572,7 +6605,7 @@
       if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
       portalAdminData = null;
       U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false;
-      PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false };
+      PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false, mobileUiUx: normalizeMobileUiUx() };
       PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
       LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
       if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
@@ -6738,6 +6771,26 @@
             } catch (_) { }
           }
           if (uploaded > 0) scheduleCloudSave(true);
+        },
+        openPracticeSnippet: (item) => {
+          if (!item) return;
+          const lang = String(item.language || "c").toLowerCase();
+          PRACTICE_LANG = (lang === "py") ? "python" : lang;
+          if (typeof PRACTICE_DRAFTS !== "undefined") PRACTICE_DRAFTS[PRACTICE_LANG] = item.sourceCode || "";
+          if (typeof PRACTICE_META !== "undefined") {
+            PRACTICE_META.title = item.programName || "";
+            PRACTICE_META.programKey = item.programKey || "";
+            PRACTICE_META.lastResult = null;
+          }
+          go("practice");
+        },
+        modal,
+        onCodeLibDeleted: (lang, key) => {
+          if (P && P._codeLib && lang && key) {
+            delete P._codeLib[lang + ":" + key];
+            saveLocalOnly();
+            scheduleCloudSave(true);
+          }
         }
       });
     }
@@ -6753,7 +6806,11 @@
         runC: (code, input) => runC(code, input),
         runLangCode: (lang, code, input) => runLangCode(lang, code, input),
         testLangCode: (lang, code, inputs) => testLangCode(lang, code, inputs),
-        onDsaChanged: () => scheduleCloudSave(true)
+        onDsaChanged: () => scheduleCloudSave(true),
+        playSound: (kind) => window.GvpSound && GvpSound.play(kind),
+        toggleFullscreen: (el) => window.GvpFullscreen && GvpFullscreen.toggle(el),
+        isMobileUiUxEnabled: (k) => isMobileUiUxEnabled(k),
+        isMobileProgrammingAllowed: (k) => isMobileProgrammingAllowed(k)
       });
     }
     function wireTop() {
@@ -6792,6 +6849,9 @@
       if ($("top-nav-linux")) $("top-nav-linux").onclick = () => go("linux");
       if ($("top-nav-codelib")) $("top-nav-codelib").onclick = () => go("codelibrary");
       if ($("top-nav-settings")) $("top-nav-settings").onclick = () => openAdminPanelModal();
+      if (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.wireTopbarExtensions === "function") {
+        GvpWsFeaturesUI.wireTopbarExtensions({ esc, go, authFetch, doLogout: doLogoutAction });
+      }
       const mb = $("mob-menu-btn"), md = $("mob-drawer");
       if (mb && md) {
         mb.onclick = () => {
@@ -6804,8 +6864,11 @@
       if ($("mob-nav-apt")) $("mob-nav-apt").onclick = () => { if (md) md.classList.remove("open"); go("aptitude"); };
       if ($("mob-nav-linux")) $("mob-nav-linux").onclick = () => { if (md) md.classList.remove("open"); go("linux"); };
       if ($("mob-nav-codelib")) $("mob-nav-codelib").onclick = () => { if (md) md.classList.remove("open"); go("codelibrary"); };
+      if ($("mob-nav-myprog")) $("mob-nav-myprog").onclick = () => { if (md) md.classList.remove("open"); go("myprogress"); };
+      if ($("mob-nav-contact")) $("mob-nav-contact").onclick = () => { if (md) md.classList.remove("open"); go("contact"); };
       if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); openAdminPanelModal(); };
       if ($("mob-nav-about")) $("mob-nav-about").onclick = () => { if (md) md.classList.remove("open"); go("about"); };
+      if ($("mob-sound")) $("mob-sound").onclick = () => { if (window.GvpSound) { GvpSound.setEnabled(!GvpSound.isEnabled()); if ($("ws-sound-btn")) $("ws-sound-btn").textContent = GvpSound.isEnabled() ? "🔊" : "🔇"; } if (md) md.classList.remove("open"); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
       if ($("mob-lo")) $("mob-lo").onclick = doLogoutAction;
     }
@@ -6834,7 +6897,9 @@
           practice: "Practice — Own Code Editor | WS Portal",
           sqllevels: "SQL Level Selection | WS Portal",
           sqlsets: "SQL Set Selection | WS Portal",
-          sqllab: "SQL Lab – Level 1 Set 1 | WS Portal",
+              sqllab: "SQL Lab – Workspace | WS Portal",
+          contact: "Contact Admin | WS Portal",
+          myprogress: "My Progress | WS Portal",
           sqlfinish: "SQL Test Result | WS Portal",
           admin: "Admin Lock – WS Portal",
           adminpanel: "Admin Settings – WS Portal"
@@ -6874,7 +6939,28 @@
         sqllevels: rSqlLevels,
         sqlsets: rSqlSets,
         sqllab: rSqlLab,
-        sqlfinish: rSqlFinish
+        sqlfinish: rSqlFinish,
+        contact: () => window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderContactScreen({
+          esc, topbar, foot, wireTop, go, authFetch, userEmail: USER_EMAIL || U, getView: () => V
+        }),
+        myprogress: () => {
+          let sqlDone = 0;
+          if (SQL_LAB_STATE && Array.isArray(SQL_LAB_STATE.questions) && SQL_LAB_STATE.passed) {
+            sqlDone = Object.values(SQL_LAB_STATE.passed).filter(Boolean).length;
+          } else if (P && P.sqlLab && P.sqlLab.passed) {
+            sqlDone = Object.values(P.sqlLab.passed).filter(Boolean).length;
+          }
+          let dsaDone = 0;
+          try {
+            const snap = (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {};
+            if (snap && snap.passed && typeof snap.passed === "object") dsaDone = Object.values(snap.passed).filter(Boolean).length;
+          } catch (_) { }
+          window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderMyProgressScreen({
+            esc, topbar, foot, wireTop, go, nLv, P, linuxState: LINUX_STATE,
+            sqlPassedCount: sqlDone, dsaSolvedCount: dsaDone,
+            setLang: (k) => { LANG = k; }, userEmail: USER_EMAIL || U, userName: USER_NAME || ""
+          });
+        }
       };
       (views[V] || rHome)();
     }
@@ -6921,7 +7007,7 @@
         '<label class="auth-chk" style="margin:0 !important"><input type="checkbox" id="rem" checked> Keep me signed in on this device</label>' +
         '</div>' +
         '<div class="err" id="er" role="alert" aria-live="polite" style="text-align:center">' + esc(LOGIN_STATE.err || "") + '</div>' +
-        '<p class="gvp-login-note" style="margin-top:6px">Personal Gmail sign-in only. Your learning progress syncs securely across devices.</p>' +
+        '<p class="gvp-login-note" style="margin-top:6px">Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Personal Gmail and external accounts are blocked. Progress syncs securely across devices.</p>' +
         '<div style="display:flex;justify-content:center;margin-top:4px">' +
         '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
         '</div>' +
@@ -6933,9 +7019,9 @@
         '<button type="button" class="gvp-privacy-x" id="privacy-dialog-x" aria-label="Close privacy details">✕</button>' +
         '</div>' +
         '<ul class="gvp-privacy-list">' +
-        '<li><strong>Authentication &amp; Identity:</strong> Verified Gmail and Firebase UID are used for authentication and account management.</li>' +
+        '<li><strong>Authentication &amp; Identity:</strong> Verified @bitsathy.ac.in institutional email and Firebase UID are used for authentication and account management.</li>' +
         '<li><strong>Firestore Progress Storage:</strong> Learning progress is stored in Cloud Firestore under the student\'s Firebase UID.</li>' +
-        '<li><strong>Backend Account Retention:</strong> The portal backend retains the verified Gmail address for account, progress migration, and session management.</li>' +
+        '<li><strong>Backend Account Retention:</strong> The portal backend retains the verified @bitsathy.ac.in address for account, progress migration, and session management.</li>' +
         '<li><strong>No Extra Google OAuth Permissions:</strong> The application does not request Gmail inbox, Google Contacts, Drive, or Calendar access.</li>' +
         '<li><strong>Minimal Personal Information:</strong> Phone number, address, and date of birth are not collected or stored.</li>' +
         '</ul>' +
@@ -7302,7 +7388,7 @@
       app.querySelectorAll("[data-lang-card]").forEach(b => b.onclick = () => { LANG_CUR = b.dataset.langCard; go("lang"); });
     }
     function rCourses() {
-      app.innerHTML = topbar('<span>ALL 7 COURSES</span>') +
+      app.innerHTML = topbar('<span>ALL 8 COURSES</span>') +
         '<div class="wrap gvp-fade-in">' +
         '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="crs-back">← Back to Dashboard</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="crs-sql-lab">SQL Lab · Level 1 Set 1</button><button type="button" class="btn" id="crs-practice-editor">Practice — Own Code Editor (C / C++ / Python / Java / SQL)</button></div></div>' +
         '<section id="courses-section">' +
@@ -7413,17 +7499,19 @@
         '<div><div class="gvp-brand-eyebrow">WS Portal · ' + esc(studentFullName) + '</div>' +
         '<span class="ws-tagline-pill">Learn. Practice. Improve. Achieve.</span></div></div>' +
         '<h1 class="gvp-hero-title">Welcome to Way to Success Portal</h1>' +
-        '<p class="gvp-hero-desc">Master Aptitude, C Programming, C++, Python, Java, Linux, and Data Structures &amp; Algorithms through structured video lessons, randomized MCQ tests, and real test-case code validation.</p>' +
+        '<p class="gvp-hero-desc">Master Aptitude, C Programming, C++, Python, Java, SQL, Linux, and Data Structures &amp; Algorithms through structured roadmaps, randomized 50-MCQ tests, and real test-case validation.</p>' +
         '<div class="gvp-hero-actions">' +
-        '<button type="button" class="btn" id="hero-start-learning">Start Learning</button>' +
-        '<button type="button" class="btn o" id="hero-explore-courses">Explore Courses</button>' +
+        '<button type="button" class="btn" id="hero-start-learning">Start to Level Up</button>' +
+        '<button type="button" class="btn o" id="hero-explore-courses">Build Your Skills</button>' +
+        '<button type="button" class="btn o" id="hero-explore-prog">Explore Programming</button>' +
+        '<button type="button" class="btn o" id="hero-my-progress">My Progress</button>' +
+        '<button type="button" class="btn o" id="hero-practice-editor">Practice Arena</button>' +
         '<button type="button" class="btn o" id="hero-open-codelib">Code Library</button>' +
-        '<button type="button" class="btn o" id="hero-practice-editor">Practice — Own Code Editor</button>' +
         installBtn +
         '</div></div>' +
         '<div class="gvp-hero-showcase">' +
-        '<div class="gvp-show-tile"><b>7 Core Courses</b><span>Focused curriculum across Aptitude, Languages, Linux &amp; DSA</span></div>' +
-        '<div class="gvp-show-tile"><b>Real Code Execution</b><span>Validate C, C++, Python &amp; Java solutions against hidden test cases</span></div>' +
+        '<div class="gvp-show-tile"><b>8 Core Courses</b><span>Structured curriculum across Aptitude, C, C++, Python, Java, SQL, Linux &amp; DSA</span></div>' +
+        '<div class="gvp-show-tile"><b>Real Code Execution</b><span>Validate C, C++, Python, Java, JavaScript &amp; SQL solutions against test cases</span></div>' +
         '<div class="gvp-show-tile"><b>50-MCQ Aptitude</b><span>14 levels with randomized unique questions and explanations</span></div>' +
         '<div class="gvp-show-tile"><b>DSA Coding Labs</b><span>Coding-only algorithmic assessments across 8 progressive levels</span></div>' +
         '</div></section>';
@@ -7456,7 +7544,7 @@
         syncWarnBanner +
         heroHtml +
         '<section id="courses-section">' +
-        '<div class="gvp-sec-head"><div><h2 style="margin:0">Core Learning Areas (7 Courses)</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Select any learning track below to open lessons, practice problems, or assessments.</p></div></div>' +
+        '<div class="gvp-sec-head"><div><h2 style="margin:0">Core Learning Areas (8 Courses)</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">All courses and levels are open. Select any track to explore lessons, coding labs, or assessments.</p></div></div>' +
         '<div class="cards cards-7" id="home-courses-grid">' + coursesHtml + '</div>' +
         '</section>' +
         extraAdminVideos +
@@ -7466,8 +7554,10 @@
       wireCourseVideoBoxes();
       wireSevenCoursesGrid();
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
-      if ($("hero-start-learning")) $("hero-start-learning").onclick = () => go("cprog");
-      if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); };
+      if ($("hero-start-learning")) $("hero-start-learning").onclick = () => go("courses");
+      if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); else go("courses"); };
+      if ($("hero-explore-prog")) $("hero-explore-prog").onclick = () => go("cprog");
+      if ($("hero-my-progress")) $("hero-my-progress").onclick = () => go("myprogress");
       if ($("hero-open-codelib")) $("hero-open-codelib").onclick = () => go("codelibrary");
       if ($("hero-practice-editor")) $("hero-practice-editor").onclick = () => openPracticeEditor("c");
       if ($("gvp-reconnect-sync")) $("gvp-reconnect-sync").onclick = async () => {
@@ -7535,12 +7625,15 @@
     const PRACTICE_TPLS = {
       c: '#include <stdio.h>\n\nint main() {\n    \n    return 0;\n}\n',
       cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
-      python: '',
-      java: 'public class Main {\n    public static void main(String[] args) {\n        \n    }\n}\n',
-      sql: 'CREATE TABLE demo (id INTEGER, name TEXT);\nINSERT INTO demo VALUES (1, \'Alice\');\nSELECT * FROM demo;\n'
+      python: 'name = "WS Portal"\nprint("Hello", name)\n',
+      java: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("WS Portal");\n    }\n}\n',
+      javascript: 'const msg = "Hello from WS Portal";\nconsole.log(msg);\n',
+      php: '<?php\necho "PHP Preview Template\\n";\n?>\n',
+      sql: 'SELECT 1 AS ok;\n'
     };
+    const PRACTICE_META = { title: "", programKey: "", customIn: "", lastResult: null };
     function openPracticeEditor(langKey) {
-      const map = { c: "c", py: "python", python: "python", java: "java", cpp: "cpp", sql: "sql" };
+      const map = { c: "c", py: "python", python: "python", java: "java", cpp: "cpp", sql: "sql", js: "javascript", javascript: "javascript", php: "php" };
       PRACTICE_LANG = map[String(langKey || "c").toLowerCase()] || "c";
       go("practice");
     }
@@ -7700,35 +7793,68 @@
       return null;
     }
     const PRACTICE_UI = {};
+    function loadPracticeAutosave(lang) {
+      try {
+        if (typeof localStorage !== "undefined") {
+          const k = "ws_prac_draft_" + lang;
+          const v = localStorage.getItem(k);
+          if (typeof v === "string") return v;
+        }
+      } catch (_) { }
+      return null;
+    }
+    function savePracticeAutosave(lang, code) {
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem("ws_prac_draft_" + lang, String(code == null ? "" : code));
+      } catch (_) { }
+    }
     function rPractice() {
       const lang = PRACTICE_LANG || "c";
-      const draft = PRACTICE_DRAFTS[lang] != null ? PRACTICE_DRAFTS[lang] : (PRACTICE_TPLS[lang] || "");
-      const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0 });
-      const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL" };
-      app.innerHTML = topbar('<span>Practice — Own Code Editor</span>') +
-        '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled(lang) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(lang) ? 'on' : 'off') + '" data-mob-tab="code">' +
+      const savedLocal = loadPracticeAutosave(lang);
+      const draft = PRACTICE_DRAFTS[lang] != null ? PRACTICE_DRAFTS[lang] : (savedLocal != null ? savedLocal : (PRACTICE_TPLS[lang] || ""));
+      PRACTICE_DRAFTS[lang] = draft;
+      const pui = PRACTICE_UI[lang] || (PRACTICE_UI[lang] = { cin: "", out: "", diag: "", errLine: 0, msg: "" });
+      const langNames = { c: "C", cpp: "C++", python: "Python", java: "Java", sql: "SQL", javascript: "JavaScript (Unavailable)", php: "PHP (Unavailable)" };
+      const isPhp = lang === "php";
+      const isJsUnavail = lang === "javascript";
+      const isRuntimeUnavail = isPhp || isJsUnavail;
+      app.innerHTML = topbar('<span>Practice Arena</span>') +
+        '<div class="exam" id="prac-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(lang) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(lang) ? 'on' : 'off') + '" data-mob-tab="code">' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="code" class="on">Code Editor</button><button type="button" data-mtab="input">Input</button><button type="button" data-mtab="output">Output</button></div>' +
         '<div class="split">' +
         '<div class="pl" style="max-width:340px">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="prac-back">← Back</button></div>' +
-        '<h2>Practice — Own Code Editor</h2>' +
-        '<p style="color:var(--mu);font-size:13.5px">Independent coding workspace for <b>' + esc(langNames[lang] || lang.toUpperCase()) + '</b>. Write and run any program freely. Practice runs do not affect level tests, scores, or Code Library.</p>' +
+        '<div class="apt-head" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="prac-back">← Back</button><button type="button" class="btn o" id="prac-fs-btn">⛶ Fullscreen</button></div>' +
+        '<h2>Practice Arena</h2>' +
+        '<p style="color:var(--mu);font-size:13.5px">Standalone editor with local autosave and Cloud Code Library sync. Supported runtimes: <b>C, C++, Python, Java, SQL</b>.</p>' +
         '<label for="prac-lang-sel" style="display:block;margin:10px 0 6px;font-weight:600">Language</label>' +
         '<select id="prac-lang-sel" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
         Object.entries(langNames).map(([k, lbl]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + lbl + '</option>').join("") +
         '</select>' +
+        '<label for="prac-title-inp" style="display:block;margin:12px 0 6px;font-weight:600">Snippet Title</label>' +
+        '<input id="prac-title-inp" type="text" placeholder="My ' + esc(langNames[lang] || lang) + ' Snippet" value="' + esc((typeof PRACTICE_META !== "undefined" && PRACTICE_META.title) || "") + '" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
+        '<button type="button" class="btn o" id="prac-new">New ' + esc(lang === "cpp" ? "C++" : lang.toUpperCase()) + ' Snippet</button>' +
+        '<button type="button" class="btn o" id="prac-open-lib">Open Code Library</button>' +
+        '</div>' +
+        (isPhp ? '<div class="warn" style="margin-top:12px;font-size:12.5px"><b>PHP Runtime Unavailable on Node Serverless:</b> Editing and saving PHP snippets is supported, but live PHP execution is unavailable on this Node.js runtime (no fabricated output).</div>' : '') +
+        (isJsUnavail ? '<div class="warn" style="margin-top:12px;font-size:12.5px"><b>JavaScript Execution Disabled:</b> <code>node:vm</code> cannot safely isolate untrusted JS against host/env escapes and outbound network access on Node serverless. Editing and saving to Cloud Code Library remain active; use C, C++, Python, Java, or SQL to execute code.</div>' : '') +
+        (pui.msg ? '<div class="mob-banner" style="margin-top:10px;font-size:12.5px">' + esc(pui.msg) + '</div>' : '') +
         '</div>' +
         '<div class="pr">' +
+        '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and run code.</div>' +
         '<div class="ws-ed-actions">' +
-        '<button type="button" class="btn" id="prac-run">Run Code</button>' +
-        '<button type="button" class="btn o" id="prac-clear">Clear Code</button>' +
+        '<button type="button" class="btn" id="prac-run"' + (isRuntimeUnavail ? (' disabled title="' + esc(langNames[lang] || lang) + ' runtime unavailable"') : '') + '>Run Code</button>' +
+        '<button type="button" class="btn o" id="prac-save">Save to Library</button>' +
+        '<button type="button" class="btn o" id="prac-format">Format</button>' +
+        '<button type="button" class="btn o" id="prac-copy">Copy</button>' +
+        '<button type="button" class="btn o" id="prac-clear">Clear</button>' +
         '</div>' +
         '<div class="ed-layout' + (pui.diag ? ' has-diag' : '') + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">Error</h3><div id="er">' + (pui.diag || '') + '</div></div>' +
         '</div>' +
         '<div class="bot">' +
-        (lang === "sql" ? '' : '<div class="ws-in-box"><h3 style="margin:0">Custom Input</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea></div>') +
+        (lang === "sql" ? '' : '<div class="ws-in-box"><h3 style="margin:0">Custom Input (STDIN)</h3><textarea id="cin" spellcheck="false" placeholder="Optional standard input"></textarea></div>') +
         '<div class="ws-out-box"><h3 style="margin:0">Output</h3><pre id="out" style="min-height:80px"></pre></div>' +
         '</div>' +
         '</div></div></div>' + foot;
@@ -7739,8 +7865,28 @@
         $("cin").value = pui.cin || "";
         $("cin").oninput = () => { pui.cin = $("cin").value; };
       }
-      if ($("out")) $("out").textContent = pui.out || "";
+      if ($("out")) $("out").textContent = pui.out || (isPhp ? "PHP runtime unavailable on Node serverless." : (isJsUnavail ? "JavaScript execution is disabled on Node serverless (node:vm sandbox unavailable). Editing & saving snippets still work." : ""));
+      if ($("prac-title-inp")) {
+        $("prac-title-inp").oninput = e => { if (typeof PRACTICE_META !== "undefined") PRACTICE_META.title = e.target.value; };
+      }
       const runPractice = async () => {
+        if (lang === "php") {
+          pui.out = "PHP runtime unavailable on Node serverless.";
+          if ($("out")) $("out").textContent = pui.out;
+          if (window.GvpSound) GvpSound.play("error");
+          return;
+        }
+        if (lang === "javascript") {
+          pui.out = "JavaScript execution is disabled: node:vm cannot safely isolate untrusted JS against host/network escapes.";
+          if ($("out")) $("out").textContent = pui.out;
+          if (window.GvpSound) GvpSound.play("error");
+          return;
+        }
+        if (typeof window !== "undefined" && window.innerWidth <= 767 && !isMobileProgrammingAllowed(lang)) {
+          pui.out = "Mobile Programming is disabled by Administrator.";
+          if ($("out")) $("out").textContent = pui.out;
+          return;
+        }
         const outEl = $("out");
         const erEl = $("er");
         const lay = $("ed-layout");
@@ -7770,6 +7916,7 @@
                 erEl.innerHTML = pui.diag;
                 lay.classList.add("has-diag");
               }
+              if (window.GvpSound) GvpSound.play("error");
             } else {
               const cols = Array.isArray(sd.columns) ? sd.columns : [];
               const rows = Array.isArray(sd.rows) ? sd.rows : [];
@@ -7777,6 +7924,7 @@
                 ? "Query executed successfully (0 rows)."
                 : cols.join(" | ") + "\n" + rows.map(rw => cols.map(c => rw[c]).join(" | ")).join("\n");
               pui.out = outEl.textContent;
+              if (window.GvpSound) GvpSound.play("run");
             }
           } catch (e) {
             outEl.textContent = "";
@@ -7786,6 +7934,7 @@
               erEl.innerHTML = pui.diag;
               lay.classList.add("has-diag");
             }
+            if (window.GvpSound) GvpSound.play("error");
           }
           return;
         }
@@ -7800,21 +7949,116 @@
             lay.classList.add("has-diag");
             edCtl.setErrLine(pui.errLine);
           }
+          if (window.GvpSound) GvpSound.play("error");
         } else {
           outEl.textContent = r.out || "";
           pui.out = outEl.textContent;
+          if (window.GvpSound) GvpSound.play("run");
         }
       };
       const edCtl = wire(ta, $("gut"), $("pop"), runPractice, () => {
         PRACTICE_DRAFTS[lang] = ta.value;
+        savePracticeAutosave(lang, ta.value);
       }, lang);
       if (pui.errLine > 0) edCtl.setErrLine(pui.errLine);
-      $("prac-lang-sel").onchange = e => { PRACTICE_DRAFTS[lang] = ta.value; PRACTICE_LANG = e.target.value; rPractice(); };
+      $("prac-lang-sel").onchange = e => {
+        PRACTICE_DRAFTS[lang] = ta.value;
+        savePracticeAutosave(lang, ta.value);
+        PRACTICE_LANG = e.target.value;
+        rPractice();
+      };
       $("prac-run").onclick = runPractice;
+      if ($("prac-fs-btn")) $("prac-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("prac-shell"));
+      if ($("prac-open-lib")) $("prac-open-lib").onclick = () => go("codelibrary");
+      if ($("prac-new")) $("prac-new").onclick = () => {
+        const tpl = PRACTICE_TPLS[lang] || "";
+        ta.value = tpl;
+        PRACTICE_DRAFTS[lang] = tpl;
+        savePracticeAutosave(lang, tpl);
+        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; }
+        pui.out = ""; pui.diag = ""; pui.errLine = 0; pui.msg = "Started fresh snippet template.";
+        rPractice();
+      };
+      if ($("prac-format")) $("prac-format").onclick = () => {
+        const raw = String(ta.value || "").replace(/\r\n?/g, "\n");
+        let out = raw;
+        if (lang === "sql") {
+          out = raw.replace(/\b(select|from|where|insert into|values|update|set|delete from|create table|alter table|drop table|order by|group by|having|join|inner join|left join|on|as|and|or|limit)\b/gi, m => m.toUpperCase());
+        } else if (lang === "c" || lang === "cpp" || lang === "java" || lang === "javascript" || lang === "php") {
+          let indent = 0;
+          out = raw.split("\n").map(line => {
+            const tr = line.trim();
+            if (!tr) return "";
+            if (tr.startsWith("}")) indent = Math.max(0, indent - 1);
+            const res = "    ".repeat(indent) + tr;
+            if (tr.endsWith("{")) indent++;
+            return res;
+          }).join("\n");
+        } else {
+          out = raw.split("\n").map(l => l.replace(/[ \t]+$/g, "")).join("\n");
+        }
+        ta.value = out;
+        PRACTICE_DRAFTS[lang] = out;
+        savePracticeAutosave(lang, out);
+        ta.dispatchEvent(new Event("input"));
+      };
+      if ($("prac-copy")) $("prac-copy").onclick = async () => {
+        try { if (navigator.clipboard) await navigator.clipboard.writeText(ta.value || ""); pui.msg = "Copied snippet to clipboard."; rPractice(); } catch (_) { }
+      };
+      if ($("prac-save")) $("prac-save").onclick = async () => {
+        if (!U) { modal("Please sign in to save snippets to Cloud Code Library.", [["OK"]]); return; }
+        const codeText = String(ta.value || "");
+        if (!codeText.trim()) { pui.msg = "Enter some code before saving."; rPractice(); return; }
+        const rawTitle = ($("prac-title-inp") && $("prac-title-inp").value.trim()) || ("Custom " + (langNames[lang] || lang) + " Snippet");
+        const pk = (typeof PRACTICE_META !== "undefined" && PRACTICE_META.programKey) || ("prac_" + lang + "_" + Date.now());
+        if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.programKey = pk; PRACTICE_META.title = rawTitle; }
+        const payload = {
+          language: lang,
+          programKey: pk,
+          courseName: "Practice Arena",
+          courseLevel: "Standalone",
+          programName: rawTitle,
+          sourceCode: codeText,
+          latestOutput: pui.out || "",
+          submissionStatus: "SAVED",
+          isPracticeSnippet: true,
+          updatedAt: Date.now()
+        };
+        const btn = $("prac-save");
+        if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+        try {
+          const r = await authFetch("/api/code-library/save", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok && (d.entry || d.item)) {
+            const savedEntry = d.entry || d.item;
+            if (P) {
+              P._codeLib = P._codeLib || {};
+              P._codeLib[(savedEntry.language || lang) + ":" + (savedEntry.programKey || pk)] = savedEntry;
+              saveLocalOnly();
+              scheduleCloudSave(true);
+            }
+            if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") GvpCodeLibraryUI.resetState();
+            pui.msg = "Saved '" + rawTitle + "' to Cloud Code Library ✓";
+            if (window.GvpSound) GvpSound.play("pass");
+          } else {
+            pui.msg = (d && d.err) || "Unable to save snippet.";
+            if (window.GvpSound) GvpSound.play("error");
+          }
+        } catch (_) {
+          pui.msg = "Network error while saving snippet.";
+        }
+        rPractice();
+      };
       $("prac-clear").onclick = () => {
         ta.value = "";
         PRACTICE_DRAFTS[lang] = "";
-        pui.out = ""; pui.diag = ""; pui.errLine = 0;
+        savePracticeAutosave(lang, "");
+        pui.out = ""; pui.diag = ""; pui.errLine = 0; pui.msg = "";
         ta.dispatchEvent(new Event("input"));
         $("out").textContent = "";
         if ($("er")) $("er").innerHTML = "";
@@ -7828,13 +8072,20 @@
       SQL_LAB_STATE.loading = true;
       SQL_LAB_STATE.err = "";
       try {
-        const r = await authFetch("/api/sql/lab/level1", { credentials: "same-origin" });
+        const r = await authFetch("/api/sql/lab/curriculum", { credentials: "same-origin" });
         const d = await r.json().catch(() => ({}));
-        if (r.ok && d && d.ok && d.data) {
+        if (r.ok && d && d.ok && d.data && Array.isArray(d.data.levels)) {
           SQL_LAB_STATE.loaded = true;
           SQL_LAB_STATE.data = d.data;
         } else {
-          SQL_LAB_STATE.err = (d && d.err) || ("Unable to load SQL Learning Module (HTTP " + r.status + ").");
+          const rf = await authFetch("/api/sql/lab/level1", { credentials: "same-origin" });
+          const df = await rf.json().catch(() => ({}));
+          if (rf.ok && df && df.ok && df.data) {
+            SQL_LAB_STATE.loaded = true;
+            SQL_LAB_STATE.data = { course: "SQL", levels: [{ level: 1, title: "SQL Level 1", subtitle: "DDL, DML & DQL Mastery", active: true, unlocked: true, sets: [{ setNumber: 1, title: "Set 1 – DDL, DML & DQL Assessment", active: true, maxMarks: 100, sections: (df.data.sets && df.data.sets[0] && df.data.sets[0].sections) || [], questions: df.data.questions || [], progress: df.data.progress }], progress: df.data.progress }] };
+          } else {
+            SQL_LAB_STATE.err = (d && d.err) || (df && df.err) || ("Unable to load SQL Learning Module (HTTP " + r.status + ").");
+          }
         }
       } catch (_) {
         SQL_LAB_STATE.err = "Unable to connect to SQL backend.";
@@ -7845,6 +8096,14 @@
       else if (V === "sqllab") rSqlLab();
       else if (V === "sqlfinish") rSqlFinish();
     }
+    function getSqlLevelObj(lvNum) {
+      const levels = (SQL_LAB_STATE.data && Array.isArray(SQL_LAB_STATE.data.levels)) ? SQL_LAB_STATE.data.levels : [];
+      return levels.find(x => Number(x.level) === Number(lvNum || SQL_LAB_STATE.curLevel)) || levels[0] || null;
+    }
+    function getSqlSetObj(lvObj, setNum) {
+      const sets = (lvObj && Array.isArray(lvObj.sets)) ? lvObj.sets : [];
+      return sets.find(x => Number(x.setNumber) === Number(setNum || SQL_LAB_STATE.curSet)) || sets[0] || null;
+    }
     function renderSqlTableHtml(cols, rows) {
       if (!Array.isArray(cols) || !cols.length) return "";
       const head = "<tr>" + cols.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr>";
@@ -7854,28 +8113,28 @@
     function rSqlLevels() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
       const d = SQL_LAB_STATE.data;
-      const prog = (d && d.progress) || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, finished: false };
       const levels = (d && Array.isArray(d.levels) && d.levels.length)
         ? d.levels
-        : [{ level: 1, title: "SQL Level 1", subtitle: "DDL, DML & DQL Query Mastery", active: true }];
+        : [{ level: 1, title: "SQL Level 1", subtitle: "SQL Foundations, DDL, DML & DQL", sets: [], progress: { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, passed: false } }];
       app.innerHTML = topbar('<span>SQL / DATABASE PROGRAMMING</span>') +
         '<div class="wrap gvp-fade-in">' +
         '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
         '<button type="button" class="btn o" id="sql-lv-home">← Home</button>' +
-        '<button type="button" class="btn o" id="sql-lv-prac">SQL Practice Sandbox (Levels 2–7)</button>' +
+        '<button type="button" class="btn o" id="sql-lv-prac">SQL Practice Sandbox</button>' +
         '</div>' +
-        '<h2>SQL Learning – Level Selection</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Select an SQL level to open sets, interactive table schemas, and scenario-based SQL assessments.</p>' +
+        '<h2>SQL Learning – 7 Levels × 3 Open Sets</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">All 7 SQL levels and 3 sets per level are unlocked. Select any level to solve real interactive SQL scenarios.</p>' +
         (SQL_LAB_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_LAB_STATE.err) + '</div>' : '') +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        levels.map(lv =>
-          '<div class="card lang-card gvp-course-card">' +
-          '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.title) + '" loading="lazy"></div>' +
-          '<div class="gvp-bar-between"><h2 style="margin:0">' + esc(lv.title) + '</h2><span class="tag ' + (prog.passed ? 'Completed' : 'Unlocked') + '">' + (prog.passed ? 'Completed ✓' : prog.totalScore + ' / ' + prog.maxScore + ' Marks') + '</span></div>' +
-          '<p style="margin:6px 0 12px">' + esc(lv.subtitle || 'DDL, DML & DQL Query Commands · 3 Sections · 10 Questions') + '</p>' +
-          '<button type="button" class="btn" data-sql-open-lv="' + Number(lv.level || 1) + '">' + (prog.passedCount > 0 ? 'Continue' : 'Open SQL Level ' + Number(lv.level || 1)) + '</button>' +
-          '</div>'
-        ).join("") +
+        levels.map(lv => {
+          const prog = lv.progress || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 0, passed: false };
+          return '<div class="card lang-card gvp-course-card">' +
+            '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.title) + '" loading="lazy"></div>' +
+            '<div class="gvp-bar-between"><h2 style="margin:0">' + esc(lv.title) + '</h2><span class="tag ' + (prog.passed ? 'Completed' : 'Unlocked') + '">' + (prog.passed ? 'Completed ✓' : prog.passedCount + ' / ' + (prog.totalQuestions || 0) + ' Solved') + '</span></div>' +
+            '<p style="margin:6px 0 12px">' + esc(lv.subtitle || lv.topic || 'DDL, DML & DQL Query Practice') + '</p>' +
+            '<button type="button" class="btn" data-sql-open-lv="' + Number(lv.level || 1) + '">' + (prog.passedCount > 0 ? 'Continue Level ' + Number(lv.level || 1) : 'Open SQL Level ' + Number(lv.level || 1)) + '</button>' +
+            '</div>';
+        }).join("") +
         '</div></div>' + foot;
       wireTop();
       if ($("sql-lv-home")) $("sql-lv-home").onclick = () => go("home");
@@ -7887,38 +8146,49 @@
     }
     function rSqlSets() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
-      const d = SQL_LAB_STATE.data;
-      const prog = (d && d.progress) || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, finished: false };
-      const sets = (d && Array.isArray(d.sets) && d.sets.length)
-        ? d.sets
-        : [{ setNumber: 1, title: "Set 1 – DDL, DML & DQL Assessment", active: true, maxMarks: 100 }];
+      const lvObj = getSqlLevelObj(SQL_LAB_STATE.curLevel);
+      const sets = (lvObj && Array.isArray(lvObj.sets) && lvObj.sets.length)
+        ? lvObj.sets
+        : [{ setNumber: 1, title: "Set 1 – DDL, DML & DQL Assessment", active: true, maxMarks: 100, progress: { totalScore: 0, maxScore: 100, passedCount: 0, finished: false } }];
       app.innerHTML = topbar('<span>SQL LEVEL ' + SQL_LAB_STATE.curLevel + ' · SET SELECTION</span>') +
         '<div class="wrap gvp-fade-in">' +
         '<div class="apt-head"><button type="button" class="btn o" id="sql-sets-bk">← SQL Levels</button></div>' +
-        '<h2>SQL Level ' + SQL_LAB_STATE.curLevel + ' – Set Selection</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Complete all 3 sections (10 questions · 100 marks) in Set 1. Passing criteria: 100/100.</p>' +
+        '<h2>' + esc((lvObj && lvObj.title) || ("SQL Level " + SQL_LAB_STATE.curLevel)) + ' – Set Selection</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">' + esc((lvObj && (lvObj.subtitle || lvObj.topic)) || "All 3 sets in this level are open. Submit answers and click Confirm → Finish Test when ready.") + '</p>' +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
         sets.map(st => {
-          const isSet1 = st.setNumber === 1 && st.active;
+          const sp = st.progress || { totalScore: 0, maxScore: st.maxMarks || 100, passedCount: 0, totalQuestions: (st.questions || []).length, finished: false, passed: false };
+          const statusLbl = sp.finished ? (sp.passed ? 'Finished ✓' : ('Result: ' + sp.totalScore + ' / ' + sp.maxScore)) : (sp.passedCount + ' / ' + (sp.totalQuestions || (st.questions || []).length) + ' Solved');
           return '<div class="card gvp-course-card">' +
             '<div class="gvp-bar-between"><h3 style="margin:0">Set ' + st.setNumber + '</h3>' +
-            '<span class="tag ' + (isSet1 ? (prog.passed ? 'Completed' : 'Unlocked') : 'Locked') + '">' + (isSet1 ? (prog.passed ? 'Finished ✓' : prog.totalScore + ' / 100') : 'Coming Soon') + '</span></div>' +
+            '<span class="tag ' + (sp.passed ? 'Completed' : 'Unlocked') + '">' + esc(statusLbl) + '</span></div>' +
             '<p style="color:var(--mu);margin:8px 0 12px">' + esc(st.title) + '</p>' +
-            (isSet1
-              ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="sql-open-set1">' + (prog.passedCount > 0 ? 'Continue Set 1' : 'Start Set 1') + '</button>' + (prog.finished ? '<button type="button" class="btn o" id="sql-view-res1">View Result</button>' : '') + '</div>'
-              : '<button type="button" class="btn o" disabled>Locked (Future Set)</button>') +
-            '</div>';
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="btn" data-sql-open-set="' + st.setNumber + '">' + (sp.passedCount > 0 ? 'Continue Set ' + st.setNumber : 'Start Set ' + st.setNumber) + '</button>' +
+            (sp.finished ? '<button type="button" class="btn o" data-sql-view-res="' + st.setNumber + '">View Result</button>' : '') +
+            '</div></div>';
         }).join("") +
         '</div></div>' + foot;
       wireTop();
       if ($("sql-sets-bk")) $("sql-sets-bk").onclick = () => go("sqllevels");
-      if ($("sql-open-set1")) $("sql-open-set1").onclick = () => { SQL_LAB_STATE.curSet = 1; go("sqllab"); };
-      if ($("sql-view-res1")) $("sql-view-res1").onclick = () => go("sqlfinish");
+      app.querySelectorAll("[data-sql-open-set]").forEach(b => b.onclick = () => {
+        SQL_LAB_STATE.curSet = Number(b.dataset.sqlOpenSet || 1);
+        const stObj = getSqlSetObj(getSqlLevelObj(SQL_LAB_STATE.curLevel), SQL_LAB_STATE.curSet);
+        const firstSec = stObj && stObj.sections && stObj.sections[0];
+        SQL_LAB_STATE.curSecId = firstSec ? firstSec.id : "sec1";
+        SQL_LAB_STATE.curId = (firstSec && firstSec.questionIds && firstSec.questionIds[0]) || (stObj && stObj.questions && stObj.questions[0] && stObj.questions[0].id) || "";
+        go("sqllab");
+      });
+      app.querySelectorAll("[data-sql-view-res]").forEach(b => b.onclick = () => {
+        SQL_LAB_STATE.curSet = Number(b.dataset.sqlViewRes || 1);
+        go("sqlfinish");
+      });
     }
     function rSqlFinish() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
-      const d = SQL_LAB_STATE.data || { questions: [], progress: { totalScore: 0, maxScore: 100, passedCount: 0, failedCount: 10, totalQuestions: 10, passed: false, sections: [] } };
-      const prog = d.progress || { totalScore: 0, maxScore: 100, passedCount: 0, failedCount: 10, totalQuestions: 10, passed: false, sections: [] };
+      const lvObj = getSqlLevelObj(SQL_LAB_STATE.curLevel);
+      const stObj = getSqlSetObj(lvObj, SQL_LAB_STATE.curSet);
+      const prog = (stObj && stObj.progress) || { totalScore: 0, maxScore: 100, passedCount: 0, failedCount: 0, totalQuestions: 0, passed: false, sections: [] };
       const secBreak = (prog.sections || []).map(s =>
         '<div class="tc" style="display:flex;justify-content:space-between;align-items:center">' +
         '<b>' + esc(s.title) + '</b>' +
@@ -7928,51 +8198,55 @@
       app.innerHTML = topbar('<span>SQL TEST RESULT</span>') +
         '<div class="wrap gvp-fade-in">' +
         '<div class="card" style="max-width:720px;margin:0 auto;border-top:3px solid ' + (prog.passed ? '#22c55e' : 'var(--lav)') + '">' +
-        '<div class="gvp-bar-between"><h2 style="margin:0">Test Completed</h2><span class="tag ' + (prog.passed ? 'Completed' : 'InProgress') + '">' + (prog.passed ? 'PASS ✓' : 'NOT PASS') + '</span></div>' +
-        '<p style="color:var(--mu);margin:6px 0 14px"><b>SQL Level ' + SQL_LAB_STATE.curLevel + ' · Set ' + SQL_LAB_STATE.curSet + '</b> (Passing Criteria: 100 / 100 Marks)</p>' +
+        '<div class="gvp-bar-between"><h2 style="margin:0">Test Completed</h2><span class="tag ' + (prog.passed ? 'Completed' : 'InProgress') + '">' + (prog.passed ? 'PASS ✓' : 'COMPLETED') + '</span></div>' +
+        '<p style="color:var(--mu);margin:6px 0 14px"><b>SQL Level ' + SQL_LAB_STATE.curLevel + ' · Set ' + SQL_LAB_STATE.curSet + '</b> (Passing Criteria: ' + (prog.maxScore || 100) + ' / ' + (prog.maxScore || 100) + ' Marks)</p>' +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">' +
         '<div class="tc"><b>Total Questions</b><div style="font-size:20px;font-weight:800;margin-top:4px">' + prog.totalQuestions + '</div></div>' +
         '<div class="tc"><b>Passed</b><div style="font-size:20px;font-weight:800;color:#22c55e;margin-top:4px">' + prog.passedCount + '</div></div>' +
         '<div class="tc"><b>Failed / Pending</b><div style="font-size:20px;font-weight:800;color:var(--bad);margin-top:4px">' + prog.failedCount + '</div></div>' +
-        '<div class="tc"><b>Total Marks</b><div style="font-size:20px;font-weight:800;color:var(--lav-tx);margin-top:4px">' + prog.totalScore + ' / 100</div></div>' +
+        '<div class="tc"><b>Total Marks</b><div style="font-size:20px;font-weight:800;color:var(--lav-tx);margin-top:4px">' + prog.totalScore + ' / ' + (prog.maxScore || 100) + '</div></div>' +
         '</div>' +
         secBreak +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
         '<button type="button" class="btn" id="sql-fin-review">Review Answers</button>' +
+        '<button type="button" class="btn o" id="sql-fin-sets">Back to Sets</button>' +
         '<button type="button" class="btn o" id="sql-fin-levels">Back to SQL Levels</button>' +
         '</div></div></div>' + foot;
       wireTop();
       if ($("sql-fin-review")) $("sql-fin-review").onclick = () => go("sqllab");
+      if ($("sql-fin-sets")) $("sql-fin-sets").onclick = () => go("sqlsets");
       if ($("sql-fin-levels")) $("sql-fin-levels").onclick = () => go("sqllevels");
     }
     function rSqlLab() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
       if (SQL_LAB_STATE.loading && !SQL_LAB_STATE.data) {
-        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Level 1 – Set 1...</p></div></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LEVEL ' + SQL_LAB_STATE.curLevel + ' · SET ' + SQL_LAB_STATE.curSet + '</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading SQL Level ' + SQL_LAB_STATE.curLevel + ' – Set ' + SQL_LAB_STATE.curSet + '...</p></div></div>' + foot;
         wireTop();
         return;
       }
       if (SQL_LAB_STATE.err && !SQL_LAB_STATE.data) {
-        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="warn">' + esc(SQL_LAB_STATE.err) + '</div><button type="button" class="btn o" id="sqllab-bk" style="margin-top:10px">← Back</button></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LAB</span>') + '<div class="wrap"><div class="warn">' + esc(SQL_LAB_STATE.err) + '</div><button type="button" class="btn o" id="sqllab-bk" style="margin-top:10px">← Back</button></div>' + foot;
         wireTop();
         if ($("sqllab-bk")) $("sqllab-bk").onclick = () => go("sqllevels");
         return;
       }
-      const d = SQL_LAB_STATE.data || { sets: [], questions: [], progress: { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, remainingQuestions: 10, finished: false } };
-      const qs = d.questions || [];
-      const set1 = (d.sets || []).find(s => s.setNumber === 1) || { sections: [] };
-      const sections = set1.sections || [];
-      const activeSec = sections.find(s => s.id === SQL_LAB_STATE.curSecId) || sections[0] || { id: "sec1", title: "Section 1", questionIds: [] };
+      const lvObj = getSqlLevelObj(SQL_LAB_STATE.curLevel);
+      const stObj = getSqlSetObj(lvObj, SQL_LAB_STATE.curSet);
+      const qs = (stObj && Array.isArray(stObj.questions)) ? stObj.questions : [];
+      const sections = (stObj && Array.isArray(stObj.sections)) ? stObj.sections : [];
+      const activeSec = sections.find(s => s.id === SQL_LAB_STATE.curSecId) || sections[0] || { id: "sec1", title: "Section 1", questionIds: qs.map(x => x.id) };
       SQL_LAB_STATE.curSecId = activeSec.id;
       const secQs = (activeSec.questionIds || []).map(qid => qs.find(x => x.id === qid)).filter(Boolean);
       const q = secQs.find(x => x.id === SQL_LAB_STATE.curId) || secQs[0] || qs[0];
       if (!q) {
-        app.innerHTML = topbar('<span>SQL LEVEL 1 · SET 1</span>') + '<div class="wrap"><div class="card">No SQL questions available.</div></div>' + foot;
+        app.innerHTML = topbar('<span>SQL LAB</span>') + '<div class="wrap"><div class="card">No SQL questions available.</div></div>' + foot;
         wireTop();
         return;
       }
       SQL_LAB_STATE.curId = q.id;
-      const savedDraft = loadPerQuestionDraft("sql", "level1", "set1", q.id);
+      const lvNum = (lvObj && lvObj.level) || SQL_LAB_STATE.curLevel || 1;
+      const setNum = (stObj && stObj.setNumber) || SQL_LAB_STATE.curSet || 1;
+      const savedDraft = loadPerQuestionDraft("sql", "level" + lvNum, "set" + setNum, q.id);
       if (SQL_LAB_STATE.drafts[q.id] == null) {
         SQL_LAB_STATE.drafts[q.id] = (savedDraft && typeof savedDraft.code === "string")
           ? savedDraft.code
@@ -7981,36 +8255,39 @@
       if (!SQL_LAB_STATE.outByQ[q.id] && savedDraft && savedDraft.outObj) SQL_LAB_STATE.outByQ[q.id] = savedDraft.outObj;
       if (!SQL_LAB_STATE.submitByQ[q.id] && savedDraft && savedDraft.submitObj) SQL_LAB_STATE.submitByQ[q.id] = savedDraft.submitObj;
 
-      const prog = d.progress || { totalScore: 0, maxScore: 100, passedCount: 0, totalQuestions: 10, remainingQuestions: 10, finished: false };
+      const prog = (stObj && stObj.progress) || { totalScore: 0, maxScore: qs.length * 10, passedCount: 0, totalQuestions: qs.length, remainingQuestions: qs.length, finished: false };
       const secTabsHtml = '<div class="ws-sql-sec-bar" id="sql-sec-bar">' +
         sections.map(sec => {
           const isOn = sec.id === activeSec.id;
-          return '<button type="button" class="ws-sql-sec-tab' + (isOn ? ' on' : '') + '" data-sql-sec="' + esc(sec.id) + '">' + esc(sec.title) + ' (' + sec.questionIds.length + ' Qs · ' + sec.maxMarks + 'M)</button>';
+          return '<button type="button" class="ws-sql-sec-tab' + (isOn ? ' on' : '') + '" data-sql-sec="' + esc(sec.id) + '">' + esc(sec.title) + ' (' + sec.questionIds.length + ' Qs)</button>';
         }).join("") +
         '</div>';
 
       const leftNavHtml =
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-        '<b>' + esc(activeSec.title) + '</b><span style="font-size:12px;color:var(--mu)">Total: ' + secQs.length + ' Questions</span></div>' +
+        '<b>' + esc(activeSec.title) + '</b><span style="font-size:12px;color:var(--mu)">Total: ' + secQs.length + ' Qs</span></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;margin-bottom:10px">' +
-        '<span style="color:var(--lav-tx)">■ Lavender: Current</span>' +
-        '<span style="color:#22c55e">■ Green: Submitted</span>' +
-        '<span style="color:#e5e7eb">□ White: Pending</span>' +
+        '<span style="color:var(--lav-tx)">■ Current</span>' +
+        '<span style="color:#22c55e">■ Passed</span>' +
+        '<span style="color:var(--mu)">□ Pending</span>' +
         '</div>' +
         '<div style="display:grid;gap:8px">' +
         secQs.map((sq, idx) => {
           const isCur = sq.id === q.id;
           const isSub = !!sq.passed;
           const cls = isCur ? 'is-current' : (isSub ? 'is-submitted' : 'is-pending');
-          const statusLbl = isSub ? '10/10 ✓' : (isCur ? 'Current' : 'Pending');
+          const statusLbl = prog.finished ? (isSub ? '10/10 ✓' : '0/10') : (isSub ? 'Passed ✓' : (isCur ? 'Current' : 'Pending'));
           return '<button type="button" class="ws-q-pill ' + cls + '" data-sqllab-q="' + esc(sq.id) + '">' +
-            '<span>Question ' + (sq.questionNumber || (idx + 1)) + ': ' + esc(sq.title) + '</span>' +
+            '<span>Q' + (sq.questionNumber || (idx + 1)) + ': ' + esc(sq.title) + '</span>' +
             '<span style="font-size:11.5px">' + statusLbl + '</span></button>';
         }).join("") +
-        '</div>';
+        '</div>' +
+        (prog.finished
+          ? '<div class="tc" style="margin-top:12px"><b>Final Marks Summary</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Total Marks: <b>' + prog.totalScore + ' / ' + (prog.maxScore || 100) + '</b><br>Passed: <b>' + prog.passedCount + ' / ' + prog.totalQuestions + '</b></div></div>'
+          : '<div class="tc" style="margin-top:12px"><b>Test Progress</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Submitted / Passed: <b>' + prog.passedCount + ' / ' + prog.totalQuestions + '</b><br>Remaining: <b>' + prog.remainingQuestions + '</b><br>Final marks revealed after Confirm → Finish Test.</div></div>');
 
       const schemaHtml = (Array.isArray(q.tableSchema) && q.tableSchema.length)
-        ? '<div style="margin-top:8px"><b>Table Name: ' + esc(q.tableName || '') + '</b>' +
+        ? '<div style="margin-top:8px"><b>Table: ' + esc(q.tableName || '') + '</b>' +
           '<div style="overflow-x:auto"><table class="ws-schema-tbl"><tr><th>Field Name</th><th>Data Type</th><th>Constraints</th></tr>' +
           q.tableSchema.map(f => '<tr><td><code>' + esc(f.name) + '</code></td><td>' + esc(f.type) + '</td><td>' + esc(f.constraints || '—') + '</td></tr>').join("") +
           '</table></div></div>'
@@ -8035,25 +8312,27 @@
         ? runRes.tablesOut.map(t => '<div style="margin-top:6px"><b>' + esc(t.label || 'Result') + '</b>' + renderSqlTableHtml(t.columns, t.rows) + '</div>').join("")
         : (runRes ? renderSqlTableHtml(runRes.columns, runRes.rows) : '');
 
-      app.innerHTML =
-        '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled("sql1") ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed("sql1") ? 'on' : 'off') + '" data-mob-tab="problem">' +
-        '<div class="top"><button type="button" class="btn o top-back" id="sqllab-back">← Sets</button>' +
-        '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span>' +
-        '<span class="logo">WS Portal</span><span>SQL Level 1 · Set 1 · Total Marks: <b>' + prog.totalScore + ' / 100</b> (Remaining: ' + prog.remainingQuestions + ')</span>' +
-        '<div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
-        '<button type="button" class="btn r" id="sqllab-finish">Finish Test</button></div>' +
-        secTabsHtml +
-        '<div class="split">' +
-        '<div class="pl" style="max-width:340px">' + leftNavHtml +
-        '<div class="tc" style="margin-top:12px"><b>Marks Summary</b><div style="font-size:12.5px;color:var(--mu);margin-top:4px">Question Marks: <b>' + (q.passed ? '10' : '0') + ' / 10</b><br>Total Set Marks: <b>' + prog.totalScore + ' / 100</b><br>Remaining Questions: <b>' + prog.remainingQuestions + '</b></div></div>' +
-        foot + '</div>' +
-        '<div class="pr" style="overflow-y:auto">' +
-        '<div style="background:var(--c1);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px">' +
-        '<div class="gvp-bar-between"><h2 style="margin:0;font-size:18px">Question ' + q.questionNumber + ' – ' + esc(q.title) + '</h2><span class="tag ' + (q.passed ? 'Completed' : 'InProgress') + '">' + (q.passed ? '10 / 10 Marks ✓' : '0 / 10 Marks') + '</span></div>' +
-        '<p style="margin:6px 0 0">' + esc(q.scenario || q.problem) + '</p>' +
+      const problemHtml =
+        '<div style="background:var(--c1);border:1px solid var(--bd);border-radius:12px;padding:12px 14px">' +
+        '<div class="gvp-bar-between"><h2 style="margin:0;font-size:17px">Q' + q.questionNumber + ' – ' + esc(q.title) + '</h2>' +
+        '<span class="tag ' + (q.passed ? 'Completed' : 'InProgress') + '">' + (prog.finished ? (q.passed ? '10 / 10 ✓' : '0 / 10') : (q.passed ? 'Passed ✓' : 'Pending')) + '</span></div>' +
+        '<p style="margin:6px 0 0;font-size:13.5px">' + esc(q.scenario || q.problem) + '</p>' +
         schemaHtml + sampleRecHtml + condsHtml +
         '<div style="margin-top:8px;font-size:13px"><b>Task:</b> ' + esc(q.expectedTask) + '</div>' +
-        '</div>' +
+        '</div>';
+
+      app.innerHTML =
+        '<div class="exam" id="sqllab-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled("sql" + lvNum) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed("sql" + lvNum) ? 'on' : 'off') + '" data-mob-tab="problem">' +
+        '<div class="top"><button type="button" class="btn o top-back" id="sqllab-back">← Sets</button>' +
+        '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span>' +
+        '<span class="logo">WS Portal</span><span>SQL Level ' + lvNum + ' · Set ' + setNum + ' (' + prog.passedCount + '/' + prog.totalQuestions + ' Solved)</span>' +
+        '<div class="sp"></div><button type="button" class="btn o top-desk-only" id="sqllab-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        '<button type="button" class="btn r" id="sqllab-finish">Finish Test</button></div>' +
+        secTabsHtml +
+        '<div class="ws-sql3-shell">' +
+        '<div class="ws-sql3-col">' + leftNavHtml + foot + '</div>' +
+        '<div class="ws-sql3-col">' + problemHtml + '</div>' +
+        '<div class="ws-sql3-editor-col">' +
         '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>SQL editor on mobile is disabled by the Administrator. Course videos remain accessible, or open WS Portal on Desktop/Laptop to code.</div>' +
         '<div class="ws-ed-actions">' +
         '<button type="button" class="btn o" id="sqllab-run">Run Query</button>' +
@@ -8061,36 +8340,41 @@
         '<button type="button" class="btn" id="sqllab-submit">Submit Answer</button>' +
         '</div>' +
         '<div class="ed-layout' + (runRes && runRes.err ? ' has-diag' : '') + '" id="ed-layout">' +
-        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL Level 1 editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '<div class="diag-panel" id="diag-panel"><h3 style="margin:0;color:var(--bad)">SQL Error</h3><div id="er">' + (runRes && runRes.err ? renderStructuredDiagHtml({ ok: false, err: runRes.err, compile: false }, SQL_LAB_STATE.drafts[q.id] || "", "sql") : '') + '</div></div>' +
         '</div>' +
         '<div class="bot"><div class="ws-out-box"><h3 style="margin:0">Execution Output</h3><div id="out" style="min-height:84px">' +
-        (runRes ? (runRes.err ? execLogsHtml + '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : execLogsHtml + execTablesHtml) : 'Run your SQL query to see database confirmations, schema, and table results.') +
+        (runRes ? (runRes.err ? execLogsHtml + '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : execLogsHtml + execTablesHtml) : 'Run your SQL query to verify tables, rows, and constraints.') +
         '</div></div></div>' +
         '<div id="sqllab-sub-res" style="margin-top:10px">' +
         (subRes
           ? '<div class="tc" style="border-left:4px solid ' + (subRes.passed ? 'var(--ok)' : 'var(--bad)') + '">' +
-            '<b>' + (subRes.passed ? 'Passed · Marks Awarded: 10 / 10 ✓' : 'Failed · Marks Awarded: 0 / 10 ✗') + '</b>' +
+            '<b>' + (subRes.passed ? 'Open & Hidden Test Cases Passed ✓' : 'Test Validation Failed ✗') + (prog.finished ? (' · Marks: ' + (subRes.passed ? '10 / 10' : '0 / 10')) : '') + '</b>' +
             '<div style="font-size:12.5px;margin-top:4px">Open Test Cases: <b>' + (subRes.openTest && subRes.openTest.passed ? 'Passed ✓' : 'Failed ✗') + '</b> · Hidden Test Cases: <b>' + esc((subRes.hiddenTest && subRes.hiddenTest.status) || 'Failed ✗') + '</b></div>' +
             (subRes.openTest && subRes.openTest.err ? '<div class="warn" style="margin-top:6px">' + esc(subRes.openTest.err) + '</div>' : '') +
             '</div>'
-          : (q.passed ? '<div class="tc" style="border-left:4px solid var(--ok)"><b>Saved Submission:</b> Passed · Marks Awarded: 10 / 10 ✓</div>' : '')) +
+          : (q.passed ? '<div class="tc" style="border-left:4px solid var(--ok)"><b>Saved Submission:</b> Passed ✓</div>' : '')) +
         '</div></div></div></div>';
 
       wireTop();
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("sqllab-fs-btn")) $("sqllab-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("sqllab-shell"));
       const ta = $("code");
       ta.value = SQL_LAB_STATE.drafts[q.id] || "";
       const flushSqlDraft = () => {
         if (ta) SQL_LAB_STATE.drafts[q.id] = ta.value;
-        savePerQuestionDraft("sql", "level1", "set1", q.id, {
+        savePerQuestionDraft("sql", "level" + lvNum, "set" + setNum, q.id, {
           code: SQL_LAB_STATE.drafts[q.id],
           outObj: SQL_LAB_STATE.outByQ[q.id] || null,
           submitObj: SQL_LAB_STATE.submitByQ[q.id] || null
         });
       };
       const execSqlLab = async (isSubmit) => {
+        if (typeof window !== "undefined" && window.innerWidth <= 767 && !isMobileProgrammingAllowed("sql" + lvNum)) {
+          if ($("out")) $("out").textContent = "Mobile Programming is disabled by Administrator.";
+          return;
+        }
         const callSeq = SQL_LAB_STATE.seq;
         const targetId = q.id;
         const code = ta.value;
@@ -8101,6 +8385,7 @@
             $("er").innerHTML = renderStructuredDiagHtml({ ok: false, err: "Input / SQL Error: Editor is empty.", compile: false }, "", "sql");
             $("ed-layout").classList.add("has-diag");
           }
+          if (window.GvpSound) GvpSound.play("error");
           return;
         }
         const endpoint = isSubmit ? "/api/sql/lab/submit" : "/api/sql/lab/run";
@@ -8111,20 +8396,27 @@
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ qId: targetId, code })
+            body: JSON.stringify({ qId: targetId, level: lvNum, set: setNum, code })
           });
           const resData = await r.json().catch(() => ({ ok: false, err: "Invalid response from server." }));
           if (isSubmit) {
             SQL_LAB_STATE.submitByQ[targetId] = resData;
-            if (resData.ok && resData.progress && SQL_LAB_STATE.data) {
-              SQL_LAB_STATE.data.progress = resData.progress;
-              const qItem = (SQL_LAB_STATE.data.questions || []).find(x => x.id === targetId);
+            if (window.GvpSound) GvpSound.play(resData.passed ? "pass" : "error");
+            if (resData.ok && resData.progress && stObj) {
+              stObj.progress = resData.progress;
+              const qItem = (stObj.questions || []).find(x => x.id === targetId);
               if (qItem && resData.passed) { qItem.passed = true; qItem.score = 10; }
+              if (P) {
+                P.sqlLab = P.sqlLab || { passed: {} };
+                if (resData.passed) P.sqlLab.passed[targetId] = true;
+                scheduleCloudSave(true);
+              }
             }
           } else {
             SQL_LAB_STATE.outByQ[targetId] = resData;
+            if (window.GvpSound) GvpSound.play(resData.ok ? "run" : "error");
           }
-          savePerQuestionDraft("sql", "level1", "set1", targetId, {
+          savePerQuestionDraft("sql", "level" + lvNum, "set" + setNum, targetId, {
             code,
             outObj: SQL_LAB_STATE.outByQ[targetId] || null,
             submitObj: SQL_LAB_STATE.submitByQ[targetId] || null
@@ -8150,14 +8442,25 @@
         rSqlLab();
       };
       if ($("sqllab-back")) $("sqllab-back").onclick = () => { flushSqlDraft(); go("sqlsets"); };
-      if ($("sqllab-finish")) $("sqllab-finish").onclick = async () => {
+      if ($("sqllab-finish")) $("sqllab-finish").onclick = () => {
         flushSqlDraft();
-        try {
-          const fr = await authFetch("/api/sql/lab/finish", { method: "POST", credentials: "same-origin" });
-          const fd = await fr.json().catch(() => ({}));
-          if (fr.ok && fd.ok && fd.progress && SQL_LAB_STATE.data) SQL_LAB_STATE.data.progress = fd.progress;
-        } catch (_) { }
-        go("sqlfinish");
+        modal("Confirm Finish Test for SQL Level " + lvNum + " · Set " + setNum + "? Final marks will be calculated.", [
+          ["Continue Test", null, "o"],
+          ["Confirm Finish Test", async () => {
+            try {
+              const fr = await authFetch("/api/sql/lab/finish", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ level: lvNum, set: setNum })
+              });
+              const fd = await fr.json().catch(() => ({}));
+              if (fr.ok && fd.ok && fd.progress && stObj) stObj.progress = fd.progress;
+              if (P) { P.sqlLab = P.sqlLab || { passed: {} }; scheduleCloudSave(true); }
+            } catch (_) { }
+            go("sqlfinish");
+          }, "r"]
+        ]);
       };
       app.querySelectorAll("[data-sql-sec]").forEach(btn => btn.onclick = () => {
         flushSqlDraft();
@@ -8179,87 +8482,153 @@
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
       LANG_CUR = lg.key;
       const niceName = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
-      const gateHtml = '';
-
-      app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
-        '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
-        '<h2>' + esc(niceName) + ' Programming</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice ' + esc(niceName) + ' programming.</p>' +
-        gateHtml +
-        renderCourseVideoBox(lg.video, lg.key) +
-        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        '<div class="card lang-card gvp-course-card" style="border-color:var(--lav-bd)">' +
-        '<div class="gvp-img-wrap"><img src="' + esc(lg.img) + '" alt="Practice" loading="lazy"></div>' +
-        '<h2>Practice — Own Code Editor</h2>' +
-        '<p style="margin:6px 0 8px">Write and run your own ' + esc(niceName) + ' programs with custom input. Separate from level tests and Code Library.</p>' +
-        '<button type="button" class="btn" id="open-lang-practice">Open Practice Editor</button>' +
-        '</div>' +
+      const roadmapHtml = '<div class="ws-roadmap">' +
         lg.levels.map((lv, idx) => {
           const isBlocked = !!lv.blocked;
-          const unlocked = !isBlocked && isTrackUnlocked(lv.cat);
+          const catObj = CATS[lv.cat] || {};
+          const qs = Array.isArray(catObj.qs) ? catObj.qs : [];
+          const setsCount = Math.ceil(qs.length / 2);
+          const pTr = (P && P[lv.cat]) || { done: {} };
+          let solvedSets = 0;
+          for (let s = 1; s <= setsCount; s++) {
+            if (pTr.done && pTr.done[s] != null) solvedSets++;
+          }
+          const diffLbl = idx === 0 ? "Easy" : (idx <= 2 ? "Medium" : "Hard");
+          const diffCls = "ws-diff-badge ws-diff-" + diffLbl.toLowerCase();
           const lvName = lv.name || ("Level " + (idx + 1));
           const topics = lv.topic || "";
-          const prevName = idx > 0 ? (lg.levels[idx - 1].name || ("Level " + idx)) : "None (Open Access)";
-          const prereqLine = '<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(prevName) + '</div>';
-          return '<div class="card lang-card gvp-course-card">' +
-            '<div class="gvp-img-wrap"><img src="' + esc(lv.img || lg.img) + '" alt="' + esc(lvName) + '" loading="lazy"></div>' +
-            '<h2>' + esc(lvName) + '</h2>' +
-            '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(topics) + '</p>' +
-            prereqLine +
-            (isBlocked
-              ? '<div style="font-size:12px;color:var(--mu);margin-bottom:10px">' + esc(lv.blockedReason) + '</div><button type="button" class="btn" disabled>Blocked (Runtime)</button>'
-              : unlocked
-                ? '<button type="button" class="btn" data-lv-cat="' + esc(lv.cat) + '">Start</button>'
-                : '<button type="button" class="btn" disabled>Locked</button>') +
-            '</div>';
-        }).join("") +
-        '</div></div>' + foot;
+          const setsHtml = isBlocked
+            ? '<div class="warn" style="margin:6px 0 0;font-size:12.5px">' + esc(lv.blockedReason || "Runtime Unavailable on Node Serverless.") + '</div>'
+            : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' + Array.from({ length: setsCount }, (_, si) => {
+                const sn = si + 1;
+                const doneSc = pTr.done ? pTr.done[sn] : null;
+                const inProg = !!(pTr.att && pTr.att.l === sn && doneSc == null);
+                const qSlice = [qs[2 * si], qs[2 * si + 1]].filter(Boolean);
+                const qNames = qSlice.map(q => q.title || q.t || "Problem").join(" · ");
+                return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
+                  '<div class="gvp-bar-between"><b>Set ' + sn + ' (' + qSlice.length + ' Programs)</b>' +
+                  '<span class="tag ' + (doneSc != null ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '">' + (doneSc != null ? ('Solved ✓ (' + doneSc + '/100)') : (inProg ? 'In Progress' : 'Open')) + '</span></div>' +
+                  '<div style="font-size:12.5px;color:var(--mu)">' + esc(qNames || topics) + '</div>' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+                  '<span style="font-size:11.5px;color:var(--lav-tx)">2 Open Test Cases · Hidden Cases</span>' +
+                  '<button type="button" class="btn" data-lv-open="' + esc(lv.cat) + '" data-lv-set="' + sn + '">' + (doneSc != null ? 'Practice Again' : (inProg ? 'Continue' : 'Start Set ' + sn)) + '</button>' +
+                  '</div></div>';
+              }).join("") + '</div>';
+          return '<div class="ws-roadmap-lv' + (idx === 0 ? ' open' : '') + '">' +
+            '<div role="button" tabindex="0" class="ws-roadmap-head" data-rm-toggle>' +
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<img src="' + esc(lv.img || lg.img) + '" alt="" width="36" height="36" style="border-radius:8px;object-fit:cover">' +
+            '<div style="text-align:left"><b>' + esc(lvName) + '</b><div style="font-size:12px;color:var(--mu)">' + esc(topics) + '</div></div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<span class="' + diffCls + '">' + diffLbl + '</span>' +
+            '<span class="tag Unlocked" style="margin:0">' + (isBlocked ? 'Runtime Unavailable' : (solvedSets + ' / ' + setsCount + ' Solved')) + '</span>' +
+            '<button type="button" class="btn o" style="padding:5px 10px;font-size:12px" data-lv-cat="' + esc(lv.cat) + '"' + (isBlocked ? ' disabled' : '') + '>All Sets</button>' +
+            '</div></div>' +
+            '<div class="ws-roadmap-body">' + setsHtml + '</div></div>';
+        }).join("") + '</div>';
+
+      app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
+        '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-lang-practice">Open Practice Editor</button></div>' +
+        '<h2>' + esc(niceName) + ' Programming Roadmap</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">All levels and sets are unlocked. Expand any level below to jump directly into problems.</p>' +
+        renderCourseVideoBox(lg.video, lg.key) +
+        roadmapHtml +
+        '</div>' + foot;
       wireTop();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-lang-practice")) $("open-lang-practice").onclick = () => openPracticeEditor(lg.lang);
-      app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = () => {
+      app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest("[data-lv-cat]")) return;
+        const card = btn.closest(".ws-roadmap-lv");
+        if (card) card.classList.toggle("open");
+      });
+      app.querySelectorAll("[data-lv-cat]").forEach(b => b.onclick = (ev) => {
+        ev.stopPropagation();
         if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
         LVC = b.dataset.lvCat; go("levels", LVC);
+      });
+      app.querySelectorAll("[data-lv-open]").forEach(b => b.onclick = () => {
+        const ck = b.dataset.lvOpen;
+        const sn = Number(b.dataset.lvSet || 1);
+        if (!isTrackUnlocked(ck)) { modal(trackLockMsg(ck, sn), [["OK"]]); return; }
+        LVC = ck;
+        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck); }
+        else startAtt(ck, sn);
       });
     }
     function rCProg() {
       const cVideo = { videoId: "5Bn8h6Id14U", title: "Learn C Programming In Tamil | Complete C Tutorial in One Video Tamil", channel: "Tutor Joe's Stanley", lang: "Tamil", duration: "7:45:34" };
+      const cLvList = C_DEFS.filter(x => !x.hidden);
+      const roadmapHtml = '<div class="ws-roadmap">' +
+        cLvList.map((x, idx) => {
+          const catObj = CATS[x.cat] || {};
+          const qs = Array.isArray(catObj.qs) ? catObj.qs : [];
+          const setsCount = Math.ceil(qs.length / 2);
+          const pTr = (P && P[x.cat]) || { done: {} };
+          let solvedSets = 0;
+          for (let s = 1; s <= setsCount; s++) {
+            if (pTr.done && pTr.done[s] != null) solvedSets++;
+          }
+          const diffLbl = idx === 0 ? "Easy" : (idx <= 2 ? "Medium" : "Hard");
+          const diffCls = "ws-diff-badge ws-diff-" + diffLbl.toLowerCase();
+          const setsHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' + Array.from({ length: setsCount }, (_, si) => {
+            const sn = si + 1;
+            const doneSc = pTr.done ? pTr.done[sn] : null;
+            const inProg = !!(pTr.att && pTr.att.l === sn && doneSc == null);
+            const qSlice = [qs[2 * si], qs[2 * si + 1]].filter(Boolean);
+            const qNames = qSlice.map(q => q.title || q.t || "Program").join(" · ");
+            return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
+              '<div class="gvp-bar-between"><b>Set ' + sn + ' (' + qSlice.length + ' Programs)</b>' +
+              '<span class="tag ' + (doneSc != null ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '">' + (doneSc != null ? ('Solved ✓ (' + doneSc + '/100)') : (inProg ? 'In Progress' : 'Open')) + '</span></div>' +
+              '<div style="font-size:12.5px;color:var(--mu)">' + esc(qNames || x.topic) + '</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<span style="font-size:11.5px;color:var(--lav-tx)">2 Open Test Cases · Hidden Cases</span>' +
+              '<button type="button" class="btn" data-cp-open="' + esc(x.cat) + '" data-cp-set="' + sn + '">' + (doneSc != null ? 'Practice Again' : (inProg ? 'Continue' : 'Start Set ' + sn)) + '</button>' +
+              '</div></div>';
+          }).join("") + '</div>';
+          return '<div class="ws-roadmap-lv' + (idx === 0 ? ' open' : '') + '">' +
+            '<div role="button" tabindex="0" class="ws-roadmap-head" data-rm-toggle>' +
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<img src="' + esc(x.img) + '" alt="" width="36" height="36" style="border-radius:8px;object-fit:cover">' +
+            '<div style="text-align:left"><b>' + esc(x.name) + '</b><div style="font-size:12px;color:var(--mu)">' + esc(x.topic) + '</div></div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<span class="' + diffCls + '">' + diffLbl + '</span>' +
+            '<span class="tag Unlocked" style="margin:0">' + solvedSets + ' / ' + setsCount + ' Solved</span>' +
+            '<button type="button" class="btn o" style="padding:5px 10px;font-size:12px" data-c="' + esc(x.cat) + '">All Sets</button>' +
+            '</div></div>' +
+            '<div class="ws-roadmap-body">' + setsHtml + '</div></div>';
+        }).join("") + '</div>';
+
       app.innerHTML = topbar('<span>C PROGRAMMING</span>') +
-        '<div class="wrap"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button></div>' +
-        '<h2>C Programming</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">Select a level to practice C programming.</p>' +
+        '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-c-practice">Open Practice Editor</button></div>' +
+        '<h2>C Programming Roadmap</h2>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">All C Programming levels (Fundamentals to Pointers &amp; File Handling) are open. Expand any level to solve sets directly.</p>' +
         renderCourseVideoBox(cVideo, "c") +
-        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
-        '<div class="card" style="border-color:var(--lav-bd)">' +
-        '<div class="gvp-img-wrap"><img src="assets/images/cat-cprog.jpg" alt="C Practice" loading="lazy"></div>' +
-        '<h2>Practice — Own Code Editor</h2>' +
-        '<p style="margin:6px 0 8px">Write and execute your own C programs with custom input. Completely separate from Level tests and Code Library.</p>' +
-        '<button type="button" class="btn" id="open-c-practice">Open Practice Editor</button>' +
-        '</div>' +
-        C_DEFS.filter(x => !x.hidden).map(x => {
-          const unlocked = isTrackUnlocked(x.cat);
-          const prereqLine = x.prereqText && x.prereqText !== "None"
-            ? '<div style="font-size:13px;color:var(--mu);margin:0 0 12px"><b>Prerequisite:</b> ' + esc(x.prereqText) + '</div>'
-            : '';
-          return '<div class="card">' +
-            '<div class="gvp-img-wrap"><img src="' + esc(x.img) + '" alt="' + esc(x.name) + '" loading="lazy"></div>' +
-            '<h2>' + esc(x.name) + '</h2>' +
-            '<p style="margin:6px 0 8px"><b>Topics:</b> ' + esc(x.topic) + '</p>' +
-            prereqLine +
-            (unlocked
-              ? '<button type="button" class="btn" data-c="' + x.cat + '">Open ' + esc(x.name) + '</button>'
-              : '<button type="button" class="btn" disabled>Locked</button>') +
-            '</div>';
-        }).join("") +
-        '</div></div>' + foot;
+        roadmapHtml +
+        '</div>' + foot;
       wireTop();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-c-practice")) $("open-c-practice").onclick = () => openPracticeEditor("c");
-      app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+      app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest("[data-c]")) return;
+        const card = btn.closest(".ws-roadmap-lv");
+        if (card) card.classList.toggle("open");
+      });
+      app.querySelectorAll("[data-c]").forEach(b => b.onclick = (ev) => {
+        ev.stopPropagation();
         if (!isTrackUnlocked(b.dataset.c)) { modal(trackLockMsg(b.dataset.c, 1), [["OK"]]); return; }
         LVC = b.dataset.c; go("levels", LVC);
+      });
+      app.querySelectorAll("[data-cp-open]").forEach(b => b.onclick = () => {
+        const ck = b.dataset.cpOpen;
+        const sn = Number(b.dataset.cpSet || 1);
+        LVC = ck;
+        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck); }
+        else startAtt(ck, sn);
       });
     }
     function lvStatus(c, l) {
@@ -8267,7 +8636,7 @@
       const p = P[c];
       if (p.done[l] != null) return "Completed";
       if (p.att && p.att.l === l) return "In Progress";
-      return l <= p.unlocked ? "Unlocked" : "Locked";
+      return "Unlocked";
     }
     function rLevels() {
       const c = LVC, cat = CATS[c], n = nLv(c);
@@ -8283,8 +8652,9 @@
       for (let l = 1; l <= n; l++) {
         if (!ready(c, l)) continue;
         const s = lvStatus(c, l);
-        const btnTxt = s === "In Progress" ? "Continue" : "Start";
-        h += '<div class="lc"><b>' + unit + ' ' + l + '</b><br>';
+        const btnTxt = s === "In Progress" ? "Continue" : (s === "Completed" ? "Practice Again" : "Start");
+        const sc = P[c] && P[c].done ? P[c].done[l] : null;
+        h += '<div class="lc"><b>' + unit + ' ' + l + '</b><div style="font-size:11.5px;color:var(--mu);margin-top:4px">' + (sc != null ? ('Solved ✓ · ' + sc + '/100') : '2 Open Test Cases') + '</div>';
         if (s === "Locked") h += '<button class="btn" disabled style="margin-top:8px">Locked</button>';
         else h += '<button class="btn" style="margin-top:8px" data-l="' + l + '">' + btnTxt + '</button>';
         h += '</div>'
@@ -8295,7 +8665,7 @@
       app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const l = +b.dataset.l; if (lvStatus(c, l) === "In Progress") resume(c); else startAtt(c, l) })
     }
     function startAtt(c, l) {
-      if (!isTrackUnlocked(c) || (l > (P[c] ? P[c].unlocked : 1) && !(P[c] && P[c].done && P[c].done[l] != null))) {
+      if (!isTrackUnlocked(c)) {
         modal(trackLockMsg(c, l), [["OK"]]);
         return;
       }
@@ -8852,7 +9222,7 @@
     }
     function rExam() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", unit = cat.unit || "Level", att = P[c].att;
-      if (!att || !isTrackUnlocked(c) || (att.l > P[c].unlocked && P[c].done[att.l] == null)) {
+      if (!att || !isTrackUnlocked(c)) {
         if (att && P[c]) { P[c].att = null; save(); }
         go("levels");
         return;
@@ -8886,7 +9256,7 @@
       const open = '<div class="given">Sample Input:<pre>' + esc(T.op[0]) + '</pre>Sample Output:<pre>' + esc(ex(q, T.op[0])) + "</pre></div>";
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:8px"><b>Constraints:</b> ' + q.con.map(esc).join(" · ") + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      app.innerHTML = '<div class="exam" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + "</span></div><h2>" + esc(q.t) + "</h2>" + (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + "<h3>Sample Test Case</h3>" + open + '<h3>Test Cases</h3><div id="rs">' + resBox(rs) + "</div>" + foot + "</div>" +
         '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div><div class="ws-ed-actions"><button type="button" class="btn o" id="run">Run Code</button><button type="button" class="btn o" id="clr-code">Clear</button><button type="button" class="btn" id="sub">Submit</button></div>' +
@@ -8952,6 +9322,10 @@
       };
       let __wsRunSeq = 0;
       const run = async () => {
+        if (typeof window !== "undefined" && window.innerWidth <= 767 && !isMobileProgrammingAllowed(c)) {
+          if ($("out")) $("out").textContent = "Mobile Programming is disabled by Administrator.";
+          return;
+        }
         const seq = ++__wsRunSeq;
         const runRenderSeq = myRenderSeq;
         const runQi = qi;
@@ -8964,6 +9338,7 @@
         const r = await runLangCode(lang, runCode, ui.cin);
         if (seq !== __wsRunSeq) return;
         if (!r.ok && r.err) {
+          if (window.GvpSound) GvpSound.play("error");
           ui.out = r.out || "";
           showDiag(r, runCode);
           if (isStillActive()) {
@@ -8977,6 +9352,7 @@
             }
           }
         } else {
+          if (window.GvpSound) GvpSound.play("run");
           ui.out = r.out || "";
           if (isStillActive() && $("out")) $("out").textContent = ui.out;
         }
@@ -9003,6 +9379,7 @@
         save();
       };
       $("sub").onclick = () => submitQ();
+      if ($("ex-fs-btn")) $("ex-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("exam-shell"));
       app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { flushCurrentQ(); att.cur = +b.dataset.q; save(); render(); });
       if ($("prevq")) $("prevq").onclick = () => { if (att.cur > 0) { flushCurrentQ(); att.cur--; save(); render(); } };
       if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { flushCurrentQ(); att.cur++; save(); render(); } };
@@ -9023,6 +9400,10 @@
     async function submitQ() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
       if (!att || att._submittingQ) return;
+      if (typeof window !== "undefined" && window.innerWidth <= 767 && !isMobileProgrammingAllowed(c)) {
+        if ($("rs")) $("rs").innerHTML = '<div class="warn">Mobile Programming is disabled by Administrator. Open WS Portal on Desktop/Laptop to submit code.</div>';
+        return;
+      }
       const myRenderSeq = window.__wsExamRenderSeq || 0;
       const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), taEl = $("code"), lvId = cat.levelNum || 1;
       const isSameQuestionView = () => (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi);
@@ -9197,6 +9578,7 @@
         }
         if (isSameQuestionView() && $("rs")) {
           $("rs").innerHTML = resBox(att.res[qi]) + srvVerifyNote + clStatusHtml;
+      if (window.GvpSound) GvpSound.play(att.res[qi] && att.res[qi].completed ? "pass" : "error");
         }
         savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: Date.now() });
         if ($("cl-retry-save")) {
@@ -9369,7 +9751,7 @@
         '<div class="adm-lock-card">' +
         '<div class="adm-lock-eyebrow">Protected Administrator Area</div>' +
         '<h1 class="adm-lock-title">Admin Lock Screen</h1>' +
-        '<p class="adm-lock-sub">Enter the administrator lock password to access Admin Settings, 7-Course &amp; DSA Customization, Videos &amp; Aptitude MCQs.</p>' +
+        '<p class="adm-lock-sub">Enter the administrator lock password to access Admin Settings, 8-Course &amp; DSA Customization, Videos &amp; Aptitude MCQs.</p>' +
         '<label class="adm-lock-lbl" for="admlock-pw">Admin Lock Password</label>' +
         '<div class="adm-lock-pw">' +
         '<input id="admlock-pw" type="password" autocomplete="current-password" placeholder="Enter admin password">' +
@@ -9454,10 +9836,6 @@
           const rs = await fetch("/api/admin/settings", { credentials: "same-origin", headers: admHeaders() });
           const ds = await rs.json().catch(() => ({}));
           if (rs.ok && ds.settings) {
-            PORTAL_SETTINGS.unlockPython = !!ds.settings.unlockPython;
-            PORTAL_SETTINGS.unlockJava = !!ds.settings.unlockJava;
-            PORTAL_SETTINGS.unlockCpp = !!ds.settings.unlockCpp;
-            PORTAL_SETTINGS.unlockDsa = !!ds.settings.unlockDsa;
             PORTAL_SETTINGS.hideGoogleSyncUi = !!ds.settings.hideGoogleSyncUi;
             if (ds.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(ds.settings.mobileUiUx);
           }
@@ -9565,24 +9943,17 @@
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "content" ? " on" : "") + '" data-adm-tab="content">Videos &amp; Resources</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "activity" ? " on" : "") + '" data-adm-tab="activity">Student &amp; Account</button>' +
         '<button type="button" class="adm-tab' + (ADM_STATE.tab === "aptmcq" ? " on" : "") + '" data-adm-tab="aptmcq">Aptitude Video MCQs</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "announcements" ? " on" : "") + '" data-adm-tab="announcements">Announcements</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "feedback" ? " on" : "") + '" data-adm-tab="feedback">Feedback Inbox</button>' +
+        '<button type="button" class="adm-tab' + (ADM_STATE.tab === "questions" ? " on" : "") + '" data-adm-tab="questions">Questions &amp; PDF Import</button>' +
         '</div>';
 
       let tabBody = "";
 
       if (ADM_STATE.tab === "settings") {
-        const makeSwitch = (id, title, key, val) =>
-          '<div class="adm-switch">' +
-          '<div style="flex:1;min-width:220px">' +
-          '<b>' + esc(title) + '</b>' +
-          '<div style="font-size:13px;color:var(--mu);margin-top:3px">Default: Requires C Programming Level 3 completion (or Admin manual unlock override).</div>' +
-          '<div style="margin-top:6px"><span class="tag ' + (val ? 'Completed' : 'Locked') + '" id="' + id + '-status">' + (val ? 'ON · Unlocked Manually by Admin' : 'OFF · Prerequisite Rule Active') + '</span></div>' +
-          '</div>' +
-          '<button type="button" class="btn ' + (val ? 'r' : '') + '" data-adm-set="' + key + '">' + (val ? 'Turn OFF Manual Unlock' : 'Turn ON Manual Unlock') + '</button>' +
-          '</div>';
-
         tabBody =
           '<div class="card"><h2>Admin Settings – Portal Controls</h2>' +
-          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">All programming courses (C++, Python, Java, SQL, and DSA) are open without cross-course prerequisites. Intra-course level progression remains active.</p>' +
+          '<p style="color:var(--mu);font-size:13.5px;margin:6px 0 12px">All programming courses (C++, Python, Java, SQL, and DSA) are open without cross-course prerequisites. Manual lock/unlock controls have been retired under WS Portal open curriculum policy.</p>' +
           (ADM_STATE.setMsg ? '<div class="mob-banner" id="adm-set-msg">' + esc(ADM_STATE.setMsg) + '</div>' : '') +
           '<div class="adm-switch">' +
           '<div style="flex:1;min-width:220px">' +
@@ -9832,10 +10203,6 @@
                     : '') +
                   '</div>' +
                   '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.py ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="py" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.py ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.py ? 'Python: Unlocked ✓' : 'Unlock Python') + '</button>' +
-                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.java ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="java" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.java ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.java ? 'Java: Unlocked ✓' : 'Unlock Java') + '</button>' +
-                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="cpp" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.cpp ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.cpp ? 'C++: Unlocked ✓' : 'Unlock C++') + '</button>' +
-                  '<button type="button" class="btn ' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'r' : 'o') + '" style="padding:4px 10px;font-size:12px" data-stu-acc="' + esc(accKey) + '" data-stu-uid="' + esc(st.uid || '') + '" data-stu-email="' + esc(st.email || '') + '" data-stu-lang="dsa" data-stu-val="' + (st.manualUnlocks && st.manualUnlocks.dsa ? '0' : '1') + '">' + (st.manualUnlocks && st.manualUnlocks.dsa ? 'DSA: Unlocked ✓' : 'Unlock DSA') + '</button>' +
                   '<button type="button" class="btn ' + (st.blocked ? 'o' : 'r') + '" style="padding:4px 10px;font-size:12px" data-stu-block="' + esc(st.email) + '" data-stu-blocked="' + (st.blocked ? '0' : '1') + '">' + (st.blocked ? 'Unblock Account' : 'Block Account') + '</button>' +
                   (!st.deletedAt ? '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-stu-del="' + esc(st.email) + '">Soft Delete</button>' : '') +
                   '</div></div></div>';
@@ -9850,9 +10217,17 @@
             '<input id="adm-stu-search" type="search" placeholder="Search email, name, UID..." value="' + esc(ADM_STATE.stuSearch || '') + '" style="padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
             '<button type="button" class="btn o" id="adm-export-stu-csv">Export Students (CSV)</button>' +
             '</div></div>' +
-            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Block/unblock Google Sign-In, soft-delete accounts, or toggle per-student manual course unlocks.</p>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Manage @bitsathy.ac.in Google Sign-In access, soft-delete accounts, or migrate legacy progress non-destructively.</p>' +
             studentCardHtml +
             '</div>' +
+            '<div class="card" style="margin-top:14px"><h2>One-Time Legacy Progress Migration (Non-Destructive)</h2>' +
+            '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Merge progress, course completions, SQL Lab records, DSA submissions, and Code Library from a legacy key/email/UID into the verified <b>@bitsathy.ac.in</b> Firebase UID without overwriting or deleting newer records.</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<input id="adm-mig-old" placeholder="Source Key / Email / Old UID" style="padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);min-width:200px">' +
+            '<input id="adm-mig-uid" placeholder="Target Firebase UID" style="padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);min-width:200px">' +
+            '<input id="adm-mig-email" placeholder="Target @bitsathy.ac.in Email" style="padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);min-width:210px">' +
+            '<button type="button" class="btn" id="adm-mig-btn">Migrate Progress</button>' +
+            '</div></div>' +
             '<div class="card" style="margin-top:14px"><h2>Student Activity Logs Cleanup</h2>' +
             '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Cleans ONLY historical login/registration log entries (never deletes student accounts, course progress, or Code Library). Remaining entries: <b id="adm-hist-count">' + histCnt + '</b>.</p>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
@@ -9866,6 +10241,8 @@
             (ADM_STATE.actPreviewHtml || '') +
             '</div>';
         }
+      } else if ((ADM_STATE.tab === "announcements" || ADM_STATE.tab === "feedback" || ADM_STATE.tab === "questions") && window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.renderAdminExtraTab === "function") {
+        tabBody = GvpWsFeaturesUI.renderAdminExtraTab(ADM_STATE.tab, { esc });
       } else if (ADM_STATE.tab === "aptmcq") {
         if (!ADM_STATE.mcqVideos && !ADM_STATE.mcqLoading) loadAdminMcqVideos(true);
         const list = ADM_STATE.mcqVideos || [];
@@ -9928,7 +10305,14 @@
         "</div>" + foot;
 
       wireTop();
-      app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = () => { ADM_STATE.tab = b.dataset.admTab; rAdminPanel(); });
+      app.querySelectorAll("[data-adm-tab]").forEach(b => b.onclick = async () => {
+        ADM_STATE.tab = b.dataset.admTab;
+        if ((ADM_STATE.tab === "announcements" || ADM_STATE.tab === "feedback" || ADM_STATE.tab === "questions") && window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.loadAdminExtras === "function") {
+          const admFetch = (url, opts) => fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}, { headers: admHeaders((opts && opts.headers) || {}) }));
+          await GvpWsFeaturesUI.loadAdminExtras(admFetch);
+        }
+        rAdminPanel();
+      });
       $("adm-bk").onclick = () => go(U ? "home" : "login");
       $("adm-ref").onclick = () => { portalAdminData = null; ADM_STATE.mcqVideos = null; ADM_STATE.mcqDetail = null; ADM_STATE.actData = null; ADM_STATE.contentData = null; ADM_STATE.dsaData = null; ADM_STATE.setMsg = ""; rAdminPanel(); };
       $("adm-out").onclick = async () => {
@@ -9984,18 +10368,13 @@
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.settings) {
-            PORTAL_SETTINGS.unlockPython = !!d.settings.unlockPython;
-            PORTAL_SETTINGS.unlockJava = !!d.settings.unlockJava;
-            PORTAL_SETTINGS.unlockCpp = !!d.settings.unlockCpp;
-            PORTAL_SETTINGS.unlockDsa = !!d.settings.unlockDsa;
             PORTAL_SETTINGS.hideGoogleSyncUi = !!d.settings.hideGoogleSyncUi;
             if (d.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(d.settings.mobileUiUx);
             if (d.locks) applyBackendLockMap(d.locks);
             await syncProgressWithBackend();
-            const nice = key === "unlockPython" ? "Python" : key === "unlockJava" ? "Java" : key === "unlockCpp" ? "C++" : key === "hideGoogleSyncUi" ? "Hide Google Sync Banner" : "DSA";
             ADM_STATE.setMsg = nextVal
-              ? `${nice} manual unlock turned ON.`
-              : `${nice} manual unlock turned OFF.`;
+              ? "Hide Google Sync Banner turned ON."
+              : "Hide Google Sync Banner turned OFF.";
             rAdminPanel();
           }
         });
@@ -10420,7 +10799,30 @@
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.record) { ADM_STATE.mcqDetail = d.record; ADM_STATE.mcqVideos = null; ADM_STATE.mcqMsg = "Question deleted."; rAdminPanel(); }
         });
+      } else if ((ADM_STATE.tab === "announcements" || ADM_STATE.tab === "feedback" || ADM_STATE.tab === "questions") && window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.wireAdminExtraHandlers === "function") {
+        const admFetch = (url, opts) => fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}, { headers: admHeaders((opts && opts.headers) || {}) }));
+        GvpWsFeaturesUI.wireAdminExtraHandlers(admFetch, () => rAdminPanel());
       }
+      if ($("adm-mig-btn")) $("adm-mig-btn").onclick = async () => {
+        const sourceKey = ($("adm-mig-old") && $("adm-mig-old").value.trim()) || "";
+        const targetUid = ($("adm-mig-uid") && $("adm-mig-uid").value.trim()) || "";
+        const targetEmail = ($("adm-mig-email") && $("adm-mig-email").value.trim().toLowerCase()) || "";
+        if (!sourceKey || !targetUid || !targetEmail) {
+          ADM_STATE.actMsg = "Enter Source Key, Target UID, and Target @bitsathy.ac.in Email.";
+          rAdminPanel();
+          return;
+        }
+        const r = await fetch("/api/admin/students/migrate-progress", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: admHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ sourceKey, targetUid, targetEmail })
+        });
+        const d = await r.json().catch(() => ({}));
+        ADM_STATE.actMsg = d.ok ? (d.message || "Student progress migrated non-destructively ✓") : (d.err || "Migration failed.");
+        ADM_STATE.actData = null;
+        loadAdminActivity(true);
+      };
     }
 
     async function toggleLinuxWatch(videoId) {
@@ -10523,6 +10925,7 @@
         '</div>' +
         '<div style="margin:6px 0 14px"><h2 style="margin:0 0 4px">Linux – Level 1 &amp; Tamil Video Section</h2><p style="margin:0;color:var(--mu);font-size:13.5px">All 5 existing Linux video lessons in Level 1 plus your dedicated Tamil Linux Video Learning section.</p></div>' +
         '<div class="cards">' + cardsHtml + '</div>' +
+        ((window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.renderLinuxTerminalHtml === "function") ? GvpWsFeaturesUI.renderLinuxTerminalHtml(esc) : '') +
         tamilLinHtml +
         extraLinHtml +
         '</div>' + foot;
@@ -10545,6 +10948,9 @@
         }
       });
       app.querySelectorAll("[data-lin-watch]").forEach(btn => btn.onclick = () => toggleLinuxWatch(btn.dataset.linWatch));
+      if (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.wireLinuxTerminal === "function") {
+        GvpWsFeaturesUI.wireLinuxTerminal({ authFetch, playSound: (k) => window.GvpSound && GvpSound.play(k) });
+      }
     }
     // ===== Aptitude (14 Levels: 1A - 1N) =====
     const APT_LEVELS = [
@@ -12174,8 +12580,7 @@
     }
     function canInstallPwa() {
       if (isPwaStandalone()) return false;
-      const hasWebInstall = typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function";
-      return hasWebInstall || !!deferredInstallPrompt;
+      return !!deferredInstallPrompt;
     }
     if (typeof window !== "undefined" && window.addEventListener) {
       window.addEventListener("beforeinstallprompt", (e) => {

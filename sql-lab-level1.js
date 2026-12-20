@@ -861,13 +861,225 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
   });
 }
 
+function buildExpandedSqlCurriculum(userProg) {
+  const { SQL_LEVEL_DEFS } = require('./sql-questions');
+  const sqlBackend = require('./sql-backend');
+  const l1Set1 = getPublicSqlLabLevel1(userProg);
+
+  const levelMetaSubtitles = {
+    1: 'DDL, DML & DQL Query Mastery · 3 Unlocked Sets',
+    2: 'Constraints, Keys, Operators, Filtering, Sorting & CASE · 3 Unlocked Sets',
+    3: 'Aggregation Functions, GROUP BY & HAVING · 3 Unlocked Sets',
+    4: 'JOIN Operations (INNER, LEFT, RIGHT, FULL, SELF, CROSS) · 3 Unlocked Sets',
+    5: 'String Functions, Subqueries, Views & Indexes · 3 Unlocked Sets',
+    6: 'Custom Functions, Triggers & Exception Handling · 3 Unlocked Sets',
+    7: 'Query Optimization, Normalization (1NF–3NF) & Transactions · 3 Unlocked Sets'
+  };
+
+  const getSavedSetRec = (lvNum, setNum) => {
+    const lvKey = `level${lvNum}`;
+    const setKey = `set${setNum}`;
+    return (userProg && userProg.sqlLab && userProg.sqlLab[lvKey] && userProg.sqlLab[lvKey][setKey]) || {};
+  };
+
+  const wrapQuestionBankItem = (q, lvNum, setNum, secId, secTitle, secNum, qNumInSec) => {
+    const ext = sqlBackend.extractSampleTablesAndExpected(q);
+    const savedSet = getSavedSetRec(lvNum, setNum);
+    const qSaved = (savedSet.questions && typeof savedSet.questions === 'object') ? savedSet.questions : {};
+    const rec = qSaved[q.id] || {};
+    const passed = !!rec.passed;
+    const firstTbl = ext.sampleTables && ext.sampleTables[0];
+    return {
+      id: q.id,
+      source: 'sql-questions',
+      level: lvNum,
+      set: setNum,
+      sectionId: secId,
+      sectionNumber: secNum,
+      sectionTitle: secTitle,
+      questionNumber: qNumInSec,
+      marks: 10,
+      title: q.title,
+      topic: q.topic || '',
+      scenario: q.scenario,
+      problem: q.scenario,
+      tableName: firstTbl ? firstTbl.table : (q.schemaDesc || 'Database Schema'),
+      tableSchema: [],
+      schemaDesc: q.schemaDesc || '',
+      sampleTables: ext.sampleTables || [],
+      sampleRecords: firstTbl ? { columns: firstTbl.columns, rows: firstTbl.rows } : null,
+      conditions: q.sampleDesc ? [q.sampleDesc] : [],
+      expectedTask: q.task,
+      expectedDesc: q.expectedDesc || '',
+      commands: [],
+      openTestDesc: q.expectedDesc || 'Matches expected result across Open + Hidden datasets.',
+      tpl: q.tpl || '',
+      mode: q.mode || 'select',
+      ordered: q.ordered !== false,
+      savedCode: typeof rec.code === 'string' ? rec.code : null,
+      passed,
+      score: passed ? 10 : 0,
+      openPassed: !!rec.openPassed,
+      hiddenPassed: !!rec.hiddenPassed,
+      submittedAt: rec.submittedAt || null
+    };
+  };
+
+  const computeGenericSetProgress = (lvNum, setNum, sections, questions) => {
+    const savedSet = getSavedSetRec(lvNum, setNum);
+    const qSaved = (savedSet.questions && typeof savedSet.questions === 'object') ? savedSet.questions : {};
+    let totalScore = 0;
+    let passedCount = 0;
+    const secStats = {};
+    for (const s of sections) {
+      secStats[s.id] = { id: s.id, title: s.title, score: 0, maxScore: s.maxMarks, passedCount: 0, totalQuestions: s.questionIds.length };
+    }
+    for (const q of questions) {
+      const rec = qSaved[q.id] || {};
+      if (rec.passed) {
+        passedCount++;
+        totalScore += 10;
+        if (secStats[q.sectionId]) {
+          secStats[q.sectionId].passedCount++;
+          secStats[q.sectionId].score += 10;
+        }
+      }
+    }
+    const totalQuestions = questions.length;
+    const maxScore = totalQuestions * 10;
+    return {
+      totalScore,
+      maxScore,
+      passingMarks: maxScore,
+      passedCount,
+      failedCount: totalQuestions - passedCount,
+      remainingQuestions: totalQuestions - passedCount,
+      totalQuestions,
+      passed: totalQuestions > 0 && passedCount === totalQuestions,
+      finished: !!(savedSet && savedSet.finished) || (totalQuestions > 0 && passedCount === totalQuestions),
+      sections: Object.values(secStats)
+    };
+  };
+
+  const levels = SQL_LEVEL_DEFS.map((lvDef) => {
+    const lvNum = Number(lvDef.level);
+    const bankQs = Array.isArray(lvDef.qs) ? lvDef.qs : [];
+    const setsOut = [];
+
+    if (lvNum === 1) {
+      setsOut.push({
+        setNumber: 1,
+        title: 'Set 1 – DDL, DML & DQL Mastery (Lab)',
+        active: true,
+        maxMarks: 100,
+        sections: l1Set1.sets[0].sections,
+        questions: l1Set1.questions,
+        progress: l1Set1.progress
+      });
+      const set2QsRaw = bankQs.slice(0, 5);
+      const set3QsRaw = bankQs.slice(5, 10);
+      [
+        { num: 2, title: 'Set 2 – Schema, DML & WHERE/DISTINCT', raw: set2QsRaw },
+        { num: 3, title: 'Set 3 – Constraints, Cleanup & Catalog DQL', raw: set3QsRaw }
+      ].forEach(cfg => {
+        const s1Raw = cfg.raw.slice(0, 3);
+        const s2Raw = cfg.raw.slice(3);
+        const sec1Title = `Section 1 – Core Tasks`;
+        const sec2Title = `Section 2 – Query Mastery`;
+        const s1Qs = s1Raw.map((q, idx) => wrapQuestionBankItem(q, 1, cfg.num, 'sec1', sec1Title, 1, idx + 1));
+        const s2Qs = s2Raw.map((q, idx) => wrapQuestionBankItem(q, 1, cfg.num, 'sec2', sec2Title, 2, idx + 1));
+        const allQs = [...s1Qs, ...s2Qs];
+        const sections = [
+          { id: 'sec1', number: 1, title: sec1Title, shortTitle: 'Section 1', maxMarks: s1Qs.length * 10, description: 'DDL & DML tasks.', questionIds: s1Qs.map(x => x.id) },
+          { id: 'sec2', number: 2, title: sec2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: 'DQL filtering & DISTINCT.', questionIds: s2Qs.map(x => x.id) }
+        ].filter(s => s.questionIds.length > 0);
+        setsOut.push({
+          setNumber: cfg.num,
+          title: cfg.title,
+          active: true,
+          maxMarks: allQs.length * 10,
+          sections,
+          questions: allQs,
+          progress: computeGenericSetProgress(1, cfg.num, sections, allQs)
+        });
+      });
+    } else {
+      const slices = [
+        { num: 1, title: `Set 1 – Core ${lvDef.name} Fundamentals`, raw: bankQs.slice(0, 4) },
+        { num: 2, title: `Set 2 – Applied ${lvDef.name} Practice`, raw: bankQs.slice(4, 7) },
+        { num: 3, title: `Set 3 – Advanced ${lvDef.name} Challenges`, raw: bankQs.slice(7) }
+      ];
+      slices.forEach(cfg => {
+        const mid = Math.ceil(cfg.raw.length / 2);
+        const s1Raw = cfg.raw.slice(0, mid);
+        const s2Raw = cfg.raw.slice(mid);
+        const s1Title = 'Section 1 – Part A';
+        const s2Title = 'Section 2 – Part B';
+        const s1Qs = s1Raw.map((q, idx) => wrapQuestionBankItem(q, lvNum, cfg.num, 'sec1', s1Title, 1, idx + 1));
+        const s2Qs = s2Raw.map((q, idx) => wrapQuestionBankItem(q, lvNum, cfg.num, 'sec2', s2Title, 2, idx + 1));
+        const allQs = [...s1Qs, ...s2Qs];
+        const sections = [
+          { id: 'sec1', number: 1, title: s1Title, shortTitle: 'Section 1', maxMarks: s1Qs.length * 10, description: lvDef.topic, questionIds: s1Qs.map(x => x.id) },
+          { id: 'sec2', number: 2, title: s2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: lvDef.topic, questionIds: s2Qs.map(x => x.id) }
+        ].filter(s => s.questionIds.length > 0);
+        setsOut.push({
+          setNumber: cfg.num,
+          title: cfg.title,
+          active: true,
+          maxMarks: allQs.length * 10,
+          sections,
+          questions: allQs,
+          progress: computeGenericSetProgress(lvNum, cfg.num, sections, allQs)
+        });
+      });
+    }
+
+    const totalQs = setsOut.reduce((acc, s) => acc + s.questions.length, 0);
+    const totalPassed = setsOut.reduce((acc, s) => acc + s.progress.passedCount, 0);
+    const totalScore = setsOut.reduce((acc, s) => acc + s.progress.totalScore, 0);
+    const maxScore = setsOut.reduce((acc, s) => acc + s.progress.maxScore, 0);
+
+    return {
+      level: lvNum,
+      title: `SQL Level ${lvNum}`,
+      subtitle: levelMetaSubtitles[lvNum] || lvDef.topic,
+      topic: lvDef.topic,
+      dialectNote: lvDef.dialectNote || '',
+      active: true,
+      unlocked: true,
+      sets: setsOut,
+      progress: {
+        totalQuestions: totalQs,
+        passedCount: totalPassed,
+        totalScore,
+        maxScore,
+        passed: totalQs > 0 && totalPassed === totalQs
+      }
+    };
+  });
+
+  return { course: 'SQL', levels };
+}
+
+function findSqlQuestionContext(curriculum, qId, lvOpt, setOpt) {
+  for (const lv of curriculum.levels) {
+    if (lvOpt && Number(lvOpt) !== lv.level) continue;
+    for (const st of lv.sets) {
+      if (setOpt && Number(setOpt) !== st.setNumber) continue;
+      const found = st.questions.find(q => q.id === qId);
+      if (found) return { lv, st, qMeta: found };
+    }
+  }
+  return null;
+}
+
 async function handleSqlLabRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
   if (!pathname.startsWith('/api/sql/lab/')) return false;
 
   const sess = await getAuthSession(req);
   if (!sess) {
-    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please log in to access SQL Level 1.' });
+    sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Please log in to access SQL Labs.' });
     return true;
   }
   const userKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email);
@@ -878,18 +1090,31 @@ async function handleSqlLabRoute(req, reqUrl, res, sendJson) {
     return true;
   }
 
+  if (req.method === 'GET' && pathname === '/api/sql/lab/curriculum') {
+    const existing = await db.getPortalUser(userKey).catch(() => null);
+    sendJson(res, 200, { ok: true, data: buildExpandedSqlCurriculum(existing) });
+    return true;
+  }
+
   if (req.method === 'POST' && pathname === '/api/sql/lab/finish') {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (_) { body = {}; }
+    const lvNum = Math.max(1, Number(body.level || 1) || 1);
+    const setNum = Math.max(1, Number(body.set || 1) || 1);
     const existing = (await db.getPortalUser(userKey).catch(() => null)) || {};
     if (!existing.sqlLab || typeof existing.sqlLab !== 'object') existing.sqlLab = {};
-    if (!existing.sqlLab.level1 || typeof existing.sqlLab.level1 !== 'object') existing.sqlLab.level1 = {};
-    if (!existing.sqlLab.level1.set1 || typeof existing.sqlLab.level1.set1 !== 'object') existing.sqlLab.level1.set1 = { questions: {} };
-    existing.sqlLab.level1.set1.finished = true;
-    existing.sqlLab.level1.set1.finishedAt = Date.now();
-    const progress = computeSet1Progress(existing.sqlLab.level1.set1);
-    existing.sqlLab.level1.set1.totalScore = progress.totalScore;
-    existing.sqlLab.level1.set1.passedCount = progress.passedCount;
+    const lvKey = `level${lvNum}`;
+    const setKey = `set${setNum}`;
+    if (!existing.sqlLab[lvKey] || typeof existing.sqlLab[lvKey] !== 'object') existing.sqlLab[lvKey] = {};
+    if (!existing.sqlLab[lvKey][setKey] || typeof existing.sqlLab[lvKey][setKey] !== 'object') existing.sqlLab[lvKey][setKey] = { questions: {} };
+    existing.sqlLab[lvKey][setKey].finished = true;
+    existing.sqlLab[lvKey][setKey].finishedAt = Date.now();
     await db.savePortalUser(userKey, existing);
-    sendJson(res, 200, { ok: true, progress });
+    const curr = buildExpandedSqlCurriculum(existing);
+    const lvObj = curr.levels.find(x => x.level === lvNum);
+    const stObj = lvObj && lvObj.sets.find(x => x.setNumber === setNum);
+    const progress = (stObj && stObj.progress) || computeSet1Progress(existing.sqlLab.level1 && existing.sqlLab.level1.set1);
+    sendJson(res, 200, { ok: true, level: lvNum, set: setNum, progress });
     return true;
   }
 
@@ -899,45 +1124,165 @@ async function handleSqlLabRoute(req, reqUrl, res, sendJson) {
       sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' });
       return true;
     }
-    const q = Q_MAP.get(String(body.qId || ''));
-    if (!q) {
-      sendJson(res, 404, { ok: false, err: 'SQL Lab question not found.' });
-      return true;
-    }
+    const qId = String(body.qId || '').trim();
     const code = String(body.code || '');
+    const labQ = Q_MAP.get(qId);
 
-    if (pathname === '/api/sql/lab/run') {
-      const openRes = executeLabSql(q, q.openSetupSql, code, false);
+    if (labQ) {
+      if (pathname === '/api/sql/lab/run') {
+        const openRes = executeLabSql(labQ, labQ.openSetupSql, code, false);
+        sendJson(res, 200, {
+          ok: openRes.ok,
+          passed: openRes.passed,
+          err: openRes.err || '',
+          message: openRes.message || '',
+          logs: openRes.logs || [],
+          tablesOut: openRes.tablesOut || [],
+          columns: openRes.columns || [],
+          rows: openRes.rows || []
+        });
+        return true;
+      }
+
+      const openRes = executeLabSql(labQ, labQ.openSetupSql, code, false);
+      const hiddenRes = openRes.ok ? executeLabSql(labQ, labQ.hiddenSetupSql, code, true) : { ok: false, passed: false, err: openRes.err };
+      const openPassed = !!(openRes.ok && openRes.passed);
+      const hiddenPassed = !!(hiddenRes.ok && hiddenRes.passed);
+      const allPassed = openPassed && hiddenPassed;
+      const score = allPassed ? 10 : 0;
+
+      const existing = (await db.getPortalUser(userKey).catch(() => null)) || {};
+      if (!existing.sqlLab || typeof existing.sqlLab !== 'object') existing.sqlLab = {};
+      if (!existing.sqlLab.level1 || typeof existing.sqlLab.level1 !== 'object') existing.sqlLab.level1 = {};
+      if (!existing.sqlLab.level1.set1 || typeof existing.sqlLab.level1.set1 !== 'object') existing.sqlLab.level1.set1 = { questions: {} };
+      if (!existing.sqlLab.level1.set1.questions || typeof existing.sqlLab.level1.set1.questions !== 'object') existing.sqlLab.level1.set1.questions = {};
+
+      const prevQ = existing.sqlLab.level1.set1.questions[labQ.id] || {};
+      const keepPassed = !!(prevQ.passed || allPassed);
+      existing.sqlLab.level1.set1.questions[labQ.id] = {
+        code,
+        passed: keepPassed,
+        score: keepPassed ? 10 : 0,
+        openPassed: !!(prevQ.openPassed || openPassed),
+        hiddenPassed: !!(prevQ.hiddenPassed || hiddenPassed),
+        submittedAt: Date.now()
+      };
+
+      const progress = computeSet1Progress(existing.sqlLab.level1.set1);
+      existing.sqlLab.level1.set1.totalScore = progress.totalScore;
+      existing.sqlLab.level1.set1.passedCount = progress.passedCount;
+      if (progress.passed) existing.sqlLab.level1.set1.finished = true;
+      existing.sqlLab.level1.set1.updatedAt = Date.now();
+      await db.savePortalUser(userKey, existing);
+
+      try {
+        await saveSubmittedProgram(userKey, {
+          language: 'sql',
+          programKey: labQ.id,
+          courseName: 'SQL',
+          courseLevel: `SQL Level 1 · Set 1 (${labQ.sectionTitle})`,
+          levelNumber: 1,
+          setNumber: 1,
+          questionNumber: labQ.questionNumber,
+          programName: labQ.title,
+          questionText: labQ.scenario,
+          sourceCode: code,
+          latestOutput: (openRes.logs || []).join('\n') || openRes.err || openRes.message || 'Submitted',
+          submissionStatus: 'SUBMITTED',
+          completionStatus: allPassed ? 'Completed' : 'NOT PASS',
+          testResults: { passedCases: (openPassed ? 1 : 0) + (hiddenPassed ? 1 : 0), totalCases: 2, score, maxScore: 10 }
+        }, sess);
+      } catch (_) { }
+
       sendJson(res, 200, {
-        ok: openRes.ok,
-        passed: openRes.passed,
-        err: openRes.err || '',
-        message: openRes.message || '',
+        ok: true,
+        qId: labQ.id,
+        passed: allPassed,
+        score,
+        maxScore: 10,
         logs: openRes.logs || [],
         tablesOut: openRes.tablesOut || [],
-        columns: openRes.columns || [],
-        rows: openRes.rows || []
+        openTest: {
+          passed: openPassed,
+          err: openRes.err || '',
+          message: openRes.message || '',
+          columns: openRes.columns || [],
+          rows: openRes.rows || []
+        },
+        hiddenTest: {
+          passed: hiddenPassed,
+          status: hiddenPassed ? 'Passed ✓' : 'Failed ✗'
+        },
+        progress
       });
       return true;
     }
 
-    // Submit: evaluate Open Test Case AND Hidden Test Case on independent isolated memory DBs
-    const openRes = executeLabSql(q, q.openSetupSql, code, false);
-    const hiddenRes = openRes.ok ? executeLabSql(q, q.hiddenSetupSql, code, true) : { ok: false, passed: false, err: openRes.err };
-    const openPassed = !!(openRes.ok && openRes.passed);
-    const hiddenPassed = !!(hiddenRes.ok && hiddenRes.passed);
+    // Fallback to SQL_LEVEL_DEFS questions (Levels 1 Sets 2-3 & Levels 2-7 Sets 1-3)
+    const { SQL_LEVEL_DEFS } = require('./sql-questions');
+    const sqlBackend = require('./sql-backend');
+    let bankQ = null;
+    for (const lvDef of SQL_LEVEL_DEFS) {
+      const hit = (lvDef.qs || []).find(item => item.id === qId);
+      if (hit) { bankQ = hit; break; }
+    }
+    if (!bankQ) {
+      sendJson(res, 404, { ok: false, err: 'SQL question not found.' });
+      return true;
+    }
+    const guardErr = validateStudentSql(code);
+    if (guardErr) {
+      sendJson(res, 200, { ok: false, passed: false, err: guardErr, logs: [], tablesOut: [], columns: [], rows: [] });
+      return true;
+    }
+    const openSeed = bankQ.datasets[0] || '';
+    const openAct = sqlBackend.executeSingleCase(bankQ, openSeed, code, false);
+    const openExp = sqlBackend.executeSingleCase(bankQ, openSeed, bankQ.oracleSql, true);
+    const openPassed = sqlBackend.tablesMatch(openAct, openExp, bankQ.ordered !== false);
+
+    if (pathname === '/api/sql/lab/run') {
+      sendJson(res, 200, {
+        ok: openAct.ok,
+        passed: openPassed,
+        err: openAct.err || '',
+        message: openPassed ? 'Open test dataset matched ✓' : (openAct.ok ? 'Query ran, output does not match expected sample result yet.' : openAct.err),
+        logs: openAct.ok ? [`Executed against sample dataset (${(openAct.rows || []).length} row(s) returned).`] : [],
+        tablesOut: openAct.ok && openAct.columns && openAct.columns.length ? [{ label: 'Query Output', columns: openAct.columns, rows: openAct.rows }] : [],
+        columns: openAct.columns || [],
+        rows: openAct.rows || [],
+        expectedColumns: openExp.columns || [],
+        expectedRows: openExp.rows || []
+      });
+      return true;
+    }
+
+    const hiddenResults = [];
+    for (let i = 1; i <= 5; i++) {
+      const hs = bankQ.datasets[i] || openSeed;
+      const hAct = sqlBackend.executeSingleCase(bankQ, hs, code, false);
+      const hExp = sqlBackend.executeSingleCase(bankQ, hs, bankQ.oracleSql, true);
+      hiddenResults.push(sqlBackend.tablesMatch(hAct, hExp, bankQ.ordered !== false));
+    }
+    const hiddenPassed = hiddenResults.every(Boolean);
     const allPassed = openPassed && hiddenPassed;
     const score = allPassed ? 10 : 0;
 
     const existing = (await db.getPortalUser(userKey).catch(() => null)) || {};
-    if (!existing.sqlLab || typeof existing.sqlLab !== 'object') existing.sqlLab = {};
-    if (!existing.sqlLab.level1 || typeof existing.sqlLab.level1 !== 'object') existing.sqlLab.level1 = {};
-    if (!existing.sqlLab.level1.set1 || typeof existing.sqlLab.level1.set1 !== 'object') existing.sqlLab.level1.set1 = { questions: {} };
-    if (!existing.sqlLab.level1.set1.questions || typeof existing.sqlLab.level1.set1.questions !== 'object') existing.sqlLab.level1.set1.questions = {};
+    const currBefore = buildExpandedSqlCurriculum(existing);
+    const ctx = findSqlQuestionContext(currBefore, qId);
+    const lvNum = ctx ? ctx.lv.level : Number(bankQ.level || 1);
+    const setNum = ctx ? ctx.st.setNumber : Number(body.set || 1);
+    const lvKey = `level${lvNum}`;
+    const setKey = `set${setNum}`;
 
-    const prevQ = existing.sqlLab.level1.set1.questions[q.id] || {};
+    if (!existing.sqlLab || typeof existing.sqlLab !== 'object') existing.sqlLab = {};
+    if (!existing.sqlLab[lvKey] || typeof existing.sqlLab[lvKey] !== 'object') existing.sqlLab[lvKey] = {};
+    if (!existing.sqlLab[lvKey][setKey] || typeof existing.sqlLab[lvKey][setKey] !== 'object') existing.sqlLab[lvKey][setKey] = { questions: {} };
+    if (!existing.sqlLab[lvKey][setKey].questions || typeof existing.sqlLab[lvKey][setKey].questions !== 'object') existing.sqlLab[lvKey][setKey].questions = {};
+
+    const prevQ = existing.sqlLab[lvKey][setKey].questions[qId] || {};
     const keepPassed = !!(prevQ.passed || allPassed);
-    existing.sqlLab.level1.set1.questions[q.id] = {
+    existing.sqlLab[lvKey][setKey].questions[qId] = {
       code,
       passed: keepPassed,
       score: keepPassed ? 10 : 0,
@@ -946,45 +1291,56 @@ async function handleSqlLabRoute(req, reqUrl, res, sendJson) {
       submittedAt: Date.now()
     };
 
-    const progress = computeSet1Progress(existing.sqlLab.level1.set1);
-    existing.sqlLab.level1.set1.totalScore = progress.totalScore;
-    existing.sqlLab.level1.set1.passedCount = progress.passedCount;
-    if (progress.passed) existing.sqlLab.level1.set1.finished = true;
-    existing.sqlLab.level1.set1.updatedAt = Date.now();
+    const currAfter = buildExpandedSqlCurriculum(existing);
+    const lvObjAfter = currAfter.levels.find(x => x.level === lvNum);
+    const stObjAfter = lvObjAfter && lvObjAfter.sets.find(x => x.setNumber === setNum);
+    const progress = (stObjAfter && stObjAfter.progress) || { totalScore: score, maxScore: 10, passedCount: allPassed ? 1 : 0, totalQuestions: 1, failedCount: allPassed ? 0 : 1, remainingQuestions: allPassed ? 0 : 1, passed: allPassed, finished: allPassed, sections: [] };
+    existing.sqlLab[lvKey][setKey].totalScore = progress.totalScore;
+    existing.sqlLab[lvKey][setKey].passedCount = progress.passedCount;
+    if (progress.passed) existing.sqlLab[lvKey][setKey].finished = true;
+    existing.sqlLab[lvKey][setKey].updatedAt = Date.now();
     await db.savePortalUser(userKey, existing);
 
     try {
       await saveSubmittedProgram(userKey, {
         language: 'sql',
-        programKey: q.id,
-        courseLevel: `SQL Level 1 · Set 1 (${q.sectionTitle})`,
-        programName: q.title,
-        questionText: q.scenario,
+        programKey: qId,
+        courseName: 'SQL',
+        courseLevel: `SQL Level ${lvNum} · Set ${setNum}`,
+        levelNumber: lvNum,
+        setNumber: setNum,
+        questionNumber: ctx ? ctx.qMeta.questionNumber : 1,
+        programName: bankQ.title,
+        questionText: bankQ.scenario,
         sourceCode: code,
-        latestOutput: (openRes.logs || []).join('\n') || openRes.err || openRes.message || 'Submitted',
+        latestOutput: openAct.ok ? `${(openAct.columns || []).join(' | ')}\n${(openAct.rows || []).slice(0, 6).map(r => r.join(' | ')).join('\n')}` : (openAct.err || ''),
         submissionStatus: 'SUBMITTED',
-        completionStatus: allPassed ? 'Completed' : 'NOT PASS'
-      });
+        completionStatus: allPassed ? 'Completed' : 'NOT PASS',
+        testResults: { passedCases: (openPassed ? 1 : 0) + hiddenResults.filter(Boolean).length, totalCases: 6, score, maxScore: 10 }
+      }, sess);
     } catch (_) { }
 
     sendJson(res, 200, {
       ok: true,
-      qId: q.id,
+      qId,
       passed: allPassed,
       score,
       maxScore: 10,
-      logs: openRes.logs || [],
-      tablesOut: openRes.tablesOut || [],
+      logs: openAct.ok ? [`Evaluated 1 Open dataset + ${hiddenResults.length} Hidden datasets.`] : [],
+      tablesOut: openAct.ok && openAct.columns && openAct.columns.length ? [{ label: 'Open Test Output', columns: openAct.columns, rows: openAct.rows }] : [],
       openTest: {
         passed: openPassed,
-        err: openRes.err || '',
-        message: openRes.message || '',
-        columns: openRes.columns || [],
-        rows: openRes.rows || []
+        err: openAct.err || '',
+        message: openPassed ? 'Open test case passed ✓' : (openAct.ok ? 'Actual result does not match expected output.' : (openAct.err || 'Execution failed')),
+        columns: openAct.columns || [],
+        rows: openAct.rows || [],
+        expectedColumns: openExp.columns || [],
+        expectedRows: openExp.rows || []
       },
       hiddenTest: {
         passed: hiddenPassed,
-        status: hiddenPassed ? 'Passed ✓' : 'Failed ✗'
+        cases: hiddenResults.map((ok, i) => ({ name: `Hidden Case ${i + 1}`, passed: ok, status: ok ? 'Passed ✓' : 'Failed ✗' })),
+        status: `${hiddenResults.filter(Boolean).length}/${hiddenResults.length} Passed`
       },
       progress
     });
@@ -998,6 +1354,7 @@ module.exports = {
   handleSqlLabRoute,
   executeLabSql,
   getPublicSqlLabLevel1,
+  buildExpandedSqlCurriculum,
   computeSet1Progress,
   QUESTIONS,
   SQL_L1_SET1_DATA

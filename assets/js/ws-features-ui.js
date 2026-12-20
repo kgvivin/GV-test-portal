@@ -1,0 +1,876 @@
+(function (global) {
+  'use strict';
+
+  var SOUND_KEY = 'ws_sound_enabled';
+  var DISMISS_ANN_KEY = 'ws_dismissed_anns';
+  var audioCtx = null;
+
+  function isSoundEnabled() {
+    try {
+      var v = localStorage.getItem(SOUND_KEY);
+      return v === null ? true : v === '1';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function setSoundEnabled(on) {
+    try {
+      localStorage.setItem(SOUND_KEY, on ? '1' : '0');
+    } catch (_) { }
+  }
+
+  function playSound(kind) {
+    if (!isSoundEnabled() || typeof window === 'undefined') return;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    try {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () { });
+      }
+      var now = audioCtx.currentTime;
+      var tone = function (freq, dur, offset, type, gainVal) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now + (offset || 0));
+        gain.gain.setValueAtTime(0.0001, now + (offset || 0));
+        gain.gain.exponentialRampToValueAtTime(gainVal || 0.05, now + (offset || 0) + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + (offset || 0) + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + (offset || 0));
+        osc.stop(now + (offset || 0) + dur + 0.02);
+      };
+      if (kind === 'pass') {
+        tone(523.25, 0.12, 0, 'triangle', 0.06);
+        tone(659.25, 0.12, 0.09, 'triangle', 0.06);
+        tone(783.99, 0.22, 0.18, 'triangle', 0.07);
+      } else if (kind === 'error') {
+        tone(250, 0.1, 0, 'sawtooth', 0.04);
+        tone(180, 0.16, 0.09, 'sawtooth', 0.04);
+      } else if (kind === 'notif') {
+        tone(880, 0.1, 0, 'sine', 0.045);
+        tone(1046.5, 0.16, 0.08, 'sine', 0.045);
+      } else {
+        tone(520, 0.07, 0, 'sine', 0.04);
+        tone(680, 0.08, 0.05, 'sine', 0.04);
+      }
+    } catch (_) { }
+  }
+
+  function toggleFullscreen(el) {
+    if (typeof document === 'undefined') return;
+    var target = el || document.documentElement;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(function () {
+        if (target) target.classList.remove('ws-fs-active');
+      });
+      return;
+    }
+    if (target && typeof target.requestFullscreen === 'function') {
+      target.requestFullscreen().then(function () {
+        target.classList.add('ws-fs-active');
+      }).catch(function () {
+        target.classList.toggle('ws-fs-active');
+      });
+    } else if (target) {
+      target.classList.toggle('ws-fs-active');
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement) {
+        document.querySelectorAll('.ws-fs-active').forEach(function (node) {
+          node.classList.remove('ws-fs-active');
+        });
+      }
+    });
+  }
+
+  var uiState = {
+    announcements: [],
+    notifications: [],
+    unreadCount: 0,
+    bellTab: 'messages',
+    popOpen: null, // 'bell' | 'logout' | null
+    notifLoaded: false,
+    termState: { cwd: '/home/student', fs: null, history: [], log: ['Welcome to WS Portal Virtual Linux Lab. Type "help" to list supported bash commands.'] },
+    fbItems: [],
+    fbLoaded: false,
+    customQuestions: [],
+    pdfImportItems: [],
+    pdfRawPreview: '',
+    pdfMsg: '',
+    annAdminItems: [],
+    fbAdminItems: []
+  };
+
+  function getDismissedAnnMap() {
+    try {
+      return JSON.parse(sessionStorage.getItem(DISMISS_ANN_KEY) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function dismissAnnouncement(id) {
+    try {
+      var m = getDismissedAnnMap();
+      m[String(id)] = true;
+      sessionStorage.setItem(DISMISS_ANN_KEY, JSON.stringify(m));
+    } catch (_) { }
+  }
+
+  async function refreshNotificationsAndAnnouncements(authFetchFn) {
+    var fetcher = authFetchFn || fetch;
+    try {
+      var ar = await fetch('/api/announcements', { credentials: 'same-origin' });
+      var ad = await ar.json().catch(function () { return {}; });
+      if (ar.ok && ad.ok && Array.isArray(ad.announcements)) {
+        uiState.announcements = ad.announcements;
+      }
+    } catch (_) { }
+    try {
+      var nr = await fetcher('/api/notifications', { credentials: 'same-origin' });
+      var nd = await nr.json().catch(function () { return {}; });
+      if (nr.ok && nd.ok) {
+        uiState.notifications = Array.isArray(nd.notifications) ? nd.notifications : [];
+        uiState.unreadCount = Number(nd.unreadCount || 0);
+        uiState.notifLoaded = true;
+      }
+    } catch (_) { }
+    return uiState;
+  }
+
+  function renderAnnouncementBarHtml(esc) {
+    var dismissed = getDismissedAnnMap();
+    var list = (uiState.announcements || []).filter(function (a) { return a && a.active && !dismissed[a.id]; });
+    if (!list.length) return '';
+    var top = list[0];
+    return '<div class="ws-ann-bar" id="ws-ann-bar" role="region" aria-label="Portal Announcement">' +
+      '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">' +
+      '<span class="tag Unlocked" style="margin:0;flex-shrink:0">Announcement</span>' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>' + esc(top.title) + ':</b> ' + esc(top.message) + '</span>' +
+      '</div>' +
+      '<button type="button" class="btn o" id="ws-ann-dismiss" style="padding:3px 9px;font-size:12px" data-ann-id="' + esc(top.id) + '" aria-label="Dismiss announcement">✕</button>' +
+      '</div>';
+  }
+
+  function renderBellPopoverHtml(esc) {
+    var tab = uiState.bellTab || 'messages';
+    var msgs = (uiState.notifications || []).filter(function (n) { return n.kind !== 'announcement'; });
+    var anns = uiState.announcements || [];
+    var itemsHtml = '';
+    if (tab === 'messages') {
+      itemsHtml = msgs.length
+        ? msgs.map(function (m) {
+          return '<div class="tc" style="margin:0 0 8px;border-left:3px solid ' + (m.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
+            '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + esc(m.title) + '</b><span style="font-size:11px;color:var(--mu)">' + (m.readAt ? 'Read' : 'New') + '</span></div>' +
+            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(m.body) + '</div>' +
+            '</div>';
+        }).join('')
+        : '<div style="font-size:12.5px;color:var(--mu);padding:8px 0">No direct messages from Admin yet. Submit questions or reports via <b>Contact Admin</b>.</div>';
+    } else {
+      itemsHtml = anns.length
+        ? anns.map(function (a) {
+          return '<div class="tc" style="margin:0 0 8px;border-left:3px solid var(--lav)">' +
+            '<b>' + esc(a.title) + '</b>' +
+            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(a.message) + '</div>' +
+            '</div>';
+        }).join('')
+        : '<div style="font-size:12.5px;color:var(--mu);padding:8px 0">No active portal announcements.</div>';
+    }
+    return '<div class="ws-mini-pop" id="ws-bell-popover">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+      '<b>Notifications</b>' +
+      '<button type="button" class="btn o" id="ws-bell-readall" style="padding:3px 9px;font-size:11.5px">Mark all read</button>' +
+      '</div>' +
+      '<div class="adm-tabs" style="margin:0 0 10px">' +
+      '<button type="button" class="adm-tab' + (tab === 'messages' ? ' on' : '') + '" data-bell-tab="messages">My Messages (' + msgs.length + ')</button>' +
+      '<button type="button" class="adm-tab' + (tab === 'announcements' ? ' on' : '') + '" data-bell-tab="announcements">Announcements (' + anns.length + ')</button>' +
+      '</div>' +
+      '<div>' + itemsHtml + '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">' +
+      '<button type="button" class="btn o" id="ws-bell-contact" style="padding:5px 10px;font-size:12px">Contact Admin</button>' +
+      '<button type="button" class="btn o" id="ws-bell-close" style="padding:5px 10px;font-size:12px">Close</button>' +
+      '</div></div>';
+  }
+
+  function wireTopbarExtensions(ctx) {
+    var esc = ctx.esc;
+    var annBtn = document.getElementById('ws-ann-dismiss');
+    if (annBtn) {
+      annBtn.onclick = function () {
+        dismissAnnouncement(annBtn.dataset.annId);
+        var bar = document.getElementById('ws-ann-bar');
+        if (bar) bar.remove();
+      };
+    }
+
+    var sndBtn = document.getElementById('ws-sound-btn');
+    if (sndBtn) {
+      sndBtn.onclick = function () {
+        var next = !isSoundEnabled();
+        setSoundEnabled(next);
+        sndBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        sndBtn.title = next ? 'Sound Effects: ON (click to mute)' : 'Sound Effects: OFF (click to enable)';
+        sndBtn.innerHTML = next
+          ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        if (next) playSound('run');
+      };
+    }
+
+    var bellWrap = document.getElementById('ws-bell-wrap');
+    var bellBtn = document.getElementById('ws-bell-btn');
+    if (bellWrap && bellBtn) {
+      var renderPop = function () {
+        var old = document.getElementById('ws-bell-popover');
+        if (old) old.remove();
+        if (uiState.popOpen !== 'bell') return;
+        bellWrap.insertAdjacentHTML('beforeend', renderBellPopoverHtml(esc));
+        var pop = document.getElementById('ws-bell-popover');
+        if (!pop) return;
+        pop.querySelectorAll('[data-bell-tab]').forEach(function (b) {
+          b.onclick = function () {
+            uiState.bellTab = b.dataset.bellTab;
+            renderPop();
+          };
+        });
+        var closeB = document.getElementById('ws-bell-close');
+        if (closeB) closeB.onclick = function () { uiState.popOpen = null; pop.remove(); };
+        var ctB = document.getElementById('ws-bell-contact');
+        if (ctB) ctB.onclick = function () { uiState.popOpen = null; pop.remove(); ctx.go('contact'); };
+        var raB = document.getElementById('ws-bell-readall');
+        if (raB) raB.onclick = async function () {
+          await ctx.authFetch('/api/notifications/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          }).catch(function () { });
+          uiState.unreadCount = 0;
+          uiState.notifications = uiState.notifications.map(function (n) { return Object.assign({}, n, { readAt: Date.now() }); });
+          var badge = document.getElementById('ws-bell-badge');
+          if (badge) badge.remove();
+          renderPop();
+        };
+      };
+
+      bellBtn.onclick = async function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (uiState.popOpen === 'bell') {
+          uiState.popOpen = null;
+          renderPop();
+          return;
+        }
+        uiState.popOpen = 'bell';
+        await refreshNotificationsAndAnnouncements(ctx.authFetch);
+        renderPop();
+        if (uiState.unreadCount > 0) playSound('notif');
+      };
+    }
+
+    var loWrap = document.getElementById('ws-lo-wrap');
+    var loBtn = document.getElementById('lo');
+    if (loWrap && loBtn) {
+      loBtn.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var old = document.getElementById('ws-lo-popover');
+        if (old) { old.remove(); uiState.popOpen = null; return; }
+        uiState.popOpen = 'logout';
+        loWrap.insertAdjacentHTML('beforeend',
+          '<div class="ws-mini-pop" id="ws-lo-popover" style="width:240px">' +
+          '<b style="font-size:14px">Sign out of WS Portal?</b>' +
+          '<p style="font-size:12.5px;color:var(--mu);margin:6px 0 12px">Your cloud progress and snippets are synced before sign-out.</p>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+          '<button type="button" class="btn o" id="ws-lo-cancel" style="padding:6px 12px;font-size:12.5px">Stay</button>' +
+          '<button type="button" class="btn" id="ws-lo-confirm" style="padding:6px 12px;font-size:12.5px">Logout</button>' +
+          '</div></div>'
+        );
+        var cBtn = document.getElementById('ws-lo-cancel');
+        var yBtn = document.getElementById('ws-lo-confirm');
+        if (cBtn) cBtn.onclick = function () {
+          uiState.popOpen = null;
+          var p = document.getElementById('ws-lo-popover');
+          if (p) p.remove();
+        };
+        if (yBtn) yBtn.onclick = function () {
+          uiState.popOpen = null;
+          ctx.doLogout();
+        };
+      };
+    }
+
+    refreshNotificationsAndAnnouncements(ctx.authFetch).then(function () {
+      var badge = document.getElementById('ws-bell-badge');
+      var bellBtnEl = document.getElementById('ws-bell-btn');
+      if (bellBtnEl) {
+        if (uiState.unreadCount > 0) {
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'ws-badge';
+            badge.id = 'ws-bell-badge';
+            bellBtnEl.appendChild(badge);
+          }
+          badge.textContent = uiState.unreadCount > 9 ? '9+' : String(uiState.unreadCount);
+          badge.style.display = '';
+        } else if (badge) {
+          badge.style.display = 'none';
+        }
+      }
+      if (!document.getElementById('ws-ann-bar')) {
+        var topEl = document.querySelector('#app > .top');
+        var annHtml = renderAnnouncementBarHtml(esc);
+        if (topEl && annHtml) {
+          topEl.insertAdjacentHTML('beforebegin', annHtml);
+          var ab = document.getElementById('ws-ann-dismiss');
+          if (ab) {
+            ab.onclick = function () {
+              dismissAnnouncement(ab.dataset.annId);
+              var bar = document.getElementById('ws-ann-bar');
+              if (bar) bar.remove();
+            };
+          }
+        }
+      }
+    }).catch(function () { });
+  }
+
+  function renderLinuxTerminalHtml(esc) {
+    var st = uiState.termState;
+    return '<div class="card gvp-panel" style="margin-top:16px">' +
+      '<div class="gvp-bar-between" style="margin-bottom:10px">' +
+      '<div><h3 style="margin:0;color:var(--lav-tx)">Interactive Linux Terminal Lab</h3>' +
+      '<div style="font-size:12.5px;color:var(--mu);margin-top:3px">Practice bash file, directory, pipe, grep, and permission commands in a safe virtual Linux workspace.</div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button type="button" class="btn o" id="ws-term-help" style="padding:5px 10px;font-size:12px">help</button>' +
+      '<button type="button" class="btn o" id="ws-term-ls" style="padding:5px 10px;font-size:12px">ls -la</button>' +
+      '<button type="button" class="btn o" id="ws-term-reset" style="padding:5px 10px;font-size:12px">Reset Workspace</button>' +
+      '</div></div>' +
+      '<div class="ws-term-box">' +
+      '<div class="ws-term-head"><span>student@ws-portal: <b style="color:#c4b5fd">' + esc(st.cwd) + '</b></span><span style="color:#94a3b8">Virtual POSIX Shell</span></div>' +
+      '<div class="ws-term-log" id="ws-term-log">' + esc(st.log.join('\n')) + '</div>' +
+      '<form class="ws-term-input-row" id="ws-term-form">' +
+      '<span style="color:#a78bfa;font-weight:700">' + esc(st.cwd) + ' $</span>' +
+      '<input id="ws-term-input" type="text" autocomplete="off" spellcheck="false" placeholder="Enter Linux command (e.g., pwd, ls -la, cat notes.log | grep ERROR)">' +
+      '<button type="submit" class="btn" style="padding:5px 12px;font-size:12.5px">Run</button>' +
+      '</form></div></div>';
+  }
+
+  function wireLinuxTerminal(authFetchOrOpts) {
+    var fetcher = (typeof authFetchOrOpts === 'function')
+      ? authFetchOrOpts
+      : ((authFetchOrOpts && typeof authFetchOrOpts.authFetch === 'function') ? authFetchOrOpts.authFetch : fetch);
+    var form = document.getElementById('ws-term-form');
+    var inp = document.getElementById('ws-term-input');
+    var logEl = document.getElementById('ws-term-log');
+    if (!form || !inp || !logEl) return;
+
+    var execCmd = async function (cmdText) {
+      var cmd = String(cmdText || '').trim();
+      if (!cmd) return;
+      var st = uiState.termState;
+      st.log.push(st.cwd + ' $ ' + cmd);
+      try {
+        var r = await fetcher('/api/linux/terminal', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: cmd, state: { cwd: st.cwd, fs: st.fs } })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (d.cleared) {
+          st.log = ['Terminal cleared.'];
+        } else {
+          if (d.cwd) st.cwd = d.cwd;
+          if (d.fs) st.fs = d.fs;
+          if (d.out) st.log.push(d.out);
+          else if (d.err) st.log.push('Error: ' + d.err);
+        }
+        playSound(d.ok ? 'run' : 'error');
+      } catch (e) {
+        st.log.push('Terminal connection error: ' + (e.message || 'network failure'));
+        playSound('error');
+      }
+      if (st.log.length > 160) st.log = st.log.slice(-160);
+      logEl.textContent = st.log.join('\n');
+      logEl.scrollTop = logEl.scrollHeight;
+      var hdr = document.querySelector('.ws-term-head b');
+      if (hdr) hdr.textContent = st.cwd;
+      var promptSpan = form.querySelector('span');
+      if (promptSpan) promptSpan.textContent = st.cwd + ' $';
+    };
+
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var val = inp.value;
+      inp.value = '';
+      execCmd(val);
+    };
+    var helpB = document.getElementById('ws-term-help');
+    if (helpB) helpB.onclick = function () { execCmd('help'); };
+    var lsB = document.getElementById('ws-term-ls');
+    if (lsB) lsB.onclick = function () { execCmd('ls -la'); };
+    var rsB = document.getElementById('ws-term-reset');
+    if (rsB) rsB.onclick = function () {
+      uiState.termState = { cwd: '/home/student', fs: null, history: [], log: ['Workspace reset cleanly.'] };
+      logEl.textContent = uiState.termState.log.join('\n');
+    };
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function renderContactScreen(ctx) {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var esc = ctx.esc;
+    if (!uiState.fbLoaded) {
+      uiState.fbLoaded = true;
+      ctx.authFetch('/api/feedback', { credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          if (d && d.ok) { uiState.fbItems = d.items || []; if (ctx.getView() === 'contact') renderContactScreen(ctx); }
+        }).catch(function () { });
+    }
+
+    var historyHtml = (uiState.fbItems || []).length
+      ? uiState.fbItems.map(function (fb) {
+        return '<div class="tc" style="margin-top:8px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><span class="tag Unlocked" style="margin:0">' + esc(fb.category) + '</span> <b>' + esc(fb.subject) + '</b></div>' +
+          '<span class="tag ' + (fb.status === 'Resolved' ? 'Completed' : 'InProgress') + '" style="margin:0">' + esc(fb.status) + '</span>' +
+          '</div>' +
+          '<p style="margin:8px 0 0;font-size:13.5px">' + esc(fb.message) + '</p>' +
+          (fb.adminReply ? '<div class="mob-banner" style="margin-top:8px"><b>Admin Reply:</b> ' + esc(fb.adminReply) + '</div>' : '') +
+          '</div>';
+      }).join('')
+      : '<p style="color:var(--mu);font-size:13px;margin:6px 0 0">No feedback tickets submitted yet.</p>';
+
+    app.innerHTML = ctx.topbar('<span>CONTACT ADMIN &amp; FEEDBACK</span>') +
+      '<div class="wrap gvp-fade-in">' +
+      '<div class="apt-head"><button type="button" class="btn o" id="ct-back">← Home</button></div>' +
+      '<div class="card gvp-panel">' +
+      '<h2 style="margin:0 0 6px">Contact Portal Admin</h2>' +
+      '<p style="color:var(--mu);font-size:13.5px;margin:0 0 12px">Report bugs, test-case errors, question clarifications, or improvement suggestions using your verified <b>' + esc(ctx.userEmail || 'institutional') + '</b> account.</p>' +
+      '<div id="ct-status"></div>' +
+      '<div class="pln-row">' +
+      '<select id="ct-cat"><option value="Bug">Bug</option><option value="Error">Error</option><option value="Suggestion">Suggestion</option><option value="Question">Question</option><option value="Other">Other</option></select>' +
+      '<input id="ct-subj" type="text" placeholder="Short subject / question ID">' +
+      '</div>' +
+      '<textarea id="ct-msg" rows="4" placeholder="Describe the issue, question, or feedback clearly..." style="width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+      '<div style="margin-top:10px"><button type="button" class="btn" id="ct-send">Send Feedback</button></div>' +
+      '</div>' +
+      '<div class="card gvp-panel" style="margin-top:16px">' +
+      '<h3 style="margin:0 0 6px">My Submitted Tickets</h3>' + historyHtml +
+      '</div></div>' + ctx.foot;
+
+    ctx.wireTop();
+    var bk = document.getElementById('ct-back');
+    if (bk) bk.onclick = function () { ctx.go('home'); };
+    var sendB = document.getElementById('ct-send');
+    if (sendB) sendB.onclick = async function () {
+      var cat = (document.getElementById('ct-cat') || {}).value || 'Other';
+      var subj = ((document.getElementById('ct-subj') || {}).value || '').trim();
+      var msg = ((document.getElementById('ct-msg') || {}).value || '').trim();
+      var stEl = document.getElementById('ct-status');
+      if (msg.length < 4) {
+        if (stEl) stEl.innerHTML = '<div class="warn" style="margin-bottom:10px">Please write at least 4 characters.</div>';
+        return;
+      }
+      sendB.disabled = true;
+      var r = await ctx.authFetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: cat, subject: subj, message: msg })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      sendB.disabled = false;
+      if (r.ok && d.ok) {
+        playSound('pass');
+        uiState.fbItems.unshift(d.item);
+        renderContactScreen(ctx);
+      } else {
+        playSound('error');
+        if (stEl) stEl.innerHTML = '<div class="warn" style="margin-bottom:10px">' + esc(d.err || 'Failed to send feedback.') + '</div>';
+      }
+    };
+  }
+
+  function renderMyProgressScreen(ctx) {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var esc = ctx.esc;
+    var P = ctx.P || {};
+    var sumSets = function (keys) {
+      var done = 0, total = 0;
+      keys.forEach(function (k) {
+        var tr = P[k] || {};
+        done += Object.keys(tr.done || {}).length;
+        total += ctx.nLv(k);
+      });
+      return { done: done, total: total };
+    };
+    var cStats = sumSets(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']);
+    var pyStats = sumSets(['py1', 'py2', 'py3', 'py4', 'py5', 'py6']);
+    var jvStats = sumSets(['jv1', 'jv2', 'jv3', 'jv4', 'jv5']);
+    var cppStats = sumSets(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5']);
+    var aptRes = (P.apt && P.apt.levelResults) ? Object.keys(P.apt.levelResults).length : 0;
+    var linWatched = Object.keys((ctx.linuxState && ctx.linuxState.linuxWatched) || {}).length;
+
+    var cards = [
+      { title: 'C Programming', stat: cStats.done + ' / ' + cStats.total + ' Sets Passed', action: function () { ctx.go('cprog'); } },
+      { title: 'Python', stat: pyStats.done + ' / ' + pyStats.total + ' Sets Passed', action: function () { ctx.setLang('py'); ctx.go('lang'); } },
+      { title: 'Java', stat: jvStats.done + ' / ' + jvStats.total + ' Sets Passed', action: function () { ctx.setLang('java'); ctx.go('lang'); } },
+      { title: 'C++', stat: cppStats.done + ' / ' + cppStats.total + ' Sets Passed', action: function () { ctx.setLang('cpp'); ctx.go('lang'); } },
+      { title: 'SQL / Database', stat: (ctx.sqlPassedCount || 0) + ' Questions Passed', action: function () { ctx.go('sqllevels'); } },
+      { title: 'Aptitude', stat: aptRes + ' / 14 Level Assessments Taken', action: function () { ctx.go('aptitude'); } },
+      { title: 'Linux Lab', stat: linWatched + ' Videos Watched · Terminal Active', action: function () { ctx.go('linux'); } },
+      { title: 'Data Structures & Algorithms', stat: (ctx.dsaSolvedCount || 0) + ' Problems Solved', action: function () { ctx.go('dsa'); } }
+    ];
+
+    app.innerHTML = ctx.topbar('<span>MY PROGRESS</span>') +
+      '<div class="wrap gvp-fade-in">' +
+      '<div class="apt-head"><button type="button" class="btn o" id="mp-back">← Home</button></div>' +
+      '<div class="card gvp-panel" style="margin-bottom:16px">' +
+      '<h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
+      '<p style="margin:0;color:var(--mu);font-size:13.5px">Live assessment counts synced across PostgreSQL and Cloud Firestore for <b>' + esc(ctx.userEmail || ctx.userName) + '</b>. All courses and levels are open to explore anytime.</p>' +
+      '</div>' +
+      '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' +
+      cards.map(function (c, i) {
+        return '<div class="card gvp-course-card">' +
+          '<h3 style="margin:0 0 6px">' + esc(c.title) + '</h3>' +
+          '<p style="font-weight:700;color:var(--lav-tx);margin:0 0 12px">' + esc(c.stat) + '</p>' +
+          '<button type="button" class="btn o" data-mp-go="' + i + '">Open Course →</button>' +
+          '</div>';
+      }).join('') +
+      '</div></div>' + ctx.foot;
+
+    ctx.wireTop();
+    var bk = document.getElementById('mp-back');
+    if (bk) bk.onclick = function () { ctx.go('home'); };
+    app.querySelectorAll('[data-mp-go]').forEach(function (b) {
+      b.onclick = function () {
+        var idx = Number(b.dataset.mpGo || 0);
+        if (cards[idx]) cards[idx].action();
+      };
+    });
+  }
+
+  function renderAdminExtraTab(tabName, ctx) {
+    var esc = ctx.esc;
+    if (tabName === 'announcements') {
+      var list = (uiState.annAdminItems || []).map(function (a) {
+        return '<div class="tc" style="margin-top:8px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><b>' + esc(a.title) + '</b> <span class="tag ' + (a.active ? 'Completed' : 'Locked') + '">' + (a.active ? 'Active' : 'Hidden') + '</span></div>' +
+          '<div style="display:flex;gap:6px">' +
+          '<button type="button" class="btn o" style="padding:4px 10px;font-size:12px" data-ann-toggle="' + esc(a.id) + '" data-ann-act="' + (a.active ? '0' : '1') + '">' + (a.active ? 'Hide' : 'Activate') + '</button>' +
+          '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-ann-del="' + esc(a.id) + '">Delete</button>' +
+          '</div></div>' +
+          '<p style="margin:6px 0 0;font-size:13px;color:var(--mu)">' + esc(a.message) + '</p>' +
+          '</div>';
+      }).join('');
+      return '<div class="card"><h2>Publish Announcements</h2>' +
+        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Published announcements appear in the top dismissible bar and notify students in the Notification Bell.</p>' +
+        '<div id="adm-ann-msg"></div>' +
+        '<div class="pln-row"><input id="adm-ann-title" placeholder="Announcement Title"><button type="button" class="btn" id="adm-ann-pub">Publish Announcement</button></div>' +
+        '<textarea id="adm-ann-body" rows="2" placeholder="Write announcement message..." style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+        (list || '<p style="color:var(--mu);font-size:13px;margin-top:10px">No announcements created yet.</p>') +
+        '</div>';
+    }
+
+    if (tabName === 'feedback') {
+      var tickets = (uiState.fbAdminItems || []).map(function (fb) {
+        return '<div class="tc" style="margin-top:10px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><span class="tag Unlocked" style="margin:0">' + esc(fb.category) + '</span> <b>' + esc(fb.subject) + '</b> <span style="font-size:12px;color:var(--mu)">by ' + esc(fb.studentEmail) + '</span></div>' +
+          '<span class="tag ' + (fb.status === 'Resolved' ? 'Completed' : 'InProgress') + '">' + esc(fb.status) + '</span>' +
+          '</div>' +
+          '<p style="margin:8px 0;font-size:13.5px">' + esc(fb.message) + '</p>' +
+          '<div class="pln-row">' +
+          '<input id="adm-fb-rep-' + esc(fb.id) + '" placeholder="Write admin reply..." value="' + esc(fb.adminReply || '') + '">' +
+          '<select id="adm-fb-st-' + esc(fb.id) + '"><option value="Open"' + (fb.status === 'Open' ? ' selected' : '') + '>Open</option><option value="In Review"' + (fb.status === 'In Review' ? ' selected' : '') + '>In Review</option><option value="Resolved"' + (fb.status === 'Resolved' ? ' selected' : '') + '>Resolved</option></select>' +
+          '<button type="button" class="btn" data-adm-fb-save="' + esc(fb.id) + '">Send Reply &amp; Update</button>' +
+          '</div></div>';
+      }).join('');
+      return '<div class="card"><h2>Student Feedback Inbox (' + (uiState.fbAdminItems || []).length + ')</h2>' +
+        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Replies automatically deliver a message into the student Notification Bell.</p>' +
+        (tickets || '<p style="color:var(--mu);font-size:13px">No feedback tickets yet.</p>') +
+        '</div>';
+    }
+
+    if (tabName === 'questions') {
+      var impHtml = (uiState.pdfImportItems || []).length
+        ? '<div class="card" style="margin-top:12px;border-color:var(--lav-bd)">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<h3 style="margin:0">Review Extracted Questions Before Publishing (' + uiState.pdfImportItems.length + ')</h3>' +
+          '<button type="button" class="btn" id="adm-pdf-publish">Publish Checked Questions to Question Bank</button>' +
+          '</div>' +
+          uiState.pdfImportItems.map(function (q, idx) {
+            return '<div class="tc" style="margin-top:10px">' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
+              '<input type="checkbox" checked data-pdf-chk="' + idx + '"> <b>Question #' + (idx + 1) + '</b>' +
+              '</div>' +
+              '<div class="pln-row">' +
+              '<input data-pdf-fld="title" data-pdf-idx="' + idx + '" value="' + esc(q.title) + '" placeholder="Title">' +
+              '<select data-pdf-fld="difficulty" data-pdf-idx="' + idx + '"><option value="Easy"' + (q.difficulty === 'Easy' ? ' selected' : '') + '>Easy</option><option value="Medium"' + (q.difficulty === 'Medium' ? ' selected' : '') + '>Medium</option><option value="Hard"' + (q.difficulty === 'Hard' ? ' selected' : '') + '>Hard</option></select>' +
+              '</div>' +
+              '<textarea data-pdf-fld="description" data-pdf-idx="' + idx + '" rows="2" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' + esc(q.description) + '</textarea>' +
+              '<div class="pln-row" style="margin-top:6px">' +
+              '<input data-pdf-fld="sampleInput" data-pdf-idx="' + idx + '" value="' + esc(q.sampleInput || '') + '" placeholder="Sample Input">' +
+              '<input data-pdf-fld="expectedOutput" data-pdf-idx="' + idx + '" value="' + esc(q.expectedOutput || '') + '" placeholder="Sample Output">' +
+              '</div></div>';
+          }).join('') +
+          '</div>'
+        : '';
+
+      var cqHtml = (uiState.customQuestions || []).map(function (q) {
+        return '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div><b>' + esc(q.title) + '</b> <span class="tag Unlocked">' + esc(String(q.course || '').toUpperCase()) + ' L' + Number(q.level || 1) + '</span> <span class="tag">' + esc(q.difficulty || 'Easy') + '</span></div>' +
+          '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-cq-del="' + esc(q.id) + '">Delete</button>' +
+          '</div>';
+      }).join('');
+
+      return '<div class="card"><h2>PDF Question Import &amp; Question Manager</h2>' +
+        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Upload a multi-question PDF (or paste raw text for OCR fallback), review &amp; edit every detected question below, then publish cleanly.</p>' +
+        (uiState.pdfMsg ? '<div class="mob-banner" style="margin-bottom:10px">' + esc(uiState.pdfMsg) + '</div>' : '') +
+        '<div class="pln-row">' +
+        '<select id="adm-pdf-course"><option value="c">C Programming</option><option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="dsa">DSA</option></select>' +
+        '<input id="adm-pdf-level" type="number" min="1" max="10" value="1" placeholder="Level">' +
+        '<input id="adm-pdf-file" type="file" accept=".pdf,application/pdf">' +
+        '<button type="button" class="btn" id="adm-pdf-extract">Extract PDF Questions</button>' +
+        '</div>' +
+        '<textarea id="adm-pdf-raw" rows="3" placeholder="Optional: Paste raw or OCR-extracted question text here to structure into reviewable questions..." style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit">' + esc(uiState.pdfRawPreview || '') + '</textarea>' +
+        impHtml +
+        '<h3 style="margin:16px 0 6px">Add Single Custom Question</h3>' +
+        '<div class="pln-row">' +
+        '<input id="adm-cq-title" placeholder="Question Title">' +
+        '<select id="adm-cq-course"><option value="c">C</option><option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="dsa">DSA</option></select>' +
+        '<select id="adm-cq-diff"><option value="Easy">Easy</option><option value="Medium">Medium</option><option value="Hard">Hard</option></select>' +
+        '</div>' +
+        '<textarea id="adm-cq-desc" rows="2" placeholder="Problem statement..." style="width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+        '<div class="pln-row" style="margin-top:6px">' +
+        '<input id="adm-cq-in" placeholder="Sample Input">' +
+        '<input id="adm-cq-out" placeholder="Expected Output">' +
+        '<button type="button" class="btn" id="adm-cq-add">+ Add Question</button>' +
+        '</div>' +
+        '<h3 style="margin:16px 0 6px">Published Custom Questions (' + (uiState.customQuestions || []).length + ')</h3>' +
+        (cqHtml || '<p style="color:var(--mu);font-size:13px">No custom questions published yet.</p>') +
+        '</div>';
+    }
+    return '';
+  }
+
+  async function loadAdminExtras(admFetch) {
+    try {
+      var r1 = await admFetch('/api/admin/announcements');
+      var d1 = await r1.json().catch(function () { return {}; });
+      if (d1 && d1.ok) uiState.annAdminItems = d1.announcements || [];
+    } catch (_) { }
+    try {
+      var r2 = await admFetch('/api/admin/feedback');
+      var d2 = await r2.json().catch(function () { return {}; });
+      if (d2 && d2.ok) uiState.fbAdminItems = d2.items || [];
+    } catch (_) { }
+    try {
+      var r3 = await admFetch('/api/admin/questions');
+      var d3 = await r3.json().catch(function () { return {}; });
+      if (d3 && d3.ok) uiState.customQuestions = d3.questions || [];
+    } catch (_) { }
+  }
+
+  function wireAdminExtraHandlers(admFetch, rerender) {
+    var pubBtn = document.getElementById('adm-ann-pub');
+    if (pubBtn) pubBtn.onclick = async function () {
+      var title = ((document.getElementById('adm-ann-title') || {}).value || '').trim();
+      var message = ((document.getElementById('adm-ann-body') || {}).value || '').trim();
+      var r = await admFetch('/api/admin/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, message: message, active: true })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.ok) {
+        uiState.annAdminItems = d.announcements || [];
+        uiState.announcements = (d.announcements || []).filter(function (x) { return x.active; });
+        rerender();
+      } else {
+        var m = document.getElementById('adm-ann-msg');
+        if (m) m.innerHTML = '<div class="warn">' + ((d && d.err) || 'Failed to publish.') + '</div>';
+      }
+    };
+
+    document.querySelectorAll('[data-ann-toggle]').forEach(function (b) {
+      b.onclick = async function () {
+        var item = (uiState.annAdminItems || []).find(function (x) { return x.id === b.dataset.annToggle; });
+        if (!item) return;
+        var r = await admFetch('/api/admin/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, title: item.title, message: item.message, active: b.dataset.annAct === '1' })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { uiState.annAdminItems = d.announcements || []; rerender(); }
+      };
+    });
+
+    document.querySelectorAll('[data-ann-del]').forEach(function (b) {
+      b.onclick = async function () {
+        var r = await admFetch('/api/admin/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id: b.dataset.annDel })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { uiState.annAdminItems = d.announcements || []; rerender(); }
+      };
+    });
+
+    document.querySelectorAll('[data-adm-fb-save]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.dataset.admFbSave;
+        var rep = (document.getElementById('adm-fb-rep-' + id) || {}).value || '';
+        var st = (document.getElementById('adm-fb-st-' + id) || {}).value || 'In Review';
+        var r = await admFetch('/api/admin/feedback/reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, status: st, adminReply: rep })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { uiState.fbAdminItems = d.items || []; rerender(); }
+      };
+    });
+
+    var extBtn = document.getElementById('adm-pdf-extract');
+    if (extBtn) extBtn.onclick = async function () {
+      var fileInp = document.getElementById('adm-pdf-file');
+      var rawTxt = ((document.getElementById('adm-pdf-raw') || {}).value || '').trim();
+      var course = (document.getElementById('adm-pdf-course') || {}).value || 'c';
+      var level = Number((document.getElementById('adm-pdf-level') || {}).value || 1) || 1;
+      var payload = { course: course, level: level, rawText: rawTxt };
+      if (fileInp && fileInp.files && fileInp.files[0]) {
+        payload.pdfBase64 = await new Promise(function (resolve, reject) {
+          var rd = new FileReader();
+          rd.onload = function () { resolve(String(rd.result || '')); };
+          rd.onerror = function () { reject(new Error('Failed reading PDF file.')); };
+          rd.readAsDataURL(fileInp.files[0]);
+        });
+      }
+      extBtn.disabled = true;
+      var r = await admFetch('/api/admin/pdf-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      var d = await r.json().catch(function () { return {}; });
+      extBtn.disabled = false;
+      uiState.pdfRawPreview = d.rawTextPreview || d.rawText || rawTxt;
+      if (r.ok && d.ok) {
+        uiState.pdfImportItems = d.questions || [];
+        uiState.pdfMsg = 'Extracted ' + uiState.pdfImportItems.length + ' question(s) via ' + (d.extractionMethod || 'parser') + '. Review and edit below before publishing.';
+      } else {
+        uiState.pdfImportItems = [];
+        uiState.pdfMsg = (d && d.err) || 'Extraction failed.';
+      }
+      rerender();
+    };
+
+    var pubPdfBtn = document.getElementById('adm-pdf-publish');
+    if (pubPdfBtn) pubPdfBtn.onclick = async function () {
+      var selected = [];
+      uiState.pdfImportItems.forEach(function (q, idx) {
+        var chk = document.querySelector('[data-pdf-chk="' + idx + '"]');
+        if (chk && !chk.checked) return;
+        var clone = Object.assign({}, q);
+        document.querySelectorAll('[data-pdf-idx="' + idx + '"]').forEach(function (el) {
+          clone[el.dataset.pdfFld] = el.value;
+        });
+        clone.hiddenTests = (clone.sampleInput && clone.expectedOutput) ? [{ input: clone.sampleInput, output: clone.expectedOutput }] : [];
+        selected.push(clone);
+      });
+      if (!selected.length) return;
+      var r = await admFetch('/api/admin/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questions: selected })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.ok) {
+        uiState.customQuestions = d.questions || [];
+        uiState.pdfImportItems = [];
+        uiState.pdfRawPreview = '';
+        uiState.pdfMsg = 'Published ' + Number(d.savedCount || selected.length) + ' imported question(s) to database.';
+        rerender();
+      }
+    };
+
+    var addCq = document.getElementById('adm-cq-add');
+    if (addCq) addCq.onclick = async function () {
+      var title = ((document.getElementById('adm-cq-title') || {}).value || '').trim();
+      var course = (document.getElementById('adm-cq-course') || {}).value || 'c';
+      var difficulty = (document.getElementById('adm-cq-diff') || {}).value || 'Easy';
+      var description = ((document.getElementById('adm-cq-desc') || {}).value || '').trim();
+      var sampleInput = (document.getElementById('adm-cq-in') || {}).value || '';
+      var expectedOutput = (document.getElementById('adm-cq-out') || {}).value || '';
+      var r = await admFetch('/api/admin/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title,
+          course: course,
+          level: 1,
+          difficulty: difficulty,
+          description: description,
+          sampleInput: sampleInput,
+          expectedOutput: expectedOutput,
+          hiddenTests: sampleInput && expectedOutput ? [{ input: sampleInput, output: expectedOutput }] : []
+        })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.ok) {
+        uiState.customQuestions = d.questions || [];
+        uiState.pdfMsg = 'Added custom question "' + title + '".';
+        rerender();
+      } else {
+        uiState.pdfMsg = (d && d.err) || 'Failed to add question.';
+        rerender();
+      }
+    };
+
+    document.querySelectorAll('[data-adm-cq-del]').forEach(function (b) {
+      b.onclick = async function () {
+        var r = await admFetch('/api/admin/questions/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: b.dataset.admCqDel })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { uiState.customQuestions = d.questions || []; rerender(); }
+      };
+    });
+  }
+
+  global.GvpSound = {
+    isEnabled: isSoundEnabled,
+    setEnabled: setSoundEnabled,
+    play: playSound
+  };
+  global.GvpFullscreen = {
+    toggle: toggleFullscreen
+  };
+  global.GvpWsFeaturesUI = {
+    state: uiState,
+    refreshNotificationsAndAnnouncements: refreshNotificationsAndAnnouncements,
+    renderAnnouncementBarHtml: renderAnnouncementBarHtml,
+    wireTopbarExtensions: wireTopbarExtensions,
+    renderLinuxTerminalHtml: renderLinuxTerminalHtml,
+    wireLinuxTerminal: wireLinuxTerminal,
+    renderContactScreen: renderContactScreen,
+    renderMyProgressScreen: renderMyProgressScreen,
+    renderAdminExtraTab: renderAdminExtraTab,
+    loadAdminExtras: loadAdminExtras,
+    wireAdminExtraHandlers: wireAdminExtraHandlers
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

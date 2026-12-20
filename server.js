@@ -11,6 +11,7 @@ const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 const { handleCodeLibraryRoute } = require('./code-library-backend');
 const { handleSqlRoute } = require('./sql-backend');
+const { handleWsFeaturesRoute } = require('./ws-features-backend');
 const { getDbInfo } = require('./central-db');
 
 const PORT = process.env.PORT || 3001;
@@ -370,6 +371,7 @@ async function requestHandler(req, res) {
       reqUrl.pathname === '/api/admin/activity/export' ||
       reqUrl.pathname === '/api/admin/students/block' ||
       reqUrl.pathname === '/api/admin/students/delete' ||
+      reqUrl.pathname === '/api/admin/students/migrate-progress' ||
       reqUrl.pathname === '/api/admin/students/export'
     ) {
       const handled = await handleAdminActivityRoute(req, reqUrl, res, sendJson, checkAdminAuth, readPortalUsersMap);
@@ -384,15 +386,32 @@ async function requestHandler(req, res) {
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/code/')) {
-      handleCodeRoute(req, reqUrl, res, sendJson);
+      await handleCodeRoute(req, reqUrl, res, sendJson);
       return;
     }
     if (reqUrl.pathname.startsWith('/api/aptitude/mcq') || reqUrl.pathname.startsWith('/api/admin/aptitude/mcq')) {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save' || reqUrl.pathname === '/api/code-library/item') {
+    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save' || reqUrl.pathname === '/api/code-library/item' || reqUrl.pathname === '/api/code-library/delete') {
       const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
+    if (
+      reqUrl.pathname === '/api/linux/terminal' ||
+      reqUrl.pathname === '/api/announcements' ||
+      reqUrl.pathname.startsWith('/api/admin/announcements') ||
+      reqUrl.pathname === '/api/notifications' ||
+      reqUrl.pathname === '/api/notifications/read' ||
+      reqUrl.pathname === '/api/feedback' ||
+      reqUrl.pathname === '/api/admin/feedback' ||
+      reqUrl.pathname === '/api/admin/feedback/reply' ||
+      reqUrl.pathname === '/api/questions/custom' ||
+      reqUrl.pathname === '/api/admin/questions' ||
+      reqUrl.pathname === '/api/admin/questions/delete' ||
+      reqUrl.pathname === '/api/admin/pdf-import'
+    ) {
+      const handled = await handleWsFeaturesRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/sql/')) {
@@ -456,7 +475,7 @@ async function requestHandler(req, res) {
           res.end(`Server Error: ${err.code}`);
         }
       } else {
-        const isProdCache = !!(process.env.RENDER || process.env.NODE_ENV === 'production');
+        const isProdCache = !!(process.env.VERCEL || process.env.NODE_ENV === 'production');
         const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.json', '.svg', '.xml', '.txt']);
         const headers = {
           'Content-Type': reqUrl.pathname === '/manifest.json'
@@ -522,9 +541,9 @@ if (require.main === module) {
   ensureBooted()
     .then((authBoot) => {
       server.listen(PORT, () => {
-        console.log(`WS PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, persistent=${authBoot.renderPersistentReady}, adminConfigured=${authBoot.adminConfigured})`);
-        if (!authBoot.renderPersistentReady && (process.env.RENDER || process.env.NODE_ENV === 'production')) {
-          console.warn('[STORAGE WARNING] Running with ephemeral container SQLite storage. Set DATABASE_URL (PostgreSQL) or DATA_DIR (Render Persistent Disk) so registered accounts and progress persist across redeploys and restarts.');
+        console.log(`WS PORTAL server running at http://localhost:${PORT} (db=${authBoot.driver}, users=${authBoot.usersCount}, persistent=${authBoot.persistentReady}, adminConfigured=${authBoot.adminConfigured})`);
+        if (!authBoot.persistentReady && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+          console.warn('[STORAGE WARNING] Running without external PostgreSQL storage. Set DATABASE_URL so registered accounts and progress persist across deployments and restarts.');
         }
       });
     })

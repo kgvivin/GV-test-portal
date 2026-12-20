@@ -6,12 +6,13 @@
       loaded: false,
       loading: false,
       prereqMode: 'open',
-      manualUnlock: false,
+      manualUnlock: true,
       rootUnlocked: true,
       lockReason: '',
       levels: [],
+      expandedLevels: { dsa1: true },
       selectedLevelId: '',
-      tab: 'videos',
+      tab: 'coding',
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -34,7 +35,9 @@
     wireTop: () => {},
     runC: null,
     testLangCode: null,
-    runLangCode: null
+    runLangCode: null,
+    isMobileUiUxEnabled: () => true,
+    isMobileProgrammingAllowed: () => false
   };
 
   function init(cfg) {
@@ -46,12 +49,13 @@
       loaded: false,
       loading: false,
       prereqMode: 'open',
-      manualUnlock: false,
+      manualUnlock: true,
       rootUnlocked: true,
       lockReason: '',
       levels: [],
+      expandedLevels: { dsa1: true },
       selectedLevelId: '',
-      tab: 'videos',
+      tab: 'coding',
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -114,13 +118,13 @@
     const levels = state.dsa.levels || [];
     const selLv = levels.find(l => l.id === state.dsa.selectedLevelId) || null;
 
-    if (selLv && selLv.unlocked) {
+    if (selLv) {
       const p = selLv.progress || { videosWatched: {}, problemsPassed: {}, codingPassed: false, assessment: null };
       const problems = Array.isArray(selLv.codingProblems) ? selLv.codingProblems : [];
       const idx = Math.max(0, Math.min(problems.length - 1, state.dsa.problemIdx || 0));
       state.dsa.problemIdx = idx;
       const prob = problems[idx] || null;
-      const tab = 'videos';
+      const tab = state.dsa.tab === 'videos' ? 'videos' : 'coding';
       let inner = '';
 
       if (tab === 'videos') {
@@ -209,7 +213,9 @@
             '<div style="margin-top:6px"><b>Expected Output:</b><pre>' + esc(prob.expectedOutput || '') + '</pre></div></div>' +
             (prob.hint ? '<div style="margin-top:10px"><button type="button" class="btn o gvp-xs-btn" id="dsa-hint-btn">' + (state.dsa.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (state.dsa.showHint ? '<div class="given" style="margin-top:6px">' + esc(prob.hint) + '</div>' : '') + '</div>' : '') +
             '</div>' +
-            '<div class="card gvp-panel">' +
+            '<div class="card gvp-panel ws-dsa-editor-card">' +
+            '<div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>DSA coding editor &amp; execution on mobile are disabled by the Administrator. Video Lessons remain accessible above, or open WS Portal on a Desktop/Laptop to write and validate solutions.</div>' +
+            '<div class="ws-dsa-ed-wrap">' +
             '<div class="gvp-bar-between" style="margin-bottom:8px"><b>Code Editor</b>' +
             '<select id="dsa-lang-sel" style="padding:5px 10px;border-radius:7px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
             '<option value="c"' + (lang === 'c' ? ' selected' : '') + '>C (JSCPP)</option>' +
@@ -226,20 +232,31 @@
             '</div>' +
             runHtml +
             testResHtml +
-            '</div></div>';
+            '</div></div></div>';
         }
       }
 
+      const dsaMobUx = typeof host.isMobileUiUxEnabled === 'function' ? host.isMobileUiUxEnabled(selLv.id) : true;
+      const dsaMobProg = typeof host.isMobileProgrammingAllowed === 'function' ? host.isMobileProgrammingAllowed(selLv.id) : false;
+
       app.innerHTML = host.topbar('<span>DSA · ' + esc(selLv.title) + '</span>') +
-        '<div class="wrap gvp-fade-in">' +
-        '<div class="apt-head"><button type="button" class="btn o" id="dsa-back-levels">← DSA Levels</button>' +
-        '<span class="tag ' + (p.assessment && p.assessment.passed ? 'Completed' : 'Unlocked') + '">' + (p.assessment && p.assessment.passed ? 'Completed ✓' : (p.passedCount || 0) + ' / ' + (p.totalProblems || 0) + ' Problems') + '</span></div>' +
+        '<div class="wrap gvp-fade-in" id="dsa-workspace-root" data-ws-mob-ux="' + (dsaMobUx ? 'on' : 'off') + '" data-ws-mob-prog="' + (dsaMobProg ? 'on' : 'off') + '">' +
+        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="dsa-back-levels">← DSA Roadmap</button>' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+        '<button type="button" class="btn o gvp-xs-btn" id="dsa-fs-btn">⛶ Fullscreen</button>' +
+        '<span class="tag ' + (p.assessment && p.assessment.passed ? 'Completed' : 'Unlocked') + '">' + (p.assessment && p.assessment.passed ? 'Completed ✓' : (p.passedCount || 0) + ' / ' + (p.totalProblems || 0) + ' Problems Solved') + '</span>' +
+        '</div></div>' +
         '<h2 style="margin:0 0 8px">' + esc(selLv.title) + '</h2>' +
         '<div class="adm-tabs">' +
-        '<button type="button" class="adm-tab on" data-dsa-tab="videos">Video Lessons</button>' +
+        '<button type="button" class="adm-tab' + (tab === 'coding' ? ' on' : '') + '" data-dsa-tab="coding">Coding Practice &amp; Problems (' + problems.length + ')</button>' +
+        '<button type="button" class="adm-tab' + (tab === 'videos' ? ' on' : '') + '" data-dsa-tab="videos">Video Lessons (' + (selLv.videos || []).length + ')</button>' +
         '</div>' + inner + '</div>' + host.foot;
 
       host.wireTop();
+      const fsBtn = document.getElementById('dsa-fs-btn');
+      if (fsBtn && typeof host.toggleFullscreen === 'function') {
+        fsBtn.onclick = () => host.toggleFullscreen(document.getElementById('dsa-workspace-root'));
+      }
       const backBtn = document.getElementById('dsa-back-levels');
       if (backBtn) backBtn.onclick = () => { state.dsa.selectedLevelId = ''; state.dsa.runOut = null; state.dsa.submitRes = null; renderDsaScreen(); };
       app.querySelectorAll('[data-dsa-tab]').forEach(b => b.onclick = () => { state.dsa.tab = b.dataset.dsaTab; renderDsaScreen(); });
@@ -288,6 +305,11 @@
 
       const runBtn = document.getElementById('dsa-code-run');
       if (runBtn && prob) runBtn.onclick = async () => {
+        if (typeof window !== 'undefined' && window.innerWidth <= 767 && typeof host.isMobileProgrammingAllowed === 'function' && !host.isMobileProgrammingAllowed(selLv.id)) {
+          state.dsa.runOut = { lang: state.dsa.lang || 'c', out: '', err: 'Mobile Programming is disabled by Administrator.', ok: false };
+          renderDsaScreen();
+          return;
+        }
         const lang = state.dsa.lang || 'c';
         const code = codeEl ? codeEl.value : '';
         const input = cinEl ? cinEl.value : (prob.sampleInput || '');
@@ -303,11 +325,16 @@
         }
         state.dsa.submitting = false;
         state.dsa.runOut = { lang, out: outRes.out || '', err: outRes.err || '', ok: !!outRes.ok };
+        if (typeof host.playSound === 'function') host.playSound(outRes.ok ? 'run' : 'error');
         renderDsaScreen();
       };
 
       const subBtn = document.getElementById('dsa-code-sub');
       if (subBtn && prob) subBtn.onclick = async () => {
+        if (typeof window !== 'undefined' && window.innerWidth <= 767 && typeof host.isMobileProgrammingAllowed === 'function' && !host.isMobileProgrammingAllowed(selLv.id)) {
+          renderDsaScreen();
+          return;
+        }
         const lang = state.dsa.lang || 'c';
         const code = codeEl ? codeEl.value : '';
         state.dsa.submitting = true;
@@ -340,8 +367,10 @@
         if (res.ok && res.data && res.data.ok) {
           state.dsa.levels = res.data.levels || state.dsa.levels;
           state.dsa.submitRes = res.data;
+          if (typeof host.playSound === 'function') host.playSound(res.data.allPassed ? 'pass' : 'error');
           if (host && typeof host.onDsaChanged === 'function') host.onDsaChanged(getProgressSnapshot());
         } else {
+          if (typeof host.playSound === 'function') host.playSound('error');
           const errTotal = 1 + (prob.hiddenTests || []).length;
           state.dsa.submitRes = {
             problemId: prob.id,
@@ -360,30 +389,58 @@
     }
 
     const doneCount = levels.filter(l => l.progress && l.progress.assessment && l.progress.assessment.passed).length;
+    const totalProbsAll = levels.reduce((a, l) => a + (Array.isArray(l.codingProblems) ? l.codingProblems.length : 0), 0);
+    const totalSolvedAll = levels.reduce((a, l) => a + Number((l.progress && l.progress.passedCount) || 0), 0);
+    const diffClass = d => /hard/i.test(d) ? 'ws-diff-hard' : (/easy/i.test(d) ? 'ws-diff-easy' : 'ws-diff-medium');
+
     app.innerHTML = host.topbar('<span>DATA STRUCTURES &amp; ALGORITHMS</span>') +
       '<div class="wrap gvp-fade-in">' +
-      '<div class="apt-head"><button type="button" class="btn o" id="dsa-home">← Home</button><span class="tag Unlocked">' + doneCount + ' / ' + levels.length + ' Levels Completed</span></div>' +
+      '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+      '<button type="button" class="btn o" id="dsa-home">← Home</button>' +
+      '<span class="tag Completed">' + totalSolvedAll + ' / ' + totalProbsAll + ' Problems Solved · ' + doneCount + ' / ' + levels.length + ' Levels Completed</span>' +
+      '</div>' +
       '<div class="card gvp-panel" style="margin-bottom:14px">' +
-      '<h2 style="margin:0 0 6px">Data Structures &amp; Algorithms (DSA) — Video Lessons</h2>' +
-      '<p style="color:var(--mu);margin:0">8 structured DSA modules featuring programming video lessons covering recursion, arrays, linked lists, stacks, queues, sorting, trees, graphs, and dynamic programming.</p>' +
-      (!state.dsa.rootUnlocked ? '<div class="warn" style="margin-top:10px">' + esc(state.dsa.lockReason) + '</div>' : '') +
+      '<h2 style="margin:0 0 6px">Data Structures &amp; Algorithms (DSA) — Roadmap &amp; Coding Labs</h2>' +
+      '<p style="color:var(--mu);margin:0">All 8 DSA modules are completely unlocked. Expand any level below to inspect coding problems, solve Open + Hidden test cases, or watch video lessons.</p>' +
       (state.dsa.err ? '<div class="warn" style="margin-top:10px">' + esc(state.dsa.err) + '</div>' : '') +
       '</div>' +
       (state.dsa.loading ? '<div class="card"><p>Loading DSA curriculum...</p></div>' :
-        '<div class="cards">' + levels.map(lv => {
+        '<div class="ws-roadmap">' + levels.map(lv => {
           const pr = lv.progress || {};
-          const passed = pr.assessment && pr.assessment.passed;
-          const totalV = (lv.videos || []).length;
-          const watchedV = Object.values(pr.videosWatched || {}).filter(Boolean).length;
-          const allVidDone = totalV > 0 && watchedV >= totalV;
-          return '<div class="card gvp-course-card">' +
-            '<div class="gvp-bar-between"><span class="tag ' + ((passed || allVidDone) ? 'Completed' : lv.unlocked ? 'Unlocked' : 'Locked') + '" style="margin:0">' + ((passed || allVidDone) ? 'Watched ✓' : lv.unlocked ? 'Unlocked' : 'Locked') + '</span>' +
-            '<span style="font-size:12px;color:var(--mu)">' + watchedV + ' / ' + totalV + ' Videos</span></div>' +
-            '<h3 style="margin:10px 0 6px">' + esc(lv.title) + '</h3>' +
-            '<p style="color:var(--mu);font-size:13px;margin:0 0 8px">' + esc((lv.topics || []).join(' · ')) + '</p>' +
-            (lv.unlocked
-              ? '<button type="button" class="btn gvp-btn-anim" data-dsa-open="' + esc(lv.id) + '">' + ((passed || allVidDone) ? 'Review Videos' : 'Watch Videos') + '</button>'
-              : '<div style="font-size:12px;color:var(--mu);margin-top:auto">' + esc(lv.lockReason || 'Locked') + '</div>') +
+          const probs = Array.isArray(lv.codingProblems) ? lv.codingProblems : [];
+          const isExpanded = !!state.dsa.expandedLevels[lv.id];
+          const passedProbs = Number(pr.passedCount || 0);
+          const totProbs = probs.length;
+          return '<div class="ws-roadmap-lv' + (isExpanded ? ' open' : '') + '">' +
+            '<button type="button" class="ws-roadmap-head" data-dsa-toggle="' + esc(lv.id) + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '">' +
+            '<div style="flex:1;min-width:220px">' +
+            '<div style="font-size:12px;color:var(--lav-tx);font-weight:700">MODULE ' + Number(lv.levelNum || 1) + ' · OPEN ACCESS</div>' +
+            '<div style="font-size:16px;font-weight:800;margin-top:2px">' + esc(lv.title) + '</div>' +
+            '<div style="font-size:12.5px;color:var(--mu);margin-top:3px">' + esc((lv.topics || []).join(' · ')) + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<span class="tag ' + (passedProbs >= totProbs && totProbs > 0 ? 'Completed' : 'Unlocked') + '" style="margin:0">' + passedProbs + ' / ' + totProbs + ' Solved</span>' +
+            '<span class="btn o" style="padding:5px 10px;font-size:12px">' + (isExpanded ? '▲ Collapse' : '▼ Expand') + '</span>' +
+            '</div></button>' +
+            (isExpanded
+              ? '<div class="ws-roadmap-body">' +
+                probs.map((prob, pi) => {
+                  const pOk = !!(pr.problemsPassed && pr.problemsPassed[prob.id]);
+                  const diff = prob.difficulty || 'Medium';
+                  return '<div class="ws-q-item">' +
+                    '<div style="flex:1;min-width:200px">' +
+                    '<div style="font-weight:700;font-size:14px">' + esc(prob.title) + (pOk ? ' <span class="tag Completed" style="margin:0 0 0 6px;font-size:11px">Solved ✓</span>' : '') + '</div>' +
+                    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">' +
+                    '<span class="ws-diff-badge ' + diffClass(diff) + '">' + esc(diff) + '</span>' +
+                    '<span style="font-size:12px;color:var(--mu)">1 Open + ' + (Array.isArray(prob.hiddenTests) ? prob.hiddenTests.length : 0) + ' Hidden Test Cases</span>' +
+                    '</div></div>' +
+                    '<button type="button" class="btn" data-dsa-solve="' + esc(lv.id) + '" data-dsa-pi="' + pi + '">' + (pOk ? 'Review Code' : 'Solve Problem →') + '</button>' +
+                    '</div>';
+                }).join('') +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+                '<button type="button" class="btn o" data-dsa-open-vids="' + esc(lv.id) + '">Watch Module Videos (' + (lv.videos || []).length + ')</button>' +
+                '</div></div>'
+              : '') +
             '</div>';
         }).join('') + '</div>') +
       '</div>' + host.foot;
@@ -391,13 +448,27 @@
     host.wireTop();
     const hb = document.getElementById('dsa-home');
     if (hb) hb.onclick = () => host.go('home');
-    app.querySelectorAll('[data-dsa-open]').forEach(b => b.onclick = () => {
-      state.dsa.selectedLevelId = b.dataset.dsaOpen;
+    app.querySelectorAll('[data-dsa-toggle]').forEach(b => b.onclick = () => {
+      const id = b.dataset.dsaToggle;
+      state.dsa.expandedLevels[id] = !state.dsa.expandedLevels[id];
+      renderDsaScreen();
+    });
+    app.querySelectorAll('[data-dsa-solve]').forEach(b => b.onclick = () => {
+      state.dsa.selectedLevelId = b.dataset.dsaSolve;
+      state.dsa.tab = 'coding';
+      state.dsa.problemIdx = Number(b.dataset.dsaPi || 0);
+      const picked = (state.dsa.levels || []).find(l => l.id === state.dsa.selectedLevelId);
+      const firstProb = picked && picked.codingProblems && picked.codingProblems[state.dsa.problemIdx];
+      state.dsa.customInput = firstProb ? (firstProb.sampleInput || '') : '';
+      state.dsa.runOut = null;
+      state.dsa.submitRes = null;
+      state.dsa.showHint = false;
+      renderDsaScreen();
+    });
+    app.querySelectorAll('[data-dsa-open-vids]').forEach(b => b.onclick = () => {
+      state.dsa.selectedLevelId = b.dataset.dsaOpenVids;
       state.dsa.tab = 'videos';
       state.dsa.problemIdx = 0;
-      const picked = (state.dsa.levels || []).find(l => l.id === state.dsa.selectedLevelId);
-      const firstProb = picked && picked.codingProblems && picked.codingProblems[0];
-      state.dsa.customInput = firstProb ? (firstProb.sampleInput || '') : '';
       state.dsa.runOut = null;
       state.dsa.submitRes = null;
       state.dsa.showHint = false;

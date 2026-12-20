@@ -28,22 +28,12 @@ function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
 }
 
 async function saveSubmittedProgram(studentKey, payload, authSess) {
-  if (payload && (payload.isPractice === true || String(payload.mode || '').toLowerCase() === 'practice')) {
-    const err = new Error('Practice editor code cannot be saved in Code Library.');
-    err.statusCode = 403;
-    err.code = 'PRACTICE_SAVE_FORBIDDEN';
-    throw err;
-  }
+  const isCustomOrPractice = !!(payload && (payload.isPractice === true || payload.isCustom === true || String(payload.mode || '').toLowerCase() === 'practice'));
   const lang = db.normalizeCodeLibraryLang(payload && payload.language);
-  const programKey = String((payload && payload.programKey) || '').trim();
-  if (programKey.toLowerCase().startsWith('practice_')) {
-    const err = new Error('Practice editor code cannot be saved in Code Library.');
-    err.statusCode = 403;
-    err.code = 'PRACTICE_SAVE_FORBIDDEN';
-    throw err;
-  }
-  const courseLevel = String((payload && payload.courseLevel) || '').trim();
-  const programName = String((payload && payload.programName) || '').trim();
+  const rawProgramKey = String((payload && payload.programKey) || '').trim();
+  const programKey = rawProgramKey || (isCustomOrPractice ? `practice_${lang}_${Date.now()}` : '');
+  const courseLevel = String((payload && payload.courseLevel) || (isCustomOrPractice ? 'Practice Arena' : '')).trim();
+  const programName = String((payload && (payload.programName || payload.title)) || (isCustomOrPractice ? `${String(lang || '').toUpperCase()} Snippet` : '')).trim();
   const sourceCode = String((payload && payload.sourceCode) == null ? '' : payload.sourceCode);
   const latestOutput = String((payload && payload.latestOutput) == null ? '' : payload.latestOutput);
   if (!lang) {
@@ -62,7 +52,7 @@ async function saveSubmittedProgram(studentKey, payload, authSess) {
     studentEmail: (authSess && authSess.email) || '',
     language: lang,
     programKey,
-    courseName: (payload && payload.courseName) || (lang === 'c' ? 'C Programming' : lang.toUpperCase()),
+    courseName: (payload && payload.courseName) || (isCustomOrPractice ? 'Practice Arena' : (lang === 'c' ? 'C Programming' : lang.toUpperCase())),
     courseLevel,
     levelNumber: Number(payload && payload.levelNumber) || 0,
     setNumber: Number(payload && payload.setNumber) || 0,
@@ -71,17 +61,22 @@ async function saveSubmittedProgram(studentKey, payload, authSess) {
     questionText: String((payload && payload.questionText) || ''),
     sourceCode,
     latestOutput,
-    submissionStatus: String((payload && payload.submissionStatus) || 'SUBMITTED'),
+    submissionStatus: String((payload && payload.submissionStatus) || (isCustomOrPractice ? 'SAVED' : 'SUBMITTED')),
     completionStatus: String((payload && payload.completionStatus) || ''),
     testResults: (payload && payload.testResults && typeof payload.testResults === 'object') ? payload.testResults : null,
-    createdAt: now,
+    createdAt: Number(payload && payload.createdAt) || now,
     updatedAt: now
   });
 }
 
 async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
-  if (pathname !== '/api/code-library' && pathname !== '/api/code-library/save' && pathname !== '/api/code-library/item') {
+  if (
+    pathname !== '/api/code-library' &&
+    pathname !== '/api/code-library/save' &&
+    pathname !== '/api/code-library/item' &&
+    pathname !== '/api/code-library/delete'
+  ) {
     return false;
   }
 
@@ -120,6 +115,45 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
       return true;
     }
     sendJson(res, 200, { ok: true, entry });
+    return true;
+  }
+
+  if (req.method === 'DELETE' && pathname === '/api/code-library/item') {
+    const langParam = db.normalizeCodeLibraryLang(reqUrl.searchParams.get('lang') || '');
+    const keyParam = String(reqUrl.searchParams.get('key') || '').trim();
+    if (!langParam || !keyParam) {
+      sendJson(res, 400, { ok: false, err: 'Valid language and program key are required.' });
+      return true;
+    }
+    const deleted = await db.deleteCodeLibraryEntry(studentKey, langParam, keyParam);
+    if (!deleted) {
+      sendJson(res, 404, { ok: false, err: 'Saved snippet not found.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, deleted: true, language: langParam, programKey: keyParam });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/code-library/delete') {
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (e) {
+      sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' });
+      return true;
+    }
+    const langParam = db.normalizeCodeLibraryLang(body.language || '');
+    const keyParam = String(body.programKey || body.key || '').trim();
+    if (!langParam || !keyParam) {
+      sendJson(res, 400, { ok: false, err: 'Valid language and programKey are required.' });
+      return true;
+    }
+    const deleted = await db.deleteCodeLibraryEntry(studentKey, langParam, keyParam);
+    if (!deleted) {
+      sendJson(res, 404, { ok: false, err: 'Saved snippet not found.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, deleted: true, language: langParam, programKey: keyParam });
     return true;
   }
 

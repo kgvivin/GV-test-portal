@@ -19,6 +19,21 @@ const FORBIDDEN_PATTERNS = [
   { re: /\b(?:Runtime\s*\.\s*getRuntime|ProcessBuilder|System\s*\.\s*(?:exit|getenv|getProperty|setProperty|loadLibrary|load)|Class\s*\.\s*forName)\b/, msg: 'System/process calls are restricted in sandbox.' }
 ];
 
+const BLOCKED_JS_META_PROPS = new Set([
+  'constructor', '__proto__', 'prototype',
+  '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__'
+]);
+const BLOCKED_JS_GLOBALS = new Set([
+  'process', 'require', 'module', 'exports', 'global', 'globalThis', 'eval', 'Function', '__dirname', '__filename'
+]);
+
+function assertSafeJavaIdentifier(name, isMember = false) {
+  const s = String(name || '');
+  if (BLOCKED_JS_META_PROPS.has(s) || (!isMember && BLOCKED_JS_GLOBALS.has(s))) {
+    throw new Error('SecurityError: Restricted reflection or host identifier in sandbox: ' + s);
+  }
+}
+
 const INTEGRAL_TYPES = new Set(['int', 'long', 'short', 'byte', 'char']);
 const FLOAT_TYPES = new Set(['double', 'float']);
 
@@ -940,6 +955,9 @@ class JavaCompiler {
       if (txt === 'Long.MAX_VALUE') return { code: 'Number.MAX_SAFE_INTEGER', type: 'long' };
 
       const parts = txt.split('.');
+      for (let pi = 0; pi < parts.length; pi++) {
+        assertSafeJavaIdentifier(parts[pi], pi > 0);
+      }
       if (parts.length === 1) {
         const nm = parts[0];
         if (this.hasLocal(nm)) return { code: nm, type: this.getVar(nm) };
@@ -1075,6 +1093,7 @@ class JavaCompiler {
     const mem = firstChild(sf, 'Identifier');
     if (mem) {
       const prop = mem.image;
+      assertSafeJavaIdentifier(prop, true);
       return { code: `${cur.code}.${prop}`, type: prop === 'length' ? 'int' : 'var', owner: cur.code, methodProp: prop, rawLhs: `${cur.code}.${prop}` };
     }
     const call = firstChild(sf, 'methodInvocationSuffix');
@@ -1521,7 +1540,10 @@ function runJavaProgram(code, inputStr) {
   const outState = { text: '', truncated: false };
   try {
     const sandbox = createJavaSandbox(inputStr, outState);
-    const context = vm.createContext(sandbox);
+    const context = vm.createContext(sandbox, {
+      codeGeneration: { strings: false, wasm: false },
+      microtaskMode: 'afterEvaluate'
+    });
     vm.runInContext(compiled.jsCode, context, { timeout: 2500 });
     return { ok: true, out: outState.text, truncated: outState.truncated };
   } catch (err) {

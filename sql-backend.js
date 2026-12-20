@@ -471,9 +471,11 @@ module.exports = {
   executeSingleCase,
   tablesMatch,
   evaluateSqlSet,
+  extractSampleTablesAndExpected,
   validateStudentSql,
   splitTopLevelSql,
   normalizeRows,
+  registerSafeFunctions,
   PUBLIC_SQL_LEVELS,
   SQL_LEVEL_DEFS
 };

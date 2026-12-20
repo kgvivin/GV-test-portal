@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Way to Success Portal",
   "short_name": "WS Portal",
-  "description": "Way to Success Portal (WS Portal) — Learn. Practice. Improve. Achieve. Interactive Aptitude, Linux, C, Python, Java, C++, SQL, DSA & IPR learning platform.",
+  "description": "Way to Success Portal (WS Portal) — Learn. Practice. Improve. Achieve. Interactive Aptitude, Linux, C, Python, Java, C++, SQL & DSA learning platform.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

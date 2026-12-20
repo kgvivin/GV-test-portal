@@ -15,9 +15,11 @@ import sys, io, builtins, ast, traceback
 
 _ORIG_IMPORT = builtins.__import__
 _BLOCKED_MODS = {
-    'js', 'pyodide', 'pyodide_js', 'os', 'subprocess', 'socket',
+    'js', 'pyodide', 'pyodide_js', 'pyodide_ffi', '_pyodide', '_pyodide_core',
+    'emscripten', 'micropip', 'os', 'subprocess', 'socket',
     'http', 'urllib', 'shutil', 'pathlib', 'ctypes', 'multiprocessing',
-    'threading', 'signal', 'resource', 'pty', 'fcntl', 'glob'
+    'threading', 'signal', 'resource', 'pty', 'fcntl', 'glob',
+    'importlib', 'sysconfig', 'inspect', 'gc', 'code', 'codeop', 'asyncio'
 }
 
 def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -226,6 +228,17 @@ function runCppSingle(code, input) {
   return runJscppSingle(prepped, input, offsetLines);
 }
 
+function runJsSingle() {
+  // Never execute untrusted student JS via node:vm (vulnerable to prototype-chain host/env escapes and unisolated network access).
+  return {
+    ok: false,
+    out: '',
+    err: 'SecurityError: JavaScript execution is disabled in this Node serverless runtime because node:vm does not provide a secure sandbox.',
+    line: 0,
+    compile: false
+  };
+}
+
 function runCSingle(code, input) {
   for (const rule of CPP_FORBIDDEN) {
     if (rule.re.test(code)) {
@@ -283,6 +296,13 @@ parentPort.on('message', async (job) => {
       parentPort.postMessage({ id, phase: 'exec_start' });
       for (const inp of list) {
         const r = runCppSingle(String(code || ''), String(inp == null ? '' : inp));
+        results.push(r);
+        if (!r.ok && r.compile) break;
+      }
+    } else if (lang === 'javascript') {
+      parentPort.postMessage({ id, phase: 'exec_start' });
+      for (const inp of list) {
+        const r = runJsSingle(String(code || ''), String(inp == null ? '' : inp));
         results.push(r);
         if (!r.ok && r.compile) break;
       }

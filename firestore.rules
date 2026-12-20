@@ -11,16 +11,17 @@ service cloud.firestore {
     // Document ID: {uid} (Firebase Authentication UID)
     //
     // Authentication & Domain Policy:
-    //   - Verified Firebase Google Sign-In only:
+    //   - Verified Firebase institutional Google Sign-In only:
     //     * request.auth != null
     //     * request.auth.token.firebase.sign_in_provider == 'google.com'
     //     * request.auth.token.email_verified == true
-    //     * request.auth.token.email matches ^[a-z0-9._%+-]+@gmail\.com$ (case-insensitive)
-    //   - Non-@gmail.com school/college/company domains and lookalikes
-    //     (e.g. user@gmail.com.evil.com, user@mygmail.com) are denied.
+    //     * request.auth.token.email.lower() matches ^[a-z0-9._%+-]+@bitsathy\.ac\.in$
+    //   - Personal @gmail.com accounts, non-@bitsathy.ac.in domains, subdomains
+    //     (e.g. user@sub.bitsathy.ac.in), and lookalikes
+    //     (e.g. user@bitsathy.ac.in.evil.com, user@mybitsathy.ac.in) are denied.
     //
     // Access Pattern (assets/js/firebase-portal.js):
-    //   - Single-document `getDoc` / `onSnapshot` on `students/{uid}`
+    //   - Single-document `getDoc` / `getDocFromServer` / `onSnapshot` on `students/{uid}`
     //   - Single-document `setDoc(doc(db, 'students', uid), docData, { merge: true })`
     //   - No collection queries (`list`) and no client `delete` operations.
     //
@@ -37,9 +38,12 @@ service cloud.firestore {
     //     - createdAt: int | float (required, immutable once set, > 0) - epoch ms timestamp
     //     - updatedAt: int | float (required, > 0) - epoch ms timestamp
     //
-    //   Optional fields (2, total 12 allowed fields):
+    //   Optional fields (5, total 15 allowed fields):
     //     - last: map | null (optional, size <= 10 if map) - last active activity metadata
     //     - deviceId: string (optional, size 0..64) - client sync device identifier
+    //     - sqlLab: map | null (optional, size <= 20 if map) - SQL Lab level progress map
+    //     - codeLib: map | null (optional, size <= 150 if map) - standalone/cloud code snippets
+    //     - uiPrefs: map | null (optional, size <= 15 if map) - theme/eyeComfort/soundMuted preferences
     //
     // Rejected / Denied from Client SDKs:
     //   - All PII fields (`email`, `name`, `displayName`, `picture`, `photoURL`,
@@ -60,29 +64,31 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Require a verified exact personal @gmail.com email on the Firebase Auth token
-    function isVerifiedPersonalGmail() {
+    // Require a verified institutional @bitsathy.ac.in email on the Firebase Auth token
+    function isVerifiedBitsathyEmail() {
       return isAuthenticated() &&
         request.auth.token is map &&
         ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified is bool &&
         request.auth.token.email_verified == true &&
         ('email' in request.auth.token) &&
         request.auth.token.email is string &&
         request.auth.token.email.size() > 0 &&
         request.auth.token.email.size() <= 254 &&
-        request.auth.token.email.lower().matches('^[a-z0-9._%+-]+@gmail\\.com$');
+        request.auth.token.email.lower().matches('^[a-z0-9._%+-]+@bitsathy\\.ac\\.in$');
     }
 
-    // Require verified Google Sign-In via Firebase Authentication with personal @gmail.com
+    // Require verified Google Sign-In via Firebase Authentication with @bitsathy.ac.in
     function isVerifiedGoogleUser() {
-      return isVerifiedPersonalGmail() &&
+      return isVerifiedBitsathyEmail() &&
         ('firebase' in request.auth.token) &&
         request.auth.token.firebase is map &&
         ('sign_in_provider' in request.auth.token.firebase) &&
+        request.auth.token.firebase.sign_in_provider is string &&
         request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
-    // Check if authenticated verified @gmail.com Google user owns the target document path
+    // Check if authenticated verified @bitsathy.ac.in Google user owns the target document path
     function isOwner(uid) {
       return isVerifiedGoogleUser() &&
         uid is string &&
@@ -162,6 +168,45 @@ service cloud.firestore {
           (data.aptLevels.results is map && data.aptLevels.results.size() <= 50));
     }
 
+    // Optional sqlLab: omitted, null, or bounded map (<= 20 entries)
+    function isValidOptionalSqlLab(data) {
+      return !('sqlLab' in data) ||
+        data.sqlLab == null ||
+        (data.sqlLab is map && data.sqlLab.size() <= 20);
+    }
+
+    // Optional codeLib: omitted, null, or bounded map (<= 150 entries)
+    function isValidOptionalCodeLib(data) {
+      return !('codeLib' in data) ||
+        data.codeLib == null ||
+        (data.codeLib is map && data.codeLib.size() <= 150);
+    }
+
+    // Optional uiPrefs: omitted, null, or bounded map (<= 15 keys)
+    function isValidOptionalUiPrefs(data) {
+      return !('uiPrefs' in data) ||
+        data.uiPrefs == null ||
+        (data.uiPrefs is map &&
+         data.uiPrefs.size() <= 15 &&
+         (!('theme' in data.uiPrefs) ||
+           data.uiPrefs.theme == null ||
+           (data.uiPrefs.theme is string && data.uiPrefs.theme.size() <= 32)) &&
+         (!('eyeComfort' in data.uiPrefs) ||
+           data.uiPrefs.eyeComfort == null ||
+           data.uiPrefs.eyeComfort is bool ||
+           (data.uiPrefs.eyeComfort is string && data.uiPrefs.eyeComfort.size() <= 32)) &&
+         (!('soundMuted' in data.uiPrefs) ||
+           data.uiPrefs.soundMuted == null ||
+           data.uiPrefs.soundMuted is bool) &&
+         (!('soundEnabled' in data.uiPrefs) ||
+           data.uiPrefs.soundEnabled == null ||
+           data.uiPrefs.soundEnabled is bool) &&
+         (!('updatedAt' in data.uiPrefs) ||
+           data.uiPrefs.updatedAt == null ||
+           ((data.uiPrefs.updatedAt is int || data.uiPrefs.updatedAt is float) &&
+            data.uiPrefs.updatedAt >= 0)));
+    }
+
     // ===============================================================
     // Domain Validators (Called in BOTH create and update)
     // ===============================================================
@@ -193,6 +238,9 @@ service cloud.firestore {
         'dsa',
         'last',
         'deviceId',
+        'sqlLab',
+        'codeLib',
+        'uiPrefs',
         'createdAt',
         'updatedAt'
       ];
@@ -220,6 +268,9 @@ service cloud.firestore {
         data.dsa.size() <= 50 &&
         isValidOptionalLast(data) &&
         isValidOptionalDeviceId(data) &&
+        isValidOptionalSqlLab(data) &&
+        isValidOptionalCodeLib(data) &&
+        isValidOptionalUiPrefs(data) &&
         isPositiveNumber(data.createdAt) &&
         isPositiveNumber(data.updatedAt);
     }
@@ -247,7 +298,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /students/{uid} {
-      // Only the verified @gmail.com Google owner may read their own document
+      // Only the verified @bitsathy.ac.in Google owner may read their own document
       allow get: if isOwner(uid);
 
       // Explicitly forbid collection listing / enumeration from client SDKs

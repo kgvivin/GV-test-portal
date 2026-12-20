@@ -4,25 +4,291 @@
   --ws-font-display: "Plus Jakarta Sans", "Noto Sans Tamil", "Segoe UI", system-ui, sans-serif;
   --ws-indigo: #1e1b4b;
   --ws-violet: #6d28d9;
-  --ws-lavender: #8b5cf6;
+  --ws-lavender: #b794f4;
   --ws-lavender-soft: #c4b5fd;
   --ws-dur-fast: 160ms;
   --ws-dur-med: 280ms;
-  --ws-dur-slow: 480ms;
+  --ws-dur-slow: 420ms;
   --ws-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ws-shadow-card: 0 10px 30px rgba(15, 16, 29, 0.08);
-  --ws-shadow-glow: 0 12px 34px rgba(139, 92, 246, 0.24);
+  --ws-shadow-card: 0 10px 30px rgba(109, 40, 217, 0.08);
+  --ws-shadow-glow: 0 12px 34px rgba(167, 139, 250, 0.24);
+}
+
+body:not(.dark) {
+  --bg: #ffffff;
+  --c1: #f7f5ff;
+  --c2: #ede9fe;
+  --bd: #ddd6fe;
+  --tx: #111827;
+  --mu: #4b5563;
+  --ac: #7c3aed;
+  --ac2: #6d28d9;
+  --btn-o: #ffffff;
+  --lav: #a78bfa;
+  --lav-bg: rgba(167, 139, 250, 0.14);
+  --lav-bd: rgba(109, 40, 217, 0.32);
+  --lav-tx: #6d28d9;
 }
 
 body.dark {
-  --ws-shadow-card: 0 14px 36px rgba(0, 0, 0, 0.42);
-  --ws-shadow-glow: 0 14px 38px rgba(139, 92, 246, 0.3);
+  --bg: #09090e;
+  --c1: #12121a;
+  --c2: #1a1a26;
+  --bd: #2a2640;
+  --tx: #f8fafc;
+  --mu: #cbd5e1;
+  --ac: #a78bfa;
+  --ac2: #ddd6fe;
+  --btn-o: #1a1a26;
+  --lav: #b794f4;
+  --lav-bg: rgba(183, 148, 244, 0.16);
+  --lav-bd: rgba(196, 181, 253, 0.42);
+  --lav-tx: #ddd6fe;
+  --ws-shadow-card: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --ws-shadow-glow: 0 14px 38px rgba(167, 139, 250, 0.28);
 }
 
 body {
   font-family: var(--ws-font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Sticky Top Nav & Mini Popups */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  backdrop-filter: blur(12px);
+}
+.gvp-gear-btn:hover {
+  border-color: var(--lav) !important;
+  color: var(--lav-tx) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(167, 139, 250, 0.22);
+}
+.ws-nav-icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--c2);
+  color: var(--mu);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: border-color .16s ease, color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.ws-nav-icon-btn:hover {
+  border-color: var(--lav);
+  color: var(--lav-tx);
+  transform: translateY(-1px);
+}
+.ws-bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #7c3aed;
+  color: #fff;
+  font: 700 10.5px/17px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.ws-popover-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ws-mini-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(360px, 92vw);
+  max-height: 74vh;
+  overflow-y: auto;
+  background: var(--c1);
+  border: 1px solid var(--lav-bd);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+  z-index: 90;
+  animation: wsFadeUp 180ms var(--ws-ease) both;
+}
+@media (max-width: 640px) {
+  .ws-mini-pop {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: 58px;
+    width: auto;
+  }
+}
+
+/* Announcement Banner */
+.ws-ann-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 18px;
+  background: var(--lav-bg);
+  border-bottom: 1px solid var(--lav-bd);
+  color: var(--lav-tx);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Vertical Collapsible Roadmap Accordion */
+.ws-roadmap {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.ws-roadmap-lv {
+  background: var(--c1);
+  border: 1px solid var(--bd);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.ws-roadmap-lv.open {
+  border-color: var(--lav-bd);
+  box-shadow: var(--ws-shadow-card);
+}
+.ws-roadmap-head {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 16px 18px;
+  color: var(--tx);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ws-roadmap-head:hover {
+  background: rgba(167, 139, 250, 0.06);
+}
+.ws-roadmap-body {
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--bd);
+  display: grid;
+  gap: 10px;
+}
+.ws-q-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--bd);
+  background: var(--c2);
+  margin-top: 10px;
+}
+.ws-diff-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ws-diff-easy { background: rgba(34, 197, 94, 0.16); color: #22c55e; }
+.ws-diff-medium { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+.ws-diff-hard { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+
+/* SQL 3-Column Desktop Shell */
+.ws-sql3-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(280px, 1fr) minmax(360px, 1.15fr);
+  gap: 14px;
+  padding: 14px 16px;
+  align-items: start;
+}
+.ws-sql3-col {
+  background: var(--c1);
+  border: 1px solid var(--bd);
+  border-radius: 13px;
+  padding: 14px;
+  min-width: 0;
+}
+@media (max-width: 1080px) {
+  .ws-sql3-shell {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  .ws-sql3-editor-col {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 767px) {
+  .ws-sql3-shell {
+    grid-template-columns: 1fr;
+    padding: 10px;
+    gap: 10px;
+  }
+}
+
+/* Linux Virtual Terminal */
+.ws-term-box {
+  background: #07070c;
+  color: #e2e8f0;
+  border: 1px solid var(--lav-bd);
+  border-radius: 14px;
+  overflow: hidden;
+  font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ws-term-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: #12121a;
+  border-bottom: 1px solid #2a2640;
+  font-size: 12.5px;
+}
+.ws-term-log {
+  padding: 14px;
+  min-height: 240px;
+  max-height: 360px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ws-term-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #0f101a;
+  border-top: 1px solid #2a2640;
+}
+.ws-term-input-row input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #f8fafc;
+  font: 13.5px Consolas, monospace;
+}
+
+/* Fullscreen coding container */
+.ws-fs-active {
+  background: var(--bg) !important;
+  overflow-y: auto !important;
+  padding: 12px !important;
 }
 
 /* Theme-aware WS Logo switching */
@@ -34,6 +300,13 @@ body.dark .ws-logo-img-light,
 body.dark .ws-logo-img-dark,
 .gvp-login-screen .ws-logo-img-dark,
 #gvp-boot-fallback .ws-logo-img-dark { display: inline-block; }
+
+/* Single-row sticky topbar polish & collapsible roadmap accordions */
+.top { flex-wrap: nowrap; }
+.top .logo, .top .btn, .ws-nav-link, .ws-nav-icon-btn, .gvp-profile-pill { white-space: nowrap; flex-shrink: 0; }
+.top > span.top-desk-only { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-roadmap-lv:not(.open) > .ws-roadmap-body { display: none; }
+.ws-sql3-shell { align-items: start; }
 
 /* Brand Lockup & Tagline Pill */
 .ws-brand-lockup {

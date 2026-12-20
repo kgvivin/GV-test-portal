@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ws-portal-v29';
+const CACHE_NAME = 'ws-portal-v30';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   '/assets/js/apt-exam-ui.js',
   '/assets/js/code-library-ui.js',
   '/assets/js/dsa-ui.js',
+  '/assets/js/ws-features-ui.js',
   '/assets/js/firebase-portal.js',
   '/assets/images/icon-192.png?v=ws29',
   '/assets/images/icon-512.png?v=ws29',

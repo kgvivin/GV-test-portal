@@ -2,22 +2,25 @@
   'use strict';
 
   var CATEGORIES = [
-    { id: 'c', label: 'C Programs', badge: 'C' },
-    { id: 'cpp', label: 'C++ Programs', badge: 'C++' },
-    { id: 'python', label: 'Python Programs', badge: 'Python' },
-    { id: 'java', label: 'Java Programs', badge: 'Java' },
-    { id: 'sql', label: 'SQL Programs', badge: 'SQL' }
+    { id: 'all', label: 'All Snippets', badge: 'ALL' },
+    { id: 'c', label: 'C', badge: 'C' },
+    { id: 'cpp', label: 'C++', badge: 'C++' },
+    { id: 'python', label: 'Python', badge: 'Python' },
+    { id: 'java', label: 'Java', badge: 'Java' },
+    { id: 'javascript', label: 'JavaScript', badge: 'JS' },
+    { id: 'sql', label: 'SQL', badge: 'SQL' }
   ];
 
   var STYLE_ID = 'gvp-cl-styles';
   var host = null;
   var state = {
-    activeLang: 'c',
+    activeLang: 'all',
     search: '',
     loading: false,
     loaded: false,
     attempted: false,
     err: '',
+    msg: '',
     entries: [],
     viewerLang: '',
     viewerKey: '',
@@ -468,18 +471,22 @@
 
   function renderProgramRow(item, displayIndex, activeCatBadge, labelPrefix) {
     var title = sanitizeTitle(item);
+    var catMeta = getLangMeta(item.language);
     var compBadge = item.completionStatus === 'Completed'
       ? ' <span class="tag Completed" style="margin:0 0 0 6px;font-size:11px">Completed</span>'
-      : (item.completionStatus ? ' <span class="tag InProgress" style="margin:0 0 0 6px;font-size:11px">' + esc(item.completionStatus) + '</span>' : '');
+      : (item.submissionStatus === 'SAVED' ? ' <span class="tag Unlocked" style="margin:0 0 0 6px;font-size:11px">Custom Snippet</span>' : '');
     return '<div class="gvp-cl-row">' +
       '<div class="gvp-cl-row-left">' +
       '<span class="gvp-cl-num">' + displayIndex + '</span>' +
       '<div class="gvp-cl-meta">' +
       '<div class="gvp-cl-title">' + (labelPrefix ? esc(labelPrefix) + ' — ' : '') + esc(title) + compBadge + '</div>' +
-      '<div class="gvp-cl-sub">' + esc(activeCatBadge) + ' · ' + esc(item.courseLevel || 'Assessment') + ' · Saved ' + esc(fmtDateTime(item.updatedAt)) + '</div>' +
+      '<div class="gvp-cl-sub">' + esc(catMeta.badge || activeCatBadge) + ' · ' + esc(item.courseLevel || item.courseName || 'Assessment') + ' · Saved ' + esc(fmtDateTime(item.updatedAt)) + '</div>' +
       '</div></div>' +
-      '<button type="button" class="btn gvp-cl-open" data-cl-open-lang="' + esc(item.language) + '" data-cl-open-key="' + esc(item.programKey) + '">Open</button>' +
-      '</div>';
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button type="button" class="btn o gvp-cl-open" style="padding:6px 10px;font-size:12.5px" data-cl-open-lang="' + esc(item.language) + '" data-cl-open-key="' + esc(item.programKey) + '">View</button>' +
+      '<button type="button" class="btn gvp-cl-edit" style="padding:6px 10px;font-size:12.5px" data-cl-edit-lang="' + esc(item.language) + '" data-cl-edit-key="' + esc(item.programKey) + '">Open in Editor</button>' +
+      '<button type="button" class="btn r gvp-cl-del" style="padding:6px 10px;font-size:12.5px" data-cl-del-lang="' + esc(item.language) + '" data-cl-del-key="' + esc(item.programKey) + '">Delete</button>' +
+      '</div></div>';
   }
 
   function renderConceptGroups(filtered, activeCat) {
@@ -529,20 +536,22 @@
       });
     }
 
-    var counts = { c: 0, cpp: 0, python: 0, java: 0, sql: 0 };
+    var counts = { all: state.entries.length, c: 0, cpp: 0, python: 0, java: 0, javascript: 0, sql: 0 };
     state.entries.forEach(function (e) {
       if (counts[e.language] != null) counts[e.language]++;
     });
 
-    var activeCat = getLangMeta(state.activeLang);
+    var activeCat = getLangMeta(state.activeLang === 'all' ? 'c' : state.activeLang);
     var q = state.search.trim().toLowerCase();
     var filtered = state.entries.filter(function (e) {
-      if (e.language !== state.activeLang) return false;
+      if (state.activeLang !== 'all' && e.language !== state.activeLang) return false;
       if (!q) return true;
       var h = inferHierarchy(e);
       var metaSearch = ('level ' + h.levelNumber + ' set ' + h.setNumber + ' question ' + h.questionNumber).toLowerCase();
       return sanitizeTitle(e).toLowerCase().includes(q) ||
+        String(e.sourceCode || '').toLowerCase().includes(q) ||
         String(e.courseLevel || '').toLowerCase().includes(q) ||
+        String(e.language || '').toLowerCase().includes(q) ||
         metaSearch.includes(q);
     });
 
@@ -561,34 +570,49 @@
       listHtml = '<div class="warn">' + esc(state.err) + '</div>';
     } else if (!filtered.length) {
       listHtml = '<div class="card gvp-panel"><p style="margin:0;color:var(--mu)">' +
-        (counts[state.activeLang]
-          ? 'No saved programs match your search in ' + esc(activeCat.label) + '.'
-          : 'No programs submitted in ' + esc(activeCat.label) + ' yet. Click <b>Submit</b> in any coding assessment to store your latest code permanently here.') +
+        (state.entries.length
+          ? 'No saved programs match your filter/search.'
+          : 'No snippets saved yet. Click <b>+ New Snippet</b> to write and save code in Practice Arena, or submit a coding problem.') +
         '</p></div>';
-    } else {
+    } else if (state.activeLang === 'c') {
       listHtml = renderConceptGroups(filtered, activeCat);
+    } else {
+      listHtml = '<div class="gvp-cl-lvgrp"><div class="gvp-cl-list">' +
+        filtered.map(function (it, idx) {
+          return renderProgramRow(it, idx + 1, getLangMeta(it.language).badge, '');
+        }).join('') +
+        '</div></div>';
     }
 
     app.innerHTML = host.topbar('<span>CODE LIBRARY</span>') +
       '<div class="wrap gvp-fade-in">' +
-      '<div class="apt-head">' +
+      '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
       '<button type="button" class="btn o" id="cl-home">← Home</button>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="btn" id="cl-new-snippet">+ New Snippet</button>' +
       '<button type="button" class="btn o" id="cl-refresh">Refresh</button>' +
       (host && typeof host.canExportCodeLibBackup === 'function' && host.canExportCodeLibBackup()
         ? '<button type="button" class="btn o" id="cl-export-backup">Export Backup (JSON)</button>'
         : '') +
       '</div></div>' +
+      (state.msg ? '<div class="mob-banner" style="margin-bottom:12px">' + esc(state.msg) + '</div>' : '') +
       '<div class="card gvp-panel" style="margin-bottom:14px">' +
       '<div class="gvp-bar-between">' +
-      '<div><h2 style="margin:0 0 4px">Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Permanent database-backed repository organized by language, level, and set. Click <b>Open</b> on any program to inspect its question and source code.</p></div>' +
-      '<input id="cl-search" type="search" placeholder="Search title, level, set, question..." value="' + esc(state.search) + '" style="min-width:220px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+      '<div><h2 style="margin:0 0 4px">Cloud Code Library</h2><p style="margin:0;color:var(--mu);font-size:13.5px">Private per-account repository synced across devices. Search by title or code, open directly in Practice Arena, edit, copy, or delete snippets.</p></div>' +
+      '<input id="cl-search" type="search" placeholder="Search title, code, language..." value="' + esc(state.search) + '" style="min-width:240px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
       '</div></div>' +
       tabsHtml +
       listHtml +
       '</div>' + host.foot;
 
     host.wireTop();
+    var newBtn = document.getElementById('cl-new-snippet');
+    if (newBtn && host && typeof host.openPracticeSnippet === 'function') {
+      newBtn.onclick = function () {
+        var l = (state.activeLang && state.activeLang !== 'all') ? state.activeLang : 'c';
+        host.openPracticeSnippet({ language: l, programKey: '', programName: 'New ' + l.toUpperCase() + ' Snippet', sourceCode: '' });
+      };
+    }
     var homeBtn = document.getElementById('cl-home');
     if (homeBtn) homeBtn.onclick = function () { host.go('home'); };
     var refBtn = document.getElementById('cl-refresh');
@@ -635,6 +659,39 @@
     app.querySelectorAll('[data-cl-open-key]').forEach(function (btn) {
       btn.onclick = function () {
         openProgram(btn.dataset.clOpenLang || state.activeLang, btn.dataset.clOpenKey || '');
+      };
+    });
+    app.querySelectorAll('[data-cl-edit-key]').forEach(function (btn) {
+      btn.onclick = function () {
+        var it = findCachedEntry(btn.dataset.clEditLang, btn.dataset.clEditKey);
+        if (it && host && typeof host.openPracticeSnippet === 'function') host.openPracticeSnippet(it);
+      };
+    });
+    app.querySelectorAll('[data-cl-del-key]').forEach(function (btn) {
+      btn.onclick = function () {
+        var dl = btn.dataset.clDelLang, dk = btn.dataset.clDelKey;
+        var it = findCachedEntry(dl, dk);
+        var nm = it ? sanitizeTitle(it) : dk;
+        var doDel = async function () {
+          var fetcher = (host && typeof host.authFetch === 'function') ? host.authFetch : fetch;
+          var r = await fetcher('/api/code-library/delete', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: dl, programKey: dk })
+          });
+          if (r.ok) {
+            state.entries = state.entries.filter(function (x) { return !(x.language === dl && x.programKey === dk); });
+            state.msg = 'Deleted "' + nm + '" from Code Library.';
+            if (host && typeof host.onCodeLibDeleted === 'function') host.onCodeLibDeleted(dl, dk);
+            render();
+          }
+        };
+        if (host && typeof host.modal === 'function') {
+          host.modal('Delete saved snippet <b>' + esc(nm) + '</b> from your Code Library?', [['Delete', doDel, 'r'], ['Cancel', null, 'o']]);
+        } else {
+          doDel();
+        }
       };
     });
   }
@@ -701,6 +758,7 @@
         '</div></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button type="button" class="btn" id="cl-view-copy">Copy Code</button>' +
+        '<button type="button" class="btn o" id="cl-view-editor">Open in Practice Editor</button>' +
         (reopenCat ? '<button type="button" class="btn o" id="cl-view-reopen">Reopen in Course</button>' : '') +
         '</div>' +
         '</div>' +
@@ -735,6 +793,10 @@
         setTimeout(function () { if (cp) cp.textContent = 'Copy Code'; }, 1400);
       }).catch(function () { });
     };
+    var edBtn = document.getElementById('cl-view-editor');
+    if (edBtn && state.viewerEntry && host && typeof host.openPracticeSnippet === 'function') {
+      edBtn.onclick = function () { host.openPracticeSnippet(state.viewerEntry); };
+    }
     var ro = document.getElementById('cl-view-reopen');
     if (ro && reopenCat) ro.onclick = function () {
       host.go('levels', reopenCat);

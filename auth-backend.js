@@ -15,7 +15,7 @@ let firebaseCertCache = { certs: null, expiresAt: 0 };
 let customFirebaseCertFetcher = null;
 
 function isTrustedProxyEnv() {
-  return !!(process.env.VERCEL || process.env.RENDER || process.env.TRUST_PROXY === '1');
+  return !!(process.env.VERCEL || process.env.TRUST_PROXY === '1');
 }
 
 function getClientIp(req) {
@@ -201,7 +201,7 @@ async function initAuthStore() {
   return {
     driver: finalInfo.driver,
     storePath: finalInfo.sqlitePath || 'postgres',
-    renderPersistentReady: finalInfo.renderPersistentReady,
+    persistentReady: finalInfo.persistentReady,
     usersCount: finalInfo.usersCount,
     adminConfigured: admStatus.configured,
     hasUsername: admStatus.hasUsername,
@@ -248,7 +248,7 @@ function getAdminConfigStatus(storeObj) {
   const envEmail = readEnvSetting('ADMIN_EMAIL').trim().toLowerCase();
   const storeEmail = (st.admin && st.admin.email) ? String(st.admin.email).trim().toLowerCase() : '';
   const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
-  const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
+  const plainEnv = readEnvSetting('ADMIN_PASSWORD');
   const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
   return {
     configured: !!(storeHash || hashEnv || plainEnv),
@@ -262,7 +262,7 @@ function getAdminConfigStatus(storeObj) {
 function verifyAdminPassword(password, storeObj) {
   const st = storeObj || { admin: null };
   const hashEnv = readEnvSetting('ADMIN_PASSWORD_HASH');
-  const plainEnv = readEnvSetting('ADMIN_PASSWORD') || readEnvSetting('IPR_ADMIN_PASSWORD');
+  const plainEnv = readEnvSetting('ADMIN_PASSWORD');
   const storeHash = (st.admin && st.admin.passwordHash) ? String(st.admin.passwordHash).trim() : '';
   if (!storeHash && !hashEnv && !plainEnv) {
     return { configured: false, ok: false };
@@ -489,9 +489,9 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
     err.httpStatus = 403;
     throw err;
   }
-  if (!isExactPersonalGmail(cleanEmail)) {
-    const err = new Error(GMAIL_ONLY_ERROR_MESSAGE);
-    err.code = 'GMAIL_ONLY';
+  if (!isInstitutionalBitsathyEmail(cleanEmail)) {
+    const err = new Error(INSTITUTIONAL_EMAIL_ERROR_MESSAGE);
+    err.code = 'INSTITUTIONAL_EMAIL_REQUIRED';
     err.httpStatus = 403;
     throw err;
   }
@@ -534,7 +534,7 @@ async function getAuthSession(req) {
       const role = s.role === 'admin' ? 'admin' : 'student';
       let uid = s.uid ? String(s.uid).trim() : null;
       if (role === 'student') {
-        if (!isExactPersonalGmail(s.email)) {
+        if (!isInstitutionalBitsathyEmail(s.email)) {
           try { await db.deleteSessionRow(sid); } catch (_) { }
           return null;
         }
@@ -546,7 +546,7 @@ async function getAuthSession(req) {
         if (!uid && uRec && uRec.uid) uid = String(uRec.uid).trim();
         if (uid) {
           const byUid = await db.getAuthUserByUid(uid).catch(() => null);
-          if (byUid && (!isExactPersonalGmail(byUid.email) || byUid.blocked || byUid.deletedAt)) {
+          if (byUid && (!isInstitutionalBitsathyEmail(byUid.email) || byUid.blocked || byUid.deletedAt)) {
             try { await db.deleteSessionRow(sid); } catch (_) { }
             return null;
           }
@@ -574,7 +574,7 @@ async function getAuthSession(req) {
       try {
         const verified = await verifyFirebaseIdToken(bearer);
         const existing = await db.getAuthUserByUid(verified.uid);
-        if (existing && (!isExactPersonalGmail(existing.email) || existing.blocked || existing.deletedAt)) {
+        if (existing && (!isInstitutionalBitsathyEmail(existing.email) || existing.blocked || existing.deletedAt)) {
           return null;
         }
         return {
@@ -593,22 +593,22 @@ async function getAuthSession(req) {
   return null;
 }
 
-const GMAIL_ONLY_ERROR_MESSAGE = 'Please sign in using your personal Gmail account.';
+const INSTITUTIONAL_EMAIL_ERROR_MESSAGE = 'Sign in using your verified @bitsathy.ac.in institutional Google account. Personal @gmail.com and external domains are not permitted.';
 
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
 }
 
-function isExactPersonalGmail(email) {
+function isInstitutionalBitsathyEmail(email) {
   const clean = String(email || '').trim().toLowerCase();
   if (!clean || clean.length > 120) return false;
   const parts = clean.split('@');
   if (parts.length !== 2) return false;
   const local = parts[0];
   const domain = parts[1];
-  if (!local || domain !== 'gmail.com') return false;
+  if (!local || domain !== 'bitsathy.ac.in') return false;
   if (/\s/.test(local)) return false;
-  return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
+  return /^[a-z0-9._%+-]+@bitsathy\.ac\.in$/.test(clean);
 }
 
 function validateAdminPasswordStrength(plainPassword) {
@@ -688,7 +688,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         registrationOpen: true,
         registrationLocked: false,
         publicRegistrationEnabled: true,
-        storage: { driver: info.driver, renderPersistentReady: info.renderPersistentReady, writable: true, usersCount: info.usersCount },
+        storage: { driver: info.driver, persistentReady: info.persistentReady, writable: true, usersCount: info.usersCount },
         studentCount: Number(regSt.studentCount || 0),
         adminConfigured: info.adminConfigured,
         adminUsernameConfigured: info.hasUsername,
@@ -777,15 +777,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
         sendJson(res, 403, { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Google email address must be verified.' });
         return true;
       }
-      if (!isExactPersonalGmail(verified.email)) {
-        sendJson(res, 403, { ok: false, code: 'GMAIL_ONLY', err: GMAIL_ONLY_ERROR_MESSAGE });
+      if (!isInstitutionalBitsathyEmail(verified.email)) {
+        sendJson(res, 403, { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE });
         return true;
       }
 
       const adminRec = await db.getAuthMeta('admin_account', null);
       const admCfg = getAdminConfigStatus({ admin: adminRec });
       if (admCfg.email && verified.email === admCfg.email) {
-        sendJson(res, 409, { ok: false, err: 'Please sign in with a personal Gmail student account rather than the Admin email.' });
+        sendJson(res, 409, { ok: false, err: 'Please sign in with your @bitsathy.ac.in student account rather than the Admin email.' });
         return true;
       }
 
@@ -810,7 +810,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           passwordHash: userRec.passwordHash || '',
           role: 'student',
           authProvider: 'google.com',
-          emailVerificationMode: 'firebase_gmail_verified',
+          emailVerificationMode: 'firebase_bitsathy_verified',
           createdAt: userRec.createdAt || Date.now(),
           lastLoginAt: Date.now()
         };
@@ -829,7 +829,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             return true;
           }
           if (byEmail.uid && byEmail.uid !== verified.uid) {
-            sendJson(res, 409, { ok: false, err: 'This Gmail account is already linked to another Google UID.' });
+            sendJson(res, 409, { ok: false, err: 'This @bitsathy.ac.in account is already linked to another Google UID.' });
             return true;
           }
           isReturning = true;
@@ -841,7 +841,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             passwordHash: byEmail.passwordHash || '',
             role: 'student',
             authProvider: 'google.com',
-            emailVerificationMode: 'firebase_gmail_verified',
+            emailVerificationMode: 'firebase_bitsathy_verified',
             createdAt: byEmail.createdAt || Date.now(),
             lastLoginAt: Date.now()
           };
@@ -858,7 +858,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             passwordHash: '',
             role: 'student',
             authProvider: 'google.com',
-            emailVerificationMode: 'firebase_gmail_verified',
+            emailVerificationMode: 'firebase_bitsathy_verified',
             createdAt: Date.now(),
             lastLoginAt: Date.now()
           };
@@ -1198,6 +1198,49 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
     nextAudit.push({ action: 'soft_delete_student', targetEmail: email, at: Date.now(), ist: formatKolkataTime(Date.now()) });
     await db.setAuthMeta('admin_audit_log', nextAudit);
     sendJson(res, 200, { ok: true, email, deleted: true, message: `Soft-deleted ${email} (reversible via Unblock) and revoked active sessions.` });
+    return true;
+  }
+
+  if (req.method === 'POST' && reqUrl.pathname === '/api/admin/students/migrate-progress') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const sourceKey = String(body.sourceKey || '').trim();
+    const targetUid = String(body.targetUid || '').trim();
+    if (!sourceKey || !targetUid) {
+      sendJson(res, 400, { ok: false, err: 'Both sourceKey (legacy email or UID) and targetUid are required.' });
+      return true;
+    }
+    if (sourceKey === targetUid) {
+      sendJson(res, 400, { ok: false, err: 'Source key and target UID must be different.' });
+      return true;
+    }
+    const targetUser = await db.getAuthUserByUid(targetUid);
+    if (!targetUser || !isInstitutionalBitsathyEmail(targetUser.email)) {
+      sendJson(res, 404, { ok: false, err: 'Target student account must be an authenticated @bitsathy.ac.in account.' });
+      return true;
+    }
+    const migration = await db.migrateStudentRecordsToUid(sourceKey, targetUid);
+    const audit = await db.getAuthMeta('admin_audit_log', []);
+    const nextAudit = Array.isArray(audit) ? audit.slice(-99) : [];
+    nextAudit.push({
+      action: 'migrate_student_progress',
+      sourceKey: sourceKey.includes('@') ? `${sourceKey.slice(0, 2)}***@${sourceKey.split('@')[1] || ''}` : sourceKey,
+      targetUid,
+      migrated: !!migration.migrated,
+      at: Date.now(),
+      ist: formatKolkataTime(Date.now())
+    });
+    await db.setAuthMeta('admin_audit_log', nextAudit);
+    sendJson(res, 200, {
+      ok: true,
+      migration,
+      message: migration.migrated
+        ? `Non-destructively copied historical progress into ${targetUser.email} (${targetUid}). Original backup rows were preserved.`
+        : 'No additional unmigrated progress records were found for the specified source key.'
+    });
     return true;
   }
 
@@ -1565,8 +1608,8 @@ module.exports = {
   getFirebaseProjectId,
   verifyFirebaseIdToken,
   setFirebaseCertFetcherForTest,
-  isExactPersonalGmail,
-  GMAIL_ONLY_ERROR_MESSAGE,
+  isInstitutionalBitsathyEmail,
+  INSTITUTIONAL_EMAIL_ERROR_MESSAGE,
   isSecurityWordConfigured,
   checkSecurityWord,
   verifySecurityWord,

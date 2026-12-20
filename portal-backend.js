@@ -14,32 +14,32 @@ const {
 const PROG_TRACKS = {
   c1: { sets: 5, lang: 'c', levelName: 'C Level 1', req: null },
   c2: { sets: 28, lang: 'c', levelName: 'C Level 2', req: null },
-  c3: { sets: 26, lang: 'c', levelName: 'C Level 3A', req: 'c2' },
-  c3b: { sets: 5, lang: 'c', levelName: 'C Level 3B', req: 'c3' },
-  c4: { sets: 5, lang: 'c', levelName: 'C Level 4', req: 'c3' },
-  c5: { sets: 5, lang: 'c', levelName: 'C Level 5', req: 'c4' },
-  c6: { sets: 3, lang: 'c', levelName: 'C Level 6', req: 'c5' },
+  c3: { sets: 26, lang: 'c', levelName: 'C Level 3A', req: null },
+  c3b: { sets: 5, lang: 'c', levelName: 'C Level 3B', req: null },
+  c4: { sets: 5, lang: 'c', levelName: 'C Level 4', req: null },
+  c5: { sets: 5, lang: 'c', levelName: 'C Level 5', req: null },
+  c6: { sets: 3, lang: 'c', levelName: 'C Level 6', req: null },
   py1: { sets: 5, lang: 'python', family: 'py', level: 1, req: null },
-  py2: { sets: 5, lang: 'python', family: 'py', level: 2, req: 'py1' },
-  py3: { sets: 5, lang: 'python', family: 'py', level: 3, req: 'py2' },
-  py4: { sets: 5, lang: 'python', family: 'py', level: 4, req: 'py3' },
-  py5: { sets: 5, lang: 'python', family: 'py', level: 5, req: 'py4' },
-  py6: { sets: 5, lang: 'python', family: 'py', level: 6, req: 'py5' },
+  py2: { sets: 5, lang: 'python', family: 'py', level: 2, req: null },
+  py3: { sets: 5, lang: 'python', family: 'py', level: 3, req: null },
+  py4: { sets: 5, lang: 'python', family: 'py', level: 4, req: null },
+  py5: { sets: 5, lang: 'python', family: 'py', level: 5, req: null },
+  py6: { sets: 5, lang: 'python', family: 'py', level: 6, req: null },
   jv1: { sets: 5, lang: 'java', family: 'java', level: 1, req: null },
-  jv2: { sets: 5, lang: 'java', family: 'java', level: 2, req: 'jv1' },
-  jv3: { sets: 5, lang: 'java', family: 'java', level: 3, req: 'jv2' },
-  jv4: { sets: 5, lang: 'java', family: 'java', level: 4, req: 'jv3' },
-  jv5: { sets: 5, lang: 'java', family: 'java', level: 5, req: 'jv4' },
+  jv2: { sets: 5, lang: 'java', family: 'java', level: 2, req: null },
+  jv3: { sets: 5, lang: 'java', family: 'java', level: 3, req: null },
+  jv4: { sets: 5, lang: 'java', family: 'java', level: 4, req: null },
+  jv5: { sets: 5, lang: 'java', family: 'java', level: 5, req: null },
   cpp1: { sets: 5, lang: 'cpp', family: 'cpp', level: 1, req: null },
-  cpp2: { sets: 5, lang: 'cpp', family: 'cpp', level: 2, req: 'cpp1' },
-  cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: 'cpp2' },
-  cpp4: { sets: 5, lang: 'cpp', family: 'cpp', level: 4, req: 'cpp3' },
-  cpp5: { sets: 3, lang: 'cpp', family: 'cpp', level: 5, req: 'cpp4' },
-  cpp6: { sets: 0, lang: 'cpp', family: 'cpp', level: 6, req: 'cpp5', blocked: true, blockedReason: 'C++ Level 6 (Classes and Objects) is blocked: JSCPP C++ parser does not support the class keyword and g++ is not installed.' },
-  cpp7: { sets: 0, lang: 'cpp', family: 'cpp', level: 7, req: 'cpp6', blocked: true, blockedReason: 'C++ Level 7 (File Handling) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
-  cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: 'cpp7', blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) is blocked: JSCPP C++ parser does not support class inheritance/virtual dispatch and g++ is not installed.' },
-  cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: 'cpp8', blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) is blocked: <fstream>/file I/O is restricted in sandbox and g++ is not installed.' },
-  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: 'cpp9', blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) is blocked: JSCPP C++ parser does not support try/catch/throw and g++ is not installed.' }
+  cpp2: { sets: 5, lang: 'cpp', family: 'cpp', level: 2, req: null },
+  cpp3: { sets: 5, lang: 'cpp', family: 'cpp', level: 3, req: null },
+  cpp4: { sets: 5, lang: 'cpp', family: 'cpp', level: 4, req: null },
+  cpp5: { sets: 3, lang: 'cpp', family: 'cpp', level: 5, req: null },
+  cpp6: { sets: 0, lang: 'cpp', family: 'cpp', level: 6, req: null, blocked: true, blockedReason: 'C++ Level 6 (Classes and Objects) requires native g++ runtime (JSCPP lacks class keyword on Node serverless).' },
+  cpp7: { sets: 0, lang: 'cpp', family: 'cpp', level: 7, req: null, blocked: true, blockedReason: 'C++ Level 7 (File Handling) requires native g++ runtime (<fstream> restricted on Node serverless).' },
+  cpp8: { sets: 0, lang: 'cpp', family: 'cpp', level: 8, req: null, blocked: true, blockedReason: 'C++ Level 8 (Inheritance and Overriding) requires native g++ runtime (JSCPP lacks virtual classes).' },
+  cpp9: { sets: 0, lang: 'cpp', family: 'cpp', level: 9, req: null, blocked: true, blockedReason: 'C++ Level 9 (File Reading and Writing Operations) requires native g++ runtime.' },
+  cpp10: { sets: 0, lang: 'cpp', family: 'cpp', level: 10, req: null, blocked: true, blockedReason: 'C++ Level 10 (Exception Handling) requires native g++ runtime (JSCPP lacks try/catch/throw).' }
 };
 
 function normalizeMobileUiUx(raw) {
@@ -217,21 +217,6 @@ function isTrackUnlocked(u, cat, settings) {
   const meta = PROG_TRACKS[cat];
   if (!meta) return { ok: false, reason: 'Unknown assessment category.' };
   if (meta.blocked) return { ok: false, reason: meta.blockedReason || 'Blocked by sandbox runtime limitations.' };
-
-  if (!meta.req) return { ok: true, fullUnlocked: true, trialOnly: false };
-  const prevMeta = PROG_TRACKS[meta.req];
-  const prev = u.prog[meta.req];
-  const reqSets = prevMeta.sets;
-  const prevLabel = prevMeta.levelName || (prevMeta.level ? `Level ${prevMeta.level}` : meta.req);
-  const curLabel = meta.levelName || (meta.level ? `Level ${meta.level}` : cat);
-  for (let s = 1; s <= reqSets; s++) {
-    if (!prev || !prev.done || prev.done[s] == null) {
-      return {
-        ok: false,
-        reason: `${curLabel} is locked. Complete all ${reqSets} ${prevMeta.family ? 'sets' : 'levels'} of ${prevLabel} first.`
-      };
-    }
-  }
   return { ok: true, fullUnlocked: true, trialOnly: false };
 }
 
@@ -242,25 +227,6 @@ function checkSetAccess(u, cat, setNum, settings, qIdx = null) {
   const l = Number(setNum);
   if (!Number.isInteger(l) || l < 1 || l > meta.sets) {
     return { ok: false, reason: 'Invalid level/set number.' };
-  }
-  if (lvCheck.trialOnly) {
-    if (l !== 1 || (qIdx !== null && Number(qIdx) !== 0)) {
-      return {
-        ok: false,
-        code: 'TRIAL_RESTRICTED',
-        reason: 'Trial access unlocks only Level 1 – Set 1 – Question 1. Complete all C Programming Level 2 & Level 3 programs for full course unlock.'
-      };
-    }
-    return { ok: true, trialOnly: true };
-  }
-  const rec = u.prog[cat];
-  if (l > rec.unlocked && rec.done[l] == null) {
-    const unit = meta.levelName ? `${meta.levelName} · Set` : (meta.family ? 'Set' : 'Level');
-    const reqUnit = (meta.levelName || meta.family) ? 'Set' : 'Level';
-    return {
-      ok: false,
-      reason: `${unit} ${l} is locked. Complete ${reqUnit} ${rec.unlocked} first.`
-    };
   }
   return { ok: true, trialOnly: false };
 }
@@ -273,14 +239,14 @@ function computeLockMap(u, settings) {
     const lvCheck = isTrackUnlocked(u, cat, settings);
     const doneCount = Object.keys(tr.done).length;
     out[cat] = {
-      unlocked: tr.unlocked,
+      unlocked: meta.sets > 0 ? meta.sets : 1,
       done: tr.done,
       hist: Array.isArray(tr.hist) ? tr.hist : [],
       levelUnlocked: lvCheck.ok,
       fullUnlocked: !!lvCheck.fullUnlocked,
-      trialOnly: !!lvCheck.trialOnly,
-      needsTrial: !!lvCheck.needsTrial,
-      levelCompleted: doneCount >= meta.sets,
+      trialOnly: false,
+      needsTrial: false,
+      levelCompleted: meta.sets > 0 && doneCount >= meta.sets,
       lockReason: lvCheck.ok ? '' : lvCheck.reason
     };
   }
@@ -1218,7 +1184,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     // Parity with firestore.rules: enforce UID ownership, immutable identity fields, allow-listed keys, and map bounds
     const ALLOWED_CLOUD_KEYS = new Set([
       'uid', 'role', 'authProvider', 'prog', 'aptLevels', 'aptMcq',
-      'linuxWatched', 'dsa', 'last', 'deviceId', 'createdAt', 'updatedAt'
+      'linuxWatched', 'dsa', 'sqlLab', 'codeLib', 'uiPrefs', 'last', 'deviceId', 'createdAt', 'updatedAt'
     ]);
     for (const k of Object.keys(body)) {
       if (!ALLOWED_CLOUD_KEYS.has(k)) {
@@ -1334,9 +1300,6 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         const entries = Object.values(body.prog._codeLib).slice(0, 120);
         for (const item of entries) {
           if (!item || typeof item !== 'object') continue;
-          if (item.isPractice === true || String(item.mode || '').toLowerCase() === 'practice' || String(item.programKey || '').toLowerCase().startsWith('practice_')) {
-            continue;
-          }
           try {
             await db.upsertCodeLibraryEntry({
               studentKey: studentClKey,
@@ -1361,6 +1324,37 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
           } catch (_) { }
         }
       }
+    }
+    if (body.codeLib && typeof body.codeLib === 'object' && !Array.isArray(body.codeLib)) {
+      const studentClKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email || userKey);
+      for (const item of Object.values(body.codeLib).slice(0, 150)) {
+        if (!item || typeof item !== 'object') continue;
+        try {
+          await db.upsertCodeLibraryEntry({
+            studentKey: studentClKey,
+            studentUid: sess.uid || studentClKey,
+            studentEmail: sess.email || '',
+            language: item.language,
+            programKey: item.programKey,
+            courseName: item.courseName || 'Practice Arena',
+            courseLevel: item.courseLevel || 'Custom Snippet',
+            levelNumber: item.levelNumber || 0,
+            setNumber: item.setNumber || 0,
+            questionNumber: item.questionNumber || 0,
+            programName: item.programName || item.programKey,
+            questionText: item.questionText || '',
+            sourceCode: item.sourceCode,
+            latestOutput: item.latestOutput || '',
+            submissionStatus: item.submissionStatus || 'SAVED',
+            completionStatus: item.completionStatus || '',
+            createdAt: Number(item.createdAt || item.updatedAt || Date.now()),
+            updatedAt: Number(item.updatedAt || Date.now())
+          });
+        } catch (_) { }
+      }
+    }
+    if (body.uiPrefs && typeof body.uiPrefs === 'object' && !Array.isArray(body.uiPrefs)) {
+      u.uiPrefs = Object.assign({}, u.uiPrefs || {}, body.uiPrefs);
     }
 
     // 2. Merge Aptitude watched videos and level MCQ assessment scores
@@ -1553,11 +1547,24 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const results = execOut.results;
     const normOut = (val) => (typeof qEntry.normAns === 'function' ? qEntry.normAns(q, val) : qEntry.norm(val));
     const opExpected = normOut(qEntry.ex(q, openInput));
+    const opActual = results[0] && results[0].ok ? String(results[0].out || '') : String((results[0] && results[0].err) || '(error)');
     const opOk = !!(results[0] && results[0].ok && normOut(results[0].out) === opExpected);
     const hd = hiddenInputs.map((tc, i) => {
       const r = results[i + 1];
       return !!(r && r.ok && normOut(r.out) === normOut(qEntry.ex(q, tc)));
     });
+    const openTests = [{
+      name: 'Open Test Case 1',
+      input: openInput,
+      expected: String(qEntry.ex(q, openInput)),
+      actual: opActual,
+      passed: opOk
+    }];
+    const hiddenTests = hd.map((passed, i) => ({
+      name: `Hidden Case ${i + 1}`,
+      passed: !!passed,
+      status: passed ? 'Passed ✓' : 'Failed ✗'
+    }));
     const qEval = Scoring.evaluateQuestionSubmission({
       hd,
       totalCount: hiddenInputs.length || Scoring.DEFAULT_CASES_PER_QUESTION,
@@ -1585,6 +1592,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       ok: true,
       recorded: att.qScores[qIdx],
       eval: qEval,
+      openTests,
+      hiddenTests,
       verifiedServerSide: true,
       runner: execLang === 'java' ? 'js-subset' : 'sandboxed'
     });

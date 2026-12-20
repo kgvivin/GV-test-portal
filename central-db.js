@@ -192,6 +192,51 @@ async function initSchema() {
       PRIMARY KEY (student_key, language, program_key)
     )`,
     `CREATE INDEX IF NOT EXISTS idx_code_library_student ON code_library (student_key, language, updated_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS ws_announcements (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'announcement',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS ws_feedback (
+      id TEXT PRIMARY KEY,
+      student_uid TEXT NOT NULL,
+      student_email TEXT NOT NULL,
+      student_name TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'Bug',
+      subject TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Open',
+      admin_reply TEXT NOT NULL DEFAULT '',
+      replied_at BIGINT,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ws_feedback_uid ON ws_feedback (student_uid, created_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS ws_notifications (
+      id TEXT PRIMARY KEY,
+      target_uid TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'announcement',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      meta TEXT NOT NULL DEFAULT '{}',
+      read_at BIGINT,
+      created_at BIGINT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ws_notifications_target ON ws_notifications (target_uid, created_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS ws_custom_questions (
+      id TEXT PRIMARY KEY,
+      course TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 1,
+      set_num INTEGER NOT NULL DEFAULT 1,
+      payload TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_ws_custom_q_course ON ws_custom_questions (course, level, set_num)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions (exp)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_email ON auth_sessions (email)`,
     `CREATE INDEX IF NOT EXISTS idx_portal_users_updated ON portal_users (updated_at DESC)`
@@ -382,7 +427,7 @@ async function migrateExistingJsonStoresOnce() {
     }
   }
 
-  // 4. If running PostgreSQL locally/Render (non-Vercel), non-destructively migrate any existing SQLite records (ON CONFLICT DO NOTHING)
+  // 4. If running PostgreSQL locally (non-Vercel), non-destructively migrate any existing SQLite records (ON CONFLICT DO NOTHING)
   if (mode === 'postgres' && !IS_VERCEL) {
     const sqliteCandidates = [...new Set([path.join(DATA_DIR, 'gv-portal.sqlite'), path.join(__dirname, 'gv-portal.sqlite')])];
     for (const sp of sqliteCandidates) {
@@ -478,7 +523,7 @@ async function getDbInfoRaw() {
     driver: mode,
     sqlitePath: mode === 'sqlite' ? SQLITE_PATH : null,
     postgresConfigured: mode === 'postgres',
-    renderPersistentReady: mode === 'postgres' || !!(process.env.DATA_DIR && process.env.DATA_DIR.trim()),
+    persistentReady: mode === 'postgres' || !!(process.env.DATA_DIR && process.env.DATA_DIR.trim()),
     usersCount
   };
 }
@@ -493,7 +538,7 @@ async function initCentralDb() {
       pgPool = new Pool({
         connectionString: pgUrl,
         ssl: isLocalPg ? false : { rejectUnauthorized: false },
-        max: Number(process.env.PG_POOL_MAX || 20),
+        max: Number(process.env.PG_POOL_MAX || (IS_VERCEL ? 5 : 20)),
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000
       });
@@ -719,6 +764,12 @@ function mergePortalPayloadSafe(targetRaw, sourceRaw, legacyEmail, targetUid) {
     cpp: !!(dMan.cpp || sMan.cpp),
     dsa: !!(dMan.dsa || sMan.dsa)
   };
+  if (src.sqlLab && typeof src.sqlLab === 'object') {
+    dst.sqlLab = Object.assign({}, src.sqlLab, dst.sqlLab || {});
+  }
+  if (src.uiPrefs && typeof src.uiPrefs === 'object') {
+    dst.uiPrefs = Object.assign({}, src.uiPrefs, dst.uiPrefs || {});
+  }
   dst.migratedFromEmail = legacyEmail;
   dst.uid = targetUid;
   dst.migratedAt = dst.migratedAt || Date.now();
@@ -786,19 +837,34 @@ async function migrateStudentRecordsToUid(legacyEmail, uid) {
 
   // 4. Migrate code_library rows non-destructively (latest wins on conflict)
   const legacyLibRows = await getAll(
-    `SELECT language, program_key, course_level, program_name, source_code, latest_output, updated_at
-     FROM code_library WHERE student_key = $1`,
+    `SELECT language, program_key, course_level, program_name, source_code, latest_output, updated_at,
+      course_name, level_number, set_number, question_number, question_text, submission_status, completion_status, test_results_json, created_at
+     FROM code_library WHERE student_key = $1 OR student_uid = $1`,
     [legacyKey]
   );
   for (const r of legacyLibRows) {
+    let parsedTr = null;
+    if (r.test_results_json) {
+      try { parsedTr = JSON.parse(r.test_results_json); } catch (_) { parsedTr = null; }
+    }
     await upsertCodeLibraryEntry({
       studentKey: targetUid,
+      studentUid: targetUid,
       language: r.language,
       programKey: r.program_key,
+      courseName: r.course_name || '',
       courseLevel: r.course_level,
+      levelNumber: Number(r.level_number || 0),
+      setNumber: Number(r.set_number || 0),
+      questionNumber: Number(r.question_number || 0),
       programName: r.program_name,
+      questionText: r.question_text || '',
       sourceCode: r.source_code,
       latestOutput: r.latest_output || '',
+      submissionStatus: r.submission_status || 'SUBMITTED',
+      completionStatus: r.completion_status || '',
+      testResults: parsedTr,
+      createdAt: Number(r.created_at || r.updated_at || Date.now()),
       updatedAt: Number(r.updated_at || Date.now()),
       onlyIfNewer: true
     });
@@ -1120,10 +1186,11 @@ function sanitizeProgramTitle(rawTitle, programKey, language) {
 
 function normalizeCodeLibraryLang(lang) {
   const clean = String(lang || '').trim().toLowerCase();
-  if (clean === 'c' || clean === 'cpp' || clean === 'python' || clean === 'java' || clean === 'sql') {
+  if (clean === 'c' || clean === 'cpp' || clean === 'python' || clean === 'java' || clean === 'sql' || clean === 'javascript' || clean === 'php' || clean === 'linux') {
     return clean;
   }
   if (clean === 'py') return 'python';
+  if (clean === 'js') return 'javascript';
   if (clean === 'c++') return 'cpp';
   return '';
 }
@@ -1284,6 +1351,275 @@ async function getCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
   return r ? mapCodeLibraryRow(r) : null;
 }
 
+async function deleteCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
+  await ensureDbReady();
+  const studentKey = normalizeStorageKey(rawStudentKey);
+  const language = normalizeCodeLibraryLang(rawLanguage);
+  const programKey = String(rawProgramKey || '').trim().slice(0, 160);
+  if (!studentKey || !language || !programKey) return false;
+  const existing = await getCodeLibraryEntry(studentKey, language, programKey);
+  if (!existing) return false;
+  await execSql(
+    `DELETE FROM code_library WHERE student_key = $1 AND language = $2 AND program_key = $3`,
+    [studentKey, language, programKey]
+  );
+  return true;
+}
+
+// ===== Announcements, Feedback, Notifications & Custom Questions =====
+async function listAnnouncements(onlyActive = false) {
+  await ensureDbReady();
+  const rows = onlyActive
+    ? await getAll('SELECT * FROM ws_announcements WHERE active = 1 ORDER BY created_at DESC LIMIT 50')
+    : await getAll('SELECT * FROM ws_announcements ORDER BY created_at DESC LIMIT 100');
+  return rows.map(r => ({
+    id: r.id,
+    title: r.title,
+    message: r.message,
+    kind: r.kind || 'announcement',
+    active: !!r.active,
+    createdAt: Number(r.created_at || 0),
+    updatedAt: Number(r.updated_at || 0)
+  }));
+}
+
+async function upsertAnnouncement(rec) {
+  await ensureDbReady();
+  const now = Date.now();
+  const id = String(rec.id || ('ann_' + now + '_' + Math.random().toString(36).slice(2, 7)));
+  await execSql(
+    `INSERT INTO ws_announcements (id, title, message, kind, active, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, message = EXCLUDED.message, kind = EXCLUDED.kind, active = EXCLUDED.active, updated_at = EXCLUDED.updated_at`,
+    [id, String(rec.title || '').slice(0, 160), String(rec.message || '').slice(0, 4000), String(rec.kind || 'announcement').slice(0, 40), rec.active === false ? 0 : 1, Number(rec.createdAt || now), now]
+  );
+  return { id, title: String(rec.title || ''), message: String(rec.message || ''), kind: String(rec.kind || 'announcement'), active: rec.active !== false, createdAt: Number(rec.createdAt || now), updatedAt: now };
+}
+
+async function deleteAnnouncement(id) {
+  await ensureDbReady();
+  await execSql('DELETE FROM ws_announcements WHERE id = $1', [String(id || '')]);
+  return true;
+}
+
+async function createFeedback(entry) {
+  await ensureDbReady();
+  const now = Date.now();
+  const id = 'fb_' + now + '_' + Math.random().toString(36).slice(2, 7);
+  await execSql(
+    `INSERT INTO ws_feedback (id, student_uid, student_email, student_name, category, subject, message, status, admin_reply, replied_at, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [
+      id,
+      String(entry.studentUid || ''),
+      String(entry.studentEmail || '').toLowerCase(),
+      String(entry.studentName || 'Student').slice(0, 120),
+      String(entry.category || 'Bug').slice(0, 40),
+      String(entry.subject || '').slice(0, 200),
+      String(entry.message || '').slice(0, 5000),
+      'Open',
+      '',
+      null,
+      now,
+      now
+    ]
+  );
+  return {
+    id,
+    studentUid: String(entry.studentUid || ''),
+    studentEmail: String(entry.studentEmail || '').toLowerCase(),
+    studentName: String(entry.studentName || 'Student'),
+    category: String(entry.category || 'Bug'),
+    subject: String(entry.subject || ''),
+    message: String(entry.message || ''),
+    status: 'Open',
+    adminReply: '',
+    repliedAt: null,
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+async function listFeedbackForStudent(studentUid, studentEmail) {
+  await ensureDbReady();
+  const rows = await getAll(
+    'SELECT * FROM ws_feedback WHERE student_uid = $1 OR LOWER(student_email) = $2 ORDER BY created_at DESC LIMIT 100',
+    [String(studentUid || ''), String(studentEmail || '').trim().toLowerCase()]
+  );
+  return rows.map(r => ({
+    id: r.id,
+    studentUid: r.student_uid,
+    studentEmail: r.student_email,
+    studentName: r.student_name,
+    category: r.category,
+    subject: r.subject,
+    message: r.message,
+    status: r.status,
+    adminReply: r.admin_reply || '',
+    repliedAt: r.replied_at ? Number(r.replied_at) : null,
+    createdAt: Number(r.created_at || 0),
+    updatedAt: Number(r.updated_at || 0)
+  }));
+}
+
+async function listAllFeedback() {
+  await ensureDbReady();
+  const rows = await getAll('SELECT * FROM ws_feedback ORDER BY created_at DESC LIMIT 200');
+  return rows.map(r => ({
+    id: r.id,
+    studentUid: r.student_uid,
+    studentEmail: r.student_email,
+    studentName: r.student_name,
+    category: r.category,
+    subject: r.subject,
+    message: r.message,
+    status: r.status,
+    adminReply: r.admin_reply || '',
+    repliedAt: r.replied_at ? Number(r.replied_at) : null,
+    createdAt: Number(r.created_at || 0),
+    updatedAt: Number(r.updated_at || 0)
+  }));
+}
+
+async function updateFeedbackAdmin(id, updates) {
+  await ensureDbReady();
+  const row = await getOne('SELECT * FROM ws_feedback WHERE id = $1', [String(id || '')]);
+  if (!row) return null;
+  const now = Date.now();
+  const nextStatus = updates.status ? String(updates.status).slice(0, 40) : row.status;
+  const nextReply = updates.adminReply !== undefined ? String(updates.adminReply).slice(0, 4000) : (row.admin_reply || '');
+  const repliedAt = updates.adminReply !== undefined ? now : row.replied_at;
+  await execSql(
+    'UPDATE ws_feedback SET status = $1, admin_reply = $2, replied_at = $3, updated_at = $4 WHERE id = $5',
+    [nextStatus, nextReply, repliedAt, now, row.id]
+  );
+  if (updates.adminReply && String(updates.adminReply).trim()) {
+    await createNotification({
+      targetUid: row.student_uid,
+      kind: 'reply',
+      title: `Admin Reply: ${row.subject || row.category}`,
+      body: String(updates.adminReply).trim().slice(0, 500),
+      meta: { feedbackId: row.id, category: row.category, status: nextStatus }
+    });
+  }
+  return {
+    id: row.id,
+    studentUid: row.student_uid,
+    studentEmail: row.student_email,
+    studentName: row.student_name,
+    category: row.category,
+    subject: row.subject,
+    message: row.message,
+    status: nextStatus,
+    adminReply: nextReply,
+    repliedAt: repliedAt ? Number(repliedAt) : null,
+    createdAt: Number(row.created_at || 0),
+    updatedAt: now
+  };
+}
+
+async function createNotification(entry) {
+  await ensureDbReady();
+  const now = Date.now();
+  const id = 'ntf_' + now + '_' + Math.random().toString(36).slice(2, 7);
+  await execSql(
+    `INSERT INTO ws_notifications (id, target_uid, kind, title, body, meta, read_at, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      id,
+      String(entry.targetUid || 'all'),
+      String(entry.kind || 'announcement').slice(0, 40),
+      String(entry.title || '').slice(0, 180),
+      String(entry.body || '').slice(0, 2000),
+      JSON.stringify(entry.meta || {}),
+      null,
+      now
+    ]
+  );
+  return id;
+}
+
+async function listNotificationsForStudent(uid) {
+  await ensureDbReady();
+  const rows = await getAll(
+    "SELECT * FROM ws_notifications WHERE target_uid = $1 OR target_uid = 'all' ORDER BY created_at DESC LIMIT 80",
+    [String(uid || '')]
+  );
+  return rows.map(r => {
+    let meta = {};
+    try { meta = JSON.parse(r.meta || '{}'); } catch (_) { }
+    return {
+      id: r.id,
+      targetUid: r.target_uid,
+      kind: r.kind,
+      title: r.title,
+      body: r.body,
+      meta,
+      readAt: r.read_at ? Number(r.read_at) : null,
+      createdAt: Number(r.created_at || 0)
+    };
+  });
+}
+
+async function markNotificationsRead(uid, notifId) {
+  await ensureDbReady();
+  const now = Date.now();
+  if (notifId) {
+    await execSql(
+      "UPDATE ws_notifications SET read_at = $1 WHERE id = $2 AND (target_uid = $3 OR target_uid = 'all')",
+      [now, String(notifId), String(uid || '')]
+    );
+  } else {
+    await execSql(
+      "UPDATE ws_notifications SET read_at = $1 WHERE (target_uid = $2 OR target_uid = 'all') AND read_at IS NULL",
+      [now, String(uid || '')]
+    );
+  }
+  return true;
+}
+
+async function listCustomQuestions(course) {
+  await ensureDbReady();
+  const rows = course
+    ? await getAll('SELECT * FROM ws_custom_questions WHERE LOWER(course) = $1 ORDER BY level ASC, set_num ASC, created_at ASC', [String(course).trim().toLowerCase()])
+    : await getAll('SELECT * FROM ws_custom_questions ORDER BY course ASC, level ASC, set_num ASC, created_at ASC');
+  return rows.map(r => {
+    let payload = {};
+    try { payload = JSON.parse(r.payload || '{}'); } catch (_) { }
+    return Object.assign({}, payload, {
+      id: r.id,
+      course: r.course,
+      level: Number(r.level || 1),
+      setNum: Number(r.set_num || 1),
+      createdAt: Number(r.created_at || 0),
+      updatedAt: Number(r.updated_at || 0)
+    });
+  });
+}
+
+async function upsertCustomQuestion(qObj) {
+  await ensureDbReady();
+  const now = Date.now();
+  const id = String(qObj.id || ('cq_' + now + '_' + Math.random().toString(36).slice(2, 7)));
+  const course = String(qObj.course || 'c').trim().toLowerCase();
+  const level = Math.max(1, Math.trunc(Number(qObj.level || 1)));
+  const setNum = Math.max(1, Math.trunc(Number(qObj.setNum || 1)));
+  const cleanPayload = Object.assign({}, qObj, { id, course, level, setNum, custom: true, updatedAt: now });
+  await execSql(
+    `INSERT INTO ws_custom_questions (id, course, level, set_num, payload, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (id) DO UPDATE SET course = EXCLUDED.course, level = EXCLUDED.level, set_num = EXCLUDED.set_num, payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+    [id, course, level, setNum, JSON.stringify(cleanPayload), Number(qObj.createdAt || now), now]
+  );
+  return cleanPayload;
+}
+
+async function deleteCustomQuestion(id) {
+  await ensureDbReady();
+  await execSql('DELETE FROM ws_custom_questions WHERE id = $1', [String(id || '')]);
+  return true;
+}
+
 module.exports = {
   DATA_DIR,
   SQLITE_PATH,
@@ -1331,5 +1667,19 @@ module.exports = {
   sanitizeProgramTitle,
   upsertCodeLibraryEntry,
   getCodeLibraryEntries,
-  getCodeLibraryEntry
+  getCodeLibraryEntry,
+  deleteCodeLibraryEntry,
+  listAnnouncements,
+  upsertAnnouncement,
+  deleteAnnouncement,
+  createFeedback,
+  listFeedbackForStudent,
+  listAllFeedback,
+  updateFeedbackAdmin,
+  createNotification,
+  listNotificationsForStudent,
+  markNotificationsRead,
+  listCustomQuestions,
+  upsertCustomQuestion,
+  deleteCustomQuestion
 };

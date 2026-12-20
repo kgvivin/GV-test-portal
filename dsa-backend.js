@@ -487,9 +487,7 @@ async function getDsaCurriculumState(studentKey) {
       problemsPassed[problems[0].id] = true;
     }
     const passedCount = problems.filter(pr => !!problemsPassed[pr.id]).length;
-    const prevId = idx > 0 ? String(levelsRaw[idx - 1].id || `dsa${idx}`) : null;
-    const prevPassed = !prevId || !!(progMap[prevId] && progMap[prevId].assessment && progMap[prevId].assessment.passed);
-    const unlocked = rootUnlocked && (manualUnlock || idx === 0 || prevPassed);
+    const unlocked = true;
 
     return {
       id: lid,
@@ -500,7 +498,7 @@ async function getDsaCurriculumState(studentKey) {
       videos: Array.isArray(lv.videos) ? lv.videos : [],
       codingProblems: problems,
       unlocked,
-      lockReason: !rootUnlocked ? lockReason : (!unlocked ? `Complete ${levelsRaw[idx - 1].title || ('Level ' + idx)} coding problems first.` : ''),
+      lockReason: '',
       progress: {
         videosWatched: p.videosWatched || {},
         problemsPassed,
@@ -636,11 +634,7 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
     const body = await readJsonBody(req);
     const saved = (await db.getPortalMeta('dsa_curriculum', null)) || { prereqMode: 'open', levels: DEFAULT_DSA_LEVELS };
     let levels = Array.isArray(saved.levels) && saved.levels.length ? saved.levels.map((x, idx) => Object.assign({}, x, { codingProblems: normalizeLevelProblems(x, idx) })) : DEFAULT_DSA_LEVELS.map(x => Object.assign({}, x));
-    let prereqMode = ['open', 'c2', 'c3', 'c2c3'].includes(saved.prereqMode) ? saved.prereqMode : 'open';
-
-    if (body.prereqMode && ['open', 'c2', 'c3', 'c2c3'].includes(String(body.prereqMode))) {
-      prereqMode = String(body.prereqMode);
-    }
+    const prereqMode = 'open';
 
     if (body.action === 'upsert-level') {
       const lid = String(body.id || '').trim() || ('dsa_' + Date.now());
@@ -687,7 +681,6 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
       }
     } else if (body.action === 'reset-default') {
       levels = DEFAULT_DSA_LEVELS.map(x => Object.assign({}, x));
-      prereqMode = 'open';
     }
 
     await db.setPortalMeta('dsa_curriculum', { prereqMode, levels });
@@ -792,11 +785,22 @@ async function handleDsaAndCourseRoute(req, reqUrl, res, sendJson, isAdminAuthor
         await saveSubmittedProgram(studentKey, {
           language: body.lang || 'c',
           programKey: `dsa_${prob.id}`,
+          courseName: 'DSA',
           courseLevel: lv.title || `DSA ${levelId}`,
+          levelNumber: Number(lv.levelNum || 0),
           programName: prob.title,
+          questionText: prob.description || '',
           sourceCode: String(body.code || ''),
-          latestOutput: dsaOut
-        });
+          latestOutput: dsaOut,
+          submissionStatus: 'SUBMITTED',
+          completionStatus: evalRes.allPassed ? 'Completed' : 'NOT PASS',
+          testResults: {
+            passedCases: evalRes.passedCount,
+            totalCases: evalRes.totalCount,
+            score: evalRes.score,
+            maxScore: evalRes.maxScore
+          }
+        }, sess);
       } catch (_) { }
 
       const updated = await getDsaCurriculumState(studentKey);

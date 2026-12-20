@@ -3,7 +3,7 @@
 
   const FIREBASE_SDK_VERSION = '11.6.0';
   const FIREBASE_CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
-  const GMAIL_ONLY_ERROR_MESSAGE = 'Please sign in using your personal Gmail account.';
+  const INSTITUTIONAL_EMAIL_ERROR_MESSAGE = 'Sign in using your verified @bitsathy.ac.in institutional Google account. Personal @gmail.com and external domains are not permitted.';
   const PROG_TRACK_CAPS = {
     c1: 5, c2: 28, c3: 26, c3b: 5, c4: 5, c5: 5, c6: 3,
     py1: 5, py2: 5, py3: 5, py4: 5, py5: 5, py6: 5,
@@ -11,15 +11,15 @@
     cpp1: 5, cpp2: 5, cpp3: 5, cpp4: 5, cpp5: 3
   };
 
-  function isExactPersonalGmail(rawEmail) {
+  function isInstitutionalBitsathyEmail(rawEmail) {
     const clean = String(rawEmail || '').trim().toLowerCase();
     if (!clean || clean.length > 120) return false;
     const parts = clean.split('@');
     if (parts.length !== 2) return false;
     const [local, domain] = parts;
-    if (!local || domain !== 'gmail.com') return false;
+    if (!local || domain !== 'bitsathy.ac.in') return false;
     if (/\s/.test(local)) return false;
-    return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
+    return /^[a-z0-9._%+-]+@bitsathy\.ac\.in$/.test(clean);
   }
 
   let initPromise = null;
@@ -394,6 +394,59 @@
    * Deterministically merges two student progress snapshots without allowing
    * stale devices to overwrite higher or newer completions.
    */
+  function sanitizeSqlLab(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    try {
+      const cloned = JSON.parse(JSON.stringify(raw));
+      return (cloned && typeof cloned === 'object' && !Array.isArray(cloned)) ? cloned : null;
+    } catch (_) { return null; }
+  }
+
+  function mergeSqlLab(aRaw, bRaw) {
+    const a = sanitizeSqlLab(aRaw) || {};
+    const b = sanitizeSqlLab(bRaw) || {};
+    const out = Object.assign({}, a);
+    for (const [lk, lvB] of Object.entries(b)) {
+      if (!lvB || typeof lvB !== 'object') continue;
+      const lvA = (out[lk] && typeof out[lk] === 'object') ? out[lk] : {};
+      const nextLv = Object.assign({}, lvA);
+      for (const [sk, setB] of Object.entries(lvB)) {
+        if (!setB || typeof setB !== 'object') continue;
+        const setA = (nextLv[sk] && typeof nextLv[sk] === 'object') ? nextLv[sk] : {};
+        const qsA = (setA.questions && typeof setA.questions === 'object') ? setA.questions : {};
+        const qsB = (setB.questions && typeof setB.questions === 'object') ? setB.questions : {};
+        const qsOut = Object.assign({}, qsA);
+        for (const [qid, qb] of Object.entries(qsB)) {
+          const qa = qsOut[qid];
+          if (!qa || (qb && qb.passed && !qa.passed) || Number((qb && qb.submittedAt) || 0) >= Number((qa && qa.submittedAt) || 0)) {
+            qsOut[qid] = qb;
+          }
+        }
+        nextLv[sk] = Object.assign({}, setA, setB, { questions: qsOut });
+      }
+      out[lk] = nextLv;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function sanitizeUiPrefs(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    if (raw.theme === 'light' || raw.theme === 'dark') out.theme = raw.theme;
+    if (raw.eyeComfort === 'off' || raw.eyeComfort === 'soft' || raw.eyeComfort === 'auto') out.eyeComfort = raw.eyeComfort;
+    if (typeof raw.soundEnabled === 'boolean') out.soundEnabled = raw.soundEnabled;
+    if (Number.isFinite(Number(raw.updatedAt))) out.updatedAt = Number(raw.updatedAt);
+    return Object.keys(out).length ? out : null;
+  }
+
+  function mergeUiPrefs(aRaw, bRaw) {
+    const a = sanitizeUiPrefs(aRaw);
+    const b = sanitizeUiPrefs(bRaw);
+    if (!a) return b;
+    if (!b) return a;
+    return Number(b.updatedAt || 0) >= Number(a.updatedAt || 0) ? b : a;
+  }
+
   function mergeProgressSnapshots(localSnap, cloudSnap) {
     const a = (localSnap && typeof localSnap === 'object') ? localSnap : {};
     const b = (cloudSnap && typeof cloudSnap === 'object') ? cloudSnap : {};
@@ -411,6 +464,9 @@
       aptMcq: mergeAptMcq(a.aptMcq, b.aptMcq),
       linuxWatched: mergeTimestampMaps(a.linuxWatched, b.linuxWatched),
       dsa: mergeDsaMaps(a.dsa, b.dsa),
+      sqlLab: mergeSqlLab(a.sqlLab, b.sqlLab),
+      codeLib: mergeCodeLib(a.codeLib, b.codeLib),
+      uiPrefs: mergeUiPrefs(a.uiPrefs, b.uiPrefs),
       last,
       updatedAt: Math.max(Number(a.updatedAt || 0), Number(b.updatedAt || 0), Date.now())
     };
@@ -425,7 +481,7 @@
     const uid = String((profile && profile.uid) || '').trim();
     const merged = mergeProgressSnapshots(snapshot, lastCloudDoc);
     const createdAt = Number(existingCreatedAt || (lastCloudDoc && lastCloudDoc.createdAt) || Date.now());
-    return {
+    const doc = {
       uid,
       role: 'student',
       authProvider: 'google.com',
@@ -439,6 +495,10 @@
       createdAt,
       updatedAt: Date.now()
     };
+    if (merged.sqlLab) doc.sqlLab = merged.sqlLab;
+    if (merged.codeLib && Object.keys(merged.codeLib).length) doc.codeLib = merged.codeLib;
+    if (merged.uiPrefs) doc.uiPrefs = merged.uiPrefs;
+    return doc;
   }
 
   function retryStorageKey(uid) {
@@ -513,7 +573,7 @@
       googleProvider.addScope('email');
       googleProvider.addScope('profile');
       // Never rely on Google `hd` parameter for security; domain enforcement happens on backend + Firestore rules
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
+      googleProvider.setCustomParameters({ prompt: 'select_account', hd: 'bitsathy.ac.in' });
 
       try {
         fsDb = fsMod.initializeFirestore(app, {
@@ -565,11 +625,11 @@
       return {
         ok: false,
         code,
-        err: `Google Sign-In is not authorized for "${origin}". Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains (e.g., localhost and your Render domain).`
+        err: `Google Sign-In is not authorized for "${origin}". Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains (e.g., localhost and your Vercel domain).`
       };
     }
     if (code === 'auth/account-exists-with-different-credential') {
-      return { ok: false, code, err: 'An account already exists with this Gmail address under a different sign-in provider.' };
+      return { ok: false, code, err: 'An account already exists with this email address under a different sign-in provider.' };
     }
     if (code === 'auth/user-disabled') {
       return { ok: false, code, err: 'This Google account has been disabled in Firebase Authentication.' };
@@ -598,10 +658,10 @@
       stopCloudSync();
       return { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Please verify your Google email address before signing in.' };
     }
-    if (!isExactPersonalGmail(cleanEmail)) {
+    if (!isInstitutionalBitsathyEmail(cleanEmail)) {
       try { await sdk.authMod.signOut(auth); } catch (_) { }
       stopCloudSync();
-      return { ok: false, code: 'GMAIL_ONLY', err: GMAIL_ONLY_ERROR_MESSAGE };
+      return { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE };
     }
     const idToken = await fbUser.getIdToken(true);
     const cleanName = String(fbUser.displayName || '').trim().slice(0, 80);
@@ -682,7 +742,7 @@
     try {
       const user = await waitForAuthCurrentUser();
       if (!user) return null;
-      if (!user.emailVerified || !isExactPersonalGmail(user.email)) {
+      if (!user.emailVerified || !isInstitutionalBitsathyEmail(user.email)) {
         try { await sdk.authMod.signOut(auth); } catch (_) { }
         stopCloudSync();
         return null;
@@ -911,9 +971,9 @@
 
   const api = {
     FIREBASE_SDK_VERSION,
-    GMAIL_ONLY_ERROR_MESSAGE,
+    INSTITUTIONAL_EMAIL_ERROR_MESSAGE,
     PROG_TRACK_CAPS,
-    isExactPersonalGmail,
+    isInstitutionalBitsathyEmail,
     init,
     signInWithGoogle,
     consumeRedirectResult,
