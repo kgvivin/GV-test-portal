@@ -1229,30 +1229,6 @@ body.ws-reduce-motion *::after {
   color: var(--ac);
 }
 
-.ws-prog-ring-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.ws-prog-ring {
-  width: 34px;
-  height: 34px;
-  transform: rotate(-90deg);
-  flex-shrink: 0;
-}
-.ws-prog-ring-bg {
-  fill: none;
-  stroke: var(--bd);
-  stroke-width: 3.2;
-}
-.ws-prog-ring-fg {
-  fill: none;
-  stroke: var(--track-accent, var(--ac));
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 260ms var(--ws-ease);
-}
 
 @keyframes wsShake {
   0%, 100% { transform: translateX(0); }

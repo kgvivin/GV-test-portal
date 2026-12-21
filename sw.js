@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ws-portal-v33';
+const CACHE_NAME = 'ws-portal-v34';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

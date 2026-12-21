@@ -7537,14 +7537,7 @@
 
       const progRing = (done, total, lbl) => {
         const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-        const r = 13, circ = 2 * Math.PI * r, off = circ - (pct / 100) * circ;
-        return '<div class="ws-prog-ring-wrap">' +
-          '<svg class="ws-prog-ring" viewBox="0 0 34 34" aria-hidden="true">' +
-          '<circle class="ws-prog-ring-bg" cx="17" cy="17" r="' + r + '"/>' +
-          '<circle class="ws-prog-ring-fg" cx="17" cy="17" r="' + r + '" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
-          '</svg>' +
-          '<span class="tag Completed" style="margin:0">' + esc(lbl) + ' · ' + pct + '%</span>' +
-          '</div>';
+        return '<span class="tag Completed" style="margin:0 0 10px;align-self:flex-start">' + esc(lbl) + ' · ' + pct + '%</span>';
       };
       const sumDone = (keys) => {
         let d = 0, t = 0;
