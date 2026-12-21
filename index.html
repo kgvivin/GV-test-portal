@@ -5748,7 +5748,7 @@
     let REGISTRATION_OPEN = false;
     const key = () => "gvp_" + U;
     let BACKEND_LOCKS = {}, backendSyncPromise = null, FORCE_MOBILE_TEST = null, BATCH_LOADING = false;
-    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "sqllevels", "sqlsets", "sqllab", "sqlfinish", "admin", "adminpanel"]);
+    const MOBILE_ALLOWED_VIEWS = new Set(["login", "home", "courses", "codelibrary", "codelibraryview", "dsa", "about", "download", "aptitude", "aptlevel", "aptall", "aptplaylist", "aptplayer", "aptmcq", "aptleveltest", "linux", "cprog", "lang", "levels", "exam", "result", "practice", "sqllevels", "sqlsets", "sqllab", "sqlfinish", "studentsettings", "admin", "adminpanel"]);
     function isMobileRestricted() {
       if (FORCE_MOBILE_TEST != null) return !!FORCE_MOBILE_TEST;
       return false;
@@ -6397,12 +6397,12 @@
         de.textContent = g.formattedDate;
         te.textContent = g.formattedTime + " IST";
       }
-      const td = $("top-ist-date"), tt = $("top-ist-time");
-      if (td && tt) {
-        td.textContent = g.formattedDate;
-        tt.textContent = g.formattedTime;
+      const dd = $("dash-ist-date"), dt = $("dash-ist-time");
+      if (dd && dt) {
+        dd.textContent = g.formattedDate;
+        dt.textContent = g.formattedTime + " IST";
       }
-      return !!(de || tt);
+      return !!(de || dt);
     }
     async function loadLinuxData(force = false) {
       if (!U || typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) return;
@@ -6631,14 +6631,9 @@
         (extraHtml ? '<span class="top-desk-only" style="color:var(--mu);font-size:13px">' + extraHtml + '</span>' : '') +
         navLinks +
         '<div class="sp"></div>' +
-        (U ? '<span class="ws-top-clock top-desk-only" id="ws-top-clock" title="India Standard Time (IST)"><span class="ws-top-clock-date" id="top-ist-date"></span><span id="top-ist-time"></span></span>' : '') +
-        '<button type="button" class="ws-nav-icon-btn top-desk-only" id="ws-sound-btn" aria-label="Toggle Sound Feedback" title="Sound Effects & Volume">🔊</button>' +
-        (U && USER_ROLE === "student" ? '<span id="ws-bell-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="ws-nav-icon-btn" id="ws-bell-btn" aria-label="Notifications" title="Messages &amp; Announcements">🔔<span class="ws-badge" id="ws-bell-badge" style="display:none">0</span></button></span>' : '') +
-        '<button type="button" class="btn o top-desk-only" id="ws-comfort-btn" title="Adaptive Eye Comfort (Day/Evening/Night glare softening)">Eye Comfort</button>' +
-        '<button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
-        (U && V === "home" && headFirst ? '<span class="ws-header-welcome top-desk-only" id="ws-header-welcome"><b>Welcome, ' + esc(headFirst) + '!</b><span>' + esc(gIstHead.greeting || "") + '</span></span>' : '') +
-        '<button type="button" class="gvp-gear-btn top-desk-only" id="top-nav-settings" aria-label="Admin Settings" title="Admin Settings">' + gearSvg + '</button>' +
+        (U && USER_ROLE === "student" ? '<span id="ws-bell-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="ws-nav-icon-btn" id="ws-bell-btn" aria-label="Notifications" title="Notifications &amp; Messages">🔔<span class="ws-badge" id="ws-bell-badge" style="display:none">0</span></button></span>' : '') +
         profilePill +
+        (U ? '<button type="button" class="gvp-gear-btn top-desk-only' + (V === "studentsettings" ? ' on' : '') + '" id="top-nav-student-settings" aria-label="Student Settings" title="Student Settings">' + gearSvg + '</button>' : '') +
         (U ? '<span id="ws-lo-wrap" class="top-desk-only" style="position:relative;display:inline-flex;align-items:center"><button type="button" class="btn o" id="lo">Logout</button></span>' : '') +
         '</div>' +
         mobClockHtml +
@@ -6650,11 +6645,8 @@
           '<button type="button" class="btn o" id="mob-nav-codelib" style="text-align:left">Code Library</button>' +
           '<button type="button" class="btn o" id="mob-nav-playground" style="text-align:left">Playground</button>' +
           '<button type="button" class="btn o" id="mob-nav-myprog" style="text-align:left">My Progress</button>' +
+          '<button type="button" class="btn o" id="mob-nav-student-settings" style="text-align:left">⚙ Student Settings</button>' +
           '<button type="button" class="btn o" id="mob-nav-contact" style="text-align:left">Contact Admin</button>' +
-          '<button type="button" class="btn o" id="mob-nav-settings" style="text-align:left">⚙ Admin Settings</button>' +
-          '<button type="button" class="btn o" id="mob-sound" style="text-align:left">Toggle Sound</button>' +
-          '<button type="button" class="btn o" id="mob-theme" style="text-align:left">Switch Theme</button>' +
-          '<button type="button" class="btn o" id="mob-theme-auto" style="text-align:left">Auto Theme</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
     }
@@ -6927,7 +6919,8 @@
       if ($("top-nav-linux")) $("top-nav-linux").onclick = () => go("linux");
       if ($("top-nav-codelib")) $("top-nav-codelib").onclick = () => go("codelibrary");
       if ($("top-nav-playground")) $("top-nav-playground").onclick = () => openPracticeEditor("c");
-      if ($("top-nav-settings")) $("top-nav-settings").onclick = () => openAdminPanelModal();
+      if ($("top-nav-student-settings")) $("top-nav-student-settings").onclick = () => go("studentsettings");
+      if (window.GvpUiPrefs && typeof GvpUiPrefs.apply === "function") GvpUiPrefs.apply();
       if (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.wireTopbarExtensions === "function") {
         GvpWsFeaturesUI.wireTopbarExtensions({ esc, go, authFetch, doLogout: doLogoutAction });
       }
@@ -6946,7 +6939,7 @@
       if ($("mob-nav-playground")) $("mob-nav-playground").onclick = () => { if (md) md.classList.remove("open"); openPracticeEditor("c"); };
       if ($("mob-nav-myprog")) $("mob-nav-myprog").onclick = () => { if (md) md.classList.remove("open"); go("myprogress"); };
       if ($("mob-nav-contact")) $("mob-nav-contact").onclick = () => { if (md) md.classList.remove("open"); go("contact"); };
-      if ($("mob-nav-settings")) $("mob-nav-settings").onclick = () => { if (md) md.classList.remove("open"); openAdminPanelModal(); };
+      if ($("mob-nav-student-settings")) $("mob-nav-student-settings").onclick = () => { if (md) md.classList.remove("open"); go("studentsettings"); };
       if ($("mob-sound")) $("mob-sound").onclick = () => { if (window.GvpSound) { GvpSound.setEnabled(!GvpSound.isEnabled()); if (GvpSound.isEnabled()) GvpSound.play("click"); } if (md) md.classList.remove("open"); wireTop(); };
       if ($("mob-theme")) $("mob-theme").onclick = () => { toggleTheme(); if (md) md.classList.remove("open"); };
       if ($("mob-theme-auto")) $("mob-theme-auto").onclick = () => { applyTheme(getTheme() === "auto" ? "dark" : "auto"); if (md) md.classList.remove("open"); };
@@ -7023,6 +7016,46 @@
         contact: () => window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderContactScreen({
           esc, topbar, foot, wireTop, go, authFetch, userEmail: USER_EMAIL || U, getView: () => V
         }),
+        studentsettings: () => {
+          const sumKeys = (keys) => {
+            let done = 0, total = 0;
+            keys.forEach(k => {
+              const tr = (P && P[k]) || {};
+              done += Object.keys(tr.done || {}).length;
+              total += nLv(k);
+            });
+            return { done, total };
+          };
+          const trackGroups = [
+            sumKeys(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']),
+            sumKeys(['py1', 'py2', 'py3', 'py4', 'py5', 'py6']),
+            sumKeys(['jv1', 'jv2', 'jv3', 'jv4', 'jv5']),
+            sumKeys(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'])
+          ];
+          const completedCourses = trackGroups.filter(g => g.total > 0 && g.done >= g.total).length;
+          const completedSets = trackGroups.reduce((a, g) => a + g.done, 0);
+          const totalSets = trackGroups.reduce((a, g) => a + g.total, 0);
+          const overallPct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
+          const savedPrograms = (P && P._codeLib && typeof P._codeLib === "object") ? Object.keys(P._codeLib).length : 0;
+          window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderStudentSettingsScreen({
+            esc,
+            topbar,
+            foot,
+            wireTop,
+            go,
+            uid: U || "",
+            userName: USER_NAME || U || "Student",
+            userEmail: USER_EMAIL || "",
+            getTheme,
+            applyTheme,
+            getComfortMode: () => { try { return localStorage.getItem("ws_comfort_mode") || "off"; } catch (_) { return "off"; } },
+            setComfortMode: (m) => { try { localStorage.setItem("ws_comfort_mode", m); } catch (_) { } },
+            isStandalone: typeof isPwaStandalone === "function" ? isPwaStandalone() : false,
+            canInstall: typeof canInstallPwa === "function" ? canInstallPwa() : false,
+            triggerInstall: triggerPwaInstall,
+            progressSummary: { completedCourses, completedSets, totalSets, overallPct, savedPrograms }
+          });
+        },
         myprogress: () => {
           let sqlDone = 0;
           if (SQL_LAB_STATE && Array.isArray(SQL_LAB_STATE.questions) && SQL_LAB_STATE.passed) {
@@ -7502,34 +7535,52 @@
       const dsaMeta = ov("dsa", "DATA STRUCTURES & ALGORITHMS", "8 Structured Modules · Programming Video Lessons", "assets/images/cat-dsa.svg");
       const sqlMeta = ov("sql", "SQL / DATABASE PROGRAMMING", "Level 1 Set 1 (CREATE TABLE, DDL & DML) + Real SQLite Lab", "assets/images/cat-sql.svg");
 
-      const statusBadge = (unlocked, manual, openMsg, lockMsg) => {
-        if (unlocked) {
-          return '<span class="tag Completed" style="margin:0 0 10px;align-self:flex-start">' + (manual ? 'Unlocked by Admin ✓' : openMsg) + '</span>';
-        }
-        return '<span class="tag Locked" style="margin:0 0 10px;align-self:flex-start">' + lockMsg + '</span>';
+      const progRing = (done, total, lbl) => {
+        const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        const r = 13, circ = 2 * Math.PI * r, off = circ - (pct / 100) * circ;
+        return '<div class="ws-prog-ring-wrap">' +
+          '<svg class="ws-prog-ring" viewBox="0 0 34 34" aria-hidden="true">' +
+          '<circle class="ws-prog-ring-bg" cx="17" cy="17" r="' + r + '"/>' +
+          '<circle class="ws-prog-ring-fg" cx="17" cy="17" r="' + r + '" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
+          '</svg>' +
+          '<span class="tag Completed" style="margin:0">' + esc(lbl) + ' · ' + pct + '%</span>' +
+          '</div>';
       };
+      const sumDone = (keys) => {
+        let d = 0, t = 0;
+        keys.forEach(k => { d += Object.keys((P && P[k] && P[k].done) || {}).length; t += nLv(k); });
+        return { d, t };
+      };
+      const cPr = sumDone(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']);
+      const pyPr = sumDone(['py1', 'py2', 'py3', 'py4', 'py5', 'py6']);
+      const jvPr = sumDone(['jv1', 'jv2', 'jv3', 'jv4', 'jv5']);
+      const cppPr = sumDone(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5']);
+      const aptDone = (P && P.apt && P.apt.levelResults) ? Object.keys(P.apt.levelResults).length : 0;
+      const linDone = Object.keys((LINUX_STATE && LINUX_STATE.linuxWatched) || {}).length;
+      const sqlDone = (P && P.sqlLab && P.sqlLab.passed) ? Object.values(P.sqlLab.passed).filter(Boolean).length : 0;
 
       const aptCardHtml =
         '<div class="card dash-card gvp-course-card" data-track="aptitude"><div class="gvp-img-wrap"><img src="' + esc(aptMeta.img) + '" alt="' + esc(aptMeta.title) + '"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.apt + '</span><h2>' + esc(aptMeta.title) + '</h2></div>' +
         '<p>' + esc(aptMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · Ready', '') +
+        progRing(aptDone, 14, 'Open · Ready') +
         '<button type="button" class="btn" id="apt">Start to Level Up</button></div>';
 
       const cCardHtml =
         '<div class="card dash-card gvp-course-card" data-track="c"><div class="gvp-img-wrap"><img src="' + esc(cMeta.img) + '" alt="' + esc(cMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>' + esc(cMeta.title) + '</h2></div>' +
         '<p>' + esc(cMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · Level 2 Ready', '') +
+        progRing(cPr.d, cPr.t, 'Open · Level 2 Ready') +
         '<button type="button" class="btn" id="cprog">Start to Level Up</button></div>';
 
       const makeLangCard = (k, metaObj) => {
         const lg = LANG_BY_KEY[k];
         const trk = k === "py" ? "python" : k;
+        const pr = k === "py" ? pyPr : (k === "java" ? jvPr : cppPr);
         return '<div class="card lang-card gvp-course-card" data-track="' + esc(trk) + '"><div class="gvp-img-wrap"><img src="' + esc(metaObj.img) + '" alt="' + esc(metaObj.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(metaObj.title) + '</h2></div>' +
           '<p>' + esc(metaObj.desc) + '</p>' +
-          statusBadge(true, false, 'Open · All Levels Ready', '') +
+          progRing(pr.d, pr.t, 'Open · All Levels Ready') +
           '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Start to Level Up</button></div>';
       };
 
@@ -7538,14 +7589,14 @@
         '<div class="gvp-img-wrap"><img src="' + esc(linMeta.img) + '" alt="' + esc(linMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.linux + '</span><h2>' + esc(linMeta.title) + '</h2></div>' +
         '<p>' + esc(linMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · Video Lessons Ready', '') +
+        progRing(linDone, 5, 'Open · Video Lessons Ready') +
         '<button type="button" class="btn" id="home-linux-open">Start to Level Up</button></div>';
 
       const dsaCardHtml =
         '<div class="card dash-card gvp-course-card" data-track="dsa"><div class="gvp-img-wrap"><img src="' + esc(dsaMeta.img) + '" alt="' + esc(dsaMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.dsa + '</span><h2>' + esc(dsaMeta.title) + '</h2></div>' +
         '<p>' + esc(dsaMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · 8 Modules Ready', '') +
+        progRing(0, 8, 'Open · 8 Modules Ready') +
         '<button type="button" class="btn" id="dsa-open">Start to Level Up</button></div>';
 
       const sqlCourseCardHtml =
@@ -7553,7 +7604,7 @@
         '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
         '<p>' + esc(sqlMeta.desc) + '</p>' +
-        statusBadge(true, false, 'Open · 7 Levels Ready', '') +
+        progRing(sqlDone, 210, 'Open · 7 Levels Ready') +
         '<button type="button" class="btn" id="home-sql-open">Start to Level Up</button></div>';
 
       return [
@@ -7683,12 +7734,27 @@
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
 
-      const showWelcomeToast = !DASHBOARD_WELCOME_SHOWN;
-      if (showWelcomeToast) DASHBOARD_WELCOME_SHOWN = true;
-      const gIstHome = typeof getKolkataGreetingData === "function" ? getKolkataGreetingData(new Date()) : { greeting: "Welcome" };
+      const allowWelcomePref = !window.GvpUiPrefs || GvpUiPrefs.load().welcomeMessage !== false;
+      const showWelcomeToast = !DASHBOARD_WELCOME_SHOWN && allowWelcomePref;
+      if (!DASHBOARD_WELCOME_SHOWN) DASHBOARD_WELCOME_SHOWN = true;
+      const gIstHome = typeof getKolkataGreetingData === "function" ? getKolkataGreetingData(new Date()) : { greeting: "Welcome", formattedDate: "", formattedTime: "" };
       const welcomeToastHtml = showWelcomeToast
         ? '<div class="ws-welcome-toast" id="ws-welcome-toast" role="status" aria-live="polite"><b>Welcome, ' + esc(studentFullName) + '!</b><span>' + esc(gIstHome.greeting || "") + ' · Ready to build your skills</span></div>'
         : '';
+
+      const learnMeta = (window.GvpLearnBoost && U) ? GvpLearnBoost.load(U) : { weak: {}, bookmarks: [], lastActivity: null };
+      const lastAct = learnMeta.lastActivity;
+      const resumeHtml = lastAct && lastAct.label
+        ? '<div class="card" style="padding:12px 14px"><div style="font-size:11.5px;color:var(--ac);font-weight:700">CONTINUE WHERE YOU LEFT OFF</div><b style="display:block;margin:4px 0">' + esc(lastAct.label) + '</b><button type="button" class="btn o gvp-xs-btn" id="ws-resume-last">Resume →</button></div>'
+        : '';
+      const engageRowHtml = resumeHtml
+        ? '<div class="ws-dash-tools-row">' + resumeHtml + '</div>'
+        : '';
+      const searchBarHtml =
+        '<div class="ws-search-wrap">' +
+        '<input id="ws-global-search" type="search" aria-label="Search subjects, videos and questions" placeholder="Search courses, topics, or questions (e.g., Fibonacci, SQL, Python, Arrays)..." style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)">' +
+        '<div class="ws-search-results" id="ws-search-results" style="display:none"></div>' +
+        '</div>';
 
       const heroHtml =
         '<section class="ws-dash-intro" aria-label="Dashboard Overview">' +
@@ -7697,10 +7763,12 @@
         '<p class="ws-dash-intro-sub">All tracks unlocked — practice coding, master SQL &amp; aptitude, and track genuine progress.</p>' +
         '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<div class="ws-dash-clock" id="ws-dash-clock" title="India Standard Time (IST)"><span id="dash-ist-date">' + esc(gIstHome.formattedDate || "") + '</span><span class="ws-dash-clock-time" id="dash-ist-time">' + esc((gIstHome.formattedTime || "") + " IST") + '</span></div>' +
         '<button type="button" class="btn" id="hero-explore-courses">Start to Level Up</button>' +
         installBtn +
         '</div>' +
         '</section>' +
+        searchBarHtml +
         '<section class="ws-qa-grid" aria-label="Quick Access">' +
         '<button type="button" class="ws-qa-card" id="qa-practice">' +
         '<span class="ws-qa-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="16" y2="15"/></svg></span>' +
@@ -7744,6 +7812,7 @@
         '<div class="wrap gvp-fade-in">' +
         syncWarnBanner +
         heroHtml +
+        engageRowHtml +
         '<section id="courses-section">' +
         '<div class="gvp-sec-head"><div><h2 style="margin:0">Core Learning Areas (8 Courses)</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">All courses and levels are open. Select any track to explore lessons, coding labs, or assessments.</p></div></div>' +
         '<div class="cards cards-7" id="home-courses-grid">' + coursesHtml + '</div>' +
@@ -7757,7 +7826,7 @@
       if (showWelcomeToast) {
         const wt = $("ws-welcome-toast"), tb = app.querySelector(".top");
         if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 8) + "px";
-        setTimeout(() => { const wt2 = $("ws-welcome-toast"); if (wt2 && wt2.parentNode) wt2.parentNode.removeChild(wt2); }, 2900);
+        setTimeout(() => { const wt2 = $("ws-welcome-toast"); if (wt2 && wt2.parentNode) wt2.parentNode.removeChild(wt2); }, 5000);
       }
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
       if ($("hero-explore-courses")) $("hero-explore-courses").onclick = () => { const el = $("courses-section"); if (el) el.scrollIntoView({ behavior: "smooth" }); else go("courses"); };
@@ -7765,6 +7834,50 @@
       if ($("qa-codelib")) $("qa-codelib").onclick = () => go("codelibrary");
       if ($("qa-myprog")) $("qa-myprog").onclick = () => go("myprogress");
       if ($("qa-practice")) $("qa-practice").onclick = () => openPracticeEditor("c");
+      if ($("ws-resume-last") && lastAct && lastAct.action) {
+        $("ws-resume-last").onclick = () => {
+          const a = String(lastAct.action);
+          if (a.startsWith("lang:")) { LANG_CUR = a.slice(5); go("lang"); }
+          else go(a);
+        };
+      }
+
+      if ($("ws-global-search")) {
+        const sinp = $("ws-global-search"), sres = $("ws-search-results");
+        sinp.oninput = () => {
+          const q = String(sinp.value || "").trim().toLowerCase();
+          if (!q || q.length < 2) { sres.style.display = "none"; sres.innerHTML = ""; return; }
+          const hits = [];
+          [
+            { title: "Aptitude (14 Levels · Formulas & MCQs)", action: "aptitude", kind: "Course" },
+            { title: "C Programming (Levels 2–6)", action: "cprog", kind: "Course" },
+            { title: "C++ Programming & STL", action: "lang:cpp", kind: "Course" },
+            { title: "Python Programming", action: "lang:py", kind: "Course" },
+            { title: "Java Programming", action: "lang:java", kind: "Course" },
+            { title: "SQL / Database Programming (7 Levels)", action: "sqllevels", kind: "Course" },
+            { title: "Linux Command Line & Virtual Lab", action: "linux", kind: "Course" },
+            { title: "Data Structures & Algorithms (DSA)", action: "dsa", kind: "Course" }
+          ].forEach(cItem => { if (cItem.title.toLowerCase().includes(q)) hits.push(cItem); });
+          for (const [ck, catObj] of Object.entries(CATS || {})) {
+            if (!catObj || catObj.hidden || !Array.isArray(catObj.qs)) continue;
+            for (let i = 0; i < catObj.qs.length && hits.length < 10; i++) {
+              const qt = String(catObj.qs[i].title || catObj.qs[i].t || "");
+              if (qt.toLowerCase().includes(q)) {
+                hits.push({ title: qt + " (" + (catObj.title || ck) + ")", action: catObj.lang && catObj.lang !== "c" ? ("lang:" + (catObj.lang === "python" ? "py" : catObj.lang)) : "cprog", kind: "Question" });
+              }
+            }
+          }
+          sres.style.display = "grid";
+          sres.innerHTML = hits.length
+            ? hits.slice(0, 8).map((h, i) => '<button type="button" class="ws-search-hit" data-sr-act="' + esc(h.action) + '"><span>' + esc(h.title) + '</span><span class="tag Unlocked" style="margin:0">' + esc(h.kind) + '</span></button>').join("")
+            : '<div style="font-size:12.5px;color:var(--mu);padding:6px">No matching topics or questions found.</div>';
+          sres.querySelectorAll("[data-sr-act]").forEach(btn => btn.onclick = () => {
+            const act = btn.dataset.srAct;
+            if (act.startsWith("lang:")) { LANG_CUR = act.slice(5); go("lang"); }
+            else go(act);
+          });
+        };
+      }
       if ($("gvp-reconnect-sync")) $("gvp-reconnect-sync").onclick = async () => {
         const btn = $("gvp-reconnect-sync");
         if (btn) { btn.disabled = true; btn.textContent = "Connecting..."; }
@@ -9411,6 +9524,7 @@
       ta.addEventListener("keyup", upd);
       ta.addEventListener("blur", () => setTimeout(closeP, 150));
       ta.addEventListener("scroll", () => { gut.scrollTop = ta.scrollTop; syntax.scrollTop = ta.scrollTop; syntax.scrollLeft = ta.scrollLeft; syncErrBand(); });
+      ta.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && typeof run === "function") { e.preventDefault(); run(); } });
 
       const PR = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'" };
       ta.addEventListener("beforeinput", e => {
@@ -9651,7 +9765,7 @@
       app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + '</span></div>' +
-        '<div class="ws-q-meta-row"><h2 style="margin:0">' + esc(q.t) + '</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">LEVEL ' + esc(String(lvId)) + '</span><span class="tag ' + (diffLabel === "Easy" ? "Completed" : "InProgress") + '" style="margin:0">' + esc(diffLabel.toUpperCase()) + '</span></div></div>' +
+        '<div class="ws-q-meta-row"><h2 style="margin:0">' + esc(q.t) + '</h2><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="ws-star-btn' + (window.GvpLearnBoost && GvpLearnBoost.isBookmarked(U, c + ":" + qi) ? ' on' : '') + '" id="ex-bookmark" aria-label="Bookmark question" title="Bookmark question">★</button><span class="tag Unlocked" style="margin:0">LEVEL ' + esc(String(lvId)) + '</span><span class="tag ' + (diffLabel === "Easy" ? "Completed" : "InProgress") + '" style="margin:0">' + esc(diffLabel.toUpperCase()) + '</span></div></div>' +
         (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + '<h3 style="margin-top:14px">Sample Test Cases</h3>' + open + '<div id="rs" style="margin-top:10px">' + resBox(rs, T.hd.length) + "</div>" + hintHtml + "</div>" +
         '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div>' +
         '<div class="ws-ed-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(lang.toUpperCase()) + '</span><span class="ws-sync-pill is-draft" id="ex-autosave-pill" style="margin-top:0">Saved Locally</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="ex-format" style="padding:4px 10px;font-size:12px">Format</button><button type="button" class="btn o" id="ex-save" style="padding:4px 10px;font-size:12px">Save Code</button><button type="button" class="btn o" id="clr-code" title="Reset Editor Content" style="border-radius:999px;padding:4px 10px;font-size:12px">↺ Reset</button></div></div>' +
@@ -9665,6 +9779,15 @@
         '<div class="ws-out-box"><h3 style="margin:0;font-size:13px">Output / Execution Result</h3><pre id="out" style="min-height:64px"></pre></div>' +
         '</div></div></div></div>';
       if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
+      if ($("ex-bookmark") && window.GvpLearnBoost) {
+        $("ex-bookmark").onclick = () => {
+          const added = GvpLearnBoost.toggleBookmark(U, { id: c + ":" + qi, title: q.title || q.t, course: c });
+          $("ex-bookmark").classList.toggle("on", added);
+        };
+      }
+      if (window.GvpLearnBoost && U) {
+        GvpLearnBoost.recordActivity(U, { label: (examTitle || c) + " · " + (q.title || q.t), action: cat.lang && cat.lang !== "c" ? ("lang:" + (cat.lang === "python" ? "py" : cat.lang)) : "cprog" });
+      }
       const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "Run your code to view output...";
       const flushCurrentQ = () => {
         if (ta) att.code[qi] = ta.value;
@@ -9723,7 +9846,7 @@
               saveLocalOnly();
             }
             if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") GvpCodeLibraryUI.resetState();
-            setExamSyncPill("is-saved", "Saved to Cloud ✓");
+            setExamSyncPill("is-saved ws-save-tick", "Saved to Cloud ✓");
             if (!quiet && window.GvpSound) GvpSound.play("save");
             return true;
           }
@@ -9782,7 +9905,7 @@
         ui.diag = html;
         ui.errLine = L;
         ui.rawErr = rawErr;
-        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi) {
+        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === qi) {
           if ($("er")) $("er").innerHTML = html;
           if ($("ed-layout")) $("ed-layout").classList.add("has-diag");
           edCtl.setErrLine(L);
@@ -9792,7 +9915,7 @@
         ui.diag = "";
         ui.errLine = 0;
         ui.rawErr = "";
-        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi) {
+        if (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === qi) {
           if ($("er")) $("er").innerHTML = "";
           if ($("ed-layout")) $("ed-layout").classList.remove("has-diag");
           edCtl.setErrLine(0);
@@ -9810,7 +9933,7 @@
         const runCode = ta.value;
         att.code[runQi] = runCode;
         ui.cin = $("cin").value;
-        const isStillActive = () => (window.__wsExamRenderSeq === runRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === runQi);
+        const isStillActive = () => (window.__wsExamRenderSeq === runRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === runQi);
         if (isStillActive() && $("out")) $("out").textContent = "Running...";
         clearDiag();
         const r = await runLangCode(lang, runCode, ui.cin);
@@ -9887,7 +10010,7 @@
       }
       const myRenderSeq = window.__wsExamRenderSeq || 0;
       const qi = att.qs[att.cur], q = cat.qs[qi], T = tests(q), taEl = $("code"), lvId = cat.levelNum || 1;
-      const isSameQuestionView = () => (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att === att && att.qs[att.cur] === qi);
+      const isSameQuestionView = () => (window.__wsExamRenderSeq === myRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === qi);
       const liveCode = taEl ? taEl.value : (att.code[qi] != null ? att.code[qi] : (cat.tpl || TPL));
       att.code[qi] = liveCode;
       const code = liveCode, b = $("sub");
@@ -9941,6 +10064,11 @@
           openFail: best ? openFail : pr.openFail,
           submittedAt: Date.now()
         };
+        const _qTitle = String(q.title || q.t || ("Question " + (qi + 1))).split(/\r?\n/)[0].trim();
+        if (window.GvpLearnBoost && U) {
+          if (qEval.completed) GvpLearnBoost.clearWeakTopic(U, c + ":" + qi);
+          else GvpLearnBoost.recordWeakTopic(U, c + ":" + qi, _qTitle, c);
+        }
         savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: att.res[qi].submittedAt });
         saveLocalOnly();
         scheduleCloudSave(true);
@@ -10060,7 +10188,12 @@
         }
         if (isSameQuestionView() && $("rs")) {
           $("rs").innerHTML = resBox(att.res[qi], T.hd.length) + srvVerifyNote + clStatusHtml;
-          if (window.GvpSound) GvpSound.play(att.res[qi] && att.res[qi].completed ? "pass" : "fail");
+          const _passedNow = !!(att.res[qi] && att.res[qi].completed);
+          if (window.GvpAnim) {
+            if (_passedNow) GvpAnim.burstConfetti();
+            else GvpAnim.shake($("rs"));
+          }
+          if (window.GvpSound) GvpSound.play(_passedNow ? "pass" : "fail");
         }
         savePerQuestionDraft(c, lvId, att.l, qi, { code, res: att.res[qi], submittedAt: Date.now() });
         if ($("cl-retry-save")) {
@@ -10952,7 +11085,7 @@
 
       app.innerHTML =
         topbar('<span>PORTAL ADMIN</span>') +
-        '<div class="wrap">' +
+        '<div class="wrap ws-adm-panel-reveal">' +
         '<div class="apt-head" style="justify-content:flex-end"><div style="display:flex;gap:8px"><button type="button" class="btn o" id="adm-ref">Refresh</button><button type="button" class="btn r" id="adm-out">Lock Admin</button></div></div>' +
         tabBar + tabBody +
         "</div>" + foot;
@@ -12283,6 +12416,7 @@
         '<div class="apt-head"><button class="btn o" id="bk">← Home</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
         '<h2>Aptitude Level 1 (1A – 1N)</h2>' +
         '<p style="color:var(--mu);margin:4px 0 12px">14 structured aptitude levels (50 unique MCQs per level, 700 total). Complete each level’s required lessons to unlock its 50-MCQ assessment.</p>' +
+        '<div class="card" id="apt-step-card" style="margin-bottom:14px"><div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px"><b>Interactive Formula Walkthrough (Beginner Friendly)</b><button type="button" class="btn o gvp-xs-btn" id="apt-next-step">Reveal Next Step →</button></div><div id="apt-step-list" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="tag Unlocked" style="margin:0">20% of 250</span></div></div>' +
         '<div class="apt-levels">' +
         APT_LEVELS.map(lv => {
           const prog = aptLevelWatchProgress(lv);
@@ -12306,6 +12440,19 @@
       wireTop();
       $("bk").onclick = () => go("home");
       $("apt-all-btn").onclick = () => go("aptall");
+      if ($("apt-next-step")) {
+        const steps = ["20% of 250", "→ 250 × 0.20", "→ 50 ✓", "Profit % = (Gain / CP) × 100", "Speed = Distance / Time"];
+        let si = 1;
+        $("apt-next-step").onclick = () => {
+          if (si < steps.length) {
+            si++;
+            $("apt-step-list").innerHTML = steps.slice(0, si).map(s => '<span class="tag Completed" style="margin:0">' + esc(s) + '</span>').join('');
+          } else {
+            si = 1;
+            $("apt-step-list").innerHTML = '<span class="tag Unlocked" style="margin:0">' + esc(steps[0]) + '</span>';
+          }
+        };
+      }
       app.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { APT_STATE.levelCode = b.dataset.lv; go("aptlevel") });
     }
 

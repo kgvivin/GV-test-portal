@@ -38,8 +38,56 @@
     return n;
   }
 
+  var UI_PREFS_KEY = 'ws_ui_prefs_v1';
+  var DEFAULT_UI_PREFS = {
+    animations: true,
+    soundEffects: true,
+    notificationSounds: true,
+    welcomeMessage: true,
+    reducedMotion: false,
+    visualEffects: true
+  };
+  function loadUiPrefs() {
+    try {
+      var raw = localStorage.getItem(UI_PREFS_KEY);
+      if (!raw) return Object.assign({}, DEFAULT_UI_PREFS);
+      var parsed = JSON.parse(raw);
+      return Object.assign({}, DEFAULT_UI_PREFS, parsed && typeof parsed === 'object' ? parsed : {});
+    } catch (_) {
+      return Object.assign({}, DEFAULT_UI_PREFS);
+    }
+  }
+  function applyUiPrefs(prefs) {
+    var p = prefs || loadUiPrefs();
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('ws-no-anim', p.animations === false);
+      document.body.classList.toggle('ws-reduce-motion', p.reducedMotion === true);
+    }
+    return p;
+  }
+  function saveUiPrefs(patch) {
+    var next = Object.assign(loadUiPrefs(), patch || {});
+    try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(next)); } catch (_) { }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'soundEffects')) {
+      setSoundEnabled(!!next.soundEffects);
+    }
+    applyUiPrefs(next);
+    return next;
+  }
+  function isReducedMotionActive() {
+    var p = loadUiPrefs();
+    if (p.animations === false || p.reducedMotion === true) return true;
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    } catch (_) { }
+    return false;
+  }
+
   function playSound(kind) {
     if (!isSoundEnabled() || typeof window === 'undefined') return;
+    var p = loadUiPrefs();
+    if (p.soundEffects === false) return;
+    if (kind === 'notif' && p.notificationSounds === false) return;
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     try {
@@ -645,9 +693,11 @@
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="mp-back">← Home</button></div>' +
       '<div class="card gvp-panel" style="margin-bottom:16px">' +
-      '<h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
-      '<p style="margin:0;color:var(--mu);font-size:13.5px">Live assessment counts synced across PostgreSQL and Cloud Firestore for <b>' + esc(ctx.userEmail || ctx.userName) + '</b>. All courses and levels are open to explore anytime.</p>' +
-      '</div>' +
+      '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:10px">' +
+      '<div><h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
+      '<p style="margin:0;color:var(--mu);font-size:13.5px">Live assessment counts synced across PostgreSQL and Cloud Firestore for <b>' + esc(ctx.userEmail || ctx.userName) + '</b>. All courses and levels are open to explore anytime.</p></div>' +
+      '<button type="button" class="btn o" id="mp-cert-btn">Export Progress Certificate</button>' +
+      '</div></div>' +
       '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' +
       cards.map(function (c, i) {
         return '<div class="card gvp-course-card">' +
@@ -661,6 +711,10 @@
     ctx.wireTop();
     var bk = document.getElementById('mp-back');
     if (bk) bk.onclick = function () { ctx.go('home'); };
+    var certBtn = document.getElementById('mp-cert-btn');
+    if (certBtn) certBtn.onclick = function () {
+      openProgressCertificate(ctx.userName || ctx.userEmail || 'Student', 'WS Portal Engineering Curriculum', 'Verified Progress Summary');
+    };
     app.querySelectorAll('[data-mp-go]').forEach(function (b) {
       b.onclick = function () {
         var idx = Number(b.dataset.mpGo || 0);
@@ -963,6 +1017,302 @@
     });
   }
 
+  // ===== Learning Engagement Engine (Offline-First LocalStorage) =====
+  var learnStorageKey = function (uid) {
+    return 'ws_learn_meta_' + String(uid || 'guest').trim().toLowerCase();
+  };
+  function loadLearnMeta(uid) {
+    var def = { weak: {}, bookmarks: [], lastActivity: null };
+    try {
+      var raw = localStorage.getItem(learnStorageKey(uid));
+      if (!raw) return def;
+      var parsed = JSON.parse(raw);
+      return Object.assign(def, parsed && typeof parsed === 'object' ? parsed : {});
+    } catch (_) {
+      return def;
+    }
+  }
+  function saveLearnMeta(uid, meta) {
+    try {
+      localStorage.setItem(learnStorageKey(uid), JSON.stringify(meta));
+    } catch (_) { }
+  }
+  function todayIstKey() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    } catch (_) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+  function recordActivity(uid, info) {
+    var m = loadLearnMeta(uid);
+    if (info && typeof info === 'object') {
+      m.lastActivity = Object.assign({ updatedAt: Date.now() }, info);
+      saveLearnMeta(uid, m);
+    }
+    return m;
+  }
+  function recordWeakTopic(uid, key, title, courseKey) {
+    var m = loadLearnMeta(uid);
+    m.weak = m.weak || {};
+    var prev = m.weak[key] || { key: key, title: title || key, course: courseKey || 'c2', fails: 0, lastAt: 0 };
+    prev.fails = Number(prev.fails || 0) + 1;
+    prev.lastAt = Date.now();
+    m.weak[key] = prev;
+    saveLearnMeta(uid, m);
+    return prev;
+  }
+  function clearWeakTopic(uid, key) {
+    var m = loadLearnMeta(uid);
+    if (m.weak && m.weak[key]) {
+      delete m.weak[key];
+      saveLearnMeta(uid, m);
+    }
+  }
+  function toggleBookmark(uid, item) {
+    var m = loadLearnMeta(uid);
+    m.bookmarks = Array.isArray(m.bookmarks) ? m.bookmarks : [];
+    var idx = m.bookmarks.findIndex(function (b) { return b && b.id === item.id; });
+    var added = false;
+    if (idx >= 0) {
+      m.bookmarks.splice(idx, 1);
+    } else {
+      m.bookmarks.unshift(Object.assign({ savedAt: Date.now() }, item));
+      if (m.bookmarks.length > 40) m.bookmarks.length = 40;
+      added = true;
+    }
+    saveLearnMeta(uid, m);
+    playSound(added ? 'save' : 'click');
+    return added;
+  }
+  function isBookmarked(uid, id) {
+    var m = loadLearnMeta(uid);
+    return (m.bookmarks || []).some(function (b) { return b && b.id === id; });
+  }
+  function openProgressCertificate(studentName, courseTitle, completedLabel) {
+    if (typeof window === 'undefined') return;
+    var w = window.open('', '_blank', 'width=860,height=640');
+    if (!w) return;
+    var safeName = String(studentName || 'Student').replace(/[<>&"]/g, '');
+    var safeCourse = String(courseTitle || 'Engineering Track').replace(/[<>&"]/g, '');
+    var safeDate = todayIstKey();
+    w.document.write(
+      '<!DOCTYPE html><html><head><title>WS Portal Certificate</title><style>' +
+      'body{margin:0;padding:32px;font-family:Segoe UI,Arial,sans-serif;background:#070a14;color:#f8fafc;display:flex;justify-content:center;align-items:center;min-height:100vh}' +
+      '.cert{max-width:740px;width:100%;padding:42px;border-radius:18px;border:2px solid #00e5ff;background:linear-gradient(135deg,#0d1222,#141c33);box-shadow:0 0 40px rgba(0,229,255,.22);text-align:center}' +
+      'h1{margin:8px 0;font-size:32px;color:#00e5ff}.nm{font-size:28px;font-weight:800;margin:18px 0;color:#fff}.cr{font-size:20px;color:#a855f7;font-weight:700}' +
+      '.btn{margin-top:24px;padding:10px 20px;border-radius:10px;border:0;background:#00e5ff;color:#070a14;font-weight:800;cursor:pointer}' +
+      '@media print{.btn{display:none}body{background:#fff;color:#0f172a}.cert{background:#fff;color:#0f172a;border-color:#2563eb;box-shadow:none}h1,.cr,.nm{color:#0f172a}}' +
+      '</style></head><body><div class="cert">' +
+      '<div style="letter-spacing:.14em;font-size:12px;color:#94a3b8;text-transform:uppercase">Way to Success Portal (WS Portal)</div>' +
+      '<h1>Certificate of Completion</h1>' +
+      '<p>This certifies that</p><div class="nm">' + safeName + '</div>' +
+      '<p>has successfully completed</p><div class="cr">' + safeCourse + '</div>' +
+      '<p style="color:#94a3b8;margin-top:16px">' + String(completedLabel || '100% Track Completed') + ' · Date: ' + safeDate + '</p>' +
+      '<button class="btn" onclick="window.print()">Print / Save as PDF</button>' +
+      '</div></body></html>'
+    );
+    w.document.close();
+  }
+
+  function burstConfetti() {
+    if (typeof document === 'undefined' || isReducedMotionActive() || loadUiPrefs().visualEffects === false) return;
+    var layer = document.createElement('div');
+    layer.className = 'ws-confetti-layer';
+    var cols = ['#00e5ff', '#a855f7', '#ff6a00', '#22c55e', '#fbbf24'];
+    for (var i = 0; i < 16; i++) {
+      var piece = document.createElement('span');
+      piece.className = 'ws-confetti-piece';
+      piece.style.left = (25 + Math.random() * 50) + '%';
+      piece.style.top = (16 + Math.random() * 20) + '%';
+      piece.style.background = cols[i % cols.length];
+      piece.style.animationDelay = Math.round(Math.random() * 90) + 'ms';
+      layer.appendChild(piece);
+    }
+    document.body.appendChild(layer);
+    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 900);
+  }
+  function shakeEl(el) {
+    if (!el || isReducedMotionActive()) return;
+    el.classList.remove('ws-shake');
+    void el.offsetWidth;
+    el.classList.add('ws-shake');
+    setTimeout(function () { if (el) el.classList.remove('ws-shake'); }, 300);
+  }
+  function countUp(el, target) {
+    if (!el) return;
+    var to = Number(target || 0);
+    if (isReducedMotionActive() || loadUiPrefs().visualEffects === false || to <= 0) {
+      el.textContent = String(to);
+      return;
+    }
+    var start = performance.now();
+    var dur = 240;
+    var step = function (now) {
+      var t = Math.min(1, (now - start) / dur);
+      el.textContent = String(Math.round(to * t));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function renderStudentSettingsScreen(ctx) {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var esc = ctx.esc;
+    var prefs = applyUiPrefs(loadUiPrefs());
+    var curTheme = ctx.getTheme ? ctx.getTheme() : 'dark';
+    var curComfort = ctx.getComfortMode ? ctx.getComfortMode() : 'off';
+    var activeAppearance = curComfort !== 'off' ? 'comfort' : (curTheme === 'light' ? 'light' : 'dark');
+    var sum = ctx.progressSummary || {};
+    var volPct = Math.round(getSoundVolume() * 100);
+    var lastAct = loadLearnMeta(ctx.uid || '').lastActivity;
+
+    var toggleRow = function (id, label, desc, on) {
+      return '<div class="ws-ss-toggle-row">' +
+        '<div><b>' + esc(label) + '</b><div style="font-size:12.5px;color:var(--mu)">' + esc(desc) + '</div></div>' +
+        '<button type="button" class="btn ' + (on ? '' : 'o') + ' gvp-xs-btn" id="' + id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? 'ON' : 'OFF') + '</button>' +
+        '</div>';
+    };
+
+    app.innerHTML = ctx.topbar('<span>STUDENT SETTINGS</span>') +
+      '<div class="wrap gvp-fade-in ws-ss-grid">' +
+      '<div class="apt-head"><button type="button" class="btn o" id="ss-back">← Home</button></div>' +
+
+      // A. Appearance Settings
+      '<div class="card">' +
+      '<h2 style="margin:0 0 4px">A. Appearance Settings</h2>' +
+      '<p style="margin:0;color:var(--mu);font-size:13px">Choose your preferred visual theme. Changes apply immediately and persist across logins.</p>' +
+      '<div class="ws-ss-themes">' +
+      '<button type="button" class="ws-ss-theme-card' + (activeAppearance === 'dark' ? ' on' : '') + '" data-ss-theme="dark">' +
+      '<div class="ws-ss-preview" style="background:#070a14"><span style="width:10px;height:10px;border-radius:50%;background:#00e5ff"></span><span style="width:10px;height:10px;border-radius:50%;background:#a855f7"></span><span style="font-size:11px;color:#f8fafc">Dark Neon</span></div>' +
+      '<b>Dark Mode ' + (activeAppearance === 'dark' ? '✓' : '') + '</b><span style="font-size:12px;color:var(--mu)">High-contrast dark studio surfaces</span></button>' +
+      '<button type="button" class="ws-ss-theme-card' + (activeAppearance === 'light' ? ' on' : '') + '" data-ss-theme="light">' +
+      '<div class="ws-ss-preview" style="background:#dbe3ee"><span style="width:10px;height:10px;border-radius:50%;background:#2563eb"></span><span style="width:10px;height:10px;border-radius:50%;background:#0284c7"></span><span style="font-size:11px;color:#0f172a">Soft Light</span></div>' +
+      '<b>Light Mode ' + (activeAppearance === 'light' ? '✓' : '') + '</b><span style="font-size:12px;color:var(--mu)">Balanced slate daylight surface</span></button>' +
+      '<button type="button" class="ws-ss-theme-card' + (activeAppearance === 'comfort' ? ' on' : '') + '" data-ss-theme="comfort">' +
+      '<div class="ws-ss-preview" style="background:#1a1e2e"><span style="width:10px;height:10px;border-radius:50%;background:#fbbf24"></span><span style="width:10px;height:10px;border-radius:50%;background:#38bdf8"></span><span style="font-size:11px;color:#e2e8f0">Eye Comfort</span></div>' +
+      '<b>Eye Comfort Mode ' + (activeAppearance === 'comfort' ? '✓' : '') + '</b><span style="font-size:12px;color:var(--mu)">Warm low-glare reading filter</span></button>' +
+      '</div></div>' +
+
+      // B. Interface Preferences
+      '<div class="card">' +
+      '<h2 style="margin:0 0 6px">B. Interface Preferences</h2>' +
+      toggleRow('ss-pref-anim', 'Animations', 'Smooth page fades, card hover lifts, and UI transitions', prefs.animations !== false) +
+      toggleRow('ss-pref-sound', 'Sound Effects', 'Interactive audio feedback for buttons, runs, and submissions', prefs.soundEffects !== false) +
+      toggleRow('ss-pref-notifsound', 'Notification Sounds', 'Audio chime when new messages or announcements arrive', prefs.notificationSounds !== false) +
+      toggleRow('ss-pref-welcome', 'Welcome Message', 'Show 5-second personalized welcome banner after sign-in', prefs.welcomeMessage !== false) +
+      toggleRow('ss-pref-redmot', 'Reduced Motion', 'Minimize motion and disable confetti/shake animations', prefs.reducedMotion === true) +
+      toggleRow('ss-pref-vfx', 'Optional Visual Effects', 'Count-up metrics, output typing reveal, and pass confetti', prefs.visualEffects !== false) +
+      '</div>' +
+
+      // C. Profile Section
+      '<div class="card" id="ss-profile-card">' +
+      '<h2 style="margin:0 0 6px">C. Profile Section</h2>' +
+      '<p style="margin:0;color:var(--mu);font-size:13px">Verified account details from your institutional sign-in (read-only).</p>' +
+      '<div class="ws-ss-kv">' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Student Name</div><b id="ss-prof-name">' + esc(ctx.userName || 'Student') + '</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Registered Email</div><b id="ss-prof-email">' + esc(ctx.userEmail || 'Not available') + '</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Account Status</div><b>Active · Verified Student</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Login Information</div><b>Google Sign-In (Persistent Session)</b></div>' +
+      '</div></div>' +
+
+      // D. Learning & Progress Section
+      '<div class="card" id="ss-progress-card">' +
+      '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">D. Learning &amp; Progress</h2><button type="button" class="btn o gvp-xs-btn" id="ss-open-myprog">Open Full My Progress →</button></div>' +
+      '<div class="ws-ss-kv">' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Completed Courses</div><b id="ss-stat-courses">' + Number(sum.completedCourses || 0) + ' / 8</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Completed Sets / Levels</div><b id="ss-stat-levels">' + Number(sum.completedSets || 0) + ' / ' + Number(sum.totalSets || 0) + '</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Overall Learning Progress</div><b id="ss-stat-pct">' + Number(sum.overallPct || 0) + '%</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Saved Programs (Code Library)</div><b id="ss-stat-lib">' + Number(sum.savedPrograms || 0) + ' Cloud Snippets</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Recent Learning Activity</div><b>' + esc((lastAct && lastAct.label) || 'No recent activity yet') + '</b></div>' +
+      '</div></div>' +
+
+      // E. Application Preferences
+      '<div class="card">' +
+      '<h2 style="margin:0 0 6px">E. Application Preferences</h2>' +
+      '<div class="ws-ss-kv">' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">PWA Installation Status</div><b>' + (ctx.isStandalone ? 'Installed (Standalone App)' : 'Browser Mode') + '</b>' + (ctx.canInstall ? '<div style="margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ss-install-pwa">Install WS Portal</button></div>' : '') + '</div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Sound Volume (<span id="ss-vol-lbl">' + volPct + '%</span>)</div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input id="ss-vol-slider" type="range" min="5" max="100" value="' + volPct + '" style="flex:1"><button type="button" class="btn o gvp-xs-btn" id="ss-test-snd">Test</button></div></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Notifications</div><b>In-App Notification Bell (' + Number(uiState.unreadCount || 0) + ' unread)</b><div style="margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ss-open-contact">Contact Admin</button></div></div>' +
+      '</div></div>' +
+      '</div>' + ctx.foot;
+
+    ctx.wireTop();
+    var bk = document.getElementById('ss-back');
+    if (bk) bk.onclick = function () { ctx.go('home'); };
+    app.querySelectorAll('[data-ss-theme]').forEach(function (b) {
+      b.onclick = function () {
+        var mode = b.dataset.ssTheme;
+        if (mode === 'comfort') {
+          if (ctx.setComfortMode) ctx.setComfortMode('soft');
+        } else {
+          if (ctx.setComfortMode) ctx.setComfortMode('off');
+          if (ctx.applyTheme) ctx.applyTheme(mode);
+        }
+        renderStudentSettingsScreen(ctx);
+      };
+    });
+    var bindToggle = function (elId, key) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      el.onclick = function () {
+        var cur = loadUiPrefs();
+        var nextPatch = {};
+        nextPatch[key] = !cur[key];
+        saveUiPrefs(nextPatch);
+        renderStudentSettingsScreen(ctx);
+      };
+    };
+    bindToggle('ss-pref-anim', 'animations');
+    bindToggle('ss-pref-sound', 'soundEffects');
+    bindToggle('ss-pref-notifsound', 'notificationSounds');
+    bindToggle('ss-pref-welcome', 'welcomeMessage');
+    bindToggle('ss-pref-redmot', 'reducedMotion');
+    bindToggle('ss-pref-vfx', 'visualEffects');
+
+    var mpBtn = document.getElementById('ss-open-myprog');
+    if (mpBtn) mpBtn.onclick = function () { ctx.go('myprogress'); };
+    var ctcBtn = document.getElementById('ss-open-contact');
+    if (ctcBtn) ctcBtn.onclick = function () { ctx.go('contact'); };
+    var pwaBtn = document.getElementById('ss-install-pwa');
+    if (pwaBtn && ctx.triggerInstall) pwaBtn.onclick = ctx.triggerInstall;
+    var volInp = document.getElementById('ss-vol-slider');
+    if (volInp) {
+      volInp.oninput = function () {
+        var v = setSoundVolume(Number(volInp.value || 80) / 100);
+        var lbl = document.getElementById('ss-vol-lbl');
+        if (lbl) lbl.textContent = Math.round(v * 100) + '%';
+      };
+    }
+    var tstBtn = document.getElementById('ss-test-snd');
+    if (tstBtn) tstBtn.onclick = function () { playSound('pass'); };
+  }
+
+  applyUiPrefs(loadUiPrefs());
+
+  global.GvpUiPrefs = {
+    load: loadUiPrefs,
+    save: saveUiPrefs,
+    apply: applyUiPrefs,
+    isReducedMotion: isReducedMotionActive
+  };
+  global.GvpAnim = {
+    burstConfetti: burstConfetti,
+    shake: shakeEl,
+    countUp: countUp
+  };
+
+  global.GvpLearnBoost = {
+    load: loadLearnMeta,
+    recordActivity: recordActivity,
+    recordWeakTopic: recordWeakTopic,
+    clearWeakTopic: clearWeakTopic,
+    toggleBookmark: toggleBookmark,
+    isBookmarked: isBookmarked,
+    openCertificate: openProgressCertificate
+  };
+
   global.GvpSound = {
     isEnabled: isSoundEnabled,
     setEnabled: setSoundEnabled,
@@ -982,6 +1332,7 @@
     wireLinuxTerminal: wireLinuxTerminal,
     renderContactScreen: renderContactScreen,
     renderMyProgressScreen: renderMyProgressScreen,
+    renderStudentSettingsScreen: renderStudentSettingsScreen,
     renderAdminExtraTab: renderAdminExtraTab,
     loadAdminExtras: loadAdminExtras,
     wireAdminExtraHandlers: wireAdminExtraHandlers

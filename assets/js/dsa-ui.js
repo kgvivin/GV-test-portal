@@ -13,6 +13,10 @@
       expandedLevels: { dsa1: true },
       selectedLevelId: '',
       tab: 'coding',
+      visualMode: 'array',
+      visualItems: [12, 24, 38, 51, 67],
+      visualStepMsg: 'Click Push, Pop, Enqueue, Dequeue, or Binary Search to animate step by step.',
+      visualHighlightIdx: -1,
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -56,6 +60,10 @@
       expandedLevels: { dsa1: true },
       selectedLevelId: '',
       tab: 'coding',
+      visualMode: 'array',
+      visualItems: [12, 24, 38, 51, 67],
+      visualStepMsg: 'Click Push, Pop, Enqueue, Dequeue, or Binary Search to animate step by step.',
+      visualHighlightIdx: -1,
       problemIdx: 0,
       lang: 'c',
       codeByProb: {},
@@ -124,10 +132,33 @@
       const idx = Math.max(0, Math.min(problems.length - 1, state.dsa.problemIdx || 0));
       state.dsa.problemIdx = idx;
       const prob = problems[idx] || null;
-      const tab = state.dsa.tab === 'videos' ? 'videos' : 'coding';
+      const tab = state.dsa.tab === 'videos' ? 'videos' : (state.dsa.tab === 'visual' ? 'visual' : 'coding');
       let inner = '';
 
-      if (tab === 'videos') {
+      if (tab === 'visual') {
+        const vm = state.dsa.visualMode || 'array';
+        const items = Array.isArray(state.dsa.visualItems) ? state.dsa.visualItems : [12, 24, 38, 51, 67];
+        const hi = Number(state.dsa.visualHighlightIdx);
+        inner = '<div class="card" style="margin-top:10px">' +
+          '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><div><h3 style="margin:0">DSA Visual Playground</h3><p style="margin:2px 0 0;color:var(--mu);font-size:13px">Interactive step-by-step visualization for Arrays, Stacks, and Queues.</p></div>' +
+          '<div class="adm-tabs" style="margin:0">' +
+          '<button type="button" class="adm-tab' + (vm === 'array' ? ' on' : '') + '" data-dsa-vmode="array">Array &amp; Search</button>' +
+          '<button type="button" class="adm-tab' + (vm === 'stack' ? ' on' : '') + '" data-dsa-vmode="stack">Stack (LIFO)</button>' +
+          '<button type="button" class="adm-tab' + (vm === 'queue' ? ' on' : '') + '" data-dsa-vmode="queue">Queue (FIFO)</button>' +
+          '</div></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:14px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);min-height:68px">' +
+          (items.length ? items.map((val, idx) => '<div style="min-width:48px;padding:10px 12px;border-radius:8px;text-align:center;font-weight:800;border:2px solid ' + (idx === hi ? '#00e5ff' : 'var(--bd)') + ';background:' + (idx === hi ? 'rgba(0,229,255,0.18)' : 'var(--c1)') + ';transition:transform .2s ease"><div style="font-size:15px">' + esc(val) + '</div><div style="font-size:10px;color:var(--mu)">[' + idx + ']</div></div>').join('') : '<span style="color:var(--mu)">Structure is empty. Add an element below.</span>') +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">' +
+          '<input id="dsa-vis-val" type="number" placeholder="Value (e.g. 42)" style="width:130px;padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+          '<button type="button" class="btn" id="dsa-vis-add">' + (vm === 'stack' ? 'Push' : (vm === 'queue' ? 'Enqueue' : 'Append')) + '</button>' +
+          '<button type="button" class="btn o" id="dsa-vis-rem">' + (vm === 'stack' ? 'Pop' : (vm === 'queue' ? 'Dequeue' : 'Remove Last')) + '</button>' +
+          (vm === 'array' ? '<button type="button" class="btn o" id="dsa-vis-search">Binary Search</button>' : '') +
+          '<button type="button" class="btn o" id="dsa-vis-reset">Reset</button>' +
+          '</div>' +
+          '<div class="given" style="margin-top:10px;font-size:13px" id="dsa-vis-msg">' + esc(state.dsa.visualStepMsg || '') + '</div>' +
+          '</div>';
+      } else if (tab === 'videos') {
         const vids = selLv.videos || [];
         inner =
           '<div class="card gvp-panel">' +
@@ -250,6 +281,7 @@
         '<div class="adm-tabs">' +
         '<button type="button" class="adm-tab' + (tab === 'coding' ? ' on' : '') + '" data-dsa-tab="coding">Coding Practice &amp; Problems (' + problems.length + ')</button>' +
         '<button type="button" class="adm-tab' + (tab === 'videos' ? ' on' : '') + '" data-dsa-tab="videos">Video Lessons (' + (selLv.videos || []).length + ')</button>' +
+        '<button type="button" class="adm-tab' + (tab === 'visual' ? ' on' : '') + '" data-dsa-tab="visual">Visual Playground</button>' +
         '</div>' + inner + '</div>' + host.foot;
 
       host.wireTop();
@@ -260,6 +292,55 @@
       const backBtn = document.getElementById('dsa-back-levels');
       if (backBtn) backBtn.onclick = () => { state.dsa.selectedLevelId = ''; state.dsa.runOut = null; state.dsa.submitRes = null; renderDsaScreen(); };
       app.querySelectorAll('[data-dsa-tab]').forEach(b => b.onclick = () => { state.dsa.tab = b.dataset.dsaTab; renderDsaScreen(); });
+      app.querySelectorAll('[data-dsa-vmode]').forEach(b => b.onclick = () => {
+        state.dsa.visualMode = b.dataset.dsaVmode;
+        state.dsa.visualHighlightIdx = -1;
+        state.dsa.visualStepMsg = 'Switched to ' + state.dsa.visualMode.toUpperCase() + ' visualizer.';
+        renderDsaScreen();
+      });
+      const vAdd = document.getElementById('dsa-vis-add');
+      if (vAdd) vAdd.onclick = () => {
+        const inp = document.getElementById('dsa-vis-val');
+        const val = Number(inp && inp.value !== '' ? inp.value : Math.floor(10 + Math.random() * 89));
+        state.dsa.visualItems = [...(state.dsa.visualItems || []), val];
+        state.dsa.visualHighlightIdx = state.dsa.visualItems.length - 1;
+        state.dsa.visualStepMsg = 'Inserted ' + val + ' at index ' + state.dsa.visualHighlightIdx + '.';
+        renderDsaScreen();
+      };
+      const vRem = document.getElementById('dsa-vis-rem');
+      if (vRem) vRem.onclick = () => {
+        const arr = [...(state.dsa.visualItems || [])];
+        if (!arr.length) { state.dsa.visualStepMsg = 'Nothing to remove — structure is empty.'; renderDsaScreen(); return; }
+        const removed = state.dsa.visualMode === 'queue' ? arr.shift() : arr.pop();
+        state.dsa.visualItems = arr;
+        state.dsa.visualHighlightIdx = -1;
+        state.dsa.visualStepMsg = (state.dsa.visualMode === 'queue' ? 'Dequeued ' : 'Popped ') + removed + '.';
+        renderDsaScreen();
+      };
+      const vSearch = document.getElementById('dsa-vis-search');
+      if (vSearch) vSearch.onclick = () => {
+        const arr = [...(state.dsa.visualItems || [])].sort((a, b) => a - b);
+        state.dsa.visualItems = arr;
+        const inp = document.getElementById('dsa-vis-val');
+        const target = Number(inp && inp.value !== '' ? inp.value : arr[Math.floor(arr.length / 2)]);
+        let lo = 0, hi = arr.length - 1, found = -1, steps = [];
+        while (lo <= hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          steps.push('mid=' + mid + ' (' + arr[mid] + ')');
+          if (arr[mid] === target) { found = mid; break; }
+          if (arr[mid] < target) lo = mid + 1; else hi = mid - 1;
+        }
+        state.dsa.visualHighlightIdx = found;
+        state.dsa.visualStepMsg = 'Sorted array & Binary Search for ' + target + ': ' + steps.join(' → ') + (found >= 0 ? ' · Found at [' + found + ']!' : ' · Not found.');
+        renderDsaScreen();
+      };
+      const vReset = document.getElementById('dsa-vis-reset');
+      if (vReset) vReset.onclick = () => {
+        state.dsa.visualItems = [12, 24, 38, 51, 67];
+        state.dsa.visualHighlightIdx = -1;
+        state.dsa.visualStepMsg = 'Reset visualizer to [12, 24, 38, 51, 67].';
+        renderDsaScreen();
+      };
       app.querySelectorAll('[data-dsa-watch]').forEach(b => b.onclick = async () => {
         const res = await apiJson('/api/dsa/video-watch', {
           method: 'POST',
