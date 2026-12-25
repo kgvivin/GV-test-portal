@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7c3aed">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07070d">
+  <meta name="theme-color" content="#a855f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -95,19 +95,19 @@
     }
 
     body.dark {
-      --bg: #07070d;
-      --c1: #0f101d;
-      --c2: #15142b;
-      --bd: #2b274d;
+      --bg: #070a14;
+      --c1: #0d1222;
+      --c2: #141c33;
+      --bd: #233054;
       --tx: #f8fafc;
-      --mu: #c0b8e6;
-      --ac: #8b5cf6;
-      --ac2: #c4b5fd;
-      --btn-o: #16152e;
-      --lav: #a78bfa;
-      --lav-bg: rgba(139, 92, 246, .18);
-      --lav-bd: rgba(167, 139, 250, .48);
-      --lav-tx: #ddd6fe;
+      --mu: #cbd5e1;
+      --ac: #00e5ff;
+      --ac2: #a855f7;
+      --btn-o: #131b31;
+      --lav: #00e5ff;
+      --lav-bg: rgba(0, 229, 255, .12);
+      --lav-bd: rgba(0, 229, 255, .42);
+      --lav-tx: #67e8f9;
       --warn-bg: rgba(139, 92, 246, .16);
       --warn-bd: rgba(167, 139, 250, .48);
       --warn-tx: #ddd6fe;
@@ -6647,14 +6647,21 @@
     ];
     let LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
     let MOB_CLOCK_TIMER = null;
-    let LOGIN_ACCESS_MODE = "INSTITUTIONAL_ONLY";
+    let LOGIN_ACCESS_MODE = "INSTITUTIONAL_AND_PERSONAL";
     let PENDING_PERSONAL_ACCESS = null;
+    const WS_API_BASE = ((typeof window !== "undefined" && (window.__WS_API_BASE__ || window.VITE_API_URL || window.NEXT_PUBLIC_API_URL)) || "").replace(/\/+$/, "");
+    function wsApiUrl(p) {
+      const s = String(p || "");
+      if (!s) return WS_API_BASE || "/";
+      if (/^https?:\/\//i.test(s)) return s;
+      return WS_API_BASE + (s.startsWith("/") ? s : "/" + s);
+    }
     function isInstitutionalEmailClient(em) {
       return /^[a-z0-9._%+-]+@bitsathy\.ac\.in$/i.test(String(em || "").trim());
     }
     function setClientLoginAccessMode(mode) {
       const m = String(mode || "").trim().toUpperCase();
-      LOGIN_ACCESS_MODE = (m === "INSTITUTIONAL_AND_PERSONAL_APPROVAL" || m === "INSTITUTIONAL_AND_PERSONAL") ? m : "INSTITUTIONAL_ONLY";
+      LOGIN_ACCESS_MODE = (m === "INSTITUTIONAL_ONLY" || m === "INSTITUTIONAL_AND_PERSONAL_APPROVAL" || m === "INSTITUTIONAL_AND_PERSONAL") ? m : "INSTITUTIONAL_AND_PERSONAL";
       if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.setLoginAccessMode === "function") {
         GvpFirebase.setLoginAccessMode(LOGIN_ACCESS_MODE);
       }
@@ -7492,6 +7499,14 @@
       if (V === "codelibrary" && v !== "codelibrary" && typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") {
         GvpCodeLibraryUI.resetState();
       }
+      if ((V === "exam" || V === "practice") && v !== V && window.__wsEditorDirty && !opts.confirmLeave) {
+        modal("You have unsaved code changes. Leave this workspace?", [
+          ["Stay", null, "o"],
+          ["Leave", () => { window.__wsEditorDirty = false; go(v, c, Object.assign({}, opts, { confirmLeave: true })); }, "r"]
+        ]);
+        return;
+      }
+      window.__wsEditorDirty = false;
       V = v; if (c) CUR = c;
       clearInterval(tick);
       if (v !== "aptplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer();
@@ -7967,6 +7982,7 @@
             go,
             uid: U || "",
             userName: USER_NAME || U || "Student",
+            setUserName: (v) => { USER_NAME = v; },
             userEmail: USER_EMAIL || "",
             getTheme,
             applyTheme,
@@ -8056,10 +8072,10 @@
         '<div class="err" id="er" role="alert" aria-live="polite" style="text-align:center">' + esc(LOGIN_STATE.err || "") + '</div>' +
         '<p class="gvp-login-note" id="login-policy-note" style="margin-top:6px">' +
         (LOGIN_ACCESS_MODE === "INSTITUTIONAL_ONLY"
-          ? 'Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Personal Gmail and external accounts are blocked. Progress syncs securely across devices.'
+          ? 'Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Progress syncs securely across devices.'
           : (LOGIN_ACCESS_MODE === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
-            ? '<b>@bitsathy.ac.in</b> accounts sign in directly. Personal email users may submit an access request (blocked until Admin approval).'
-            : 'Verified <b>@bitsathy.ac.in</b> institutional accounts and verified personal Google accounts are permitted (Student role only).')) +
+            ? '<b>@bitsathy.ac.in</b> accounts sign in directly. Personal email users may submit an access request (pending Admin approval).'
+            : 'Sign in with your verified Google account (personal Gmail or institutional). Your progress syncs securely across devices.')) +
         '</p>' +
         '<div style="display:flex;justify-content:center;margin-top:4px">' +
         '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
@@ -8072,9 +8088,9 @@
         '<button type="button" class="gvp-privacy-x" id="privacy-dialog-x" aria-label="Close privacy details">✕</button>' +
         '</div>' +
         '<ul class="gvp-privacy-list">' +
-        '<li><strong>Authentication &amp; Identity:</strong> Verified @bitsathy.ac.in institutional email and Firebase UID are used for authentication and account management.</li>' +
-        '<li><strong>Firestore Progress Storage:</strong> Learning progress is stored in Cloud Firestore under the student\'s Firebase UID.</li>' +
-        '<li><strong>Backend Account Retention:</strong> The portal backend retains the verified @bitsathy.ac.in address for account, progress migration, and session management.</li>' +
+        '<li><strong>Authentication &amp; Identity:</strong> Verified Google email address and Firebase UID are used for authentication and account management.</li>' +
+        '<li><strong>Firestore Progress Storage:</strong> Learning progress is stored in Cloud Firestore under your Firebase UID.</li>' +
+        '<li><strong>Backend Account Retention:</strong> The portal backend retains your verified Google email address for account, progress sync, and session management.</li>' +
         '<li><strong>No Extra Google OAuth Permissions:</strong> The application does not request Gmail inbox, Google Contacts, Drive, or Calendar access.</li>' +
         '<li><strong>Minimal Personal Information:</strong> Phone number, address, and date of birth are not collected or stored.</li>' +
         '</ul>' +
@@ -8700,7 +8716,13 @@
         : '';
       const searchBarHtml =
         '<div class="ws-search-wrap">' +
-        '<input id="ws-global-search" type="search" aria-label="Search subjects, videos and questions" placeholder="Search courses, topics, or questions (e.g., Fibonacci, SQL, Python, Arrays)..." style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)">' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<input id="ws-global-search" type="search" aria-label="Search subjects, videos, snippets and questions" placeholder="Search courses, levels, difficulty, snippets, or questions..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)">' +
+        '<select id="ws-global-search-kind" aria-label="Filter search results" style="padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)">' +
+        '<option value="all">All Types</option><option value="Course">Courses</option><option value="Question">Questions</option><option value="Snippet">Snippets</option>' +
+        '</select>' +
+        '<button type="button" class="btn o" id="ws-global-search-clr" style="display:none">Clear</button>' +
+        '</div>' +
         '<div class="ws-search-results" id="ws-search-results" style="display:none"></div>' +
         '</div>';
 
@@ -8771,6 +8793,9 @@
       wireTop();
       wireCourseVideoBoxes();
       wireSevenCoursesGrid();
+      if (showWelcomeToast && typeof GvpWsFeaturesUI !== "undefined" && typeof GvpWsFeaturesUI.playCinematicIntro === "function") {
+        GvpWsFeaturesUI.playCinematicIntro();
+      }
       const wt = $("ws-welcome-toast") || (V === "home" ? existingWelcomeToast : null), tb = app.querySelector(".top");
       if (wt && !wt.parentNode && V === "home") app.appendChild(wt);
       if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + "px";
@@ -8792,40 +8817,63 @@
       }
 
       if ($("ws-global-search")) {
-        const sinp = $("ws-global-search"), sres = $("ws-search-results");
-        sinp.oninput = () => {
+        const sinp = $("ws-global-search"), sres = $("ws-search-results"), skind = $("ws-global-search-kind"), sclr = $("ws-global-search-clr");
+        let searchTimer = null;
+        const runGlobalSearch = () => {
           const q = String(sinp.value || "").trim().toLowerCase();
+          const fKind = skind ? String(skind.value || "all") : "all";
+          if (sclr) sclr.style.display = q ? "" : "none";
           if (!q || q.length < 2) { sres.style.display = "none"; sres.innerHTML = ""; return; }
           const hits = [];
-          [
-            { title: "Aptitude (14 Levels · Formulas & MCQs)", action: "aptitude", kind: "Course" },
-            { title: "C Programming (Levels 2–6)", action: "cprog", kind: "Course" },
-            { title: "C++ Programming & STL", action: "lang:cpp", kind: "Course" },
-            { title: "Python Programming", action: "lang:py", kind: "Course" },
-            { title: "Java Programming", action: "lang:java", kind: "Course" },
-            { title: "SQL / Database Programming (7 Levels)", action: "sqllevels", kind: "Course" },
-            { title: "Linux Command Line & Virtual Lab", action: "linux", kind: "Course" },
-            { title: "Data Structures & Algorithms (DSA)", action: "dsa", kind: "Course" }
-          ].forEach(cItem => { if (cItem.title.toLowerCase().includes(q)) hits.push(cItem); });
-          for (const [ck, catObj] of Object.entries(CATS || {})) {
-            if (!catObj || catObj.hidden || !Array.isArray(catObj.qs)) continue;
-            for (let i = 0; i < catObj.qs.length && hits.length < 10; i++) {
-              const qt = String(catObj.qs[i].title || catObj.qs[i].t || "");
-              if (qt.toLowerCase().includes(q)) {
-                hits.push({ title: qt + " (" + (catObj.title || ck) + ")", action: catObj.lang && catObj.lang !== "c" ? ("lang:" + (catObj.lang === "python" ? "py" : catObj.lang)) : "cprog", kind: "Question" });
+          if (fKind === "all" || fKind === "Course") {
+            [
+              { title: "Aptitude (14 Levels · Formulas & MCQs)", desc: "quantitative reasoning percentages probability", action: "aptitude", kind: "Course" },
+              { title: "C Programming (Levels 2–6)", desc: "pointers arrays loops functions", action: "cprog", kind: "Course" },
+              { title: "C++ Programming & STL", desc: "cpp vectors classes templates", action: "lang:cpp", kind: "Course" },
+              { title: "Python Programming", desc: "python lists dicts strings", action: "lang:py", kind: "Course" },
+              { title: "Java Programming", desc: "java oop collections streams", action: "lang:java", kind: "Course" },
+              { title: "SQL / Database Programming (7 Levels)", desc: "sql joins ddl dml queries", action: "sqllevels", kind: "Course" },
+              { title: "Linux Command Line & Virtual Lab", desc: "bash shell commands files", action: "linux", kind: "Course" },
+              { title: "Data Structures & Algorithms (DSA)", desc: "dsa trees graphs dp", action: "dsa", kind: "Course" }
+            ].forEach(cItem => { if ((cItem.title + " " + cItem.desc).toLowerCase().includes(q)) hits.push(cItem); });
+          }
+          if (fKind === "all" || fKind === "Question") {
+            for (const [ck, catObj] of Object.entries(CATS || {})) {
+              if (!catObj || catObj.hidden || !Array.isArray(catObj.qs)) continue;
+              const catMeta = (catObj.title || ck) + " " + (catObj.lang || "c");
+              for (let i = 0; i < catObj.qs.length && hits.length < 12; i++) {
+                const qObj = catObj.qs[i] || {};
+                const qt = String(qObj.title || qObj.t || "");
+                const qDesc = String(qObj.desc || qObj.p || qObj.diff || "");
+                if ((qt + " " + qDesc + " " + catMeta).toLowerCase().includes(q)) {
+                  hits.push({ title: qt + " (" + (catObj.title || ck) + ")", action: catObj.lang && catObj.lang !== "c" ? ("lang:" + (catObj.lang === "python" ? "py" : catObj.lang)) : "cprog", kind: "Question" });
+                }
               }
             }
           }
+          if ((fKind === "all" || fKind === "Snippet") && typeof PRACTICE_LIB_CACHE !== "undefined" && Array.isArray(PRACTICE_LIB_CACHE.items)) {
+            PRACTICE_LIB_CACHE.items.forEach(sn => {
+              if (!sn) return;
+              const txt = ((sn.programName || "") + " " + (sn.language || "")).toLowerCase();
+              if (txt.includes(q)) hits.push({ title: (sn.programName || "Snippet") + " [" + String(sn.language || "").toUpperCase() + "]", action: "codelibrary", kind: "Snippet" });
+            });
+          }
           sres.style.display = "grid";
           sres.innerHTML = hits.length
-            ? hits.slice(0, 8).map((h, i) => '<button type="button" class="ws-search-hit" data-sr-act="' + esc(h.action) + '"><span>' + esc(h.title) + '</span><span class="tag Unlocked" style="margin:0">' + esc(h.kind) + '</span></button>').join("")
-            : '<div style="font-size:12.5px;color:var(--mu);padding:6px">No matching topics or questions found.</div>';
+            ? hits.slice(0, 10).map((h) => '<button type="button" class="ws-search-hit" data-sr-act="' + esc(h.action) + '"><span>' + esc(h.title) + '</span><span class="tag Unlocked" style="margin:0">' + esc(h.kind) + '</span></button>').join("")
+            : '<div style="font-size:12.5px;color:var(--mu);padding:6px">No matching courses, questions, or snippets found.</div>';
           sres.querySelectorAll("[data-sr-act]").forEach(btn => btn.onclick = () => {
             const act = btn.dataset.srAct;
             if (act.startsWith("lang:")) { LANG_CUR = act.slice(5); go("lang"); }
             else go(act);
           });
         };
+        sinp.oninput = () => {
+          if (searchTimer) clearTimeout(searchTimer);
+          searchTimer = setTimeout(runGlobalSearch, 140);
+        };
+        if (skind) skind.onchange = runGlobalSearch;
+        if (sclr) sclr.onclick = () => { sinp.value = ""; runGlobalSearch(); sinp.focus(); };
       }
       if ($("gvp-reconnect-sync")) $("gvp-reconnect-sync").onclick = async () => {
         const btn = $("gvp-reconnect-sync");
@@ -8881,9 +8929,43 @@
           host.innerHTML = "";
           btn.textContent = "Watch Video Lesson ▶";
         } else {
+          let subTracks = [];
+          try { subTracks = JSON.parse(localStorage.getItem("ws_vid_subs_" + vid) || "[]"); } catch (_) { subTracks = []; }
+          const hasSubs = Array.isArray(subTracks) && subTracks.length > 0;
           host.style.display = "block";
-          host.innerHTML = '<div class="yt-wrap"><iframe loading="lazy" src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1" title="Course Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+          host.innerHTML =
+            '<div class="yt-wrap"><iframe id="yt-if-' + esc(vid) + '" loading="lazy" src="https://www.youtube.com/embed/' + encodeURIComponent(vid) + '?rel=0&playsinline=1&enablejsapi=1" title="Course Video Lesson" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+            '<div class="ws-vid-ctrl-bar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--c2);font-size:12px">' +
+            '<label style="display:inline-flex;align-items:center;gap:4px">Speed <select data-vc-speed="' + esc(vid) + '" style="padding:3px 6px;border-radius:6px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>' +
+            '<button type="button" class="btn o gvp-xs-btn" data-vc-seek="-10" data-vc-id="' + esc(vid) + '">-10s</button>' +
+            '<button type="button" class="btn o gvp-xs-btn" data-vc-seek="10" data-vc-id="' + esc(vid) + '">+10s</button>' +
+            '<label style="display:inline-flex;align-items:center;gap:4px">Vol <input type="range" min="0" max="100" value="85" data-vc-vol="' + esc(vid) + '" style="width:72px"></label>' +
+            (hasSubs ? '<button type="button" class="btn o gvp-xs-btn" data-vc-cc="' + esc(vid) + '">CC</button>' : '<span style="color:var(--mu)">No subtitle track</span>') +
+            '</div>' +
+            (hasSubs ? '<div id="ws-cc-box-' + esc(vid) + '" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--c1);border:1px solid var(--bd);font-size:12.5px">' + esc(subTracks[0].text || "") + '</div>' : '');
           btn.textContent = "Hide Video Player";
+          const sendYtCmd = (func, args) => {
+            const ifr = $("yt-if-" + vid);
+            if (!ifr || !ifr.contentWindow) return;
+            try { ifr.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: args || [] }), "*"); } catch (_) { }
+          };
+          const spd = host.querySelector('[data-vc-speed]');
+          if (spd) spd.onchange = () => sendYtCmd("setPlaybackRate", [Number(spd.value || 1)]);
+          const vol = host.querySelector('[data-vc-vol]');
+          if (vol) vol.oninput = () => sendYtCmd("setVolume", [Number(vol.value || 85)]);
+          host.querySelectorAll('[data-vc-seek]').forEach(sb => sb.onclick = () => {
+            const delta = Number(sb.dataset.vcSeek || 0);
+            try {
+              const cur = Number(localStorage.getItem("ws_vid_prog_" + vid) || 0);
+              localStorage.setItem("ws_vid_prog_" + vid, String(Math.max(0, cur + delta)));
+            } catch (_) { }
+            sendYtCmd(delta < 0 ? "seekTo" : "playVideo", delta < 0 ? [0, true] : []);
+          });
+          const ccBtn = host.querySelector('[data-vc-cc]');
+          if (ccBtn) ccBtn.onclick = () => {
+            const cb = $("ws-cc-box-" + vid);
+            if (cb) cb.style.display = cb.style.display === "none" ? "block" : "none";
+          };
         }
       });
     }
@@ -9550,31 +9632,42 @@
         modal("Reset editor content for this snippet? Saved Cloud Code Library snippets will not be deleted.", [["Cancel", null, "o"], ["Reset Code", doClearPrac, "r"]]);
       };
     }
-    const SQL_LAB_STATE = { loaded: false, loading: false, data: null, err: "", curLevel: 1, curSet: 1, curSecId: "sec1", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
+    const SQL_LAB_STATE = { loaded: false, loadedAt: 0, loading: false, ctrl: null, data: null, err: "", curLevel: 1, curSet: 1, curSecId: "sec1", curId: "sql_l1_s1_q1", drafts: {}, outByQ: {}, submitByQ: {}, seq: 0 };
     async function loadSqlLabLevel1(force = false) {
-      if (SQL_LAB_STATE.loading || (SQL_LAB_STATE.loaded && !force)) return;
+      const now = Date.now();
+      if (!force && SQL_LAB_STATE.loaded && SQL_LAB_STATE.loadedAt && (now - SQL_LAB_STATE.loadedAt) < 30000) return;
+      if (SQL_LAB_STATE.loading && !force) return;
+      if (SQL_LAB_STATE.ctrl) { try { SQL_LAB_STATE.ctrl.abort(); } catch (_) { } }
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      SQL_LAB_STATE.ctrl = ctrl;
       SQL_LAB_STATE.loading = true;
       SQL_LAB_STATE.err = "";
       try {
-        const r = await authFetch("/api/sql/lab/curriculum", { credentials: "same-origin" });
+        const opts = ctrl ? { credentials: "same-origin", signal: ctrl.signal } : { credentials: "same-origin" };
+        const r = await authFetch("/api/sql/lab/curriculum", opts);
         const d = await r.json().catch(() => ({}));
         if (r.ok && d && d.ok && d.data && Array.isArray(d.data.levels)) {
           SQL_LAB_STATE.loaded = true;
+          SQL_LAB_STATE.loadedAt = Date.now();
           SQL_LAB_STATE.data = d.data;
         } else {
-          const rf = await authFetch("/api/sql/lab/level1", { credentials: "same-origin" });
+          const rf = await authFetch("/api/sql/lab/level1", opts);
           const df = await rf.json().catch(() => ({}));
           if (rf.ok && df && df.ok && df.data) {
             SQL_LAB_STATE.loaded = true;
+            SQL_LAB_STATE.loadedAt = Date.now();
             SQL_LAB_STATE.data = { course: "SQL", levels: [{ level: 1, title: "SQL Level 1", subtitle: "DDL, DML & DQL Mastery", active: true, unlocked: true, sets: [{ setNumber: 1, title: "Set 1 – DDL, DML & DQL Assessment", active: true, maxMarks: 100, sections: (df.data.sets && df.data.sets[0] && df.data.sets[0].sections) || [], questions: df.data.questions || [], progress: df.data.progress }], progress: df.data.progress }] };
           } else {
             SQL_LAB_STATE.err = (d && d.err) || (df && df.err) || ("Unable to load SQL Learning Module (HTTP " + r.status + ").");
           }
         }
-      } catch (_) {
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
         SQL_LAB_STATE.err = "Unable to connect to SQL backend.";
+      } finally {
+        if (SQL_LAB_STATE.ctrl === ctrl) SQL_LAB_STATE.ctrl = null;
+        SQL_LAB_STATE.loading = false;
       }
-      SQL_LAB_STATE.loading = false;
       if (V === "sqllevels") rSqlLevels();
       else if (V === "sqlsets") rSqlSets();
       else if (V === "sqllab") rSqlLab();
@@ -10612,7 +10705,6 @@
         if (!it) return;
         let t = it.insert || snMap[it.name] || it.name;
         const start = it.start != null ? it.start : ws;
-        const end = it.end != null ? it.end : ta.selectionStart;
         const c = t.indexOf("§");
         t = t.replace("§", "");
         ta.setRangeText(t, start, end, "end");
@@ -11612,13 +11704,24 @@
       return h;
     }
 
-    async function loadAdminOverview() {
+    let _admOverviewCtrl = null;
+    let _admOverviewLoadedAt = 0;
+    async function loadAdminOverview(force = false) {
       if (USER_ROLE !== "admin" && !portalAdminToken) { go("home"); return; }
+      if (!force && portalAdminData && !portalAdminData.error && (Date.now() - _admOverviewLoadedAt) < 15000) return;
+      if (_admOverviewCtrl) { try { _admOverviewCtrl.abort(); } catch (_) { } }
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      _admOverviewCtrl = ctrl;
       try {
-        const r = await fetch("/api/admin/overview", {
-          credentials: "same-origin",
-          headers: admHeaders()
-        });
+        const opts = ctrl ? { credentials: "same-origin", headers: admHeaders(), signal: ctrl.signal } : { credentials: "same-origin", headers: admHeaders() };
+        const [rOv, rSet, rLac, rDemo] = await Promise.allSettled([
+          fetch("/api/admin/overview", opts),
+          fetch("/api/admin/settings", opts),
+          fetch("/api/admin/login-access", opts),
+          fetch("/api/admin/aptitude/demo", opts)
+        ]);
+        if (rOv.status !== "fulfilled" || !rOv.value) throw new Error("network");
+        const r = rOv.value;
         if (r.status === 401) {
           portalAdminToken = "";
           try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("gvp_adm_tok"); } catch (_) { }
@@ -11627,34 +11730,35 @@
           return;
         }
         portalAdminData = await r.json();
-        try {
-          const rs = await fetch("/api/admin/settings", { credentials: "same-origin", headers: admHeaders() });
-          const ds = await rs.json().catch(() => ({}));
-          if (rs.ok && ds.settings) {
+        _admOverviewLoadedAt = Date.now();
+        if (rSet.status === "fulfilled" && rSet.value && rSet.value.ok) {
+          const ds = await rSet.value.json().catch(() => ({}));
+          if (ds.settings) {
             PORTAL_SETTINGS.hideGoogleSyncUi = !!ds.settings.hideGoogleSyncUi;
             if (ds.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(ds.settings.mobileUiUx);
           }
-        } catch (_) { }
-        try {
-          const rla = await fetch("/api/admin/login-access", { credentials: "same-origin", headers: admHeaders() });
-          const dla = await rla.json().catch(() => ({}));
-          if (rla.ok && dla.ok) {
+        }
+        if (rLac.status === "fulfilled" && rLac.value && rLac.value.ok) {
+          const dla = await rLac.value.json().catch(() => ({}));
+          if (dla.ok) {
             ADM_STATE.loginAccess = dla;
             if (dla.policy && dla.policy.mode) {
               setClientLoginAccessMode(dla.policy.mode);
               if (!ADM_STATE.selectedLoginMode) ADM_STATE.selectedLoginMode = dla.policy.mode;
             }
           }
-        } catch (_) { }
-        try {
-          const rd = await fetch("/api/admin/aptitude/demo", { credentials: "same-origin", headers: admHeaders() });
-          const dd = await rd.json().catch(() => ({}));
-          if (rd.ok && dd.ok) ADM_STATE.demoData = dd;
-        } catch (_) { }
+        }
+        if (rDemo.status === "fulfilled" && rDemo.value && rDemo.value.ok) {
+          const dd = await rDemo.value.json().catch(() => ({}));
+          if (dd.ok) ADM_STATE.demoData = dd;
+        }
         if (V === "adminpanel") rAdminPanel();
-      } catch (_) {
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
         portalAdminData = { error: "Unable to load admin overview from server." };
         if (V === "adminpanel") rAdminPanel();
+      } finally {
+        if (_admOverviewCtrl === ctrl) _admOverviewCtrl = null;
       }
     }
 
@@ -11732,7 +11836,7 @@
       if (USER_ROLE !== "admin" && !portalAdminToken) { go("admin"); return; }
       if (!portalAdminData) {
         loadAdminOverview();
-        app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="card"><p style="margin:0">Loading Admin Overview...</p></div></div>' + foot;
+        app.innerHTML = topbar('<span>PORTAL ADMIN</span>') + '<div class="wrap"><div class="ws-skeleton-card"><div class="ws-skeleton" style="width:40%;height:18px"></div><div class="ws-skeleton" style="width:75%;height:14px;margin-top:12px"></div><div class="ws-skeleton" style="width:60%;height:14px;margin-top:8px"></div></div></div>' + foot;
         wireTop();
         return;
       }
@@ -12685,7 +12789,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = "gv-portal-students.csv";
+          a.download = "ws-portal-students.csv";
           document.body.appendChild(a);
           a.click();
           setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
@@ -12774,7 +12878,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = "gv-portal-activity-logs.csv";
+          a.download = "ws-portal-activity-logs.csv";
           document.body.appendChild(a);
           a.click();
           setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) { } }, 100);
@@ -14500,13 +14604,128 @@
     // ===== start =====
     applyTheme(getTheme());
     if (typeof window !== "undefined" && window.addEventListener) {
+      if (typeof document !== "undefined" && !document.getElementById("ws-scroll-progress")) {
+        const sp = document.createElement("div");
+        sp.id = "ws-scroll-progress";
+        sp.setAttribute("aria-hidden", "true");
+        document.body.appendChild(sp);
+        window.addEventListener("scroll", () => {
+          const doc = document.documentElement;
+          const max = Math.max(1, doc.scrollHeight - doc.clientHeight);
+          sp.style.transform = "scaleX(" + Math.min(1, Math.max(0, window.scrollY / max)) + ")";
+        }, { passive: true });
+        document.addEventListener("pointermove", (pe) => {
+          const card = pe.target && pe.target.closest ? pe.target.closest(".gvp-course-card, .ws-qa-card") : null;
+          if (!card) return;
+          const r = card.getBoundingClientRect();
+          card.style.setProperty("--mx", Math.round(pe.clientX - r.left) + "px");
+          card.style.setProperty("--my", Math.round(pe.clientY - r.top) + "px");
+        }, { passive: true });
+      }
       window.addEventListener("keydown", (ev) => {
-        if (!ev.altKey || ev.key !== "ArrowLeft" || !U || V === "login" || V === "home") return;
+        if (!U || V === "login" || ev.key === "F11" || ev.key === "Backspace") return;
         const ae = document.activeElement;
         const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : "";
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable)) return;
-        ev.preventDefault();
-        goBack();
+        const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ae && ae.isContentEditable);
+        const inCode = ae && ae.id === "code";
+
+        if (ev.key === "Escape") {
+          const modBtn = document.querySelector(".mod button");
+          if (modBtn) { modBtn.click(); return; }
+          const sr = $("ws-search-results");
+          if (sr && sr.style.display !== "none") { sr.style.display = "none"; return; }
+          const fsEl = document.querySelector(".ws-fs-active");
+          if (fsEl) { fsEl.classList.remove("ws-fs-active"); return; }
+          return;
+        }
+        if (ev.altKey && ev.key === "ArrowLeft" && !inInput && V !== "home") {
+          ev.preventDefault();
+          goBack();
+          return;
+        }
+        if (ev.altKey && ev.key === "Home" && !inInput && V !== "home") {
+          ev.preventDefault();
+          go("home");
+          return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+          ev.preventDefault();
+          const cmds = [
+            { label: "Home Dashboard", act: () => go("home") },
+            { label: "Courses (All 8 Tracks)", act: () => go("courses") },
+            { label: "Practice Arena", act: () => openPracticeEditor("c") },
+            { label: "Code Library", act: () => go("codelibrary") },
+            { label: "SQL Lab (7 Levels)", act: () => go("sqllevels") },
+            { label: "Aptitude (14 Levels)", act: () => go("aptitude") },
+            { label: "Linux Virtual Terminal", act: () => go("linux") },
+            { label: "Notification Center", act: () => go("notifications") },
+            { label: "Student Settings", act: () => go("studentsettings") },
+            { label: "Toggle Dark / Light Theme", act: () => { applyTheme(getTheme() === "dark" ? "light" : "dark"); render(); } }
+          ];
+          modal(
+            '<div style="text-align:left"><b style="font-size:15px">Command Palette (Ctrl+K)</b>' +
+            '<input id="ws-cmd-inp" type="search" placeholder="Type a command or course..." style="width:100%;margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' +
+            '<div id="ws-cmd-list" style="display:grid;gap:6px;max-height:240px;overflow:auto">' +
+            cmds.map((cm, idx) => '<button type="button" class="btn o" data-cmd-idx="' + idx + '" style="justify-content:flex-start;text-align:left">' + esc(cm.label) + '</button>').join("") +
+            '</div></div>',
+            [["Close", null, "o"]]
+          );
+          setTimeout(() => {
+            const ci = $("ws-cmd-inp");
+            if (ci) {
+              ci.focus();
+              ci.oninput = () => {
+                const q = String(ci.value || "").trim().toLowerCase();
+                document.querySelectorAll("[data-cmd-idx]").forEach(b => {
+                  b.style.display = (!q || b.textContent.toLowerCase().includes(q)) ? "" : "none";
+                });
+              };
+            }
+            document.querySelectorAll("[data-cmd-idx]").forEach(b => b.onclick = () => {
+              const idx = Number(b.dataset.cmdIdx);
+              const modClose = document.querySelector(".mod button:last-child");
+              if (modClose) modClose.click();
+              if (cmds[idx]) cmds[idx].act();
+            });
+          }, 20);
+          return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "f" && !inCode) {
+          const sinp = $("ws-global-search") || $("ws-prog-search");
+          if (sinp) { ev.preventDefault(); sinp.focus(); }
+          return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === "/" && inCode && ae) {
+          ev.preventDefault();
+          const langHint = (V === "sqllab" || (V === "practice" && PRACTICE_LANG === "sql")) ? "-- " : ((V === "practice" && PRACTICE_LANG === "python") || CUR === "py" ? "# " : "// ");
+          const s = ae.selectionStart || 0;
+          const val = ae.value || "";
+          const lineStart = val.lastIndexOf("\n", Math.max(0, s - 1)) + 1;
+          const hasCmt = val.slice(lineStart).startsWith(langHint);
+          ae.value = hasCmt
+            ? val.slice(0, lineStart) + val.slice(lineStart + langHint.length)
+            : val.slice(0, lineStart) + langHint + val.slice(lineStart);
+          ae.dispatchEvent(new Event("input", { bubbles: true }));
+          return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter" && (V === "exam" || V === "practice" || V === "sqllab" || V === "dsa")) {
+          const rBtn = $("run") || $("prac-run") || $("sql-run") || $("dsa-code-run");
+          if (rBtn && !rBtn.disabled) { ev.preventDefault(); rBtn.click(); }
+          return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s" && (V === "exam" || V === "practice")) {
+          ev.preventDefault();
+          const sBtn = $("ex-save") || $("prac-save");
+          if (sBtn && !sBtn.disabled) sBtn.click();
+          return;
+        }
+        if (ev.altKey && ev.key === "Enter" && (V === "exam" || V === "sqllab")) {
+          const subBtn = $("sub") || $("sql-sub");
+          if (subBtn && !subBtn.disabled) {
+            ev.preventDefault();
+            modal("Submit current solution?", [["Cancel", null, "o"], ["Submit", () => subBtn.click(), ""]]);
+          }
+        }
       });
       let mobT = null, wasMob = isMobileRestricted();
       window.addEventListener("resize", () => {
@@ -14532,13 +14751,17 @@
           '<div style="text-align:center;margin-bottom:8px"><img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="44" height="44" style="border-radius:10px"></div>' +
           '<div class="gvp-brand-eyebrow" style="text-align:center">WS Portal</div>' +
           '<div class="gvp-loader" role="status" aria-label="Loading"></div>' +
-          '<p class="gvp-tagline" style="margin:4px 0">Loading Way to Success Portal...</p>' +
+          '<p class="gvp-tagline" id="gvp-boot-status" style="margin:4px 0">Loading Way to Success Portal...</p>' +
+          '<div id="gvp-boot-retry" style="display:none;margin-top:12px"><button type="button" class="btn" id="gvp-boot-retry-btn">Retry Connection</button></div>' +
           '</div></div>';
+        if ($("gvp-boot-retry-btn")) $("gvp-boot-retry-btn").onclick = () => location.reload();
       }
       const applyBootUser = async (usr) => {
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
-        USER_NAME = (usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student")));
+        let customDn = "";
+        try { customDn = String(localStorage.getItem("ws_display_name_" + U) || "").trim(); } catch (_) { }
+        USER_NAME = customDn || ((usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student"))));
         USER_ROLE = usr.role || "student";
         await load();
         if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
@@ -14558,21 +14781,43 @@
         render();
       };
       let bootErr = "";
-      const fetchWithTimeout = async (url, opts, timeoutMs = 15000) => {
-        if (typeof AbortController === "undefined") return fetch(url, opts);
+      const fetchWithTimeout = async (url, opts, timeoutMs = 65000) => {
+        const targetUrl = wsApiUrl(url);
+        if (typeof AbortController === "undefined") return fetch(targetUrl, opts);
         const ctrl = new AbortController();
         const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, timeoutMs);
         try {
-          return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal }));
+          return await fetch(targetUrl, Object.assign({}, opts || {}, { signal: ctrl.signal }));
         } finally {
           clearTimeout(timer);
         }
       };
+      const fetchWithRetry = async (url, opts, timeoutMs = 65000, maxRetries = 2) => {
+        let lastErr = null;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          if (attempt > 0) {
+            const stEl = $("gvp-boot-status");
+            if (stEl) stEl.textContent = `Waking up server... retrying (${attempt}/${maxRetries})`;
+            await new Promise((r) => setTimeout(r, 1200 * attempt));
+          }
+          try {
+            const res = await fetchWithTimeout(url, opts, timeoutMs);
+            if (res && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
+              continue;
+            }
+            return res;
+          } catch (err) {
+            lastErr = err;
+            if (attempt >= maxRetries) throw err;
+          }
+        }
+        throw lastErr || new Error("Request failed");
+      };
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
           const [policyRes, meRes] = await Promise.allSettled([
-            fetchWithTimeout("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 5000),
-            fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 10000)
+            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 65000, 1),
+            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 65000, 2)
           ]);
           if (policyRes.status === "fulfilled" && policyRes.value) {
             const pd = await policyRes.value.json().catch(() => ({}));
@@ -14585,6 +14830,9 @@
               await applyBootUser(d.user);
               return;
             }
+          } else if (meRes.status === "rejected" && meRes.reason && meRes.reason.name === "AbortError") {
+            if ($("gvp-boot-retry")) $("gvp-boot-retry").style.display = "block";
+            bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
           }
 
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
@@ -14593,7 +14841,7 @@
               new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 4000))
             ]);
             if (redir && redir.ok && redir.idToken) {
-              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
+              const fbRes = await fetchWithRetry("/api/auth/firebase", {
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
@@ -14602,7 +14850,7 @@
                   displayName: (redir.user && redir.user.name) || "",
                   remember: true
                 })
-              }, 12000);
+              }, 65000, 2);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -14617,12 +14865,12 @@
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
             const idToken = await GvpFirebase.getCurrentIdToken(false, { accessMode: LOGIN_ACCESS_MODE });
             if (idToken) {
-              const fbRes = await fetchWithTimeout("/api/auth/firebase", {
+              const fbRes = await fetchWithRetry("/api/auth/firebase", {
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idToken, remember: true })
-              }, 12000);
+              }, 65000, 2);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);

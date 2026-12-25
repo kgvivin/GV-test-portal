@@ -312,6 +312,27 @@ async function requestHandler(req, res) {
       return;
     }
 
+    const origin = String((req.headers && req.headers.origin) || '').trim();
+    if (origin && reqUrl.pathname.startsWith('/api/')) {
+      const hostOrigin = req.headers && req.headers.host ? `https://${req.headers.host}` : '';
+      const isAllowedOrigin =
+        origin === hostOrigin ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+      if (isAllowedOrigin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token');
+        res.setHeader('Vary', 'Origin');
+      }
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+    }
+
     if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
       const info = await getDbInfo();
       sendJson(res, 200, { ok: true, db: info });

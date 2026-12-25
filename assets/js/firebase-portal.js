@@ -35,7 +35,7 @@
   let onlineListenerBound = false;
   let authListenerBound = false;
   let flushInFlight = null;
-  let loginAccessMode = 'INSTITUTIONAL_ONLY';
+  let loginAccessMode = 'INSTITUTIONAL_AND_PERSONAL';
   const VALID_LOGIN_ACCESS_MODES = new Set([
     'INSTITUTIONAL_ONLY',
     'INSTITUTIONAL_AND_PERSONAL_APPROVAL',
@@ -44,16 +44,12 @@
 
   function normalizeLoginAccessMode(m) {
     const clean = String(m || '').trim().toUpperCase();
-    return VALID_LOGIN_ACCESS_MODES.has(clean) ? clean : 'INSTITUTIONAL_ONLY';
+    return VALID_LOGIN_ACCESS_MODES.has(clean) ? clean : 'INSTITUTIONAL_AND_PERSONAL';
   }
 
   function applyGoogleProviderParams() {
     if (!googleProvider) return;
-    if (loginAccessMode === 'INSTITUTIONAL_ONLY') {
-      googleProvider.setCustomParameters({ prompt: 'select_account', hd: 'bitsathy.ac.in' });
-    } else {
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
-    }
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
   }
 
   function setLoginAccessMode(mode) {

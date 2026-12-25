@@ -2,7 +2,6 @@
   'use strict';
 
   var CATEGORIES = [
-    { id: 'all', label: 'All Languages', badge: 'ALL' },
     { id: 'c', label: 'C', badge: 'C' },
     { id: 'cpp', label: 'C++', badge: 'C++' },
     { id: 'python', label: 'Python', badge: 'Python' },
@@ -14,7 +13,7 @@
   var host = null;
   var msgTimer = null;
   var state = {
-    activeLang: 'all',
+    activeLang: 'c',
     search: '',
     loading: false,
     loaded: false,

@@ -636,7 +636,7 @@ const VALID_LOGIN_ACCESS_MODES = new Set(Object.values(LOGIN_ACCESS_MODES));
 
 function normalizeLoginAccessMode(rawMode) {
   const m = String(rawMode || '').trim().toUpperCase();
-  return VALID_LOGIN_ACCESS_MODES.has(m) ? m : LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY;
+  return VALID_LOGIN_ACCESS_MODES.has(m) ? m : LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL;
 }
 
 async function getLoginAccessPolicy() {

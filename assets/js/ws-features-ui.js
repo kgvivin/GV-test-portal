@@ -3,8 +3,10 @@
 
   var SOUND_KEY = 'ws_sound_enabled';
   var VOLUME_KEY = 'ws_sound_volume';
+  var BGM_KEY = 'ws_bgm_enabled';
   var DISMISS_ANN_KEY = 'ws_dismissed_anns';
   var audioCtx = null;
+  var bgmNodes = null;
 
   function isSoundEnabled() {
     try {
@@ -43,10 +45,58 @@
     animations: true,
     soundEffects: true,
     notificationSounds: true,
+    bgmEnabled: true,
     welcomeMessage: true,
     reducedMotion: false,
     visualEffects: true
   };
+  function isBgmEnabled() {
+    try {
+      var v = localStorage.getItem(BGM_KEY);
+      if (v !== null) return v === '1';
+    } catch (_) { }
+    return loadUiPrefs().bgmEnabled !== false;
+  }
+  function setBgmEnabled(on) {
+    try { localStorage.setItem(BGM_KEY, on ? '1' : '0'); } catch (_) { }
+    saveUiPrefs({ bgmEnabled: !!on });
+    if (!on) stopBgm();
+  }
+  function stopBgm() {
+    if (!bgmNodes) return;
+    try {
+      bgmNodes.forEach(function (n) { try { if (n.stop) n.stop(); if (n.disconnect) n.disconnect(); } catch (_) { } });
+    } catch (_) { }
+    bgmNodes = null;
+  }
+  function startBgm() {
+    if (!isBgmEnabled() || typeof window === 'undefined') return false;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    try {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () { });
+        if (audioCtx.state === 'suspended') return false;
+      }
+      stopBgm();
+      var master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.015 * getSoundVolume(), audioCtx.currentTime);
+      master.connect(audioCtx.destination);
+      var freqs = [220, 277.18, 329.63];
+      var created = [master];
+      freqs.forEach(function (f) {
+        var osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+        osc.connect(master);
+        osc.start();
+        created.push(osc);
+      });
+      bgmNodes = created;
+      return true;
+    } catch (_) { return false; }
+  }
   function loadUiPrefs() {
     try {
       var raw = localStorage.getItem(UI_PREFS_KEY);
@@ -213,25 +263,54 @@
     } catch (_) { }
   }
 
-  async function refreshNotificationsAndAnnouncements(authFetchFn) {
+  var NOTIF_CACHE_TTL_MS = 20000;
+  var notifInFlight = null;
+  var notifAbortCtrl = null;
+
+  async function refreshNotificationsAndAnnouncements(authFetchFn, force) {
+    var now = Date.now();
+    if (!force && uiState.notifLoaded && uiState._notifFetchedAt && (now - uiState._notifFetchedAt) < NOTIF_CACHE_TTL_MS) {
+      return uiState;
+    }
+    if (notifInFlight && !force) return notifInFlight;
+    if (force && notifAbortCtrl) {
+      try { notifAbortCtrl.abort(); } catch (_) { }
+    }
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    notifAbortCtrl = ctrl;
     var fetcher = authFetchFn || fetch;
-    try {
-      var ar = await fetch('/api/announcements', { credentials: 'same-origin' });
-      var ad = await ar.json().catch(function () { return {}; });
-      if (ar.ok && ad.ok && Array.isArray(ad.announcements)) {
-        uiState.announcements = ad.announcements;
+    var fetchOpts = ctrl ? { credentials: 'same-origin', signal: ctrl.signal } : { credentials: 'same-origin' };
+
+    notifInFlight = Promise.allSettled([
+      fetch('/api/announcements', fetchOpts),
+      fetcher('/api/notifications', fetchOpts)
+    ]).then(async function (results) {
+      if (results[0] && results[0].status === 'fulfilled' && results[0].value) {
+        var ar = results[0].value;
+        var ad = await ar.json().catch(function () { return {}; });
+        if (ar.ok && ad.ok && Array.isArray(ad.announcements)) {
+          uiState.announcements = ad.announcements;
+        }
       }
-    } catch (_) { }
-    try {
-      var nr = await fetcher('/api/notifications', { credentials: 'same-origin' });
-      var nd = await nr.json().catch(function () { return {}; });
-      if (nr.ok && nd.ok) {
-        uiState.notifications = Array.isArray(nd.notifications) ? nd.notifications : [];
-        uiState.unreadCount = Number(nd.unreadCount || 0);
-        uiState.notifLoaded = true;
+      if (results[1] && results[1].status === 'fulfilled' && results[1].value) {
+        var nr = results[1].value;
+        var nd = await nr.json().catch(function () { return {}; });
+        if (nr.ok && nd.ok) {
+          uiState.notifications = Array.isArray(nd.notifications) ? nd.notifications : [];
+          uiState.unreadCount = Number(nd.unreadCount || 0);
+          uiState.notifLoaded = true;
+          uiState._notifFetchedAt = Date.now();
+        }
       }
-    } catch (_) { }
-    return uiState;
+      return uiState;
+    }).catch(function () {
+      return uiState;
+    }).finally(function () {
+      if (notifAbortCtrl === ctrl) notifAbortCtrl = null;
+      notifInFlight = null;
+    });
+
+    return notifInFlight;
   }
 
   function renderAnnouncementBarHtml() {
@@ -433,34 +512,39 @@
     }).catch(function () { });
   }
 
-  async function renderNotificationsCenterScreen(ctx) {
+  function drawNotificationsCenterView(ctx) {
     var app = document.getElementById('app');
     if (!app) return;
     var esc = ctx.esc;
-    await refreshNotificationsAndAnnouncements(ctx.authFetch);
     var filterMode = uiState._notifFilter || 'all';
+    var isFirstLoading = !uiState.notifLoaded && !(uiState.notifications && uiState.notifications.length);
     var allList = (uiState.notifications || []).slice();
     var shown = filterMode === 'unread' ? allList.filter(function (n) { return !n.readAt; }) : allList;
     var unreadCnt = allList.filter(function (n) { return !n.readAt; }).length;
     var openId = uiState._openNotifId || null;
 
-    var listHtml = shown.length
-      ? shown.map(function (n) {
-        var tsLbl = fmtNotifTime(n.createdAt);
-        var kindLbl = n.kind === 'announcement' ? 'Announcement' : (n.kind === 'admin' ? 'Admin Message' : 'Notification');
-        var isOpen = openId === n.id;
-        return '<div class="tc" data-nc-item="' + esc(n.id) + '" style="margin:0 0 10px;cursor:pointer;border-left:3px solid ' + (n.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(kindLbl) + '</span><b>' + esc(n.title || 'Notification') + '</b></div>' +
-          '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:11.5px;color:var(--mu)">' + esc(tsLbl) + '</span><span class="tag ' + (n.readAt ? 'Unlocked' : 'Completed') + '" style="margin:0">' + (n.readAt ? 'Read' : 'Unread') + '</span></div>' +
-          '</div>' +
-          '<div style="margin-top:8px;font-size:13.5px;color:var(--tx);white-space:pre-wrap;' + (isOpen ? '' : 'display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden') + '">' + esc(n.body || '') + '</div>' +
-          '</div>';
-      }).join('')
-      : '<div class="card" style="text-align:center;padding:24px"><p style="margin:0;color:var(--mu)">' + (filterMode === 'unread' ? 'No unread notifications.' : 'No notifications yet.') + '</p></div>';
+    var skelHtml = '<div class="ws-skeleton-card" aria-hidden="true"><div class="ws-skeleton" style="width:45%;height:16px"></div><div class="ws-skeleton" style="width:88%;height:13px;margin-top:10px"></div></div>' +
+      '<div class="ws-skeleton-card" aria-hidden="true"><div class="ws-skeleton" style="width:38%;height:16px"></div><div class="ws-skeleton" style="width:76%;height:13px;margin-top:10px"></div></div>';
+
+    var listHtml = isFirstLoading
+      ? skelHtml
+      : (shown.length
+        ? shown.map(function (n) {
+          var tsLbl = fmtNotifTime(n.createdAt);
+          var kindLbl = n.kind === 'announcement' ? 'Announcement' : (n.kind === 'admin' ? 'Admin Message' : 'Notification');
+          var isOpen = openId === n.id;
+          return '<div class="tc" data-nc-item="' + esc(n.id) + '" style="margin:0 0 10px;cursor:pointer;border-left:3px solid ' + (n.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(kindLbl) + '</span><b>' + esc(n.title || 'Notification') + '</b></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:11.5px;color:var(--mu)">' + esc(tsLbl) + '</span><span class="tag ' + (n.readAt ? 'Unlocked' : 'Completed') + '" style="margin:0">' + (n.readAt ? 'Read' : 'Unread') + '</span></div>' +
+            '</div>' +
+            '<div style="margin-top:8px;font-size:13.5px;color:var(--tx);white-space:pre-wrap;' + (isOpen ? '' : 'display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden') + '">' + esc(n.body || '') + '</div>' +
+            '</div>';
+        }).join('')
+        : '<div class="card" style="text-align:center;padding:24px"><p style="margin:0;color:var(--mu)">' + (filterMode === 'unread' ? 'No unread notifications.' : 'No notifications yet.') + '</p></div>');
 
     app.innerHTML = ctx.topbar('<span>NOTIFICATION CENTER</span>') +
-      '<div class="wrap gvp-fade-in">' +
+      '<div class="wrap gvp-fade-in" id="ws-nc-root">' +
       '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
       '<button type="button" class="btn o" id="nc-back">← Home</button>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -489,11 +573,12 @@
         body: JSON.stringify({})
       }).catch(function () { });
       uiState.unreadCount = 0;
+      uiState._notifFetchedAt = Date.now();
       uiState.notifications = (uiState.notifications || []).map(function (n) { return Object.assign({}, n, { readAt: n.readAt || Date.now() }); });
-      renderNotificationsCenterScreen(ctx);
+      drawNotificationsCenterView(ctx);
     };
     app.querySelectorAll('[data-nc-filter]').forEach(function (b) {
-      b.onclick = function () { uiState._notifFilter = b.dataset.ncFilter; renderNotificationsCenterScreen(ctx); };
+      b.onclick = function () { uiState._notifFilter = b.dataset.ncFilter; drawNotificationsCenterView(ctx); };
     });
     app.querySelectorAll('[data-nc-item]').forEach(function (card) {
       card.onclick = async function () {
@@ -510,14 +595,24 @@
           if (d && d.ok && Array.isArray(d.notifications)) {
             uiState.notifications = d.notifications;
             uiState.unreadCount = Number(d.unreadCount || 0);
+            uiState._notifFetchedAt = Date.now();
           } else {
             item.readAt = Date.now();
             uiState.unreadCount = (uiState.notifications || []).filter(function (n) { return !n.readAt; }).length;
           }
         }
-        renderNotificationsCenterScreen(ctx);
+        drawNotificationsCenterView(ctx);
       };
     });
+  }
+
+  function renderNotificationsCenterScreen(ctx) {
+    drawNotificationsCenterView(ctx);
+    refreshNotificationsAndAnnouncements(ctx.authFetch, true).then(function () {
+      if (document.getElementById('ws-nc-root')) {
+        drawNotificationsCenterView(ctx);
+      }
+    }).catch(function () { });
   }
 
   function renderLinuxTerminalHtml(esc) {
@@ -1305,6 +1400,7 @@
       toggleRow('ss-pref-anim', 'Animations', 'Smooth page fades, card hover lifts, and UI transitions', prefs.animations !== false) +
       toggleRow('ss-pref-sound', 'Sound Effects', 'Interactive audio feedback for buttons, runs, and submissions', prefs.soundEffects !== false) +
       toggleRow('ss-pref-notifsound', 'Notification Sounds', 'Audio chime when new messages or announcements arrive', prefs.notificationSounds !== false) +
+      toggleRow('ss-pref-bgm', 'Ambient Intro BGM', 'Soft background synth during the WS cinematic intro', isBgmEnabled()) +
       toggleRow('ss-pref-welcome', 'Welcome Message', 'Show 5-second personalized welcome banner after sign-in', prefs.welcomeMessage !== false) +
       toggleRow('ss-pref-redmot', 'Reduced Motion', 'Minimize motion and disable animations', prefs.reducedMotion === true) +
       toggleRow('ss-pref-vfx', 'Optional Visual Effects', 'Count-up metrics and output reveal transitions', prefs.visualEffects !== false) +
@@ -1315,7 +1411,7 @@
       '<h2 style="margin:0 0 6px">C. Profile Section</h2>' +
       '<p style="margin:0;color:var(--mu);font-size:13px">Verified account details from your institutional sign-in (read-only).</p>' +
       '<div class="ws-ss-kv">' +
-      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Student Name</div><b id="ss-prof-name">' + esc(ctx.userName || 'Student') + '</b></div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Student Name</div><b id="ss-prof-name">' + esc(ctx.userName || 'Student') + '</b><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input id="ss-disp-name-inp" type="text" maxlength="40" value="' + esc(ctx.userName || 'Student') + '" aria-label="Display Name" style="flex:1;min-width:120px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--c1);color:var(--tx);font-weight:700"><button type="button" class="btn gvp-xs-btn" id="ss-disp-name-save">Save</button></div><div id="ss-disp-name-msg" style="font-size:11.5px;color:var(--ok);margin-top:4px"></div></div>' +
       '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Registered Email</div><b id="ss-prof-email">' + esc(ctx.userEmail || 'Not available') + '</b></div>' +
       '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Account Status</div><b>Active · Verified Student</b></div>' +
       '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Login Information</div><b>Google Sign-In (Persistent Session)</b></div>' +
@@ -1371,12 +1467,29 @@
     bindToggle('ss-pref-anim', 'animations');
     bindToggle('ss-pref-sound', 'soundEffects');
     bindToggle('ss-pref-notifsound', 'notificationSounds');
+    var bgmBtn = document.getElementById('ss-pref-bgm');
+    if (bgmBtn) bgmBtn.onclick = function () { setBgmEnabled(!isBgmEnabled()); renderStudentSettingsScreen(ctx); };
     bindToggle('ss-pref-welcome', 'welcomeMessage');
     bindToggle('ss-pref-redmot', 'reducedMotion');
     bindToggle('ss-pref-vfx', 'visualEffects');
 
     var mpBtn = document.getElementById('ss-open-myprog');
     if (mpBtn) mpBtn.onclick = function () { ctx.go('myprogress'); };
+    var dnSave = document.getElementById('ss-disp-name-save');
+    if (dnSave) dnSave.onclick = function () {
+      var inp = document.getElementById('ss-disp-name-inp');
+      var msgEl = document.getElementById('ss-disp-name-msg');
+      var raw = String((inp && inp.value) || '').replace(/[<>&"'`]/g, '').trim().slice(0, 40);
+      if (raw.length < 2) {
+        if (msgEl) { msgEl.style.color = 'var(--bad)'; msgEl.textContent = 'Display name must be at least 2 characters.'; }
+        return;
+      }
+      try { if (ctx.uid) localStorage.setItem('ws_display_name_' + ctx.uid, raw); } catch (_) { }
+      if (ctx.setUserName) ctx.setUserName(raw);
+      var pn = document.getElementById('ss-prof-name');
+      if (pn) pn.textContent = raw;
+      if (msgEl) { msgEl.style.color = 'var(--ok)'; msgEl.textContent = 'Display name updated to ' + raw + '.'; }
+    };
     var ctcBtn = document.getElementById('ss-open-contact');
     if (ctcBtn) ctcBtn.onclick = function () { ctx.go('contact'); };
     var pwaBtn = document.getElementById('ss-install-pwa');
@@ -1426,6 +1539,69 @@
   global.GvpFullscreen = {
     toggle: toggleFullscreen
   };
+  function playCinematicIntro(opts) {
+    if (typeof document === 'undefined' || !document.body) return;
+    try {
+      if (sessionStorage.getItem('ws_intro_seen_v1') === '1') return;
+      sessionStorage.setItem('ws_intro_seen_v1', '1');
+    } catch (_) { }
+    if (isReducedMotionActive() || (opts && opts.skip)) return;
+    if (document.getElementById('ws-cinematic-intro')) return;
+
+    var el = document.createElement('div');
+    el.id = 'ws-cinematic-intro';
+    el.className = 'ws-intro-overlay';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Way to Success Portal Intro');
+    el.innerHTML =
+      '<div class="ws-intro-particles" aria-hidden="true"></div>' +
+      '<div class="ws-intro-ring-wrap">' +
+      '<div class="ws-intro-ring-outer" aria-hidden="true"></div>' +
+      '<div class="ws-intro-ring-inner" aria-hidden="true"></div>' +
+      '<div class="ws-intro-monogram">WS</div>' +
+      '</div>' +
+      '<div class="ws-intro-title">WAY TO SUCCESS</div>' +
+      '<div class="ws-intro-sub">Learn · Practice · Improve · Achieve</div>' +
+      '<div class="ws-intro-controls">' +
+      '<button type="button" class="btn o gvp-xs-btn" id="ws-intro-bgm-btn">BGM: ' + (isBgmEnabled() ? 'ON' : 'OFF') + '</button>' +
+      '<button type="button" class="btn gvp-xs-btn" id="ws-intro-skip-btn">Enter Portal →</button>' +
+      '</div>';
+    document.body.appendChild(el);
+
+    var dismissed = false;
+    var dismiss = function () {
+      if (dismissed) return;
+      dismissed = true;
+      stopBgm();
+      el.classList.add('is-leaving');
+      setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 420);
+    };
+
+    if (isBgmEnabled()) {
+      var started = startBgm();
+      if (!started) {
+        var unlockOnce = function () {
+          if (!dismissed && isBgmEnabled()) startBgm();
+          document.removeEventListener('pointerdown', unlockOnce);
+          document.removeEventListener('keydown', unlockOnce);
+        };
+        document.addEventListener('pointerdown', unlockOnce, { once: true });
+        document.addEventListener('keydown', unlockOnce, { once: true });
+      }
+    }
+
+    var bgmBtn = document.getElementById('ws-intro-bgm-btn');
+    if (bgmBtn) bgmBtn.onclick = function () {
+      var next = !isBgmEnabled();
+      setBgmEnabled(next);
+      bgmBtn.textContent = 'BGM: ' + (next ? 'ON' : 'OFF');
+      if (next) startBgm();
+    };
+    var skipBtn = document.getElementById('ws-intro-skip-btn');
+    if (skipBtn) skipBtn.onclick = dismiss;
+    setTimeout(dismiss, 2200);
+  }
+
   global.GvpWsFeaturesUI = {
     state: uiState,
     refreshNotificationsAndAnnouncements: refreshNotificationsAndAnnouncements,
@@ -1437,6 +1613,7 @@
     renderNotificationsCenterScreen: renderNotificationsCenterScreen,
     renderMyProgressScreen: renderMyProgressScreen,
     renderStudentSettingsScreen: renderStudentSettingsScreen,
+    playCinematicIntro: playCinematicIntro,
     renderAdminExtraTab: renderAdminExtraTab,
     loadAdminExtras: loadAdminExtras,
     wireAdminExtraHandlers: wireAdminExtraHandlers
