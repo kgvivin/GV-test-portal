@@ -982,16 +982,22 @@ function buildExpandedSqlCurriculum(userProg) {
         { num: 2, title: 'Set 2 – Schema, DML & WHERE/DISTINCT', raw: set2QsRaw },
         { num: 3, title: 'Set 3 – Constraints, Cleanup & Catalog DQL', raw: set3QsRaw }
       ].forEach(cfg => {
-        const s1Raw = cfg.raw.slice(0, 3);
-        const s2Raw = cfg.raw.slice(3);
+        const c1 = Math.max(1, Math.ceil(cfg.raw.length / 3));
+        const c2 = Math.max(c1 + 1, Math.ceil((cfg.raw.length * 2) / 3));
+        const s1Raw = cfg.raw.slice(0, c1);
+        const s2Raw = cfg.raw.slice(c1, c2);
+        const s3Raw = cfg.raw.slice(c2);
         const sec1Title = `Section 1 – Core Tasks`;
         const sec2Title = `Section 2 – Query Mastery`;
+        const sec3Title = `Section 3 – Verification & Filtering`;
         const s1Qs = s1Raw.map((q, idx) => wrapQuestionBankItem(q, 1, cfg.num, 'sec1', sec1Title, 1, idx + 1));
         const s2Qs = s2Raw.map((q, idx) => wrapQuestionBankItem(q, 1, cfg.num, 'sec2', sec2Title, 2, idx + 1));
-        const allQs = [...s1Qs, ...s2Qs];
+        const s3Qs = s3Raw.map((q, idx) => wrapQuestionBankItem(q, 1, cfg.num, 'sec3', sec3Title, 3, idx + 1));
+        const allQs = [...s1Qs, ...s2Qs, ...s3Qs];
         const sections = [
           { id: 'sec1', number: 1, title: sec1Title, shortTitle: 'Section 1', maxMarks: s1Qs.length * 10, description: 'DDL & DML tasks.', questionIds: s1Qs.map(x => x.id) },
-          { id: 'sec2', number: 2, title: sec2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: 'DQL filtering & DISTINCT.', questionIds: s2Qs.map(x => x.id) }
+          { id: 'sec2', number: 2, title: sec2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: 'DML & filtering tasks.', questionIds: s2Qs.map(x => x.id) },
+          { id: 'sec3', number: 3, title: sec3Title, shortTitle: 'Section 3', maxMarks: s3Qs.length * 10, description: 'DQL filtering & DISTINCT.', questionIds: s3Qs.map(x => x.id) }
         ].filter(s => s.questionIds.length > 0);
         setsOut.push({
           setNumber: cfg.num,
@@ -1010,17 +1016,22 @@ function buildExpandedSqlCurriculum(userProg) {
         { num: 3, title: `Set 3 – Advanced ${lvDef.name} Challenges`, raw: bankQs.slice(7) }
       ];
       slices.forEach(cfg => {
-        const mid = Math.ceil(cfg.raw.length / 2);
-        const s1Raw = cfg.raw.slice(0, mid);
-        const s2Raw = cfg.raw.slice(mid);
+        const c1 = Math.max(1, Math.ceil(cfg.raw.length / 3));
+        const c2 = Math.max(c1 + 1, Math.ceil((cfg.raw.length * 2) / 3));
+        const s1Raw = cfg.raw.slice(0, c1);
+        const s2Raw = cfg.raw.slice(c1, c2);
+        const s3Raw = cfg.raw.slice(c2);
         const s1Title = 'Section 1 – Part A';
         const s2Title = 'Section 2 – Part B';
+        const s3Title = 'Section 3 – Part C';
         const s1Qs = s1Raw.map((q, idx) => wrapQuestionBankItem(q, lvNum, cfg.num, 'sec1', s1Title, 1, idx + 1));
         const s2Qs = s2Raw.map((q, idx) => wrapQuestionBankItem(q, lvNum, cfg.num, 'sec2', s2Title, 2, idx + 1));
-        const allQs = [...s1Qs, ...s2Qs];
+        const s3Qs = s3Raw.map((q, idx) => wrapQuestionBankItem(q, lvNum, cfg.num, 'sec3', s3Title, 3, idx + 1));
+        const allQs = [...s1Qs, ...s2Qs, ...s3Qs];
         const sections = [
           { id: 'sec1', number: 1, title: s1Title, shortTitle: 'Section 1', maxMarks: s1Qs.length * 10, description: lvDef.topic, questionIds: s1Qs.map(x => x.id) },
-          { id: 'sec2', number: 2, title: s2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: lvDef.topic, questionIds: s2Qs.map(x => x.id) }
+          { id: 'sec2', number: 2, title: s2Title, shortTitle: 'Section 2', maxMarks: s2Qs.length * 10, description: lvDef.topic, questionIds: s2Qs.map(x => x.id) },
+          { id: 'sec3', number: 3, title: s3Title, shortTitle: 'Section 3', maxMarks: s3Qs.length * 10, description: lvDef.topic, questionIds: s3Qs.map(x => x.id) }
         ].filter(s => s.questionIds.length > 0);
         setsOut.push({
           setNumber: cfg.num,

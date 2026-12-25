@@ -65,6 +65,32 @@ function normalizeMobileUiUx(raw) {
   };
 }
 
+function normalizeEnabledLanguages(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    c: r.c !== false,
+    cpp: r.cpp !== false,
+    python: r.python !== false,
+    java: r.java !== false,
+    sql: r.sql !== false
+  };
+}
+
+function normalizeExamConfig(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const clamp = (v, min, max, def) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def;
+  };
+  return {
+    questionCount: clamp(r.questionCount, 1, 30, 10),
+    marksPerQuestion: clamp(r.marksPerQuestion, 1, 100, 10),
+    hiddenCasesPerQuestion: clamp(r.hiddenCasesPerQuestion, 1, 10, 2),
+    sampleCasesPerQuestion: clamp(r.sampleCasesPerQuestion, 1, 5, 2),
+    timeLimitMin: clamp(r.timeLimitMin, 5, 180, 30)
+  };
+}
+
 function normalizeSettings(raw) {
   const s = (raw && typeof raw === 'object') ? Object.assign({}, raw) : {};
   return {
@@ -73,7 +99,9 @@ function normalizeSettings(raw) {
     unlockCpp: !!s.unlockCpp,
     unlockDsa: !!s.unlockDsa,
     hideGoogleSyncUi: !!s.hideGoogleSyncUi,
-    mobileUiUx: normalizeMobileUiUx(s.mobileUiUx)
+    mobileUiUx: normalizeMobileUiUx(s.mobileUiUx),
+    enabledLanguages: normalizeEnabledLanguages(s.enabledLanguages),
+    examConfig: normalizeExamConfig(s.examConfig)
   };
 }
 
@@ -140,7 +168,7 @@ function computeAptLevelStatus(u) {
   const activeAttempts = (u && u.aptLevels && u.aptLevels.activeAttempts) || {};
   const historyMap = (u && u.aptLevels && u.aptLevels.history) || {};
   const now = Date.now();
-  return APT_LEVEL_DEFS.map(def => {
+  return APT_LEVEL_DEFS.map((def) => {
     const reqKeys = [...new Set(def.requiredVideos.map(v => v.key))];
     const missingKeys = reqKeys.filter(k => !watched[k]);
     const act = activeAttempts[def.code];
@@ -298,6 +326,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         }
         settings.mobileUiUx = normalizeMobileUiUx(body.mobileUiUx);
       }
+      if (body.enabledLanguages && typeof body.enabledLanguages === 'object') {
+        settings.enabledLanguages = normalizeEnabledLanguages(body.enabledLanguages);
+      }
+      if (body.examConfig && typeof body.examConfig === 'object') {
+        settings.examConfig = normalizeExamConfig(body.examConfig);
+      }
       await db.setPortalMeta('settings', settings);
       const sessOpt = await getAuthSession(req);
       let locks = null;
@@ -313,6 +347,47 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       sendJson(res, 200, { ok: true, settings, locks, linuxStatus });
       return true;
     }
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/submissions') {
+    if (!isAdminAuthorized || !(await isAdminAuthorized(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const pUsers = await db.getAllPortalUsersMap();
+    const authUsers = await db.getAllAuthUsers();
+    const byKey = new Map();
+    authUsers.forEach(u => {
+      if (u && u.uid) byKey.set(u.uid, u);
+      if (u && u.email) byKey.set(u.email, u);
+    });
+    const submissions = [];
+    for (const [stuKey, pu] of Object.entries(pUsers || {})) {
+      const au = byKey.get(stuKey) || {};
+      const prog = (pu && pu.prog) || {};
+      for (const [cat, tr] of Object.entries(prog)) {
+        const hist = Array.isArray(tr && tr.hist) ? tr.hist : [];
+        hist.forEach(h => {
+          if (!h || typeof h !== 'object') return;
+          submissions.push({
+            studentKey: stuKey,
+            studentEmail: au.email || stuKey,
+            studentName: au.name || 'Student',
+            course: cat,
+            level: Number(h.level || 0),
+            score: Number(h.score || 0),
+            maxScore: Number(h.maxScore || 100),
+            status: h.status || (h.elig ? 'PASS' : 'NOT PASS'),
+            passedCases: Number(h.passedCases || 0),
+            totalCases: Number(h.totalCases || 0),
+            at: Number(h.at || 0)
+          });
+        });
+      }
+    }
+    submissions.sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    sendJson(res, 200, { ok: true, submissions: submissions.slice(0, 100) });
+    return true;
   }
 
   // ===== Isolated Admin Aptitude Test Demo (Clock and Directions - Level 1I ONLY) =====

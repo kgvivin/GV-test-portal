@@ -613,8 +613,6 @@
       // Request minimal OpenID email + profile displayName only; no Gmail inbox/Contacts/Drive/Calendar scopes
       googleProvider.addScope('email');
       googleProvider.addScope('profile');
-      // Dynamically adjust chooser hint while backend remains the strict enforcement authority
-      await refreshLoginAccessPolicyFromBackend();
       applyGoogleProviderParams();
 
       try {

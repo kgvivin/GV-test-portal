@@ -19,6 +19,26 @@ const DEFAULT_APT_PLAYLIST = 'PL1lPSVzW89HaJxwWQwPOanJlAVj2b_W8h';
 const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000;
 const playlistCache = new Map();
 const videoCache = new Map();
+const apiRateBuckets = new Map();
+
+function checkRateLimit(req, bucketKey, maxPerWindow, windowMs = 60000) {
+  const ip = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || (req.socket && req.socket.remoteAddress) || 'local').split(',')[0].trim();
+  const key = `${bucketKey}:${ip}`;
+  const now = Date.now();
+  let arr = apiRateBuckets.get(key) || [];
+  arr = arr.filter(ts => now - ts < windowMs);
+  if (arr.length >= maxPerWindow) {
+    apiRateBuckets.set(key, arr);
+    return false;
+  }
+  arr.push(now);
+  apiRateBuckets.set(key, arr);
+  if (apiRateBuckets.size > 2000) {
+    const firstKey = apiRateBuckets.keys().next().value;
+    if (firstKey) apiRateBuckets.delete(firstKey);
+  }
+  return true;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -390,6 +410,10 @@ async function requestHandler(req, res) {
       if (handled) return;
     }
     if (reqUrl.pathname.startsWith('/api/code/')) {
+      if (!checkRateLimit(req, 'code', 120, 60000)) {
+        sendJson(res, 429, { ok: false, err: 'Too many code execution requests. Please wait a moment and try again.' });
+        return;
+      }
       await handleCodeRoute(req, reqUrl, res, sendJson);
       return;
     }
@@ -422,7 +446,7 @@ async function requestHandler(req, res) {
       const handled = await handleSqlRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
-    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname.startsWith('/api/admin/aptitude/demo') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
+    if (reqUrl.pathname.startsWith('/api/progress') || reqUrl.pathname.startsWith('/api/assess/') || reqUrl.pathname.startsWith('/api/trial/') || reqUrl.pathname.startsWith('/api/aptitude/level') || reqUrl.pathname.startsWith('/api/admin/aptitude/demo') || reqUrl.pathname === '/api/admin/settings' || reqUrl.pathname === '/api/admin/submissions' || reqUrl.pathname === '/api/admin/content' || reqUrl.pathname === '/api/admin/student-access' || reqUrl.pathname === '/api/content') {
       const handled = await handlePortalRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
@@ -448,7 +472,7 @@ async function requestHandler(req, res) {
       'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
       'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
       'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js', 'sql-lab-level1.js',
-      'code-library-backend.js',
+      'code-library-backend.js', 'ws-features-backend.js', 'question-bank.js',
       'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
     ]);
     if (
@@ -486,6 +510,9 @@ async function requestHandler(req, res) {
             ? 'application/manifest+json; charset=utf-8'
             : (MIME_TYPES[ext] || 'application/octet-stream'),
           'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+          'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
           'Vary': 'Accept-Encoding'
         };
         if (ext === '.html' || reqPath === '/index.html') {

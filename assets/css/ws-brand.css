@@ -289,11 +289,55 @@ body {
   font: 13.5px Consolas, monospace;
 }
 
-/* Fullscreen coding container */
-.ws-fs-active {
+/* Fullscreen coding container: keep question nav, editor, and result panel accessible */
+.ws-fs-active,
+#exam-shell:fullscreen,
+#prac-shell:fullscreen,
+#sqllab-shell:fullscreen {
   background: var(--bg) !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+.ws-fs-active .split,
+#exam-shell:fullscreen .split,
+#prac-shell:fullscreen .ws-prac-split {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.ws-fs-active .pl,
+.ws-fs-active .pr,
+#exam-shell:fullscreen .pl,
+#exam-shell:fullscreen .pr {
+  height: 100% !important;
   overflow-y: auto !important;
-  padding: 12px !important;
+}
+
+/* Unified Output / Error Panel: hide Output box when Error diagnostic is active */
+.pr.ws-has-err .ws-out-box,
+.ws-prac-main.ws-has-err #prac-out-pane {
+  display: none !important;
+}
+
+/* Clean consistent theme inputs/search/buttons (no unwanted grey boxes) */
+input[type="search"],
+input[type="text"],
+input[type="number"],
+textarea,
+select {
+  background-color: var(--c1);
+  color: var(--tx);
+  border: 1px solid var(--bd);
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--ac);
 }
 
 /* Theme-aware WS Logo switching */
@@ -513,15 +557,17 @@ body.dark .ws-logo-img-dark,
   top: 66px;
   right: 16px;
   z-index: 95;
-  max-width: 310px;
-  padding: 10px 14px;
+  max-width: 320px;
+  padding: 10px 14px 13px;
   border-radius: 12px;
   border: 1px solid var(--lav-bd);
   background: var(--c1);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(139, 92, 246, 0.16);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(167, 139, 250, 0.22);
   pointer-events: none;
+  overflow: hidden;
   opacity: 0;
-  animation: wsWelcomeToastLifecycle 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: translateY(-6px);
+  animation: wsWelcomeToastLifecycle 12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .ws-welcome-toast b {
   display: block;
@@ -534,11 +580,26 @@ body.dark .ws-logo-img-dark,
   color: var(--mu);
   margin-top: 2px;
 }
+.ws-welcome-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #7c3aed, #a78bfa, #c4b5fd);
+  transform-origin: left center;
+  transform: scaleX(1);
+  animation: wsWelcomeBarCountdown 12s linear forwards;
+}
 @keyframes wsWelcomeToastLifecycle {
-  0% { opacity: 0; }
-  12% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
+  0% { opacity: 0; transform: translateY(-6px); }
+  4% { opacity: 1; transform: translateY(0); }
+  94% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes wsWelcomeBarCountdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 @media (max-width: 767px) {
   .ws-welcome-toast {
@@ -1003,11 +1064,11 @@ body:not(.dark) .ws-dash-intro {
   font-weight: 600;
 }
 
-/* Multi-color Functional Course Track Accents */
+/* Consistent Lavender Course Card Interactions (no per-course flashes) */
 .gvp-course-card {
   position: relative;
   overflow: hidden;
-  transition: transform 0.22s var(--ws-ease), border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: transform 200ms var(--ws-ease), box-shadow 200ms var(--ws-ease);
 }
 .gvp-course-card::before {
   content: "";
@@ -1016,20 +1077,26 @@ body:not(.dark) .ws-dash-intro {
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--track-accent, var(--ac));
-  opacity: 0.9;
+  background: linear-gradient(90deg, #7c3aed, #a78bfa, #c4b5fd);
+  opacity: 0.85;
 }
-.gvp-course-card[data-track="aptitude"] { --track-accent: #8b5cf6; }
-.gvp-course-card[data-track="c"] { --track-accent: #3b82f6; }
-.gvp-course-card[data-track="cpp"] { --track-accent: #6366f1; }
-.gvp-course-card[data-track="python"] { --track-accent: #f59e0b; }
-.gvp-course-card[data-track="java"] { --track-accent: #ef4444; }
-.gvp-course-card[data-track="sql"] { --track-accent: #10b981; }
-.gvp-course-card[data-track="linux"] { --track-accent: #14b8a6; }
-.gvp-course-card[data-track="dsa"] { --track-accent: #06b6d4; }
+.gvp-course-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid #a78bfa;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ws-ease);
+}
 .gvp-course-card:hover {
-  border-color: var(--track-accent, var(--lav)) !important;
-  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.25);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgba(139, 92, 246, 0.22), 0 4px 12px rgba(2, 6, 23, 0.2);
+}
+.gvp-course-card.is-selected::after,
+.gvp-course-card:focus-within::after {
+  opacity: 1;
 }
 
 /* Animated Admin Vault Ring */
@@ -1109,7 +1176,7 @@ body:not(.dark) .ws-dash-intro {
   animation: wsLoginPop 0.42s var(--ws-ease) both;
 }
 #google-signin-btn {
-  animation: wsSignPulse 2.4s ease-in-out infinite;
+  box-shadow: 0 8px 22px rgba(139, 92, 246, 0.28);
 }
 
 /* Staggered Dashboard Course Card Entrance */
@@ -1259,23 +1326,180 @@ body.ws-reduce-motion *::after {
   animation: wsSkeletonPulse 1.1s ease-in-out infinite;
 }
 
-.ws-confetti-layer {
+/* 1. Soft Lavender Drifting Background Blobs */
+#app {
+  position: relative;
+  z-index: 1;
+}
+.ws-bg-blobs {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9999;
+  z-index: 0;
   overflow: hidden;
 }
-.ws-confetti-piece {
+.ws-bg-blob {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  animation: wsConfettiFall 750ms ease-out forwards;
+  border-radius: 50%;
+  filter: blur(72px);
+  will-change: transform, opacity;
 }
-@keyframes wsConfettiFall {
-  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(140px) rotate(320deg); opacity: 0; }
+.ws-bg-blob-1 {
+  width: 420px;
+  height: 420px;
+  top: -80px;
+  left: -60px;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.2), rgba(124, 58, 237, 0.04) 70%, transparent);
+  opacity: 0.55;
+  animation: wsBlobDriftA 24s ease-in-out infinite alternate;
+}
+.ws-bg-blob-2 {
+  width: 380px;
+  height: 380px;
+  bottom: -90px;
+  right: -50px;
+  background: radial-gradient(circle, rgba(196, 181, 253, 0.18), rgba(109, 40, 217, 0.04) 70%, transparent);
+  opacity: 0.45;
+  animation: wsBlobDriftB 28s ease-in-out infinite alternate;
+}
+.ws-bg-blob-3 {
+  width: 300px;
+  height: 300px;
+  top: 38%;
+  left: 44%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.14), rgba(167, 139, 250, 0.02) 72%, transparent);
+  opacity: 0.38;
+  animation: wsBlobDriftC 22s ease-in-out infinite alternate;
+}
+@keyframes wsBlobDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.48; }
+  100% { transform: translate3d(60px, 42px, 0) scale(1.08); opacity: 0.62; }
+}
+@keyframes wsBlobDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.42; }
+  100% { transform: translate3d(-55px, -38px, 0) scale(1.06); opacity: 0.56; }
+}
+@keyframes wsBlobDriftC {
+  0% { transform: translate3d(0, 0, 0) scale(0.96); opacity: 0.32; }
+  100% { transform: translate3d(-34px, 28px, 0) scale(1.05); opacity: 0.46; }
+}
+
+/* 3. Level Shimmer & Staggered Fade-and-Slide */
+@keyframes wsLevelEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ws-lv-card {
+  animation: wsLevelEnter 280ms var(--ws-ease) both;
+}
+.ws-lv-card:nth-child(2) { animation-delay: 40ms; }
+.ws-lv-card:nth-child(3) { animation-delay: 80ms; }
+.ws-lv-card:nth-child(4) { animation-delay: 120ms; }
+.ws-lv-card:nth-child(5) { animation-delay: 160ms; }
+.ws-lv-card:nth-child(6) { animation-delay: 200ms; }
+.ws-lv-card:nth-child(7) { animation-delay: 240ms; }
+.ws-lv-card:nth-child(8) { animation-delay: 280ms; }
+.ws-lv-card:nth-child(n+9) { animation-delay: 320ms; }
+.ws-lv-shimmer {
+  min-height: 180px;
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: var(--c1);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+/* 4. Run Button Spinner & Output Slide-Up */
+@keyframes wsBtnSpin {
+  to { transform: rotate(360deg); }
+}
+.ws-btn-spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  vertical-align: -2px;
+  animation: wsBtnSpin 650ms linear infinite;
+}
+@keyframes wsOutSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ws-out-slide {
+  animation: wsOutSlideUp 240ms var(--ws-ease) both;
+}
+
+/* 5. Staggered Test Case Reveal + Drawn Tick / Cross */
+@keyframes wsTcReveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes wsTcMarkPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.ws-tc-anim {
+  animation: wsTcReveal 220ms var(--ws-ease) both;
+  animation-delay: calc(var(--tc-idx, 0) * 40ms);
+}
+.ws-tc-icon-pass,
+.ws-tc-icon-fail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  animation: wsTcMarkPop 260ms var(--ws-ease) both;
+  animation-delay: calc(var(--tc-idx, 0) * 40ms + 60ms);
+}
+
+/* 6. scaleX Progress Bar Fill */
+.ws-prog-scale {
+  transform-origin: left center;
+  transition: transform 420ms var(--ws-ease);
+}
+
+/* 9. Notification Bell One-Time Dot Pop */
+@keyframes wsBellDotPop {
+  0% { opacity: 0; transform: scale(0.35); }
+  65% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.ws-badge-pop {
+  animation: wsBellDotPop 320ms var(--ws-ease) 1 both;
+}
+
+body.ws-no-anim .ws-bg-blobs,
+body.ws-reduce-motion .ws-bg-blobs {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-bg-blobs,
+  .ws-welcome-bar {
+    animation: none !important;
+  }
+  .ws-bg-blobs { display: none !important; }
+  .ws-lv-card,
+  .ws-out-slide,
+  .ws-tc-anim,
+  .ws-tc-icon-pass,
+  .ws-tc-icon-fail,
+  .ws-badge-pop,
+  .ws-btn-spin,
+  .ws-welcome-toast {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .ws-ss-grid {

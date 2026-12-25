@@ -37,8 +37,11 @@ function readEnvVal(key) {
 const IS_VERCEL = !!(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
 
 function resolvePostgresUrl() {
+  if (process.env.WS_FORCE_SQLITE === '1') return '';
   const keys = [
     'DATABASE_URL',
+    'SUPABASE_DATABASE_URL',
+    'SUPABASE_POSTGRES_URL',
     'POSTGRES_URL',
     'POSTGRES_PRISMA_URL',
     'POSTGRES_URL_NON_POOLING',
@@ -46,6 +49,13 @@ function resolvePostgresUrl() {
     'STORAGE_POSTGRES_URL',
     'NEON_DATABASE_URL'
   ];
+  if (!IS_VERCEL && process.env.DATA_DIR && String(process.env.DATA_DIR).trim()) {
+    for (const k of keys) {
+      const envOnly = process.env[k] && String(process.env[k]).trim();
+      if (envOnly) return envOnly;
+    }
+    return '';
+  }
   for (const k of keys) {
     const val = readEnvVal(k);
     if (val) return val;
@@ -273,22 +283,24 @@ async function initSchema() {
       sqliteDb.exec(stmt);
     }
   }
-  // Remove deprecated IPR and legacy planner/notification/trainer database tables after pre-removal backup
-  const cleanupStmts = [
-    'DROP TABLE IF EXISTS ipr_attempts',
-    'DROP TABLE IF EXISTS ipr_meta',
-    'DROP TABLE IF EXISTS portal_notifications',
-    'DROP TABLE IF EXISTS portal_reminder_prefs',
-    'DROP TABLE IF EXISTS study_targets',
-    'DROP TABLE IF EXISTS study_roadmap_items',
-    'DROP TABLE IF EXISTS trainer_daily_logs',
-    'DROP TABLE IF EXISTS trainer_solved_questions'
-  ];
-  for (const stmt of cleanupStmts) {
-    if (mode === 'postgres') {
-      await pgPool.query(stmt);
-    } else {
-      sqliteDb.exec(stmt);
+  // Deprecated legacy table cleanup only runs when explicitly requested via RUN_LEGACY_TABLE_CLEANUP=1
+  if (process.env.RUN_LEGACY_TABLE_CLEANUP === '1') {
+    const cleanupStmts = [
+      'DROP TABLE IF EXISTS ipr_attempts',
+      'DROP TABLE IF EXISTS ipr_meta',
+      'DROP TABLE IF EXISTS portal_notifications',
+      'DROP TABLE IF EXISTS portal_reminder_prefs',
+      'DROP TABLE IF EXISTS study_targets',
+      'DROP TABLE IF EXISTS study_roadmap_items',
+      'DROP TABLE IF EXISTS trainer_daily_logs',
+      'DROP TABLE IF EXISTS trainer_solved_questions'
+    ];
+    for (const stmt of cleanupStmts) {
+      if (mode === 'postgres') {
+        await pgPool.query(stmt);
+      } else {
+        sqliteDb.exec(stmt);
+      }
     }
   }
   // Safe additive column migrations for pre-existing auth_users / auth_sessions / code_library tables
@@ -565,10 +577,16 @@ async function migrateExistingJsonStoresOnce() {
 async function getDbInfoRaw() {
   const row = await getOne('SELECT COUNT(*) AS cnt FROM auth_users');
   const usersCount = Number((row && row.cnt) || 0);
+  const pgUrl = mode === 'postgres' ? resolvePostgresUrl() : '';
+  const provider = mode === 'postgres'
+    ? (/supabase\.(co|com)/i.test(pgUrl) ? 'supabase' : (/neon\.tech/i.test(pgUrl) ? 'neon' : 'postgres'))
+    : 'sqlite';
   return {
     driver: mode,
+    provider,
     sqlitePath: mode === 'sqlite' ? SQLITE_PATH : null,
     postgresConfigured: mode === 'postgres',
+    supabaseConfigured: !!(readEnvVal('SUPABASE_URL') || /supabase\.(co|com)/i.test(pgUrl)),
     persistentReady: mode === 'postgres' || !!(process.env.DATA_DIR && process.env.DATA_DIR.trim()),
     usersCount
   };
@@ -586,7 +604,8 @@ async function initCentralDb() {
         ssl: isLocalPg ? false : { rejectUnauthorized: false },
         max: Number(process.env.PG_POOL_MAX || (IS_VERCEL ? 5 : 20)),
         idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 10000
+        connectionTimeoutMillis: 10000,
+        allowExitOnIdle: IS_VERCEL
       });
       pgPool.on('error', (err) => {
         console.error('[PG POOL ERROR]', err && err.message ? err.message : err);
@@ -1879,5 +1898,6 @@ module.exports = {
   markNotificationsRead,
   listCustomQuestions,
   upsertCustomQuestion,
-  deleteCustomQuestion
+  deleteCustomQuestion,
+  resolvePostgresUrl
 };

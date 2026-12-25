@@ -192,12 +192,14 @@ async function handleCodeRoute(req, reqUrl, res, sendJson) {
       sendJson(res, 400, { ok: false, err: 'Input size exceeds 64 KB limit.' });
       return;
     }
+    const t0 = Date.now();
     const out = await dispatchToWorker(lang, code, [input], SINGLE_TIMEOUT_MS);
+    const execMs = Math.max(1, Date.now() - t0);
     if (out.error) {
-      sendJson(res, 200, { ok: false, out: '', err: out.error, line: 0, compile: false });
+      sendJson(res, 200, { ok: false, out: '', err: out.error, line: 0, compile: false, execMs });
       return;
     }
-    const r = (out.results && out.results[0]) || { ok: false, out: '', err: 'No result', line: 0, compile: false };
+    const r = Object.assign({ ok: false, out: '', err: 'No result', line: 0, compile: false }, (out.results && out.results[0]) || {}, { execMs });
     sendJson(res, 200, r);
     return;
   }

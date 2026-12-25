@@ -435,6 +435,8 @@
     refreshNotificationsAndAnnouncements(ctx.authFetch).then(function () {
       var badge = document.getElementById('ws-bell-badge');
       var bellBtnEl = document.getElementById('ws-bell-btn');
+      var prevBellCount = Number(uiState._lastBellUnread || 0);
+      uiState._lastBellUnread = Number(uiState.unreadCount || 0);
       if (bellBtnEl) {
         if (uiState.unreadCount > 0) {
           if (!badge) {
@@ -445,6 +447,11 @@
           }
           badge.textContent = uiState.unreadCount > 9 ? '9+' : String(uiState.unreadCount);
           badge.style.display = '';
+          if (uiState.unreadCount > prevBellCount) {
+            badge.classList.remove('ws-badge-pop');
+            void badge.offsetWidth;
+            badge.classList.add('ws-badge-pop');
+          }
         } else if (badge) {
           badge.style.display = 'none';
         }
@@ -455,7 +462,7 @@
         var syncWelcomeToastOffset = function () {
           var wt = document.getElementById('ws-welcome-toast');
           var tb = document.querySelector('#app > .top');
-          if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 8) + 'px';
+          if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + 'px';
         };
         if (topEl && annHtml) {
           topEl.insertAdjacentHTML('beforebegin', annHtml);
@@ -689,6 +696,24 @@
       { title: 'Data Structures & Algorithms', stat: (ctx.dsaSolvedCount || 0) + ' Problems Solved', action: function () { ctx.go('dsa'); } }
     ];
 
+    var subHistory = [];
+    Object.keys(P).forEach(function (cat) {
+      var tr = P[cat];
+      if (!tr || !Array.isArray(tr.hist)) return;
+      tr.hist.forEach(function (h) {
+        if (!h || typeof h !== 'object') return;
+        subHistory.push({
+          cat: cat,
+          level: Number(h.level || 0),
+          score: Number(h.score || 0),
+          maxScore: Number(h.maxScore || 100),
+          status: h.status || (h.elig ? 'PASS' : 'NOT PASS'),
+          at: Number(h.at || 0)
+        });
+      });
+    });
+    subHistory.sort(function (a, b) { return b.at - a.at; });
+
     app.innerHTML = ctx.topbar('<span>MY PROGRESS</span>') +
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="mp-back">← Home</button></div>' +
@@ -706,6 +731,17 @@
           '<button type="button" class="btn o" data-mp-go="' + i + '">Open Course →</button>' +
           '</div>';
       }).join('') +
+      '</div>' +
+      '<div class="card" style="margin-top:16px" id="mp-submissions-card">' +
+      '<h3 style="margin:0 0 8px">My Assessment Submissions (' + subHistory.length + ')</h3>' +
+      (subHistory.length
+        ? '<div style="display:grid;gap:8px">' + subHistory.slice(0, 12).map(function (s) {
+          return '<div class="tc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<span><b>' + esc(String(s.cat || '').toUpperCase()) + '</b> · Set/Level ' + s.level + '</span>' +
+            '<span><span class="tag ' + (s.status === 'PASS' ? 'Completed' : 'InProgress') + '" style="margin:0 8px 0 0">' + esc(s.status) + '</span><b>' + s.score + ' / ' + s.maxScore + '</b></span>' +
+            '</div>';
+        }).join('') + '</div>'
+        : '<p style="margin:0;color:var(--mu);font-size:13px">No completed assessment submissions recorded yet. Complete and finish any set to view verified scores here.</p>') +
       '</div></div>' + ctx.foot;
 
     ctx.wireTop();
@@ -1115,23 +1151,6 @@
     w.document.close();
   }
 
-  function burstConfetti() {
-    if (typeof document === 'undefined' || isReducedMotionActive() || loadUiPrefs().visualEffects === false) return;
-    var layer = document.createElement('div');
-    layer.className = 'ws-confetti-layer';
-    var cols = ['#00e5ff', '#a855f7', '#ff6a00', '#22c55e', '#fbbf24'];
-    for (var i = 0; i < 16; i++) {
-      var piece = document.createElement('span');
-      piece.className = 'ws-confetti-piece';
-      piece.style.left = (25 + Math.random() * 50) + '%';
-      piece.style.top = (16 + Math.random() * 20) + '%';
-      piece.style.background = cols[i % cols.length];
-      piece.style.animationDelay = Math.round(Math.random() * 90) + 'ms';
-      layer.appendChild(piece);
-    }
-    document.body.appendChild(layer);
-    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 900);
-  }
   function shakeEl(el) {
     if (!el || isReducedMotionActive()) return;
     el.classList.remove('ws-shake');
@@ -1139,18 +1158,22 @@
     el.classList.add('ws-shake');
     setTimeout(function () { if (el) el.classList.remove('ws-shake'); }, 300);
   }
-  function countUp(el, target) {
+  function countUp(el, target, suffix, fromVal) {
     if (!el) return;
     var to = Number(target || 0);
-    if (isReducedMotionActive() || loadUiPrefs().visualEffects === false || to <= 0) {
-      el.textContent = String(to);
+    var from = Number(fromVal != null ? fromVal : (el.dataset && el.dataset.prevVal != null ? el.dataset.prevVal : 0));
+    if (el.dataset) el.dataset.prevVal = String(to);
+    var sfx = suffix || '';
+    if (isReducedMotionActive() || loadUiPrefs().visualEffects === false || to === from) {
+      el.textContent = String(to) + sfx;
       return;
     }
     var start = performance.now();
-    var dur = 240;
+    var dur = 320;
     var step = function (now) {
       var t = Math.min(1, (now - start) / dur);
-      el.textContent = String(Math.round(to * t));
+      var eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = String(Math.round(from + (to - from) * eased)) + sfx;
       if (t < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -1202,8 +1225,8 @@
       toggleRow('ss-pref-sound', 'Sound Effects', 'Interactive audio feedback for buttons, runs, and submissions', prefs.soundEffects !== false) +
       toggleRow('ss-pref-notifsound', 'Notification Sounds', 'Audio chime when new messages or announcements arrive', prefs.notificationSounds !== false) +
       toggleRow('ss-pref-welcome', 'Welcome Message', 'Show 5-second personalized welcome banner after sign-in', prefs.welcomeMessage !== false) +
-      toggleRow('ss-pref-redmot', 'Reduced Motion', 'Minimize motion and disable confetti/shake animations', prefs.reducedMotion === true) +
-      toggleRow('ss-pref-vfx', 'Optional Visual Effects', 'Count-up metrics, output typing reveal, and pass confetti', prefs.visualEffects !== false) +
+      toggleRow('ss-pref-redmot', 'Reduced Motion', 'Minimize motion and disable animations', prefs.reducedMotion === true) +
+      toggleRow('ss-pref-vfx', 'Optional Visual Effects', 'Count-up metrics and output reveal transitions', prefs.visualEffects !== false) +
       '</div>' +
 
       // C. Profile Section
@@ -1298,7 +1321,6 @@
     isReducedMotion: isReducedMotionActive
   };
   global.GvpAnim = {
-    burstConfetti: burstConfetti,
     shake: shakeEl,
     countUp: countUp
   };
