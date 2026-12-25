@@ -234,18 +234,8 @@
     return uiState;
   }
 
-  function renderAnnouncementBarHtml(esc) {
-    var dismissed = getDismissedAnnMap();
-    var list = (uiState.announcements || []).filter(function (a) { return a && a.active && !dismissed[a.id]; });
-    if (!list.length) return '';
-    var top = list[0];
-    return '<div class="ws-ann-bar" id="ws-ann-bar" role="region" aria-label="Portal Announcement">' +
-      '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">' +
-      '<span class="tag Unlocked" style="margin:0;flex-shrink:0">Announcement</span>' +
-      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>' + esc(top.title) + ':</b> ' + esc(top.message) + '</span>' +
-      '</div>' +
-      '<button type="button" class="btn o" id="ws-ann-dismiss" style="padding:3px 9px;font-size:12px" data-ann-id="' + esc(top.id) + '" aria-label="Dismiss announcement">✕</button>' +
-      '</div>';
+  function renderAnnouncementBarHtml() {
+    return '';
   }
 
   function fmtNotifTime(ts) {
@@ -373,78 +363,12 @@
       };
     }
 
-    var bellWrap = document.getElementById('ws-bell-wrap');
     var bellBtn = document.getElementById('ws-bell-btn');
-    if (bellWrap && bellBtn) {
-      var renderPop = function () {
-        var old = document.getElementById('ws-bell-popover');
-        if (old) old.remove();
-        if (uiState.popOpen !== 'bell') return;
-        bellWrap.insertAdjacentHTML('beforeend', renderBellPopoverHtml(esc));
-        var pop = document.getElementById('ws-bell-popover');
-        if (!pop) return;
-        pop.querySelectorAll('[data-bell-tab]').forEach(function (b) {
-          b.onclick = function () {
-            uiState.bellTab = b.dataset.bellTab;
-            renderPop();
-          };
-        });
-        pop.querySelectorAll('[data-notif-read]').forEach(function (card) {
-          card.onclick = async function () {
-            var nid = card.dataset.notifRead;
-            var item = (uiState.notifications || []).find(function (n) { return n.id === nid; });
-            if (!item || item.readAt) return;
-            var r = await ctx.authFetch('/api/notifications/read', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: nid })
-            }).catch(function () { return null; });
-            var d = r ? await r.json().catch(function () { return null; }) : null;
-            if (d && d.ok && Array.isArray(d.notifications)) {
-              uiState.notifications = d.notifications;
-              uiState.unreadCount = Number(d.unreadCount || 0);
-            } else {
-              item.readAt = Date.now();
-              uiState.unreadCount = (uiState.notifications || []).filter(function (n) { return !n.readAt; }).length;
-            }
-            var badge = document.getElementById('ws-bell-badge');
-            if (badge) {
-              if (uiState.unreadCount > 0) badge.textContent = uiState.unreadCount > 9 ? '9+' : String(uiState.unreadCount);
-              else badge.style.display = 'none';
-            }
-            renderPop();
-          };
-        });
-        var closeB = document.getElementById('ws-bell-close');
-        if (closeB) closeB.onclick = function () { uiState.popOpen = null; pop.remove(); };
-        var ctB = document.getElementById('ws-bell-contact');
-        if (ctB) ctB.onclick = function () { uiState.popOpen = null; pop.remove(); ctx.go('contact'); };
-        var raB = document.getElementById('ws-bell-readall');
-        if (raB) raB.onclick = async function () {
-          await ctx.authFetch('/api/notifications/read', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({})
-          }).catch(function () { });
-          uiState.unreadCount = 0;
-          uiState.notifications = uiState.notifications.map(function (n) { return Object.assign({}, n, { readAt: Date.now() }); });
-          var badge = document.getElementById('ws-bell-badge');
-          if (badge) badge.remove();
-          renderPop();
-        };
-      };
-
-      bellBtn.onclick = async function (e) {
+    if (bellBtn) {
+      bellBtn.onclick = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
-        if (uiState.popOpen === 'bell') {
-          uiState.popOpen = null;
-          renderPop();
-          return;
-        }
-        uiState.popOpen = 'bell';
-        await refreshNotificationsAndAnnouncements(ctx.authFetch);
-        renderPop();
-        if (uiState.unreadCount > 0) playSound('notif');
+        uiState.popOpen = null;
+        if (ctx && typeof ctx.go === 'function') ctx.go('notifications');
       };
     }
 
@@ -503,29 +427,97 @@
           badge.style.display = 'none';
         }
       }
-      if (!document.getElementById('ws-ann-bar')) {
-        var topEl = document.querySelector('#app > .top');
-        var annHtml = renderAnnouncementBarHtml(esc);
-        var syncWelcomeToastOffset = function () {
-          var wt = document.getElementById('ws-welcome-toast');
-          var tb = document.querySelector('#app > .top');
-          if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + 'px';
-        };
-        if (topEl && annHtml) {
-          topEl.insertAdjacentHTML('beforebegin', annHtml);
-          syncWelcomeToastOffset();
-          var ab = document.getElementById('ws-ann-dismiss');
-          if (ab) {
-            ab.onclick = function () {
-              dismissAnnouncement(ab.dataset.annId);
-              var bar = document.getElementById('ws-ann-bar');
-              if (bar) bar.remove();
-              syncWelcomeToastOffset();
-            };
+      var wt = document.getElementById('ws-welcome-toast');
+      var tb = document.querySelector('#app > .top');
+      if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + 'px';
+    }).catch(function () { });
+  }
+
+  async function renderNotificationsCenterScreen(ctx) {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var esc = ctx.esc;
+    await refreshNotificationsAndAnnouncements(ctx.authFetch);
+    var filterMode = uiState._notifFilter || 'all';
+    var allList = (uiState.notifications || []).slice();
+    var shown = filterMode === 'unread' ? allList.filter(function (n) { return !n.readAt; }) : allList;
+    var unreadCnt = allList.filter(function (n) { return !n.readAt; }).length;
+    var openId = uiState._openNotifId || null;
+
+    var listHtml = shown.length
+      ? shown.map(function (n) {
+        var tsLbl = fmtNotifTime(n.createdAt);
+        var kindLbl = n.kind === 'announcement' ? 'Announcement' : (n.kind === 'admin' ? 'Admin Message' : 'Notification');
+        var isOpen = openId === n.id;
+        return '<div class="tc" data-nc-item="' + esc(n.id) + '" style="margin:0 0 10px;cursor:pointer;border-left:3px solid ' + (n.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(kindLbl) + '</span><b>' + esc(n.title || 'Notification') + '</b></div>' +
+          '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:11.5px;color:var(--mu)">' + esc(tsLbl) + '</span><span class="tag ' + (n.readAt ? 'Unlocked' : 'Completed') + '" style="margin:0">' + (n.readAt ? 'Read' : 'Unread') + '</span></div>' +
+          '</div>' +
+          '<div style="margin-top:8px;font-size:13.5px;color:var(--tx);white-space:pre-wrap;' + (isOpen ? '' : 'display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden') + '">' + esc(n.body || '') + '</div>' +
+          '</div>';
+      }).join('')
+      : '<div class="card" style="text-align:center;padding:24px"><p style="margin:0;color:var(--mu)">' + (filterMode === 'unread' ? 'No unread notifications.' : 'No notifications yet.') + '</p></div>';
+
+    app.innerHTML = ctx.topbar('<span>NOTIFICATION CENTER</span>') +
+      '<div class="wrap gvp-fade-in">' +
+      '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+      '<button type="button" class="btn o" id="nc-back">← Home</button>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="btn o" id="nc-readall"' + (unreadCnt === 0 ? ' disabled' : '') + '>Mark All Read</button>' +
+      '<button type="button" class="btn o" id="nc-contact">Report a Problem</button>' +
+      '</div></div>' +
+      '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
+      '<h2 style="margin:0">Notifications (' + unreadCnt + ' Unread)</h2>' +
+      '<div class="adm-tabs" style="margin:0">' +
+      '<button type="button" class="adm-tab' + (filterMode === 'all' ? ' on' : '') + '" data-nc-filter="all">All (' + allList.length + ')</button>' +
+      '<button type="button" class="adm-tab' + (filterMode === 'unread' ? ' on' : '') + '" data-nc-filter="unread">Unread (' + unreadCnt + ')</button>' +
+      '</div></div>' +
+      listHtml +
+      '</div>' + ctx.foot;
+
+    ctx.wireTop();
+    var bk = document.getElementById('nc-back');
+    if (bk) bk.onclick = function () { ctx.go('home'); };
+    var ct = document.getElementById('nc-contact');
+    if (ct) ct.onclick = function () { ctx.go('contact'); };
+    var ra = document.getElementById('nc-readall');
+    if (ra) ra.onclick = async function () {
+      await ctx.authFetch('/api/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      }).catch(function () { });
+      uiState.unreadCount = 0;
+      uiState.notifications = (uiState.notifications || []).map(function (n) { return Object.assign({}, n, { readAt: n.readAt || Date.now() }); });
+      renderNotificationsCenterScreen(ctx);
+    };
+    app.querySelectorAll('[data-nc-filter]').forEach(function (b) {
+      b.onclick = function () { uiState._notifFilter = b.dataset.ncFilter; renderNotificationsCenterScreen(ctx); };
+    });
+    app.querySelectorAll('[data-nc-item]').forEach(function (card) {
+      card.onclick = async function () {
+        var nid = card.dataset.ncItem;
+        uiState._openNotifId = uiState._openNotifId === nid ? null : nid;
+        var item = (uiState.notifications || []).find(function (n) { return n.id === nid; });
+        if (item && !item.readAt) {
+          var r = await ctx.authFetch('/api/notifications/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: nid })
+          }).catch(function () { return null; });
+          var d = r ? await r.json().catch(function () { return null; }) : null;
+          if (d && d.ok && Array.isArray(d.notifications)) {
+            uiState.notifications = d.notifications;
+            uiState.unreadCount = Number(d.unreadCount || 0);
+          } else {
+            item.readAt = Date.now();
+            uiState.unreadCount = (uiState.notifications || []).filter(function (n) { return !n.readAt; }).length;
           }
         }
-      }
-    }).catch(function () { });
+        renderNotificationsCenterScreen(ctx);
+      };
+    });
   }
 
   function renderLinuxTerminalHtml(esc) {
@@ -1442,6 +1434,7 @@
     renderLinuxTerminalHtml: renderLinuxTerminalHtml,
     wireLinuxTerminal: wireLinuxTerminal,
     renderContactScreen: renderContactScreen,
+    renderNotificationsCenterScreen: renderNotificationsCenterScreen,
     renderMyProgressScreen: renderMyProgressScreen,
     renderStudentSettingsScreen: renderStudentSettingsScreen,
     renderAdminExtraTab: renderAdminExtraTab,

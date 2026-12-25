@@ -7246,16 +7246,17 @@
       const fbInitBoot = (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.init === "function")
         ? GvpFirebase.init().catch(() => null)
         : Promise.resolve();
-      return Promise.allSettled([
-        fbInitBoot,
-        syncProgressWithBackend(true),
-        loadPortalContent(true),
-        loadCourseCatalogMeta(true),
-        loadLinuxData(true),
-        loadSqlLabLevel1(true),
-        typeof fetchAptLevelStatus === "function" ? fetchAptLevelStatus(true) : Promise.resolve(),
-        typeof GvpDsaUI !== "undefined" ? GvpDsaUI.loadDsaCurriculum(true) : Promise.resolve()
-      ]).then(() => syncCloudProgressAfterBoot()).finally(() => { BATCH_LOADING = false; });
+      return syncProgressWithBackend(true).then(() => {
+        Promise.allSettled([
+          fbInitBoot,
+          loadPortalContent(true),
+          loadCourseCatalogMeta(true),
+          loadLinuxData(true),
+          loadSqlLabLevel1(true),
+          typeof fetchAptLevelStatus === "function" ? fetchAptLevelStatus(true) : Promise.resolve(),
+          typeof GvpDsaUI !== "undefined" ? GvpDsaUI.loadDsaCurriculum(true) : Promise.resolve()
+        ]).then(() => syncCloudProgressAfterBoot()).finally(() => { BATCH_LOADING = false; });
+      });
     }
     function save() {
       saveLocalOnly();
@@ -7539,10 +7540,7 @@
       const mobClockHtml = U
         ? '<div class="gvp-mob-ist-bar" id="gvp-mob-ist-bar" aria-live="polite"><span class="ist-date" id="mob-ist-date"></span><span class="ist-time" id="mob-ist-time"></span></div>'
         : '';
-      const annHtml = (window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.renderAnnouncementBarHtml === "function")
-        ? GvpWsFeaturesUI.renderAnnouncementBarHtml(esc)
-        : '';
-      return annHtml + '<div class="top">' +
+      return '<div class="top">' +
         (U ? '<button type="button" class="mob-menu-btn" id="mob-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>' : '') +
         (showBack ? '<button type="button" class="btn o top-back" id="gvp-back">← Back</button>' : '') +
         '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="WS Portal Logo" width="30" height="30" style="border-radius:8px;display:block"></span>' +
@@ -7564,6 +7562,7 @@
           '<button type="button" class="btn o" id="mob-nav-codelib" style="text-align:left">Code Library</button>' +
           '<button type="button" class="btn o" id="mob-nav-playground" style="text-align:left">Playground</button>' +
           '<button type="button" class="btn o" id="mob-nav-myprog" style="text-align:left">My Progress</button>' +
+          (USER_ROLE === "student" ? '<button type="button" class="btn o" id="mob-nav-notifications" style="text-align:left">🔔 Notifications</button>' : '') +
           '<button type="button" class="btn o" id="mob-nav-student-settings" style="text-align:left">⚙ Student Settings</button>' +
           '<button type="button" class="btn o" id="mob-nav-contact" style="text-align:left">Contact Admin</button>' +
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
@@ -7857,6 +7856,7 @@
       if ($("mob-nav-codelib")) $("mob-nav-codelib").onclick = () => { if (md) md.classList.remove("open"); go("codelibrary"); };
       if ($("mob-nav-playground")) $("mob-nav-playground").onclick = () => { if (md) md.classList.remove("open"); openPracticeEditor("c"); };
       if ($("mob-nav-myprog")) $("mob-nav-myprog").onclick = () => { if (md) md.classList.remove("open"); go("myprogress"); };
+      if ($("mob-nav-notifications")) $("mob-nav-notifications").onclick = () => { if (md) md.classList.remove("open"); go("notifications"); };
       if ($("mob-nav-contact")) $("mob-nav-contact").onclick = () => { if (md) md.classList.remove("open"); go("contact"); };
       if ($("mob-nav-student-settings")) $("mob-nav-student-settings").onclick = () => { if (md) md.classList.remove("open"); go("studentsettings"); };
       if ($("mob-sound")) $("mob-sound").onclick = () => { if (window.GvpSound) { GvpSound.setEnabled(!GvpSound.isEnabled()); if (GvpSound.isEnabled()) GvpSound.play("click"); } if (md) md.classList.remove("open"); wireTop(); };
@@ -7934,6 +7934,9 @@
         sqlfinish: rSqlFinish,
         contact: () => window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderContactScreen({
           esc, topbar, foot, wireTop, go, authFetch, userEmail: USER_EMAIL || U, getView: () => V
+        }),
+        notifications: () => window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderNotificationsCenterScreen({
+          esc, topbar, foot, wireTop, go, authFetch, userEmail: USER_EMAIL || U
         }),
         studentsettings: () => {
           const sumKeys = (keys) => {
@@ -8671,6 +8674,7 @@
       }
     }
     function rHome() {
+      const existingWelcomeToast = $("ws-welcome-toast");
       const coursesHtml = buildSevenCoursesHtml();
 
       const studentFullName = USER_NAME || U || "Student";
@@ -8767,9 +8771,10 @@
       wireTop();
       wireCourseVideoBoxes();
       wireSevenCoursesGrid();
+      const wt = $("ws-welcome-toast") || (V === "home" ? existingWelcomeToast : null), tb = app.querySelector(".top");
+      if (wt && !wt.parentNode && V === "home") app.appendChild(wt);
+      if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + "px";
       if (showWelcomeToast) {
-        const wt = $("ws-welcome-toast"), tb = app.querySelector(".top");
-        if (wt && tb) wt.style.top = Math.round(tb.getBoundingClientRect().bottom + 12) + "px";
         setTimeout(() => { const wt2 = $("ws-welcome-toast"); if (wt2 && wt2.parentNode) wt2.parentNode.removeChild(wt2); }, 12000);
       }
       if ($("pwa-install-btn")) $("pwa-install-btn").onclick = triggerPwaInstall;
@@ -10069,6 +10074,8 @@
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-lang-practice">Open Practice Editor</button></div>' +
         '<h2>' + esc(niceName) + ' Programming Roadmap</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">All levels and individual questions are unlocked. Select any question directly to open its workspace.</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search ' + esc(niceName) + ' questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
+        '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching ' + esc(niceName) + ' questions found.</p></div>' +
         renderCourseVideoBox(lg.video, lg.key) +
         roadmapHtml +
         '</div>' + foot;
@@ -10076,6 +10083,29 @@
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-lang-practice")) $("open-lang-practice").onclick = () => openPracticeEditor(lg.lang);
+      if ($("ws-prog-search")) {
+        const sInp = $("ws-prog-search"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
+        const applyProgSearch = () => {
+          const qTxt = String(sInp.value || "").trim().toLowerCase();
+          if (sClr) sClr.style.display = qTxt ? "" : "none";
+          let totalHits = 0;
+          app.querySelectorAll(".ws-roadmap-lv").forEach((lvCard, li) => {
+            let lvHits = 0;
+            lvCard.querySelectorAll(".ws-roadmap-body .tc").forEach(qCard => {
+              const match = !qTxt || qCard.textContent.toLowerCase().includes(qTxt);
+              qCard.style.display = match ? "flex" : "none";
+              if (match) lvHits++;
+            });
+            lvCard.style.display = (!qTxt || lvHits > 0) ? "" : "none";
+            if (qTxt && lvHits > 0) lvCard.classList.add("open");
+            else if (!qTxt && li > 0) lvCard.classList.remove("open");
+            totalHits += lvHits;
+          });
+          if (sEmp) sEmp.style.display = (qTxt && totalHits === 0) ? "" : "none";
+        };
+        sInp.oninput = applyProgSearch;
+        if (sClr) sClr.onclick = () => { sInp.value = ""; applyProgSearch(); sInp.focus(); };
+      }
       app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = (ev) => {
         if (ev.target && ev.target.closest && ev.target.closest("[data-lv-cat]")) return;
         const card = btn.closest(".ws-roadmap-lv");
@@ -10147,6 +10177,8 @@
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-c-practice">Open Practice Editor</button></div>' +
         '<h2>C Programming Roadmap</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Visible roadmap begins at Level 2 (Level 1 foundations remain preserved safely in backend storage). Every challenge opens directly in its coding workspace.</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search C questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
+        '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching C questions found.</p></div>' +
         renderCourseVideoBox(cVideo, "c") +
         roadmapHtml +
         '</div>' + foot;
@@ -10154,6 +10186,29 @@
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-c-practice")) $("open-c-practice").onclick = () => openPracticeEditor("c");
+      if ($("ws-prog-search")) {
+        const sInp = $("ws-prog-search"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
+        const applyCSearch = () => {
+          const qTxt = String(sInp.value || "").trim().toLowerCase();
+          if (sClr) sClr.style.display = qTxt ? "" : "none";
+          let totalHits = 0;
+          app.querySelectorAll(".ws-roadmap-lv").forEach((lvCard, li) => {
+            let lvHits = 0;
+            lvCard.querySelectorAll(".ws-roadmap-body .tc").forEach(qCard => {
+              const match = !qTxt || qCard.textContent.toLowerCase().includes(qTxt);
+              qCard.style.display = match ? "flex" : "none";
+              if (match) lvHits++;
+            });
+            lvCard.style.display = (!qTxt || lvHits > 0) ? "" : "none";
+            if (qTxt && lvHits > 0) lvCard.classList.add("open");
+            else if (!qTxt && li > 0) lvCard.classList.remove("open");
+            totalHits += lvHits;
+          });
+          if (sEmp) sEmp.style.display = (qTxt && totalHits === 0) ? "" : "none";
+        };
+        sInp.oninput = applyCSearch;
+        if (sClr) sClr.onclick = () => { sInp.value = ""; applyCSearch(); sInp.focus(); };
+      }
       app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = () => {
         const card = btn.closest(".ws-roadmap-lv");
         if (card) card.classList.toggle("open");
@@ -10831,7 +10886,7 @@
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
       const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl">' +
         (att.qs.length > 1
@@ -11087,17 +11142,14 @@
       if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { flushCurrentQ(); att.cur++; save(); render(); } };
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      if ($("gvp-back")) $("gvp-back").onclick = () => { flushCurrentQ(); goBack(); };
-      $("fin").onclick = () => { flushCurrentQ(); modal("Are you sure you want to finish this test?", [["Continue Test", null, "o"], ["Finish Test", () => finish(c), "r"]]); };
-      const openedAt = Date.now();
+      if ($("gvp-back")) $("gvp-back").onclick = () => {
+        flushCurrentQ();
+        save();
+        if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); }
+        else if (String(c || "").startsWith("c")) go("cprog");
+        else goBack();
+      };
       clearInterval(tick);
-      tick = setInterval(() => {
-        if (!P || !P[c] || P[c].att !== att) { clearInterval(tick); return }
-        const ms = att.end - Date.now();
-        const t = $("tm");
-        if (t) t.textContent = fmtTm(ms);
-        if (ms <= 0 && !att._finishing && Date.now() - openedAt >= 2000) { finish(c); return }
-      }, 500);
     }
     async function submitQ() {
       const c = CUR, cat = CATS[c], lang = cat.lang || "c", att = P[c].att;
@@ -13277,7 +13329,7 @@
           }
           d.levels.forEach(x => { if (x.result) st.levelResults[x.code] = x.result; });
           save();
-          if (V === "aptitude" || V === "aptlevel") render();
+          if ((V === "aptitude" || V === "aptlevel") && !document.querySelector(".yt-wrap iframe")) render();
         }
       } catch (_) {
         aptLevelStatusLoaded = false;
@@ -14518,15 +14570,27 @@
       };
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
-          try {
-            const pr = await fetchWithTimeout("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 8000);
-            const pd = await pr.json().catch(() => ({}));
-            if (pr.ok && pd && pd.mode) setClientLoginAccessMode(pd.mode);
-          } catch (_) { }
+          const [policyRes, meRes] = await Promise.allSettled([
+            fetchWithTimeout("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 5000),
+            fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 10000)
+          ]);
+          if (policyRes.status === "fulfilled" && policyRes.value) {
+            const pd = await policyRes.value.json().catch(() => ({}));
+            if (policyRes.value.ok && pd && pd.mode) setClientLoginAccessMode(pd.mode);
+          }
+          if (meRes.status === "fulfilled" && meRes.value) {
+            const d = await meRes.value.json().catch(() => ({}));
+            if (d && d.loginAccessMode) setClientLoginAccessMode(d.loginAccessMode);
+            if (meRes.value.ok && d.authenticated && d.user) {
+              await applyBootUser(d.user);
+              return;
+            }
+          }
+
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
             const redir = await Promise.race([
               GvpFirebase.consumeRedirectResult(),
-              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 12000))
+              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 4000))
             ]);
             if (redir && redir.ok && redir.idToken) {
               const fbRes = await fetchWithTimeout("/api/auth/firebase", {
@@ -14538,7 +14602,7 @@
                   displayName: (redir.user && redir.user.name) || "",
                   remember: true
                 })
-              }, 15000);
+              }, 12000);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -14550,14 +14614,6 @@
             }
           }
 
-          const r = await fetchWithTimeout("/api/auth/me", { credentials: "same-origin" }, 15000);
-          const d = await r.json().catch(() => ({}));
-          if (d && d.loginAccessMode) setClientLoginAccessMode(d.loginAccessMode);
-          if (r.ok && d.authenticated && d.user) {
-            await applyBootUser(d.user);
-            return;
-          }
-
           if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
             const idToken = await GvpFirebase.getCurrentIdToken(false, { accessMode: LOGIN_ACCESS_MODE });
             if (idToken) {
@@ -14566,7 +14622,7 @@
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idToken, remember: true })
-              }, 15000);
+              }, 12000);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);

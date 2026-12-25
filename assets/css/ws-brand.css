@@ -1112,22 +1112,26 @@ body:not(.dark) .ws-dash-intro {
   opacity: 0.85;
 }
 .gvp-course-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 1.5px solid #a78bfa;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 200ms var(--ws-ease);
+  display: none;
 }
-.gvp-course-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(139, 92, 246, 0.22), 0 4px 12px rgba(2, 6, 23, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  .gvp-course-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(148, 163, 184, 0.32);
+    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.22);
+  }
 }
-.gvp-course-card.is-selected::after,
-.gvp-course-card:focus-within::after {
-  opacity: 1;
+@media (hover: none), (pointer: coarse) {
+  .gvp-course-card:hover,
+  .gvp-course-card:active,
+  .gvp-course-card:focus,
+  .gvp-course-card:focus-within,
+  .card:hover,
+  .lc:hover,
+  .apt-lcard:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
 }
 
 /* Animated Admin Vault Ring */
