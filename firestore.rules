@@ -11,14 +11,13 @@ service cloud.firestore {
     // Document ID: {uid} (Firebase Authentication UID)
     //
     // Authentication & Domain Policy:
-    //   - Verified Firebase institutional Google Sign-In only:
+    //   - Verified Firebase personal @gmail.com Google Sign-In only:
     //     * request.auth != null
     //     * request.auth.token.firebase.sign_in_provider == 'google.com'
     //     * request.auth.token.email_verified == true
-    //     * request.auth.token.email.lower() matches ^[a-z0-9._%+-]+@bitsathy\.ac\.in$
-    //   - Personal @gmail.com accounts, non-@bitsathy.ac.in domains, subdomains
-    //     (e.g. user@sub.bitsathy.ac.in), and lookalikes
-    //     (e.g. user@bitsathy.ac.in.evil.com, user@mybitsathy.ac.in) are denied.
+    //     * request.auth.token.email.lower() matches ^[a-z0-9._%+-]+@gmail\.com$
+    //   - Non-@gmail.com domains, subdomains (e.g. user@sub.gmail.com), and
+    //     lookalikes (e.g. user@gmail.com.evil.com, user@mygmail.com) are denied.
     //
     // Access Pattern (assets/js/firebase-portal.js):
     //   - Single-document `getDoc` / `getDocFromServer` / `onSnapshot` on `students/{uid}`
@@ -64,8 +63,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Require a verified institutional @bitsathy.ac.in email on the Firebase Auth token
-    function isVerifiedBitsathyEmail() {
+    // Require a verified personal @gmail.com email on the Firebase Auth token
+    function isVerifiedGmailEmail() {
       return isAuthenticated() &&
         request.auth.token is map &&
         ('email_verified' in request.auth.token) &&
@@ -75,12 +74,12 @@ service cloud.firestore {
         request.auth.token.email is string &&
         request.auth.token.email.size() > 0 &&
         request.auth.token.email.size() <= 254 &&
-        request.auth.token.email.lower().matches('^[a-z0-9._%+-]+@bitsathy\\.ac\\.in$');
+        request.auth.token.email.lower().matches('^[a-z0-9._%+-]+@gmail\\.com$');
     }
 
-    // Require verified Google Sign-In via Firebase Authentication with @bitsathy.ac.in
+    // Require verified Google Sign-In via Firebase Authentication with @gmail.com
     function isVerifiedGoogleUser() {
-      return isVerifiedBitsathyEmail() &&
+      return isVerifiedGmailEmail() &&
         ('firebase' in request.auth.token) &&
         request.auth.token.firebase is map &&
         ('sign_in_provider' in request.auth.token.firebase) &&
@@ -88,7 +87,7 @@ service cloud.firestore {
         request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
-    // Check if authenticated verified @bitsathy.ac.in Google user owns the target document path
+    // Check if authenticated verified @gmail.com Google user owns the target document path
     function isOwner(uid) {
       return isVerifiedGoogleUser() &&
         uid is string &&
@@ -298,7 +297,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /students/{uid} {
-      // Only the verified @bitsathy.ac.in Google owner may read their own document
+      // Only the verified @gmail.com Google owner may read their own document
       allow get: if isOwner(uid);
 
       // Explicitly forbid collection listing / enumeration from client SDKs

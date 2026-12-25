@@ -496,9 +496,10 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
     throw err;
   }
   const isInst = isInstitutionalBitsathyEmail(cleanEmail);
-  if (!opts.allowPersonal && !isInst) {
-    const err = new Error(INSTITUTIONAL_EMAIL_ERROR_MESSAGE);
-    err.code = 'INSTITUTIONAL_EMAIL_REQUIRED';
+  const isGmail = isPersonalGmailEmail(cleanEmail);
+  if (!opts.allowNonGmailForTest && !isGmail) {
+    const err = new Error(PERSONAL_GMAIL_ONLY_ERROR);
+    err.code = 'PERSONAL_GMAIL_REQUIRED';
     err.httpStatus = 403;
     throw err;
   }
@@ -511,6 +512,7 @@ async function verifyFirebaseIdToken(idToken, opts = {}) {
     email: cleanEmail,
     name: cleanName,
     isInstitutional: isInst,
+    isPersonalGmail: isGmail,
     emailVerified: true,
     signInProvider,
     authTime: payload.auth_time
@@ -663,24 +665,18 @@ async function checkEmailPolicyAccess(rawEmail, policyObj) {
       err: 'A valid email address is required.'
     };
   }
-  if (isInstitutionalBitsathyEmail(cleanEmail)) {
-    return { allowed: true, isInstitutional: true, reason: 'institutional' };
-  }
-  const policy = policyObj && policyObj.mode ? policyObj : await getLoginAccessPolicy();
-  const mode = normalizeLoginAccessMode(policy.mode);
-  const reqRec = await db.getPersonalAccessRequest(cleanEmail).catch(() => null);
-
-  if (mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY) {
+  if (!isPersonalGmailEmail(cleanEmail)) {
     return {
       allowed: false,
-      isInstitutional: false,
+      isInstitutional: isInstitutionalBitsathyEmail(cleanEmail),
       status: 403,
-      code: 'INSTITUTIONAL_EMAIL_REQUIRED',
+      code: 'PERSONAL_GMAIL_REQUIRED',
       canRequest: false,
-      requestStatus: reqRec ? reqRec.status : 'none',
-      err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE
+      requestStatus: 'blocked',
+      err: PERSONAL_GMAIL_ONLY_ERROR
     };
   }
+  return { allowed: true, isInstitutional: false, isPersonalGmail: true, reason: 'personal_gmail' };
 
   if (mode === LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL_APPROVAL) {
     if (reqRec && reqRec.status === 'approved') {
@@ -749,6 +745,33 @@ async function checkEmailPolicyAccess(rawEmail, policyObj) {
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
 }
+
+function isPersonalGmailEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean || clean.length > 120) return false;
+  const parts = clean.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!local || domain !== 'gmail.com') return false;
+  if (/\s/.test(local)) return false;
+  return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
+}
+
+function validateDisplayName(raw) {
+  const collapsed = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!collapsed || collapsed.length < 2) {
+    return { ok: false, err: 'Display Name must be at least 2 characters.' };
+  }
+  if (collapsed.length > 40) {
+    return { ok: false, err: 'Display Name must be 40 characters or fewer.' };
+  }
+  if (/[<>`"'\\/\x00-\x1F\x7F]/.test(collapsed)) {
+    return { ok: false, err: 'Display Name contains invalid characters.' };
+  }
+  return { ok: true, value: collapsed };
+}
+
+const PERSONAL_GMAIL_ONLY_ERROR = 'Only verified personal @gmail.com Google accounts are permitted. Institutional, college, and company email domains are rejected.';
 
 function isInstitutionalBitsathyEmail(email) {
   const clean = String(email || '').trim().toLowerCase();
@@ -897,8 +920,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
   if (req.method === 'GET' && pathname === '/api/auth/me') {
     const [sess, policy] = await Promise.all([
       getAuthSession(req),
-      getLoginAccessPolicy().catch(() => ({ mode: LOGIN_ACCESS_MODES.INSTITUTIONAL_ONLY }))
+      getLoginAccessPolicy().catch(() => ({ mode: LOGIN_ACCESS_MODES.INSTITUTIONAL_AND_PERSONAL }))
     ]);
+    let dbUser = null;
+    if (sess && sess.role !== 'admin') {
+      dbUser = (sess.uid ? await db.getAuthUserByUid(sess.uid).catch(() => null) : null) ||
+        (sess.email ? await db.getAuthUser(sess.email).catch(() => null) : null);
+    }
+    const effDisplayName = dbUser && dbUser.displayName ? String(dbUser.displayName) : (dbUser && dbUser.name && dbUser.name !== 'Student' ? String(dbUser.name) : '');
+    const effProfileCompleted = dbUser ? (dbUser.profileCompleted === false ? false : !!effDisplayName) : true;
     sendJson(res, 200, {
       ok: true,
       authenticated: !!sess,
@@ -909,9 +939,74 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       user: sess
         ? (sess.role === 'admin'
           ? { uid: null, username: sess.username, name: sess.name, role: 'admin', remember: sess.remember }
-          : { uid: sess.uid || null, email: sess.email, name: sess.name, role: sess.role, remember: sess.remember })
+          : {
+              uid: sess.uid || null,
+              email: sess.email,
+              name: effDisplayName || sess.name || 'Student',
+              displayName: effDisplayName,
+              profileCompleted: effProfileCompleted,
+              profileCreatedAt: (dbUser && (dbUser.profileCreatedAt || dbUser.createdAt)) || null,
+              role: sess.role,
+              remember: sess.remember
+            })
         : null
     });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/profile') {
+    const sess = await getAuthSession(req);
+    if (!sess || sess.role === 'admin') {
+      sendJson(res, 401, { ok: false, err: 'Student authentication required.' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const valid = validateDisplayName(body && body.displayName);
+      if (!valid.ok) {
+        sendJson(res, 400, { ok: false, err: valid.err });
+        return true;
+      }
+      const existing = (sess.uid ? await db.getAuthUserByUid(sess.uid) : null) || (sess.email ? await db.getAuthUser(sess.email) : null);
+      if (!existing) {
+        sendJson(res, 404, { ok: false, err: 'Student account not found.' });
+        return true;
+      }
+      const now = Date.now();
+      const updated = Object.assign({}, existing, {
+        displayName: valid.value,
+        name: valid.value,
+        profileCompleted: true,
+        profileCreatedAt: existing.profileCreatedAt || existing.createdAt || now,
+        displayNameUpdatedAt: now
+      });
+      await db.upsertAuthUser(updated);
+      if (sess.sid) {
+        await db.createSessionRow({
+          sid: sess.sid,
+          uid: existing.uid || sess.uid || null,
+          email: existing.email || sess.email,
+          name: valid.value,
+          role: 'student',
+          remember: !!sess.remember,
+          exp: Date.now() + (sess.remember ? REMEMBER_TTL_MS : SESSION_TTL_MS)
+        }).catch(() => {});
+      }
+      sendJson(res, 200, {
+        ok: true,
+        user: {
+          uid: updated.uid || sess.uid || null,
+          email: updated.email,
+          name: valid.value,
+          displayName: valid.value,
+          profileCompleted: true,
+          profileCreatedAt: updated.profileCreatedAt,
+          role: 'student'
+        }
+      });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, err: (err && err.message) || 'Unable to update display name.' });
+    }
     return true;
   }
 
@@ -1136,11 +1231,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           return true;
         }
         isReturning = true;
-        const resolvedName = googleName || (userRec.name && userRec.name !== 'Student' ? userRec.name : '') || verified.email.split('@')[0] || 'Student';
+        const existingDn = userRec.displayName || (userRec.name && userRec.name !== 'Student' ? userRec.name : '');
+        const resolvedName = existingDn || 'Student';
         const cleanRec = {
           uid: verified.uid,
           email: verified.email,
           name: resolvedName,
+          displayName: existingDn || '',
+          profileCompleted: userRec.profileCompleted === false ? false : !!existingDn,
+          profileCreatedAt: userRec.profileCreatedAt || userRec.createdAt || Date.now(),
           passwordHash: userRec.passwordHash || '',
           role: 'student',
           authProvider: 'google.com',
@@ -1149,6 +1248,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           lastLoginAt: Date.now()
         };
         if (userRec.passwordUpdatedAt) cleanRec.passwordUpdatedAt = userRec.passwordUpdatedAt;
+        if (userRec.displayNameUpdatedAt) cleanRec.displayNameUpdatedAt = userRec.displayNameUpdatedAt;
         userRec = cleanRec;
         await db.upsertAuthUser(userRec);
         const legacyPortal = await db.getPortalUser(verified.email).catch(() => null);
@@ -1167,11 +1267,15 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             return true;
           }
           isReturning = true;
-          const resolvedName = googleName || (byEmail.name && byEmail.name !== 'Student' ? byEmail.name : '') || verified.email.split('@')[0] || 'Student';
+          const existingDn = byEmail.displayName || (byEmail.name && byEmail.name !== 'Student' ? byEmail.name : '');
+          const resolvedName = existingDn || 'Student';
           const cleanRec = {
             uid: verified.uid,
             email: verified.email,
             name: resolvedName,
+            displayName: existingDn || '',
+            profileCompleted: byEmail.profileCompleted === false ? false : !!existingDn,
+            profileCreatedAt: byEmail.profileCreatedAt || byEmail.createdAt || Date.now(),
             passwordHash: byEmail.passwordHash || '',
             role: 'student',
             authProvider: 'google.com',
@@ -1180,21 +1284,25 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
             lastLoginAt: Date.now()
           };
           if (byEmail.passwordUpdatedAt) cleanRec.passwordUpdatedAt = byEmail.passwordUpdatedAt;
+          if (byEmail.displayNameUpdatedAt) cleanRec.displayNameUpdatedAt = byEmail.displayNameUpdatedAt;
           userRec = cleanRec;
           await db.upsertAuthUser(userRec);
         } else {
           isFirstTime = true;
-          const resolvedName = googleName || verified.email.split('@')[0] || 'Student';
+          const now = Date.now();
           userRec = {
             uid: verified.uid,
             email: verified.email,
-            name: resolvedName,
+            name: 'Student',
+            displayName: '',
+            profileCompleted: false,
+            profileCreatedAt: now,
             passwordHash: '',
             role: 'student',
             authProvider: 'google.com',
             emailVerificationMode: emailVerifTag,
-            createdAt: Date.now(),
-            lastLoginAt: Date.now()
+            createdAt: now,
+            lastLoginAt: now
           };
           await db.upsertAuthUser(userRec);
         }
@@ -1205,7 +1313,7 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
       const sid = await createSession({
         uid: verified.uid,
         email: userRec.email,
-        name: userRec.name,
+        name: userRec.displayName || userRec.name || 'Student',
         role: 'student'
       }, remember);
 
@@ -1221,7 +1329,10 @@ async function handleAuthRoute(req, reqUrl, res, sendJson) {
           user: {
             uid: verified.uid,
             email: userRec.email,
-            name: userRec.name,
+            name: userRec.displayName || userRec.name || 'Student',
+            displayName: userRec.displayName || '',
+            profileCompleted: userRec.profileCompleted !== false,
+            profileCreatedAt: userRec.profileCreatedAt || userRec.createdAt,
             role: 'student',
             authProvider: 'google.com',
             remember
@@ -2241,6 +2352,8 @@ module.exports = {
   verifyFirebaseIdToken,
   setFirebaseCertFetcherForTest,
   isInstitutionalBitsathyEmail,
+  isPersonalGmailEmail,
+  validateDisplayName,
   INSTITUTIONAL_EMAIL_ERROR_MESSAGE,
   isSecurityWordConfigured,
   checkSecurityWord,

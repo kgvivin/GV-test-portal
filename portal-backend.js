@@ -1525,6 +1525,20 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
         });
       }
     }
+    if (body.last && typeof body.last === 'object' && !Array.isArray(body.last)) {
+      const incAt = Number(body.last.at || 0);
+      const curAt = Number((u.last && u.last.at) || 0);
+      if (!u.last || incAt >= curAt) {
+        u.last = {
+          v: String(body.last.v || '').slice(0, 40),
+          cur: String(body.last.cur || '').slice(0, 40),
+          label: String(body.last.label || '').slice(0, 120),
+          action: String(body.last.action || '').slice(0, 80),
+          at: incAt || Date.now()
+        };
+        await db.savePortalUser(userKey, u);
+      }
+    }
     const finalDsa = await db.getDsaProgressMap(userKey);
     const studentClKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email || userKey);
     const clEntries = await db.getCodeLibraryEntries(studentClKey);
@@ -1549,6 +1563,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       linuxWatched: linuxRec.linuxWatched,
       dsa: finalDsa,
       codeLib,
+      last: u.last || null,
       manualUnlocks: u.manualUnlocks
     });
     return true;

@@ -11,6 +11,17 @@
     cpp1: 5, cpp2: 5, cpp3: 5, cpp4: 5, cpp5: 3
   };
 
+  function isPersonalGmailEmail(rawEmail) {
+    const clean = String(rawEmail || '').trim().toLowerCase();
+    if (!clean || clean.length > 120) return false;
+    const parts = clean.split('@');
+    if (parts.length !== 2) return false;
+    const [local, domain] = parts;
+    if (!local || domain !== 'gmail.com') return false;
+    if (/\s/.test(local)) return false;
+    return /^[a-z0-9._%+-]+@gmail\.com$/.test(clean);
+  }
+
   function isInstitutionalBitsathyEmail(rawEmail) {
     const clean = String(rawEmail || '').trim().toLowerCase();
     if (!clean || clean.length > 120) return false;
@@ -694,12 +705,12 @@
       stopCloudSync();
       return { ok: false, code: 'EMAIL_NOT_VERIFIED', err: 'Please verify your Google email address before signing in.' };
     }
-    const mode = normalizeLoginAccessMode((opts && opts.accessMode) || loginAccessMode);
     const isInst = isInstitutionalBitsathyEmail(cleanEmail);
-    if (mode === 'INSTITUTIONAL_ONLY' && !isInst) {
+    const isGmail = isPersonalGmailEmail(cleanEmail);
+    if (!isGmail) {
       try { await sdk.authMod.signOut(auth); } catch (_) { }
       stopCloudSync();
-      return { ok: false, code: 'INSTITUTIONAL_EMAIL_REQUIRED', err: INSTITUTIONAL_EMAIL_ERROR_MESSAGE };
+      return { ok: false, code: 'PERSONAL_GMAIL_REQUIRED', err: 'Only verified personal @gmail.com Google accounts are permitted. Institutional, college, and company emails are not allowed.' };
     }
     const idToken = await fbUser.getIdToken(true);
     const cleanName = String(fbUser.displayName || '').trim().slice(0, 80);
@@ -1021,6 +1032,7 @@
     FIREBASE_SDK_VERSION,
     INSTITUTIONAL_EMAIL_ERROR_MESSAGE,
     PROG_TRACK_CAPS,
+    isPersonalGmailEmail,
     isInstitutionalBitsathyEmail,
     setLoginAccessMode,
     getLoginAccessMode,

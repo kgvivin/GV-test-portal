@@ -1476,19 +1476,39 @@
     var mpBtn = document.getElementById('ss-open-myprog');
     if (mpBtn) mpBtn.onclick = function () { ctx.go('myprogress'); };
     var dnSave = document.getElementById('ss-disp-name-save');
-    if (dnSave) dnSave.onclick = function () {
+    if (dnSave) dnSave.onclick = async function () {
       var inp = document.getElementById('ss-disp-name-inp');
       var msgEl = document.getElementById('ss-disp-name-msg');
-      var raw = String((inp && inp.value) || '').replace(/[<>&"'`]/g, '').trim().slice(0, 40);
-      if (raw.length < 2) {
-        if (msgEl) { msgEl.style.color = 'var(--bad)'; msgEl.textContent = 'Display name must be at least 2 characters.'; }
+      var raw = String((inp && inp.value) || '').replace(/\s+/g, ' ').trim();
+      if (!raw || raw.length < 2 || raw.length > 40 || /[<>`"'\\/\x00-\x1F\x7F]/.test(raw)) {
+        if (msgEl) { msgEl.style.color = 'var(--bad)'; msgEl.textContent = 'Display name must be 2–40 safe characters.'; }
         return;
       }
-      try { if (ctx.uid) localStorage.setItem('ws_display_name_' + ctx.uid, raw); } catch (_) { }
-      if (ctx.setUserName) ctx.setUserName(raw);
-      var pn = document.getElementById('ss-prof-name');
-      if (pn) pn.textContent = raw;
-      if (msgEl) { msgEl.style.color = 'var(--ok)'; msgEl.textContent = 'Display name updated to ' + raw + '.'; }
+      dnSave.disabled = true;
+      try {
+        if (ctx.authFetch) {
+          var pr = await ctx.authFetch('/api/auth/profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: raw })
+          });
+          var pd = await pr.json().catch(function () { return {}; });
+          if (!pr.ok || !pd.ok) {
+            if (msgEl) { msgEl.style.color = 'var(--bad)'; msgEl.textContent = pd.err || 'Unable to save display name.'; }
+            dnSave.disabled = false;
+            return;
+          }
+          raw = (pd.user && pd.user.displayName) || raw;
+        }
+        try { if (ctx.uid) localStorage.setItem('ws_display_name_' + ctx.uid, raw); } catch (_) { }
+        if (ctx.setUserName) ctx.setUserName(raw);
+        var pn = document.getElementById('ss-prof-name');
+        if (pn) pn.textContent = raw;
+        if (msgEl) { msgEl.style.color = 'var(--ok)'; msgEl.textContent = 'Display name updated to ' + raw + '.'; }
+      } catch (_) {
+        if (msgEl) { msgEl.style.color = 'var(--bad)'; msgEl.textContent = 'Network error saving display name.'; }
+      }
+      dnSave.disabled = false;
     };
     var ctcBtn = document.getElementById('ss-open-contact');
     if (ctcBtn) ctcBtn.onclick = function () { ctx.go('contact'); };

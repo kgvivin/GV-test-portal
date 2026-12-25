@@ -6668,6 +6668,8 @@
       return LOGIN_ACCESS_MODE;
     }
     let LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+    let USER_PROFILE_COMPLETED = true;
+    let USER_CREATED_AT = 0;
     let LOGIN_WELCOME_PLAYED = false;
     let DASHBOARD_WELCOME_SHOWN = false;
     let REGISTRATION_OPEN = false;
@@ -7084,6 +7086,7 @@
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data.ok) {
+            if (CLOUD_SYNC_ERR) CLOUD_SYNC_ERR = "";
             if (typeof data.c3Completed === "boolean") C3_COMPLETED = data.c3Completed;
             SUPPRESS_CLOUD_SAVE = true;
             try {
@@ -7095,6 +7098,7 @@
                 dsa: data.dsa,
                 sqlLab: data.sqlLab,
                 codeLib: data.codeLib,
+                last: data.last,
                 uiPrefs: data.uiPrefs
               });
               if (data.codeLib && typeof data.codeLib === "object" && P) {
@@ -7112,8 +7116,14 @@
             } finally {
               SUPPRESS_CLOUD_SAVE = false;
             }
+          } else {
+            CLOUD_SYNC_ERR = (data && data.err) || "Cloud sync failed (HTTP " + res.status + "). Local progress preserved.";
           }
-        } catch (_) { }
+          return data;
+        } catch (syncErr) {
+          CLOUD_SYNC_ERR = "Offline or connection interrupted. Local progress preserved — reconnect to sync.";
+          return { ok: false, err: (syncErr && syncErr.message) || CLOUD_SYNC_ERR };
+        }
       })().finally(() => {
         if (BACKEND_MERGE_IN_FLIGHT === task) BACKEND_MERGE_IN_FLIGHT = null;
       });
@@ -7135,7 +7145,6 @@
 
     function scheduleCloudSave(immediate = false) {
       if (SUPPRESS_CLOUD_SAVE || !U || USER_ROLE !== "student" || typeof GvpFirebase === "undefined") return;
-      if (!isInstitutionalEmailClient(USER_EMAIL)) return;
       if (typeof location !== "undefined" && location.protocol === "file:") return;
       if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
       const run = () => {
@@ -7942,6 +7951,7 @@
         aptmcq: rAptMcq,
         aptleveltest: rAptLevelTest,
         linux: rLinux,
+        profilesetup: rProfileSetup,
         practice: rPractice,
         sqllevels: rSqlLevels,
         sqlsets: rSqlSets,
@@ -7980,6 +7990,7 @@
             foot,
             wireTop,
             go,
+            authFetch,
             uid: U || "",
             userName: USER_NAME || U || "Student",
             setUserName: (v) => { USER_NAME = v; },
@@ -8071,11 +8082,7 @@
           : '') +
         '<div class="err" id="er" role="alert" aria-live="polite" style="text-align:center">' + esc(LOGIN_STATE.err || "") + '</div>' +
         '<p class="gvp-login-note" id="login-policy-note" style="margin-top:6px">' +
-        (LOGIN_ACCESS_MODE === "INSTITUTIONAL_ONLY"
-          ? 'Institutional <b>@bitsathy.ac.in</b> Google Sign-In only. Progress syncs securely across devices.'
-          : (LOGIN_ACCESS_MODE === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
-            ? '<b>@bitsathy.ac.in</b> accounts sign in directly. Personal email users may submit an access request (pending Admin approval).'
-            : 'Sign in with your verified Google account (personal Gmail or institutional). Your progress syncs securely across devices.')) +
+        'Verified personal <b>@gmail.com</b> Google Sign-In only. Institutional, college, and company emails are not permitted. Progress syncs securely across devices.' +
         '</p>' +
         '<div style="display:flex;justify-content:center;margin-top:4px">' +
         '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
@@ -8088,7 +8095,7 @@
         '<button type="button" class="gvp-privacy-x" id="privacy-dialog-x" aria-label="Close privacy details">✕</button>' +
         '</div>' +
         '<ul class="gvp-privacy-list">' +
-        '<li><strong>Authentication &amp; Identity:</strong> Verified Google email address and Firebase UID are used for authentication and account management.</li>' +
+        '<li><strong>Authentication &amp; Identity:</strong> Verified personal @gmail.com address and Firebase UID are used for authentication and account management.</li>' +
         '<li><strong>Firestore Progress Storage:</strong> Learning progress is stored in Cloud Firestore under your Firebase UID.</li>' +
         '<li><strong>Backend Account Retention:</strong> The portal backend retains your verified Google email address for account, progress sync, and session management.</li>' +
         '<li><strong>No Extra Google OAuth Permissions:</strong> The application does not request Gmail inbox, Google Contacts, Drive, or Calendar access.</li>' +
@@ -8209,10 +8216,10 @@
       if ($("adm-pw")) $("adm-pw").oninput = () => { if ($("er") && $("er").textContent) setLoginErr(""); };
 
       const deriveLabel = (user) => {
-        if (!user) return "";
+        if (!user) return "Student";
+        if (user.displayName && String(user.displayName).trim()) return String(user.displayName).trim();
         if (user.name && user.name !== "Student") return user.name;
         if (user.username) return String(user.username);
-        if (user.email) return String(user.email).split("@")[0];
         return "Student";
       };
 
@@ -8220,13 +8227,15 @@
         PENDING_PERSONAL_ACCESS = null;
         U = data.user.uid || data.user.username || data.user.email;
         USER_EMAIL = data.user.email || "";
-        USER_NAME = deriveLabel(data.user) || U;
         USER_ROLE = data.user.role || "student";
+        USER_PROFILE_COMPLETED = (USER_ROLE === "admin") ? true : (data.user.profileCompleted !== false);
+        USER_CREATED_AT = Number(data.user.profileCreatedAt || 0);
+        USER_NAME = USER_PROFILE_COMPLETED ? (deriveLabel(data.user) || "Student") : "Student";
         if (data.loginAccessMode) setClientLoginAccessMode(data.loginAccessMode);
         LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
         LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
         await load();
-        go(USER_ROLE === "admin" ? "adminpanel" : "home");
+        go(USER_ROLE === "admin" ? "adminpanel" : (!USER_PROFILE_COMPLETED ? "profilesetup" : "home"));
       };
 
       if ($("adm-login-form")) {
@@ -8688,6 +8697,59 @@
             if ($("dl-win-status")) $("dl-win-status").textContent = "Use Chrome or Edge \"Install WS Portal\" above for Windows desktop installation.";
           });
       }
+    }
+    function rProfileSetup() {
+      const createdLbl = USER_CREATED_AT
+        ? new Date(USER_CREATED_AT).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" })
+        : new Date().toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
+      app.innerHTML = topbar('<span>STUDENT REGISTRATION</span>') +
+        '<div class="wrap gvp-fade-in" style="max-width:540px;margin:28px auto">' +
+        '<div class="card">' +
+        '<h2 style="margin:0 0 6px">Complete Your Student Profile</h2>' +
+        '<p style="color:var(--mu);font-size:13.5px;margin:0 0 16px">Choose your custom Display Name for WS Portal. You can change it anytime in Student Settings.</p>' +
+        '<form id="ps-form">' +
+        '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px">Verified Gmail Address (Read-Only)</label>' +
+        '<input id="ps-email" type="email" readonly value="' + esc(USER_EMAIL || "") + '" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--mu);margin-bottom:12px">' +
+        '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px" for="ps-display-name">Custom Display Name *</label>' +
+        '<input id="ps-display-name" type="text" required maxlength="40" placeholder="e.g. VIVIN, COBRA, PYTHON, CODE MASTER" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx);margin-bottom:8px">' +
+        '<div style="font-size:12px;color:var(--mu);margin-bottom:12px">Profile Created: <b>' + esc(createdLbl) + '</b></div>' +
+        '<div id="ps-err" class="err" role="alert" style="margin-bottom:10px"></div>' +
+        '<button type="submit" class="btn" id="ps-save-btn" style="width:100%">Save Profile &amp; Continue →</button>' +
+        '</form></div></div>' + foot;
+      wireTop();
+      const form = $("ps-form"), inp = $("ps-display-name"), errEl = $("ps-err"), btn = $("ps-save-btn");
+      if (inp) inp.focus();
+      if (form) form.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const raw = String((inp && inp.value) || "").replace(/\s+/g, " ").trim();
+        if (!raw || raw.length < 2 || raw.length > 40 || /[<>`"'\\/\x00-\x1F\x7F]/.test(raw)) {
+          if (errEl) errEl.textContent = "Display Name must be 2–40 safe characters.";
+          return;
+        }
+        if (errEl) errEl.textContent = "";
+        if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+        try {
+          const r = await authFetch("/api/auth/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ displayName: raw })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok || !d.user) {
+            if (errEl) errEl.textContent = (d && d.err) || "Unable to save profile.";
+            if (btn) { btn.disabled = false; btn.textContent = "Save Profile & Continue →"; }
+            return;
+          }
+          USER_NAME = d.user.displayName || raw;
+          USER_PROFILE_COMPLETED = true;
+          try { if (U) localStorage.setItem("ws_display_name_" + U, USER_NAME); } catch (_) { }
+          DASHBOARD_WELCOME_SHOWN = false;
+          go("home");
+        } catch (_) {
+          if (errEl) errEl.textContent = "Network error while saving profile.";
+          if (btn) { btn.disabled = false; btn.textContent = "Save Profile & Continue →"; }
+        }
+      };
     }
     function rHome() {
       const existingWelcomeToast = $("ws-welcome-toast");
@@ -14759,10 +14821,14 @@
       const applyBootUser = async (usr) => {
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
-        let customDn = "";
-        try { customDn = String(localStorage.getItem("ws_display_name_" + U) || "").trim(); } catch (_) { }
-        USER_NAME = customDn || ((usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : (USER_EMAIL ? USER_EMAIL.split("@")[0] : (U || "Student"))));
         USER_ROLE = usr.role || "student";
+        USER_PROFILE_COMPLETED = (USER_ROLE === "admin") ? true : (usr.profileCompleted !== false);
+        USER_CREATED_AT = Number(usr.profileCreatedAt || 0);
+        let customDn = "";
+        try { customDn = USER_PROFILE_COMPLETED ? String(localStorage.getItem("ws_display_name_" + U) || "").trim() : ""; } catch (_) { }
+        USER_NAME = USER_PROFILE_COMPLETED
+          ? (usr.displayName || customDn || ((usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : "Student")))
+          : "Student";
         await load();
         if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
           await GvpAptExamUI.openAdminDemo({ autoStart: false });
@@ -14777,7 +14843,7 @@
           return;
         }
         if (typeof window !== "undefined") window.__gvpBootDone = true;
-        V = "home";
+        V = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "home";
         render();
       };
       let bootErr = "";
