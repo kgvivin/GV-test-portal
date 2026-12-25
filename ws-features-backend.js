@@ -549,7 +549,42 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
     }
   }
 
-  // 3. Notifications (bell drawer)
+  // 3. Notifications (bell drawer + Admin direct/broadcast notifications)
+  if (req.method === 'POST' && pathname === '/api/admin/notifications') {
+    if (!(await checkAdminAuth(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const title = String(body.title || '').trim();
+    const message = String(body.body != null ? body.body : (body.message || '')).trim();
+    const rawTarget = String(body.targetUid || body.target || 'all').trim();
+    if (!title || !message) {
+      sendJson(res, 400, { ok: false, err: 'Notification title and message are required.' });
+      return true;
+    }
+    let targetUid = 'all';
+    if (rawTarget && rawTarget.toLowerCase() !== 'all') {
+      const cleanEmail = rawTarget.toLowerCase();
+      let u = await db.getAuthUser(cleanEmail).catch(() => null);
+      if (!u) u = await db.getAuthUserByUid(rawTarget).catch(() => null);
+      if (!u) {
+        sendJson(res, 404, { ok: false, err: 'Target student account not found: ' + rawTarget });
+        return true;
+      }
+      targetUid = u.uid || u.email || rawTarget;
+    }
+    const created = await db.createNotification({
+      targetUid,
+      kind: 'admin',
+      title,
+      body: message,
+      meta: { sentBy: 'admin', target: rawTarget || 'all' }
+    });
+    sendJson(res, 200, { ok: true, notification: created, message: targetUid === 'all' ? 'Notification sent to all students.' : `Notification sent to ${rawTarget}.` });
+    return true;
+  }
+
   if (req.method === 'GET' && pathname === '/api/notifications') {
     const sess = await getAuthSession(req);
     if (!sess) {
@@ -594,7 +629,9 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
       const body = await readJsonBody(req);
       const allowedCats = new Set(['Bug', 'Error', 'Suggestion', 'Question', 'Other']);
       const category = allowedCats.has(String(body.category || '')) ? String(body.category) : 'Other';
-      const subject = String(body.subject || '').trim();
+      const section = String(body.section || '').trim().slice(0, 60);
+      const rawSubj = String(body.subject || '').trim();
+      const subject = section ? `[${section}] ${rawSubj || (category + ' Report')}` : (rawSubj || `${category} Report`);
       const message = String(body.message || '').trim();
       if (!message || message.length < 4) {
         sendJson(res, 400, { ok: false, err: 'Please enter a descriptive message (at least 4 characters).' });
@@ -605,10 +642,10 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
         studentEmail: sess.email,
         studentName: sess.name || 'Student',
         category,
-        subject: subject || `${category} Report`,
+        subject,
         message
       });
-      sendJson(res, 200, { ok: true, item: created, message: 'Feedback sent to Admin cleanly.' });
+      sendJson(res, 200, { ok: true, item: created, message: 'Problem report sent to Admin cleanly.' });
       return true;
     }
   }

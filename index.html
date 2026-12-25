@@ -9818,12 +9818,24 @@
         '<div style="margin-top:8px;font-size:13px"><b>Task:</b> ' + esc(q.expectedTask) + '</div>' +
         '</div>';
 
+      const sqlTimerKey = lvNum + ":" + setNum;
+      SQL_LAB_STATE.timers = SQL_LAB_STATE.timers || {};
+      if (!SQL_LAB_STATE.timers[sqlTimerKey] || SQL_LAB_STATE.timers[sqlTimerKey] <= Date.now()) {
+        SQL_LAB_STATE.timers[sqlTimerKey] = Date.now() + 60 * 60000;
+      }
+      const fmtSqlTm = ms => {
+        const rem = Math.max(0, Number.isFinite(ms) ? ms : 60 * 60000);
+        const mins = Math.floor(rem / 60000);
+        const secs = Math.floor(rem / 1000) % 60;
+        return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+      };
+
       app.innerHTML =
         '<div class="exam" id="sqllab-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled("sql" + lvNum) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed("sql" + lvNum) ? 'on' : 'off') + '" data-mob-tab="problem">' +
         '<div class="top"><button type="button" class="btn o top-back" id="sqllab-back">← Sets</button>' +
         '<span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span>' +
         '<span class="logo">WS Portal</span><span>SQL Level ' + lvNum + ' · Set ' + setNum + ' (' + prog.passedCount + '/' + prog.totalQuestions + ' Solved)</span>' +
-        '<div class="sp"></div><button type="button" class="btn o top-desk-only" id="sqllab-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
+        '<div class="sp"></div><b id="sqllab-tm" style="color:var(--ac2);font-size:13px">' + fmtSqlTm(SQL_LAB_STATE.timers[sqlTimerKey] - Date.now()) + '</b><button type="button" class="btn o top-desk-only" id="sqllab-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button>' +
         '<button type="button" class="btn r" id="sqllab-finish">Finish Test</button></div>' +
         secTabsHtml +
         '<div class="ws-sql3-shell">' +
@@ -9857,6 +9869,14 @@
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
       if ($("sqllab-fs-btn")) $("sqllab-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("sqllab-shell"));
+      if (window.__wsSqlTick) clearInterval(window.__wsSqlTick);
+      window.__wsSqlTick = setInterval(() => {
+        if (V !== "sqllab") { clearInterval(window.__wsSqlTick); return; }
+        const tmEl = $("sqllab-tm");
+        if (tmEl && SQL_LAB_STATE.timers && SQL_LAB_STATE.timers[sqlTimerKey]) {
+          tmEl.textContent = fmtSqlTm(SQL_LAB_STATE.timers[sqlTimerKey] - Date.now());
+        }
+      }, 1000);
       const ta = $("code");
       ta.value = SQL_LAB_STATE.drafts[q.id] || "";
       const flushSqlDraft = () => {
@@ -9994,36 +10014,41 @@
       const lg = LANG_BY_KEY[LANG_CUR] || LANG_DEFS[0];
       LANG_CUR = lg.key;
       const niceName = lg.title === "C++" ? "C++" : lg.title[0] + lg.title.slice(1).toLowerCase();
+      const codeLibMap = (P && P._codeLib && typeof P._codeLib === "object") ? P._codeLib : {};
       const roadmapHtml = '<div class="ws-roadmap">' +
         lg.levels.map((lv, idx) => {
           const isBlocked = !!lv.blocked;
           const catObj = CATS[lv.cat] || {};
           const qs = Array.isArray(catObj.qs) ? catObj.qs : [];
-          const setsCount = Math.ceil(qs.length / 2);
-          const pTr = (P && P[lv.cat]) || { done: {} };
-          let solvedSets = 0;
-          for (let s = 1; s <= setsCount; s++) {
-            if (pTr.done && pTr.done[s] != null) solvedSets++;
-          }
+          const pTr = (P && P[lv.cat]) || { done: {}, scores: {} };
+          const isQuestionSolved = (qi) => {
+            const clRec = codeLibMap[lg.lang + ":" + lv.cat + "_q_" + qi];
+            if (clRec && clRec.completionStatus === "Completed") return true;
+            if (pTr.scores && Number(pTr.scores[String(qi)] || 0) >= 60) return true;
+            const sn = Math.floor(qi / 2) + 1;
+            return !!(pTr.done && Number(pTr.done[sn]) >= 90);
+          };
+          let solvedCount = 0;
+          qs.forEach((_, qi) => { if (isQuestionSolved(qi)) solvedCount++; });
           const diffLbl = idx === 0 ? "Easy" : (idx <= 2 ? "Medium" : "Hard");
           const diffCls = "ws-diff-badge ws-diff-" + diffLbl.toLowerCase();
           const lvName = lv.name || ("Level " + (idx + 1));
           const topics = lv.topic || "";
-          const setsHtml = isBlocked
+          const qCardsHtml = isBlocked
             ? '<div class="warn" style="margin:6px 0 0;font-size:12.5px">' + esc(lv.blockedReason || "Runtime Unavailable on Node Serverless.") + '</div>'
-            : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' + Array.from({ length: setsCount }, (_, si) => {
-              const sn = si + 1;
-              const doneSc = pTr.done ? pTr.done[sn] : null;
-              const inProg = !!(pTr.att && pTr.att.l === sn && doneSc == null);
-              const qSlice = [qs[2 * si], qs[2 * si + 1]].filter(Boolean);
-              const qNames = qSlice.map(q => q.title || q.t || "Problem").join(" · ");
+            : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + qs.map((q, qi) => {
+              const sn = Math.floor(qi / 2) + 1;
+              const solved = isQuestionSolved(qi);
+              const inProg = !solved && !!(pTr.att && pTr.att.qs && pTr.att.qs.includes(qi));
+              const qTitle = q.title || q.t || ("Question " + (qi + 1));
+              const qDiff = q.diff || diffLbl;
+              const qDiffCls = "ws-diff-badge ws-diff-" + String(qDiff).toLowerCase();
               return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
-                '<div class="gvp-bar-between"><b>Set ' + sn + ' (' + qSlice.length + ' Programs)</b>' +
-                '<span class="tag ' + (doneSc != null ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '">' + (doneSc != null ? ('Solved ✓ (' + doneSc + '/100)') : (inProg ? 'In Progress' : 'Open')) + '</span></div>' +
-                '<div style="font-size:12.5px;color:var(--mu)">' + esc(qNames || topics) + '</div>' +
+                '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">Question ' + (qi + 1) + ' · ' + esc(qTitle) + '</b>' +
+                '<span class="' + qDiffCls + '" style="flex-shrink:0">' + esc(qDiff) + '</span></div>' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-                '<span style="font-size:11.5px;color:var(--lav-tx)">2 Open Test Cases · Hidden Cases</span>' +
-                '<button type="button" class="btn" data-lv-open="' + esc(lv.cat) + '" data-lv-set="' + sn + '">' + (doneSc != null ? 'Practice Again' : (inProg ? 'Continue' : 'Start Set ' + sn)) + '</button>' +
+                '<span class="tag ' + (solved ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '" style="margin:0">' + (solved ? 'Solved ✓' : (inProg ? 'In Progress' : 'Open')) + '</span>' +
+                '<button type="button" class="btn" data-lv-open-q="' + esc(lv.cat) + '" data-lv-q="' + qi + '" data-lv-set="' + sn + '">' + (solved ? 'Practice Again' : 'Open Question') + '</button>' +
                 '</div></div>';
             }).join("") + '</div>';
           return '<div class="ws-roadmap-lv' + (idx === 0 ? ' open' : '') + '">' +
@@ -10034,16 +10059,16 @@
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<span class="' + diffCls + '">' + diffLbl + '</span>' +
-            '<span class="tag Unlocked" style="margin:0">' + (isBlocked ? 'Runtime Unavailable' : (solvedSets + ' / ' + setsCount + ' Solved')) + '</span>' +
-            '<button type="button" class="btn o" style="padding:5px 10px;font-size:12px" data-lv-cat="' + esc(lv.cat) + '"' + (isBlocked ? ' disabled' : '') + '>All Sets</button>' +
+            '<span class="tag Unlocked" style="margin:0">' + (isBlocked ? 'Runtime Unavailable' : (solvedCount + ' / ' + qs.length + ' Solved')) + '</span>' +
+            '<button type="button" class="btn o" style="padding:5px 10px;font-size:12px" data-lv-cat="' + esc(lv.cat) + '"' + (isBlocked ? ' disabled' : '') + '>All Questions</button>' +
             '</div></div>' +
-            '<div class="ws-roadmap-body">' + setsHtml + '</div></div>';
+            '<div class="ws-roadmap-body">' + qCardsHtml + '</div></div>';
         }).join("") + '</div>';
 
       app.innerHTML = topbar('<span>' + esc(lg.title) + '</span>') +
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-lang-practice">Open Practice Editor</button></div>' +
         '<h2>' + esc(niceName) + ' Programming Roadmap</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">All levels and sets are unlocked. Expand any level below to jump directly into problems.</p>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">All levels and individual questions are unlocked. Select any question directly to open its workspace.</p>' +
         renderCourseVideoBox(lg.video, lg.key) +
         roadmapHtml +
         '</div>' + foot;
@@ -10061,13 +10086,13 @@
         if (!isTrackUnlocked(b.dataset.lvCat)) { modal(trackLockMsg(b.dataset.lvCat, 1), [["OK"]]); return; }
         LVC = b.dataset.lvCat; go("levels", LVC);
       });
-      app.querySelectorAll("[data-lv-open]").forEach(b => b.onclick = () => {
-        const ck = b.dataset.lvOpen;
-        const sn = Number(b.dataset.lvSet || 1);
+      app.querySelectorAll("[data-lv-open-q]").forEach(b => b.onclick = () => {
+        const ck = b.dataset.lvOpenQ;
+        const qi = Number(b.dataset.lvQ || 0);
+        const sn = Number(b.dataset.lvSet || (Math.floor(qi / 2) + 1));
         if (!isTrackUnlocked(ck)) { modal(trackLockMsg(ck, sn), [["OK"]]); return; }
         LVC = ck;
-        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck); }
-        else startAtt(ck, sn);
+        startAtt(ck, sn, { singleQuestion: true, qIdx: qi });
       });
     }
     function rCProg() {
@@ -10137,10 +10162,8 @@
         const ck = b.dataset.cpOpen;
         const qi = b.dataset.cpQ != null ? Number(b.dataset.cpQ) : 0;
         const sn = Number(b.dataset.cpSet || (Math.floor(qi / 2) + 1));
-        const qOff = qi % 2;
         LVC = ck;
-        if (lvStatus(ck, sn) === "In Progress") { CUR = ck; resume(ck, { qOffset: qOff }); }
-        else startAtt(ck, sn, { qOffset: qOff });
+        startAtt(ck, sn, { singleQuestion: true, qIdx: qi });
       });
     }
     function lvStatus(c, l) {
@@ -10151,39 +10174,47 @@
       return "Unlocked";
     }
     function rLevels() {
-      const c = LVC, cat = CATS[c], n = nLv(c);
-      const unit = cat.unit || "Level";
+      const c = LVC, cat = CATS[c];
+      const qs = Array.isArray(cat.qs) ? cat.qs : [];
       const trackOk = isTrackUnlocked(c);
       const backLabel = cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming";
+      const codeLibMap = (P && P._codeLib && typeof P._codeLib === "object") ? P._codeLib : {};
+      const langKey = cat.lang || "c";
+      const pTr = (P && P[c]) || { done: {}, scores: {} };
       let h = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
-      h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + '</p>';
+      h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + ' · All ' + qs.length + ' questions unlocked</p>';
       if (cat.dialectNote) h += '<div class="mob-banner" style="margin-bottom:12px">' + esc(cat.dialectNote) + '</div>';
       if (cat.partialBlockNote) h += '<div class="warn" style="margin-bottom:12px">' + esc(cat.partialBlockNote) + '</div>';
       if (!trackOk) h += '<div class="warn">' + esc(trackLockMsg(c, 1)) + '</div>';
       h += '<div class="lv">';
-      for (let l = 1; l <= n; l++) {
-        if (!ready(c, l)) continue;
-        const s = lvStatus(c, l);
-        const btnTxt = s === "In Progress" ? "Continue" : (s === "Completed" ? "Practice Again" : "Start");
-        const sc = P[c] && P[c].done ? P[c].done[l] : null;
-        h += '<div class="lc"><b>' + unit + ' ' + l + '</b><div style="font-size:11.5px;color:var(--mu);margin-top:4px">' + (sc != null ? ('Solved ✓ · ' + sc + '/100') : '2 Open Test Cases') + '</div>';
-        if (s === "Locked") h += '<button class="btn" disabled style="margin-top:8px">Locked</button>';
-        else h += '<button class="btn" style="margin-top:8px" data-l="' + l + '">' + btnTxt + '</button>';
-        h += '</div>'
-      }
+      qs.forEach((q, qi) => {
+        const sn = Math.floor(qi / 2) + 1;
+        const clRec = codeLibMap[langKey + ":" + c + "_q_" + qi];
+        const solved = !!(clRec && clRec.completionStatus === "Completed") || !!(pTr.scores && Number(pTr.scores[String(qi)] || 0) >= 60) || !!(pTr.done && Number(pTr.done[sn]) >= 90);
+        const qTitle = q.title || q.t || ("Question " + (qi + 1));
+        h += '<div class="lc"><b>Question ' + (qi + 1) + '</b><div style="font-size:12.5px;color:var(--tx);margin-top:4px">' + esc(qTitle) + '</div><div style="font-size:11.5px;color:var(--mu);margin-top:4px">' + (solved ? 'Solved ✓' : 'Open · Ready') + '</div>';
+        h += '<button class="btn" style="margin-top:8px" data-q-open="' + qi + '">' + (solved ? 'Practice Again' : 'Open Question') + '</button>';
+        h += '</div>';
+      });
       app.innerHTML = h + '</div></div>' + foot; wireTop();
       $("bk-cp").onclick = () => { if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); } else go("cprog"); };
       $("bk").onclick = () => go("home");
-      app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const l = +b.dataset.l; if (lvStatus(c, l) === "In Progress") resume(c); else startAtt(c, l) })
+      app.querySelectorAll("[data-q-open]").forEach(b => b.onclick = () => {
+        const qi = Number(b.dataset.qOpen || 0);
+        const sn = Math.floor(qi / 2) + 1;
+        startAtt(c, sn, { singleQuestion: true, qIdx: qi });
+      });
     }
     function startAtt(c, l) {
       if (!isTrackUnlocked(c)) {
         modal(trackLockMsg(c, l), [["OK"]]);
         return;
       }
-      const q = [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
       const argOpt = arguments[2] || {};
-      const qOffset = Math.max(0, Math.min(Math.max(0, q.length - 1), Number(argOpt.qOffset || 0)));
+      const q = (argOpt.singleQuestion && argOpt.qIdx != null && CATS[c].qs[argOpt.qIdx])
+        ? [Number(argOpt.qIdx)]
+        : [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
+      const qOffset = argOpt.singleQuestion ? 0 : Math.max(0, Math.min(Math.max(0, q.length - 1), Number(argOpt.qOffset || 0)));
       P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: qOffset, end: Date.now() + 30 * 60000 };
       save();
       if (window.GvpSound) GvpSound.play("open");
@@ -10800,9 +10831,12 @@
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
       const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · " + unit + " " + att.l + " · Program " + (att.cur + 1) + " of " + att.qs.length + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
+      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><b id="tm" style="color:var(--ac2)">' + fmtTm(att.end - Date.now()) + '</b><button type="button" class="btn r" id="fin">Finish Test</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
-        '<div class="split"><div class="pl"><div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + '</span></div>' +
+        '<div class="split"><div class="pl">' +
+        (att.qs.length > 1
+          ? '<div class="tabs" style="margin-bottom:10px">' + att.qs.map((_, i) => '<button type="button" data-q="' + i + '" class="' + (i === att.cur ? "on" : "") + '">Question ' + (i + 1) + "</button>").join("") + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button type="button" class="btn o" id="prevq"' + (att.cur === 0 ? " disabled" : "") + '>← Previous Question</button><button type="button" class="btn" id="nextq"' + (att.cur >= att.qs.length - 1 ? " disabled" : "") + '>Next Question →</button><span style="align-self:center;color:var(--mu);font-size:13px">Question ' + (att.cur + 1) + " of " + att.qs.length + '</span></div>'
+          : '') +
         '<div class="ws-q-meta-row"><h2 style="margin:0">' + esc(q.t) + '</h2><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="ws-star-btn' + (window.GvpLearnBoost && GvpLearnBoost.isBookmarked(U, c + ":" + qi) ? ' on' : '') + '" id="ex-bookmark" aria-label="Bookmark question" title="Bookmark question">★</button><span class="tag Unlocked" style="margin:0">LEVEL ' + esc(String(lvId)) + '</span><span class="tag ' + (diffLabel === "Easy" ? "Completed" : "InProgress") + '" style="margin:0">' + esc(diffLabel.toUpperCase()) + '</span></div></div>' +
         (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + '<h3 style="margin-top:14px">Sample Test Cases</h3>' + open + '<div id="rs" style="margin-top:10px">' + resBox(rs, T.hd.length) + "</div>" + hintHtml + "</div>" +
         '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div>' +
@@ -11046,6 +11080,7 @@
         modal("Reset code in the current editor? Saved Code Library snippets and completed progress will not be deleted.", [["Cancel", null, "o"], ["Reset Code", doClearExam, "r"]]);
       };
       $("sub").onclick = () => submitQ();
+      if ($("ex-report-btn")) $("ex-report-btn").onclick = () => { flushCurrentQ(); go("contact"); };
       if ($("ex-fs-btn")) $("ex-fs-btn").onclick = () => window.GvpFullscreen && GvpFullscreen.toggle($("exam-shell"));
       app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { flushCurrentQ(); att.cur = +b.dataset.q; save(); render(); });
       if ($("prevq")) $("prevq").onclick = () => { if (att.cur > 0) { flushCurrentQ(); att.cur--; save(); render(); } };

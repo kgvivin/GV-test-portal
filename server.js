@@ -431,6 +431,7 @@ async function requestHandler(req, res) {
       reqUrl.pathname.startsWith('/api/admin/announcements') ||
       reqUrl.pathname === '/api/notifications' ||
       reqUrl.pathname === '/api/notifications/read' ||
+      reqUrl.pathname === '/api/admin/notifications' ||
       reqUrl.pathname === '/api/feedback' ||
       reqUrl.pathname === '/api/admin/feedback' ||
       reqUrl.pathname === '/api/admin/feedback/reply' ||
@@ -439,6 +440,12 @@ async function requestHandler(req, res) {
       reqUrl.pathname === '/api/admin/questions/delete' ||
       reqUrl.pathname === '/api/admin/pdf-import'
     ) {
+      if (req.method === 'POST' && reqUrl.pathname === '/api/feedback') {
+        if (!checkRateLimit(req, 'feedback', 10, 60000)) {
+          sendJson(res, 429, { ok: false, err: 'Too many problem reports submitted. Please wait a minute and try again.' });
+          return;
+        }
+      }
       const handled = await handleWsFeaturesRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }

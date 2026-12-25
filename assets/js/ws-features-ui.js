@@ -248,26 +248,47 @@
       '</div>';
   }
 
+  function fmtNotifTime(ts) {
+    var n = Number(ts || 0);
+    if (!n) return '';
+    try {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(new Date(n));
+    } catch (_) {
+      return new Date(n).toLocaleString();
+    }
+  }
+
   function renderBellPopoverHtml(esc) {
     var tab = uiState.bellTab || 'messages';
-    var msgs = (uiState.notifications || []).filter(function (n) { return n.kind !== 'announcement'; });
+    var msgs = (uiState.notifications || []).slice();
     var anns = uiState.announcements || [];
     var itemsHtml = '';
     if (tab === 'messages') {
       itemsHtml = msgs.length
         ? msgs.map(function (m) {
-          return '<div class="tc" style="margin:0 0 8px;border-left:3px solid ' + (m.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
-            '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + esc(m.title) + '</b><span style="font-size:11px;color:var(--mu)">' + (m.readAt ? 'Read' : 'New') + '</span></div>' +
-            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(m.body) + '</div>' +
+          var tsLbl = fmtNotifTime(m.createdAt);
+          return '<div class="tc" data-notif-read="' + esc(m.id) + '" style="margin:0 0 8px;cursor:pointer;border-left:3px solid ' + (m.readAt ? 'var(--bd)' : 'var(--lav)') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>' + esc(m.title || 'Notification') + '</b><span style="font-size:11px;color:' + (m.readAt ? 'var(--mu)' : 'var(--lav-tx)') + ';font-weight:700">' + (m.readAt ? 'Read' : 'New') + '</span></div>' +
+            '<div style="font-size:12.5px;color:var(--tx);margin-top:4px;white-space:pre-wrap">' + esc(m.body || '') + '</div>' +
+            (tsLbl ? '<div style="font-size:11px;color:var(--mu);margin-top:4px">' + esc(tsLbl) + '</div>' : '') +
             '</div>';
         }).join('')
-        : '<div style="font-size:12.5px;color:var(--mu);padding:8px 0">No direct messages from Admin yet. Submit questions or reports via <b>Contact Admin</b>.</div>';
+        : '<div style="font-size:12.5px;color:var(--mu);padding:8px 0">No notifications yet.</div>';
     } else {
       itemsHtml = anns.length
         ? anns.map(function (a) {
+          var tsLbl = fmtNotifTime(a.updatedAt || a.createdAt);
           return '<div class="tc" style="margin:0 0 8px;border-left:3px solid var(--lav)">' +
-            '<b>' + esc(a.title) + '</b>' +
-            '<div style="font-size:12.5px;color:var(--mu);margin-top:4px">' + esc(a.message) + '</div>' +
+            '<b>' + esc(a.title || 'Announcement') + '</b>' +
+            '<div style="font-size:12.5px;color:var(--tx);margin-top:4px;white-space:pre-wrap">' + esc(a.message || '') + '</div>' +
+            (tsLbl ? '<div style="font-size:11px;color:var(--mu);margin-top:4px">' + esc(tsLbl) + '</div>' : '') +
             '</div>';
         }).join('')
         : '<div style="font-size:12.5px;color:var(--mu);padding:8px 0">No active portal announcements.</div>';
@@ -281,9 +302,9 @@
       '<button type="button" class="adm-tab' + (tab === 'messages' ? ' on' : '') + '" data-bell-tab="messages">My Messages (' + msgs.length + ')</button>' +
       '<button type="button" class="adm-tab' + (tab === 'announcements' ? ' on' : '') + '" data-bell-tab="announcements">Announcements (' + anns.length + ')</button>' +
       '</div>' +
-      '<div>' + itemsHtml + '</div>' +
+      '<div style="max-height:300px;overflow-y:auto">' + itemsHtml + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">' +
-      '<button type="button" class="btn o" id="ws-bell-contact" style="padding:5px 10px;font-size:12px">Contact Admin</button>' +
+      '<button type="button" class="btn o" id="ws-bell-contact" style="padding:5px 10px;font-size:12px">Report a Problem</button>' +
       '<button type="button" class="btn o" id="ws-bell-close" style="padding:5px 10px;font-size:12px">Close</button>' +
       '</div></div>';
   }
@@ -365,6 +386,32 @@
         pop.querySelectorAll('[data-bell-tab]').forEach(function (b) {
           b.onclick = function () {
             uiState.bellTab = b.dataset.bellTab;
+            renderPop();
+          };
+        });
+        pop.querySelectorAll('[data-notif-read]').forEach(function (card) {
+          card.onclick = async function () {
+            var nid = card.dataset.notifRead;
+            var item = (uiState.notifications || []).find(function (n) { return n.id === nid; });
+            if (!item || item.readAt) return;
+            var r = await ctx.authFetch('/api/notifications/read', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: nid })
+            }).catch(function () { return null; });
+            var d = r ? await r.json().catch(function () { return null; }) : null;
+            if (d && d.ok && Array.isArray(d.notifications)) {
+              uiState.notifications = d.notifications;
+              uiState.unreadCount = Number(d.unreadCount || 0);
+            } else {
+              item.readAt = Date.now();
+              uiState.unreadCount = (uiState.notifications || []).filter(function (n) { return !n.readAt; }).length;
+            }
+            var badge = document.getElementById('ws-bell-badge');
+            if (badge) {
+              if (uiState.unreadCount > 0) badge.textContent = uiState.unreadCount > 9 ? '9+' : String(uiState.unreadCount);
+              else badge.style.display = 'none';
+            }
             renderPop();
           };
         });
@@ -614,29 +661,32 @@
       }).join('')
       : '<p style="color:var(--mu);font-size:13px;margin:6px 0 0">No feedback tickets submitted yet.</p>';
 
-    app.innerHTML = ctx.topbar('<span>CONTACT ADMIN &amp; FEEDBACK</span>') +
+    app.innerHTML = ctx.topbar('<span>CONTACT ADMIN &amp; REPORT PROBLEM</span>') +
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="ct-back">← Home</button></div>' +
       '<div class="card gvp-panel">' +
-      '<h2 style="margin:0 0 6px">Contact Portal Admin</h2>' +
-      '<p style="color:var(--mu);font-size:13.5px;margin:0 0 12px">Report bugs, test-case errors, question clarifications, or improvement suggestions using your verified <b>' + esc(ctx.userEmail || 'institutional') + '</b> account.</p>' +
-      '<div id="ct-status"></div>' +
+      '<h2 style="margin:0 0 6px">Report a Problem / Contact Admin</h2>' +
+      '<p style="color:var(--mu);font-size:13.5px;margin:0 0 12px">Report bugs, wrong test outputs, question clarifications, or suggestions using your verified <b>' + esc(ctx.userEmail || 'institutional') + '</b> account.</p>' +
+      '<div id="ct-status">' + (uiState.fbJustSent ? '<div class="mob-banner" style="margin-bottom:10px">Problem report submitted to Admin ✓</div>' : '') + '</div>' +
       '<div class="pln-row">' +
-      '<select id="ct-cat"><option value="Bug">Bug</option><option value="Error">Error</option><option value="Suggestion">Suggestion</option><option value="Question">Question</option><option value="Other">Other</option></select>' +
+      '<select id="ct-section"><option value="C Programming">C Programming</option><option value="C++">C++</option><option value="Python">Python</option><option value="Java">Java</option><option value="SQL Lab">SQL Lab</option><option value="Aptitude">Aptitude</option><option value="Linux">Linux</option><option value="Code Library">Code Library</option><option value="Notifications / UI">Notifications / UI</option><option value="Other">Other</option></select>' +
+      '<select id="ct-cat"><option value="Bug">Bug</option><option value="Error">Output / Test Error</option><option value="Question">Question Issue</option><option value="Suggestion">Suggestion</option><option value="Other">Other</option></select>' +
       '<input id="ct-subj" type="text" placeholder="Short subject / question ID">' +
       '</div>' +
-      '<textarea id="ct-msg" rows="4" placeholder="Describe the issue, question, or feedback clearly..." style="width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
-      '<div style="margin-top:10px"><button type="button" class="btn" id="ct-send">Send Feedback</button></div>' +
+      '<textarea id="ct-msg" rows="4" placeholder="Describe the issue, expected vs actual output, or feedback clearly..." style="width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+      '<div style="margin-top:10px"><button type="button" class="btn" id="ct-send">Submit Report</button></div>' +
       '</div>' +
       '<div class="card gvp-panel" style="margin-top:16px">' +
-      '<h3 style="margin:0 0 6px">My Submitted Tickets</h3>' + historyHtml +
+      '<h3 style="margin:0 0 6px">My Submitted Reports</h3>' + historyHtml +
       '</div></div>' + ctx.foot;
 
+    uiState.fbJustSent = false;
     ctx.wireTop();
     var bk = document.getElementById('ct-back');
     if (bk) bk.onclick = function () { ctx.go('home'); };
     var sendB = document.getElementById('ct-send');
     if (sendB) sendB.onclick = async function () {
+      var section = (document.getElementById('ct-section') || {}).value || 'Other';
       var cat = (document.getElementById('ct-cat') || {}).value || 'Other';
       var subj = ((document.getElementById('ct-subj') || {}).value || '').trim();
       var msg = ((document.getElementById('ct-msg') || {}).value || '').trim();
@@ -649,17 +699,18 @@
       var r = await ctx.authFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category: cat, subject: subj, message: msg })
+        body: JSON.stringify({ section: section, category: cat, subject: subj, message: msg })
       });
       var d = await r.json().catch(function () { return {}; });
       sendB.disabled = false;
       if (r.ok && d.ok) {
         playSound('pass');
+        uiState.fbJustSent = true;
         uiState.fbItems.unshift(d.item);
         renderContactScreen(ctx);
       } else {
         playSound('error');
-        if (stEl) stEl.innerHTML = '<div class="warn" style="margin-bottom:10px">' + esc(d.err || 'Failed to send feedback.') + '</div>';
+        if (stEl) stEl.innerHTML = '<div class="warn" style="margin-bottom:10px">' + esc(d.err || 'Failed to send report.') + '</div>';
       }
     };
   }
@@ -773,7 +824,17 @@
           '<p style="margin:6px 0 0;font-size:13px;color:var(--mu)">' + esc(a.message) + '</p>' +
           '</div>';
       }).join('');
-      return '<div class="card"><h2>Publish Announcements</h2>' +
+      return '<div class="card"><h2>Send Student Notification</h2>' +
+        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Send a direct notification to all students or a specific student email/UID. Full title, message, and timestamp appear in the Notification Bell.</p>' +
+        '<div id="adm-notif-msg"></div>' +
+        '<div class="pln-row">' +
+        '<input id="adm-notif-target" placeholder="Target: all (or student@bitsathy.ac.in)" value="all">' +
+        '<input id="adm-notif-title" placeholder="Notification Title">' +
+        '<button type="button" class="btn" id="adm-notif-send">Send Notification</button>' +
+        '</div>' +
+        '<textarea id="adm-notif-body" rows="2" placeholder="Write notification message..." style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+        '</div>' +
+        '<div class="card" style="margin-top:16px"><h2>Publish Announcements</h2>' +
         '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Published announcements appear in the top dismissible bar and notify students in the Notification Bell.</p>' +
         '<div id="adm-ann-msg"></div>' +
         '<div class="pln-row"><input id="adm-ann-title" placeholder="Announcement Title"><button type="button" class="btn" id="adm-ann-pub">Publish Announcement</button></div>' +
@@ -883,6 +944,34 @@
   }
 
   function wireAdminExtraHandlers(admFetch, rerender) {
+    var escHtml = function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]);
+      });
+    };
+    var sendNotifBtn = document.getElementById('adm-notif-send');
+    if (sendNotifBtn) sendNotifBtn.onclick = async function () {
+      var target = ((document.getElementById('adm-notif-target') || {}).value || 'all').trim();
+      var title = ((document.getElementById('adm-notif-title') || {}).value || '').trim();
+      var bodyTxt = ((document.getElementById('adm-notif-body') || {}).value || '').trim();
+      var msgEl = document.getElementById('adm-notif-msg');
+      sendNotifBtn.disabled = true;
+      var r = await admFetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUid: target || 'all', title: title, body: bodyTxt })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      sendNotifBtn.disabled = false;
+      if (r.ok && d.ok) {
+        if (document.getElementById('adm-notif-title')) document.getElementById('adm-notif-title').value = '';
+        if (document.getElementById('adm-notif-body')) document.getElementById('adm-notif-body').value = '';
+        if (msgEl) msgEl.innerHTML = '<div class="mob-banner" style="margin-bottom:8px">' + escHtml(d.message || 'Notification sent ✓') + '</div>';
+      } else {
+        if (msgEl) msgEl.innerHTML = '<div class="warn" style="margin-bottom:8px">' + escHtml((d && d.err) || 'Failed to send notification.') + '</div>';
+      }
+    };
+
     var pubBtn = document.getElementById('adm-ann-pub');
     if (pubBtn) pubBtn.onclick = async function () {
       var title = ((document.getElementById('adm-ann-title') || {}).value || '').trim();

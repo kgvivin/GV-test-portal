@@ -1748,15 +1748,33 @@ async function createNotification(entry) {
   return id;
 }
 
+async function getBroadcastReadMap(uid) {
+  const cleanUid = normalizeStorageKey(uid || '');
+  if (!cleanUid) return {};
+  const rec = await getPortalMeta('notif_read_' + cleanUid, null);
+  return (rec && typeof rec === 'object' && !Array.isArray(rec)) ? rec : {};
+}
+
+async function setBroadcastReadMap(uid, map) {
+  const cleanUid = normalizeStorageKey(uid || '');
+  if (!cleanUid) return;
+  await setPortalMeta('notif_read_' + cleanUid, map || {});
+}
+
 async function listNotificationsForStudent(uid) {
   await ensureDbReady();
   const rows = await getAll(
     "SELECT * FROM ws_notifications WHERE target_uid = $1 OR target_uid = 'all' ORDER BY created_at DESC LIMIT 80",
     [String(uid || '')]
   );
+  const broadcastReadMap = await getBroadcastReadMap(uid);
   return rows.map(r => {
     let meta = {};
     try { meta = JSON.parse(r.meta || '{}'); } catch (_) { }
+    const isBroadcast = String(r.target_uid || '') === 'all';
+    const readAt = isBroadcast
+      ? (broadcastReadMap[r.id] ? Number(broadcastReadMap[r.id]) : null)
+      : (r.read_at ? Number(r.read_at) : null);
     return {
       id: r.id,
       targetUid: r.target_uid,
@@ -1764,7 +1782,7 @@ async function listNotificationsForStudent(uid) {
       title: r.title,
       body: r.body,
       meta,
-      readAt: r.read_at ? Number(r.read_at) : null,
+      readAt,
       createdAt: Number(r.created_at || 0)
     };
   });
@@ -1773,16 +1791,38 @@ async function listNotificationsForStudent(uid) {
 async function markNotificationsRead(uid, notifId) {
   await ensureDbReady();
   const now = Date.now();
+  const uidStr = String(uid || '');
   if (notifId) {
-    await execSql(
-      "UPDATE ws_notifications SET read_at = $1 WHERE id = $2 AND (target_uid = $3 OR target_uid = 'all')",
-      [now, String(notifId), String(uid || '')]
-    );
+    const idStr = String(notifId);
+    const row = await getOne('SELECT id, target_uid FROM ws_notifications WHERE id = $1', [idStr]);
+    if (!row) return true;
+    if (String(row.target_uid || '') === 'all') {
+      const readMap = await getBroadcastReadMap(uidStr);
+      readMap[idStr] = now;
+      await setBroadcastReadMap(uidStr, readMap);
+    } else if (String(row.target_uid || '') === uidStr) {
+      await execSql(
+        'UPDATE ws_notifications SET read_at = $1 WHERE id = $2 AND target_uid = $3',
+        [now, idStr, uidStr]
+      );
+    }
   } else {
     await execSql(
-      "UPDATE ws_notifications SET read_at = $1 WHERE (target_uid = $2 OR target_uid = 'all') AND read_at IS NULL",
-      [now, String(uid || '')]
+      'UPDATE ws_notifications SET read_at = $1 WHERE target_uid = $2 AND read_at IS NULL',
+      [now, uidStr]
     );
+    const bRows = await getAll("SELECT id FROM ws_notifications WHERE target_uid = 'all' ORDER BY created_at DESC LIMIT 80");
+    if (bRows.length) {
+      const readMap = await getBroadcastReadMap(uidStr);
+      let changed = false;
+      for (const r of bRows) {
+        if (!readMap[r.id]) {
+          readMap[r.id] = now;
+          changed = true;
+        }
+      }
+      if (changed) await setBroadcastReadMap(uidStr, readMap);
+    }
   }
   return true;
 }
