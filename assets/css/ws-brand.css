@@ -1568,6 +1568,7 @@ body.dark::after {
   opacity: 0.024;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.8'/%3E%3C/svg%3E");
 }
+
 #ws-scroll-progress {
   position: fixed;
   top: 0;
@@ -1583,6 +1584,7 @@ body.dark::after {
 
 /* Desktop Pointer Spotlight on Cards */
 @media (hover: hover) and (pointer: fine) {
+
   .gvp-course-card,
   .ws-qa-card {
     background-image: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(0, 229, 255, 0.08), transparent 65%);
@@ -1593,6 +1595,7 @@ body.dark::after {
 .ws-mob-code-bar {
   display: none;
 }
+
 @media (max-width: 767px) {
   .ws-mob-code-bar {
     display: flex;
@@ -1605,6 +1608,7 @@ body.dark::after {
     background: var(--c2);
     -webkit-overflow-scrolling: touch;
   }
+
   .ws-mob-code-bar button {
     flex: 0 0 auto;
     min-width: 36px;
@@ -2163,6 +2167,54 @@ body.ws-reduce-motion *::after {
 body.ws-no-anim .ws-bg-blobs,
 body.ws-reduce-motion .ws-bg-blobs {
   display: none !important;
+}
+
+/* Unified Output Box & Bottom Error Drawer (No Right-Side Error Box) */
+.ed-layout.has-diag {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.ws-out-box {
+  background: #0f1115;
+  border-color: #252a36;
+}
+.ws-out-box #out {
+  color: #34d399;
+}
+.ws-err-drawer {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #181b20;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  border-left: 3px solid #f59e0b;
+  animation: wsErrSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ws-jump-err-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-jump-err-chip:hover {
+  background: rgba(245, 158, 11, 0.26);
+}
+@keyframes wsErrSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes wsErrPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.15); }
+}
+#errband.ws-err-pulse {
+  animation: wsErrPulse 0.9s ease 2;
 }
 
 @media (prefers-reduced-motion: reduce) {

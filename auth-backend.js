@@ -1660,8 +1660,8 @@ async function handleAdminActivityRoute(req, reqUrl, res, sendJson, isAdminAutho
       return true;
     }
     const targetUser = await db.getAuthUserByUid(targetUid);
-    if (!targetUser || !isInstitutionalBitsathyEmail(targetUser.email)) {
-      sendJson(res, 404, { ok: false, err: 'Target student account must be an authenticated @bitsathy.ac.in account.' });
+    if (!targetUser || (!isPersonalGmailEmail(targetUser.email) && !isInstitutionalBitsathyEmail(targetUser.email))) {
+      sendJson(res, 404, { ok: false, err: 'Target student account must be an authenticated @gmail.com or legacy student account.' });
       return true;
     }
     const migration = await db.migrateStudentRecordsToUid(sourceKey, targetUid);

@@ -476,6 +476,7 @@
           if (p) p.remove();
         };
         if (yBtn) yBtn.onclick = function () {
+          playSound('click');
           uiState.popOpen = null;
           ctx.doLogout();
         };

@@ -520,9 +520,10 @@
     var buckets = {};
     CONCEPT_GROUPS.forEach(function (g) { buckets[g.id] = []; });
     var ordered = filtered.slice().sort(function (a, b) {
-      var ca = Number(a.createdAt || a.updatedAt || 0);
-      var cb = Number(b.createdAt || b.updatedAt || 0);
-      if (ca !== cb) return ca - cb;
+      var na = String(a.programName || a.programKey || '').trim();
+      var nb = String(b.programName || b.programKey || '').trim();
+      var cmp = na.localeCompare(nb, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
       return String(a.programKey || '').localeCompare(String(b.programKey || ''));
     });
     ordered.forEach(function (item) {
