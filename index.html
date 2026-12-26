@@ -4380,6 +4380,14 @@
   </div>
   <script>
     (function () {
+      window.__wsDeferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__wsDeferredInstallPrompt = e;
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__wsDeferredInstallPrompt = null;
+      });
       window.__gvpBootDone = false;
       var showBootErr = function (msg) {
         if (window.__gvpBootDone) return;
@@ -15032,17 +15040,21 @@
       } catch (_) { return false; }
     }
     function canInstallPwa() {
-      if (isPwaStandalone()) return false;
-      return !!deferredInstallPrompt;
+      return !isPwaStandalone();
     }
     if (typeof window !== "undefined" && window.addEventListener) {
+      if (window.__wsDeferredInstallPrompt && !deferredInstallPrompt) {
+        deferredInstallPrompt = window.__wsDeferredInstallPrompt;
+      }
       window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
+        window.__wsDeferredInstallPrompt = e;
         if (U && V === "home") rHome();
       });
       window.addEventListener("appinstalled", () => {
         deferredInstallPrompt = null;
+        window.__wsDeferredInstallPrompt = null;
         if (U && V === "home") rHome();
       });
       if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:") && !window.__gvpSwRegistered) {
@@ -15054,19 +15066,28 @@
       const btn = $("pwa-install-btn");
       if (btn) btn.setAttribute("aria-disabled", "true");
       try {
-        if (typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function") {
-          await navigator.install();
+        const promptEvent = deferredInstallPrompt || window.__wsDeferredInstallPrompt;
+        if (promptEvent) {
           deferredInstallPrompt = null;
-          if (U && V === "home") rHome();
-          return;
-        }
-        if (deferredInstallPrompt) {
-          const promptEvent = deferredInstallPrompt;
-          deferredInstallPrompt = null;
+          window.__wsDeferredInstallPrompt = null;
           await promptEvent.prompt();
           await promptEvent.userChoice.catch(() => ({}));
           if (U && V === "home") rHome();
+          return;
         }
+        if (typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function") {
+          await navigator.install();
+          deferredInstallPrompt = null;
+          window.__wsDeferredInstallPrompt = null;
+          if (U && V === "home") rHome();
+          return;
+        }
+        const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+        const isIos = /iPad|iPhone|iPod/i.test(ua);
+        const hintHtml = isIos
+          ? '<div style="text-align:left"><b>Install WS Portal on iPhone / iPad</b><p style="margin:6px 0 0;color:var(--mu)">Tap the <b>Share (□↑)</b> button in Safari and select <b>Add to Home Screen</b>.</p></div>'
+          : '<div style="text-align:left"><b>Install WS Portal App</b><p style="margin:6px 0 0;color:var(--mu)">Click the <b>Install (⊕)</b> icon in your browser address bar, or open the browser <b>⋮ Menu → Install Way to Success Portal</b> (or <b>Add to Home Screen</b> on Android).</p></div>';
+        modal(hintHtml, [["OK", null, ""]]);
       } catch (_) {
       } finally {
         if (btn) btn.removeAttribute("aria-disabled");
