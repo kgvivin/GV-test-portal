@@ -14877,18 +14877,12 @@
         if (document.documentElement) document.documentElement.classList.add("gvp-login-html");
         if (document.body) document.body.classList.add("gvp-login-view");
       }
-      if (app) {
-        app.innerHTML =
-          '<div class="gvp-login-screen"><div class="card login" style="text-align:center">' +
-          '<div style="text-align:center;margin-bottom:8px"><img src="/assets/images/ws-logo.svg" alt="WS Portal Logo" width="44" height="44" style="border-radius:10px"></div>' +
-          '<div class="gvp-brand-eyebrow" style="text-align:center">WS Portal</div>' +
-          '<div class="gvp-loader" role="status" aria-label="Loading"></div>' +
-          '<p class="gvp-tagline" id="gvp-boot-status" style="margin:4px 0">Loading Way to Success Portal...</p>' +
-          '<div id="gvp-boot-retry" style="display:none;margin-top:12px"><button type="button" class="btn" id="gvp-boot-retry-btn">Retry Connection</button></div>' +
-          '</div></div>';
-        if ($("gvp-boot-retry-btn")) $("gvp-boot-retry-btn").onclick = () => location.reload();
-      }
+      if (typeof window !== "undefined") window.__gvpBootDone = true;
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
+      LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
+      render();
       const applyBootUser = async (usr) => {
+        if (U) return;
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
         USER_ROLE = usr.role || "student";
@@ -14912,12 +14906,11 @@
           await openAptLevelTest(activeExamLv);
           return;
         }
-        if (typeof window !== "undefined") window.__gvpBootDone = true;
         V = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "home";
         render();
       };
       let bootErr = "";
-      const fetchWithTimeout = async (url, opts, timeoutMs = 65000) => {
+      const fetchWithTimeout = async (url, opts, timeoutMs = 3000) => {
         const targetUrl = wsApiUrl(url);
         if (typeof AbortController === "undefined") return fetch(targetUrl, opts);
         const ctrl = new AbortController();
@@ -14928,20 +14921,11 @@
           clearTimeout(timer);
         }
       };
-      const fetchWithRetry = async (url, opts, timeoutMs = 65000, maxRetries = 2) => {
+      const fetchWithRetry = async (url, opts, timeoutMs = 3000, maxRetries = 0) => {
         let lastErr = null;
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          if (attempt > 0) {
-            const stEl = $("gvp-boot-status");
-            if (stEl) stEl.textContent = `Waking up server... retrying (${attempt}/${maxRetries})`;
-            await new Promise((r) => setTimeout(r, 1200 * attempt));
-          }
           try {
-            const res = await fetchWithTimeout(url, opts, timeoutMs);
-            if (res && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
-              continue;
-            }
-            return res;
+            return await fetchWithTimeout(url, opts, timeoutMs);
           } catch (err) {
             lastErr = err;
             if (attempt >= maxRetries) throw err;
@@ -14952,8 +14936,8 @@
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
           const [policyRes, meRes] = await Promise.allSettled([
-            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 8000, 0),
-            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 15000, 1)
+            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 2500, 0),
+            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 3000, 0)
           ]);
           if (policyRes.status === "fulfilled" && policyRes.value) {
             const pd = await policyRes.value.json().catch(() => ({}));
@@ -14966,9 +14950,6 @@
               await applyBootUser(d.user);
               return;
             }
-          } else if (meRes.status === "rejected" && meRes.reason && meRes.reason.name === "AbortError") {
-            if ($("gvp-boot-retry")) $("gvp-boot-retry").style.display = "block";
-            bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
           }
 
           let hasRedirectPending = false;
@@ -14983,7 +14964,7 @@
           if (hasRedirectPending && typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
             const redir = await Promise.race([
               GvpFirebase.consumeRedirectResult(),
-              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 4000))
+              new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 3500))
             ]);
             if (redir && redir.ok && redir.idToken) {
               const fbRes = await fetchWithRetry("/api/auth/firebase", {
@@ -14995,7 +14976,7 @@
                   displayName: (redir.user && redir.user.name) || "",
                   remember: true
                 })
-              }, 30000, 1);
+              }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -15007,7 +14988,7 @@
             }
           }
 
-          if (!justLoggedOut && typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
+          if (!justLoggedOut && !U && typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
             const idToken = await GvpFirebase.getCurrentIdToken(false, { accessMode: LOGIN_ACCESS_MODE });
             if (idToken) {
               const fbRes = await fetchWithRetry("/api/auth/firebase", {
@@ -15015,7 +14996,7 @@
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idToken, remember: true })
-              }, 30000, 1);
+              }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -15029,7 +15010,7 @@
           }
         } catch (err) {
           if (err && err.name === "AbortError") {
-            bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
+            bootErr = "Server is waking up or connection timed out. Please tap Continue with Google.";
           }
         }
       }
@@ -15038,10 +15019,10 @@
         await GvpAptExamUI.openAdminDemo({ autoStart: false });
         return;
       }
-      if (typeof window !== "undefined") window.__gvpBootDone = true;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
-      LOGIN_STATE = { mode: "login", err: bootErr, msg: "", busy: false };
-      render();
+      if (bootErr && V === "login" && !U) {
+        LOGIN_STATE.err = bootErr;
+        render();
+      }
     }
     let deferredInstallPrompt = null;
     function isPwaStandalone() {

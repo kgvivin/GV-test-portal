@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ws-portal-v48';
+const CACHE_NAME = 'ws-portal-v49';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -76,15 +76,18 @@ self.addEventListener('fetch', (event) => {
 
   if (isAppShell) {
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then((res) => {
-          if (isSafeCacheableResponse(res)) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
+      caches.match(req).then((cached) => {
+        const net = fetch(req, { cache: 'no-cache' })
+          .then((res) => {
+            if (isSafeCacheableResponse(res)) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || net;
+      })
     );
     return;
   }
