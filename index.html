@@ -33,6 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws30" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -2529,8 +2530,8 @@
       padding: 22px 26px 18px;
       height: auto;
       background: rgba(16, 18, 28, .82);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
       border: 1px solid rgba(143, 114, 255, .24);
       border-top: 3px solid #8f72ff;
       border-radius: 18px;
@@ -3812,7 +3813,7 @@
       gap: 10px;
       padding: 10px 18px;
       flex-wrap: nowrap;
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(6px);
       background: color-mix(in srgb, var(--c1) 86%, transparent)
     }
 
@@ -8114,8 +8115,9 @@
         '<p class="gvp-login-note" id="login-policy-note" style="margin-top:6px">' +
         'Verified personal <b>@gmail.com</b> Google Sign-In only. Institutional, college, and company emails are not permitted. Progress syncs securely across devices.' +
         '</p>' +
-        '<div style="display:flex;justify-content:center;margin-top:4px">' +
+        '<div style="display:flex;justify-content:center;gap:12px;align-items:center;margin-top:4px;flex-wrap:wrap">' +
         '<button type="button" class="gvp-privacy-link" id="privacy-details-btn">Privacy Details</button>' +
+        (!isPwaStandalone() ? '<button type="button" class="gvp-privacy-link" id="login-pwa-install-btn">Install App</button>' : '') +
         '</div>' +
         '</div>' + loginFoot +
         '<dialog id="privacy-dialog" class="gvp-privacy-dialog" closedby="any" aria-labelledby="privacy-dialog-title">' +
@@ -8158,6 +8160,7 @@
 
       // Smooth modal open/close transitions (with graceful top-layer fallback)
       const privacyDlg = $("privacy-dialog");
+      if ($("login-pwa-install-btn")) $("login-pwa-install-btn").onclick = triggerPwaInstall;
       const privacyBtn = $("privacy-details-btn");
       const privacyX = $("privacy-dialog-x");
       const privacyCloseBtn = $("privacy-dialog-close");
@@ -15086,7 +15089,7 @@
         const isIos = /iPad|iPhone|iPod/i.test(ua);
         const hintHtml = isIos
           ? '<div style="text-align:left"><b>Install WS Portal on iPhone / iPad</b><p style="margin:6px 0 0;color:var(--mu)">Tap the <b>Share (□↑)</b> button in Safari and select <b>Add to Home Screen</b>.</p></div>'
-          : '<div style="text-align:left"><b>Install WS Portal App</b><p style="margin:6px 0 0;color:var(--mu)">Click the <b>Install (⊕)</b> icon in your browser address bar, or open the browser <b>⋮ Menu → Install Way to Success Portal</b> (or <b>Add to Home Screen</b> on Android).</p></div>';
+          : '<div style="text-align:left"><b>Install WS Portal App</b><ul style="margin:8px 0 0 18px;padding:0;color:var(--mu);font-size:13px;line-height:1.5"><li><b>Microsoft Edge:</b> 3-dot menu (<b>⋯</b>) → <b>Apps</b> → <b>Install this site as an app</b></li><li><b>Chrome Desktop:</b> Address bar install icon (⊕) or <b>⋮ Menu → Cast, save, and share → Install</b></li><li><b>Android:</b> <b>⋮ Menu → Add to Home screen / Install app</b></li></ul></div>';
         modal(hintHtml, [["OK", null, ""]]);
       } catch (_) {
       } finally {

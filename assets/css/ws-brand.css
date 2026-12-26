@@ -64,7 +64,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 45;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
 }
 
 .gvp-gear-btn:hover {
@@ -487,7 +487,7 @@ body.dark .ws-logo-img-dark,
 /* Refined Login / Welcome Card & Hero Polish */
 .gvp-login-screen .card.login {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.22);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(6px);
   animation: wsFadeUp var(--ws-dur-slow) var(--ws-ease) both;
 }
 

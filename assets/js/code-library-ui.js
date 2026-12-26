@@ -648,16 +648,22 @@
       loadEntries(true).then(render);
     };
     var srchEl = document.getElementById('cl-search');
-    if (srchEl) srchEl.oninput = function () {
-      state.search = srchEl.value;
-      render();
-      var nextInput = document.getElementById('cl-search');
-      if (nextInput) {
-        nextInput.focus();
-        var len = nextInput.value.length;
-        nextInput.setSelectionRange(len, len);
-      }
-    };
+    if (srchEl) {
+      var clSrchTimer = null;
+      srchEl.oninput = function () {
+        state.search = srchEl.value;
+        if (clSrchTimer) clearTimeout(clSrchTimer);
+        clSrchTimer = setTimeout(function () {
+          render();
+          var nextInput = document.getElementById('cl-search');
+          if (nextInput) {
+            nextInput.focus();
+            var len = nextInput.value.length;
+            nextInput.setSelectionRange(len, len);
+          }
+        }, 120);
+      };
+    }
     var langSel = document.getElementById('cl-lang-sel');
     if (langSel) langSel.onchange = function () {
       state.activeLang = langSel.value || 'all';
