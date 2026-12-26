@@ -829,6 +829,10 @@
       display: flex
     }
 
+    .ws-out-box:has(#er:not(:empty)) #out {
+      display: none
+    }
+
     .diag {
       padding: 7px 9px;
       border-left: 3px solid var(--bad);
@@ -7596,16 +7600,21 @@
           '<button type="button" class="btn r" id="mob-lo" style="text-align:left">Logout (' + esc(displayName) + ')</button>' +
           '</div>' : '');
     }
-    const doLogoutAction = async () => {
+    const doLogoutAction = () => {
+      if (window.__wsLoggingOut) return;
+      window.__wsLoggingOut = true;
       if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
       if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
       CLOUD_SYNC_ERR = "";
       window.__gvpPendingCodeSave = null;
       if (typeof GvpFirebase !== "undefined") {
-        try { await GvpFirebase.signOutGoogle(); } catch (_) { }
+        try { Promise.resolve(GvpFirebase.signOutGoogle()).catch(() => { }); } catch (_) { }
       }
-      try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (e) { }
-      try { localStorage.removeItem("gvp_session"); } catch (e) { }
+      try {
+        const loCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        if (loCtrl) setTimeout(() => { try { loCtrl.abort(); } catch (_) { } }, 1500);
+        fetch("/api/auth/logout", Object.assign({ method: "POST", credentials: "same-origin", keepalive: true }, loCtrl ? { signal: loCtrl.signal } : {})).catch(() => { });
+      } catch (e) { }
       if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
       if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
       portalAdminData = null;
@@ -7625,6 +7634,7 @@
           });
         }
         if (typeof sessionStorage !== "undefined") {
+          sessionStorage.setItem("ws_just_logged_out", "1");
           sessionStorage.removeItem("gvp_adm_tok");
           sessionStorage.removeItem("ws_intro_seen_v1");
           sessionStorage.removeItem("gvp_google_redirect_pending");
@@ -7637,6 +7647,7 @@
       LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
       NAV_STACK.length = 0;
       go("login");
+      window.__wsLoggingOut = false;
     };
     if (typeof GvpAptExamUI !== "undefined") {
       GvpAptExamUI.init({
@@ -8235,6 +8246,7 @@
       };
 
       const finishLogin = async (data) => {
+        try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("ws_just_logged_out"); } catch (_) { }
         PENDING_PERSONAL_ACCESS = null;
         U = data.user.uid || data.user.username || data.user.email;
         USER_EMAIL = data.user.email || "";
@@ -9217,12 +9229,12 @@
     }
     function explainDiagDetail(msg, lang) {
       const m = String(msg || "");
-      if (/semicolon/i.test(m)) return { why: "Statements in " + lang.toUpperCase() + " must end with a semicolon (;).", fix: "Add ';' at the end of the flagged statement." };
-      if (/closing brace '\}'/i.test(m)) return { why: "Every opening '{' block must have a matching closing '}'.", fix: "Add the missing '}' to close your block or function." };
-      if (/closing bracket '\)'/i.test(m)) return { why: "An opening '(' in a function call or condition is missing its matching ')'.", fix: "Add ')' before the semicolon or block." };
-      if (/indentation/i.test(m)) return { why: "Python uses consistent spaces/tabs to define code blocks.", fix: "Align the indentation of lines inside your function, loop, or if block." };
-      if (/Undefined variable/i.test(m)) return { why: "The identifier was used before being declared or imported.", fix: "Declare the variable (or check spelling/case) before using it." };
-      if (/Division by zero/i.test(m)) return { why: "Dividing or taking modulo by 0 is undefined at runtime.", fix: "Guard the denominator so it cannot be 0." };
+      if (/semicolon/i.test(m)) return { why: "Statements in " + lang.toUpperCase() + " must end with ';' (இந்த வரி முடிவில் ';' சேர்க்கவும்).", fix: "Add ';' at the end of the flagged statement." };
+      if (/closing brace '\}'/i.test(m)) return { why: "Every opening '{' block needs a matching '}' (திறந்த '{' க்கு '}' மூட வேண்டும்).", fix: "Add the missing '}' to close your block or function." };
+      if (/closing bracket '\)'/i.test(m)) return { why: "An opening '(' is missing its matching ')' (திறந்த '(' க்கு ')' சேர்க்கவும்).", fix: "Add ')' before the semicolon or block." };
+      if (/indentation/i.test(m)) return { why: "Python uses consistent spaces/tabs for blocks (வரிசையின் இடைவெளியை சரியாக வைக்கவும்).", fix: "Align indentation inside your function, loop, or if block." };
+      if (/Undefined variable/i.test(m)) return { why: "Variable used before declaration (இந்த variable-ஐ முதலில் declare செய்யவும்).", fix: "Declare the variable (or check spelling/case) before using it." };
+      if (/Division by zero/i.test(m)) return { why: "Dividing or modulo by 0 is undefined (0-ஆல் வகுக்க முடியாது).", fix: "Guard the denominator so it cannot be 0." };
       return null;
     }
     const PRACTICE_UI = {};
@@ -14940,8 +14952,8 @@
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
           const [policyRes, meRes] = await Promise.allSettled([
-            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 65000, 1),
-            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 65000, 2)
+            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 8000, 0),
+            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 15000, 1)
           ]);
           if (policyRes.status === "fulfilled" && policyRes.value) {
             const pd = await policyRes.value.json().catch(() => ({}));
@@ -14959,7 +14971,16 @@
             bootErr = "Server is waking up or connection timed out. Please tap Retry or Continue with Google.";
           }
 
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
+          let hasRedirectPending = false;
+          let justLoggedOut = false;
+          try {
+            if (typeof sessionStorage !== "undefined") {
+              hasRedirectPending = sessionStorage.getItem("gvp_google_redirect_pending") === "1";
+              justLoggedOut = sessionStorage.getItem("ws_just_logged_out") === "1";
+            }
+          } catch (_) { }
+
+          if (hasRedirectPending && typeof GvpFirebase !== "undefined" && typeof GvpFirebase.consumeRedirectResult === "function") {
             const redir = await Promise.race([
               GvpFirebase.consumeRedirectResult(),
               new Promise((resolve) => setTimeout(() => resolve({ ok: false, none: true, timedOut: true }), 4000))
@@ -14974,7 +14995,7 @@
                   displayName: (redir.user && redir.user.name) || "",
                   remember: true
                 })
-              }, 65000, 2);
+              }, 30000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);
@@ -14986,7 +15007,7 @@
             }
           }
 
-          if (typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
+          if (!justLoggedOut && typeof GvpFirebase !== "undefined" && typeof GvpFirebase.getCurrentIdToken === "function") {
             const idToken = await GvpFirebase.getCurrentIdToken(false, { accessMode: LOGIN_ACCESS_MODE });
             if (idToken) {
               const fbRes = await fetchWithRetry("/api/auth/firebase", {
@@ -14994,7 +15015,7 @@
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ idToken, remember: true })
-              }, 65000, 2);
+              }, 30000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
                 await applyBootUser(fbData.user);

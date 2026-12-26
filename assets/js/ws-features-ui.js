@@ -476,8 +476,11 @@
           if (p) p.remove();
         };
         if (yBtn) yBtn.onclick = function () {
+          yBtn.disabled = true;
           playSound('click');
           uiState.popOpen = null;
+          var popEl = document.getElementById('ws-lo-popover');
+          if (popEl) popEl.remove();
           ctx.doLogout();
         };
       };
