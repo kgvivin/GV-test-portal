@@ -6553,19 +6553,29 @@
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) {
         return { ok: false, out: "", err: "Start the portal server (npm start) to execute " + lang.toUpperCase() + " code in the isolated backend sandbox.", line: 0, compile: false };
       }
+      if (window.__wsActiveExecCtrl) { try { window.__wsActiveExecCtrl.abort(); } catch (_) { } }
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      window.__wsActiveExecCtrl = ctrl;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, 25000) : null;
       try {
-        const res = await fetch("/api/code/run", {
+        const res = await fetch("/api/code/run", Object.assign({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lang, code, input })
-        });
+        }, ctrl ? { signal: ctrl.signal } : {}));
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok == null) {
           return { ok: false, out: "", err: data.err || ("Execution failed (HTTP " + res.status + ")"), line: 0, compile: false };
         }
         return data;
       } catch (e) {
+        if (e && e.name === "AbortError") {
+          return { ok: false, out: "", err: "Execution cancelled or timed out.", aborted: true, line: 0, compile: false };
+        }
         return { ok: false, out: "", err: "Network error reaching backend execution sandbox. Ensure npm start is running.", line: 0, compile: false };
+      } finally {
+        if (tid) clearTimeout(tid);
+        if (window.__wsActiveExecCtrl === ctrl) window.__wsActiveExecCtrl = null;
       }
     }
     async function testLangCode(lang, code, inputs) {
@@ -7555,6 +7565,7 @@
         return;
       }
       window.__wsEditorDirty = false;
+      if (window.__wsActiveExecCtrl) { try { window.__wsActiveExecCtrl.abort(); } catch (_) { } window.__wsActiveExecCtrl = null; }
       V = v; if (c) CUR = c;
       clearInterval(tick);
       if (v !== "aptplayer" && typeof destroyYtPlayer === "function") destroyYtPlayer();
@@ -7639,14 +7650,9 @@
         if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
         if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
         if (typeof _admOverviewCtrl !== "undefined" && _admOverviewCtrl) { try { _admOverviewCtrl.abort(); } catch (_) { } _admOverviewCtrl = null; }
+        if (window.__wsActiveExecCtrl) { try { window.__wsActiveExecCtrl.abort(); } catch (_) { } window.__wsActiveExecCtrl = null; }
         CLOUD_SYNC_ERR = "";
         window.__gvpPendingCodeSave = null;
-        if (typeof BRIEFING_STATE !== "undefined") {
-          if (typeof clearBriefingTimers === "function") clearBriefingTimers();
-          BRIEFING_STATE.pendingUser = null;
-          BRIEFING_STATE.running = false;
-          BRIEFING_STATE.ready = false;
-        }
         if (typeof GvpFirebase !== "undefined") {
           try { Promise.resolve(GvpFirebase.signOutGoogle()).catch(() => { }); } catch (_) { }
         }
@@ -7669,14 +7675,12 @@
         if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
         try {
           if (typeof localStorage !== "undefined") {
-            localStorage.removeItem("ws_has_session");
             Object.keys(localStorage).forEach(lk => {
               if (lk && (lk === "gvp_session" || lk.startsWith("firebase:authUser"))) localStorage.removeItem(lk);
             });
           }
           if (typeof sessionStorage !== "undefined") {
             sessionStorage.setItem("ws_just_logged_out", "1");
-        sessionStorage.removeItem("ws_briefing_done");
             sessionStorage.removeItem("gvp_adm_tok");
             sessionStorage.removeItem("ws_intro_seen_v1");
             sessionStorage.removeItem("gvp_google_redirect_pending");
@@ -7965,10 +7969,8 @@
     function render() {
       if (isBlockedMobileDevice()) {
         app.innerHTML =
-          '<div class="ws-brief-wrap">' +
-          '<div class="ws-brief-stars" aria-hidden="true"></div>' +
-          '<div class="ws-brief-card" style="max-width:520px;text-align:center;padding:30px 24px">' +
-          '<div class="ws-brief-logo-stage" style="margin:0 auto 14px"><div class="ws-brief-ring" aria-hidden="true"></div><div class="ws-brief-logo">W</div></div>' +
+          '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#070a14;color:#f8fafc;text-align:center">' +
+          '<div style="max-width:520px;width:100%;padding:28px 24px;border-radius:16px;background:#0f172a;border:1px solid rgba(167,139,250,0.34)">' +
           '<h1 style="margin:0 0 10px;font-size:20px;color:#f8fafc">Desktop &amp; Laptop Access Only</h1>' +
           '<p style="margin:0;font-size:14px;line-height:1.55;color:#cbd5e1">WS Portal is designed for Laptop and Desktop use only. Please open this portal on a Windows, macOS, or Linux computer.</p>' +
           '</div></div>';
@@ -8035,7 +8037,6 @@
         aptmcq: rAptMcq,
         aptleveltest: rAptLevelTest,
         linux: rLinux,
-        briefing: rBriefing,
         profilesetup: rProfileSetup,
         practice: rPractice,
         sqllevels: rSqlLevels,
@@ -8315,11 +8316,7 @@
 
       const finishLogin = async (data) => {
         try {
-          if (typeof sessionStorage !== "undefined") {
-            sessionStorage.removeItem("ws_just_logged_out");
-            sessionStorage.setItem("ws_briefing_done", "1");
-          }
-          if (typeof localStorage !== "undefined") localStorage.setItem("ws_has_session", "1");
+          if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("ws_just_logged_out");
         } catch (_) { }
         PENDING_PERSONAL_ACCESS = null;
         U = data.user.uid || data.user.username || data.user.email;
@@ -8794,188 +8791,6 @@
             if ($("dl-win-status")) $("dl-win-status").textContent = "Use Chrome or Edge \"Install WS Portal\" above for Windows desktop installation.";
           });
       }
-    }
-    let BRIEFING_STATE = {
-      pendingUser: null,
-      running: false,
-      ready: false,
-      progressPct: 12,
-      err: "",
-      checks: [
-        { id: "session", label: "Student Account & Session", status: "pending", detail: "Waiting..." },
-        { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "pending", detail: "Waiting..." },
-        { id: "library", label: "Code Library & Cloud Sync", status: "pending", detail: "Waiting..." },
-        { id: "workspace", label: "Compiler & Workspace", status: "pending", detail: "Waiting..." }
-      ]
-    };
-    function clearBriefingTimers() {
-      if (Array.isArray(window.__wsBriefTimerIds)) {
-        window.__wsBriefTimerIds.forEach(id => { try { clearTimeout(id); } catch (_) { } });
-        window.__wsBriefTimerIds = [];
-      }
-    }
-    async function runBriefingChecks() {
-      if (BRIEFING_STATE.running) return;
-      clearBriefingTimers();
-      window.__wsBriefTimerIds = [];
-      BRIEFING_STATE.running = true;
-      BRIEFING_STATE.ready = false;
-      BRIEFING_STATE.err = "";
-      BRIEFING_STATE.progressPct = 10;
-      const paint = () => { if (V === "briefing") rBriefing(); };
-      const isFastE2E = (() => { try { return typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_e2e_fast_briefing") === "1"; } catch (_) { return false; } })();
-      const stepWait = (ms) => new Promise(resolve => {
-        const tid = setTimeout(resolve, isFastE2E ? 40 : ms);
-        window.__wsBriefTimerIds.push(tid);
-      });
-      try {
-        // 1. Student Account & Session (5s)
-        BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "checking", detail: "Verifying @gmail.com session..." };
-        BRIEFING_STATE.progressPct = 18;
-        paint();
-        await stepWait(5000);
-        if (V !== "briefing") return;
-        const usr = BRIEFING_STATE.pendingUser;
-        if (!usr || !U) {
-          BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "err", detail: "Session expired" };
-          BRIEFING_STATE.err = "Session expired. Please sign in again.";
-          paint();
-          return;
-        }
-        BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "ok", detail: "Verified (" + (USER_EMAIL || USER_NAME || U) + ")" };
-        BRIEFING_STATE.progressPct = 35;
-        paint();
-
-        // 2. Course Progress & Saved Answers (5s)
-        BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "checking", detail: "Restoring progress & answers..." };
-        BRIEFING_STATE.progressPct = 50;
-        paint();
-        await Promise.all([
-          Promise.race([load(), new Promise(resolve => setTimeout(resolve, 4500))]),
-          stepWait(5000)
-        ]);
-        if (V !== "briefing") return;
-        BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "ok", detail: "Progress & levels synced" };
-        BRIEFING_STATE.progressPct = 65;
-        paint();
-
-        // 3. Code Library & Cloud Sync (5s)
-        BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "checking", detail: "Syncing saved programs..." };
-        BRIEFING_STATE.progressPct = 80;
-        paint();
-        const libFetch = (USER_ROLE === "student" && typeof authFetch === "function")
-          ? Promise.race([
-            authFetch("/api/code-library", { credentials: "same-origin" }).then(async clr => {
-              const cld = clr ? await clr.json().catch(() => ({})) : {};
-              if (clr && clr.ok && cld && cld.ok && Array.isArray(cld.entries) && typeof PRACTICE_LIB_CACHE !== "undefined") {
-                PRACTICE_LIB_CACHE.items = cld.entries;
-                PRACTICE_LIB_CACHE.loaded = true;
-              }
-            }).catch(() => { }),
-            new Promise(resolve => setTimeout(resolve, 3500))
-          ])
-          : Promise.resolve();
-        await Promise.all([libFetch, stepWait(5000)]);
-        if (V !== "briefing") return;
-        BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "ok", detail: "Snippets synchronized" };
-        BRIEFING_STATE.progressPct = 88;
-        paint();
-
-        // 4. Compiler & Workspace Readiness (5s)
-        BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "checking", detail: "Preparing C, C++, Python, Java & SQL..." };
-        BRIEFING_STATE.progressPct = 95;
-        paint();
-        await stepWait(5000);
-        if (V !== "briefing") return;
-        BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "ok", detail: "C, C++, Python, Java & SQL ready" };
-        BRIEFING_STATE.progressPct = 100;
-        BRIEFING_STATE.ready = true;
-        paint();
-      } catch (err) {
-        BRIEFING_STATE.err = (err && err.message) || "Verification failed. Please retry.";
-        paint();
-      } finally {
-        BRIEFING_STATE.running = false;
-      }
-    }
-    function rBriefing() {
-      const checksHtml = BRIEFING_STATE.checks.map(ch => {
-        const cls = ch.status === "ok" ? " is-ok" : (ch.status === "err" ? " is-err" : "");
-        const badge = ch.status === "ok" ? "Verified ✓" : (ch.status === "err" ? "Failed" : (ch.status === "checking" ? "Syncing..." : "Pending"));
-        const icon = ch.status === "ok"
-          ? '<span class="ws-brief-tick" aria-hidden="true">✓</span>'
-          : (ch.status === "err"
-            ? '<span class="ws-brief-tick" style="background:rgba(248,113,113,.2);color:#f87171" aria-hidden="true">!</span>'
-            : '<span class="ws-brief-orbit" aria-hidden="true"><span></span><span></span><span></span></span>');
-        return '<div class="ws-brief-chk' + cls + '">' +
-          '<div class="ws-brief-chk-left">' + icon +
-          '<div style="min-width:0"><div style="font-weight:600;color:var(--tx)">' + esc(ch.label) + '</div>' +
-          '<div style="font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ch.detail) + '</div></div></div>' +
-          '<span class="ws-brief-status">' + esc(badge) + '</span>' +
-          '</div>';
-      }).join("");
-      const ready = !!BRIEFING_STATE.ready;
-      const pct = Math.min(100, Math.max(0, Number(BRIEFING_STATE.progressPct || 0)));
-      const dn = USER_NAME && USER_NAME !== "Student" ? USER_NAME : (USER_EMAIL || "Student");
-      const modCards = [
-        { title: "Multi-Language Workspace", desc: "C, C++, Python & Java compilers with saved progress" },
-        { title: "Aptitude & Linux", desc: "14 Aptitude levels, MCQs & Linux command lessons" },
-        { title: "SQL Lab & Code Library", desc: "7 SQL Lab levels & cloud-synced code snippets" }
-      ].map(m => '<div class="ws-brief-mod">' +
-        '<div class="ws-brief-mod-title">' + esc(m.title) + '</div>' +
-        '<div class="ws-brief-mod-desc">' + esc(m.desc) + '</div>' +
-        '</div>').join("");
-
-      app.innerHTML =
-        '<div class="ws-brief-wrap">' +
-        '<div class="ws-brief-stars" aria-hidden="true"></div>' +
-        '<div class="ws-brief-scanline" aria-hidden="true"></div>' +
-        '<div class="ws-brief-card">' +
-        '<div class="ws-brief-head">' +
-        '<div class="ws-brief-logo-stage">' +
-        '<div class="ws-brief-ring" aria-hidden="true"></div>' +
-        '<div class="ws-brief-ring-inner" aria-hidden="true"></div>' +
-        '<div class="ws-brief-logo">W</div>' +
-        '</div>' +
-        '<div style="flex:1;min-width:220px">' +
-        '<span class="ws-brief-pill">Session Verification · Returning Student</span>' +
-        '<h1 style="margin:5px 0 2px;font-size:20px;color:#f8fafc">WS Portal Cyber Briefing &amp; Verification</h1>' +
-        '<p style="margin:0;font-size:12.5px;color:var(--mu)">Welcome back, <b style="color:#e9d5ff">' + esc(dn) + '</b>. Verifying your session and restoring progress.</p>' +
-        '</div>' +
-        '</div>' +
-        '<div class="ws-brief-modules">' + modCards + '</div>' +
-        '<div class="ws-brief-rules"><b style="color:#e9d5ff;letter-spacing:.04em">TEST GUARDRAILS</b><span>• Fullscreen during assessments</span><span>• 5-strike tab-switch guard</span><span>• 10-min test idle auto-ends test</span></div>' +
-        '<div class="ws-brief-prog-wrap">' +
-        '<div class="ws-brief-prog-head"><span>' + (ready ? 'All Systems Verified' : 'Verifying Portal Modules...') + '</span><span>' + pct + '%</span></div>' +
-        '<div class="ws-brief-prog-bar"><div class="ws-brief-prog-fill" style="width:' + pct + '%"></div></div>' +
-        '</div>' +
-        '<div class="ws-brief-checks">' + checksHtml + '</div>' +
-        (BRIEFING_STATE.err ? '<div class="warn" style="margin-bottom:10px">' + esc(BRIEFING_STATE.err) + '</div>' : '') +
-        '<div class="ws-brief-actions">' +
-        '<button type="button" class="btn" id="ws-brief-enter-btn" style="flex:1;min-width:220px;padding:10px 18px;font-size:14px;font-weight:700"' + (ready ? '' : ' disabled') + '>' +
-        (ready ? 'LOGIN WS PORTAL →' : 'Verifying Account Data...') +
-        '</button>' +
-        (BRIEFING_STATE.err ? '<button type="button" class="btn o" id="ws-brief-retry-btn" style="padding:10px 14px;font-size:13px">Retry Verification</button>' : '') +
-        '<button type="button" class="btn o" id="ws-brief-logout-btn" style="padding:10px 14px;font-size:13px">Sign Out / Switch Gmail</button>' +
-        '</div>' +
-        '</div>' +
-        '</div>';
-      if (document.documentElement) document.documentElement.classList.remove("gvp-login-html");
-      if (document.body) document.body.classList.remove("gvp-login-view");
-      const enterBtn = $("ws-brief-enter-btn");
-      if (enterBtn) enterBtn.onclick = () => {
-        if (!BRIEFING_STATE.ready) return;
-        clearBriefingTimers();
-        try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("ws_briefing_done", "1"); } catch (_) { }
-        const target = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "courses";
-        BRIEFING_STATE.pendingUser = null;
-        BRIEFING_STATE.running = false;
-        go(target);
-      };
-      const retryBtn = $("ws-brief-retry-btn");
-      if (retryBtn) retryBtn.onclick = () => runBriefingChecks();
-      const outBtn = $("ws-brief-logout-btn");
-      if (outBtn) outBtn.onclick = () => doLogoutAction();
     }
     function rProfileSetup() {
       const createdLbl = USER_CREATED_AT
@@ -10743,6 +10558,11 @@
       const q = (argOpt.singleQuestion && argOpt.qIdx != null && CATS[c].qs[argOpt.qIdx])
         ? [Number(argOpt.qIdx)]
         : [2 * l - 2, 2 * l - 1].filter(i => CATS[c].qs[i]);
+      const qOffset = argOpt.singleQuestion ? 0 : Math.max(0, Math.min(Math.max(0, q.length - 1), Number(argOpt.qOffset || 0)));
+      P[c].att = { l, qs: q, code: {}, res: {}, ui: {}, cur: qOffset, end: Date.now() + 30 * 60000 };
+      save();
+      if (window.GvpSound) GvpSound.play("open");
+      go("exam", c);
       if (U && typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:") {
         authFetch("/api/assess/start", {
           method: "POST",
@@ -10920,7 +10740,6 @@
         sqlComment: true
       }
     };
-
     function syntaxHTML(src, caret, lang = "c") {
       const cfg = LANG_SYNTAX[lang];
       const re = cfg ? new RegExp(cfg.re.source, "g") : /(#\s*include\b[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:int|char|float|double|void|long|short|unsigned|signed|const|struct|typedef|enum|auto|extern|register|static|union|volatile|size_t)\b|\b(?:if|else|for|while|do|switch|case|break|continue|return|goto|sizeof|default)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|<<=|>>=|->|\+\+|--|&&|\|\||[=!<>+\-*/%&|^]=|<<|>>|[+\-*/%=<>!&|^~?:]|[()\[\]{};,.])/g;
@@ -15215,24 +15034,11 @@
         if (document.body) document.body.classList.add("gvp-login-view");
       }
       if (typeof window !== "undefined") window.__gvpBootDone = true;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-      let justLoggedOutInit = false;
-      let hasSavedSessionHint = false;
-      try {
-        justLoggedOutInit = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_just_logged_out") === "1";
-        hasSavedSessionHint = typeof localStorage !== "undefined" && localStorage.getItem("ws_has_session") === "1";
-      } catch (_) { }
-      if (justLoggedOutInit) {
-        V = "login";
-        render();
-      } else if (hasSavedSessionHint) {
-        V = "briefing";
-        render();
-      }
-      const applyBootUser = async (usr, showBriefing = false) => {
+      render();
+      const applyBootUser = async (usr) => {
         if (U) return;
-        try { if (typeof localStorage !== "undefined") localStorage.setItem("ws_has_session", "1"); } catch (_) { }
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
         USER_ROLE = usr.role || "student";
@@ -15243,8 +15049,8 @@
         USER_NAME = USER_PROFILE_COMPLETED
           ? (usr.displayName || customDn || ((usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : "Student")))
           : "Student";
+        await load();
         if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
-          await load();
           await GvpAptExamUI.openAdminDemo({ autoStart: false });
           return;
         }
@@ -15252,33 +15058,10 @@
           ? GvpAptExamUI.getActiveLevelMarker()
           : "";
         if (activeExamLv) {
-          await load();
           APT_STATE.levelCode = activeExamLv;
           await openAptLevelTest(activeExamLv);
           return;
         }
-        let briefingDoneInTab = false;
-        let skipBriefingPref = false;
-        try {
-          briefingDoneInTab = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_briefing_done") === "1";
-          skipBriefingPref = typeof localStorage !== "undefined" && localStorage.getItem("ws_skip_briefing") === "1";
-        } catch (_) { }
-        if (showBriefing && !briefingDoneInTab && !skipBriefingPref && USER_ROLE !== "admin" && USER_PROFILE_COMPLETED) {
-          BRIEFING_STATE.pendingUser = usr;
-          BRIEFING_STATE.ready = false;
-          BRIEFING_STATE.running = false;
-          BRIEFING_STATE.checks = [
-            { id: "session", label: "Student Account & Session", status: "pending", detail: "Waiting..." },
-            { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "pending", detail: "Waiting..." },
-            { id: "library", label: "Code Library & Cloud Sync", status: "pending", detail: "Waiting..." },
-            { id: "workspace", label: "Compiler & Workspace", status: "pending", detail: "Waiting..." }
-          ];
-          V = "briefing";
-          render();
-          runBriefingChecks();
-          return;
-        }
-        await load();
         V = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "home";
         render();
       };
@@ -15322,7 +15105,7 @@
             let justLoggedOutBoot = false;
             try { justLoggedOutBoot = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_just_logged_out") === "1"; } catch (_) { }
             if (!justLoggedOutBoot && meRes.value.ok && d.authenticated && d.user) {
-              await applyBootUser(d.user, true);
+              await applyBootUser(d.user);
               return;
             }
           }
@@ -15354,7 +15137,7 @@
               }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user, true);
+                await applyBootUser(fbData.user);
                 return;
               }
               bootErr = fbData.err || "";
@@ -15374,7 +15157,7 @@
               }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user, true);
+                await applyBootUser(fbData.user);
                 return;
               }
               if (fbData && fbData.code && /^PERSONAL_/.test(fbData.code)) {
