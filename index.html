@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws30" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws31" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4353,7 +4353,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws30">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws31">
 </head>
 
 <body>
@@ -8826,29 +8826,27 @@
       const checksHtml = BRIEFING_STATE.checks.map(ch => {
         const cls = ch.status === "ok" ? " is-ok" : (ch.status === "err" ? " is-err" : "");
         const badge = ch.status === "ok" ? "Verified ✓" : (ch.status === "err" ? "Failed" : (ch.status === "checking" ? "Syncing..." : "Pending"));
+        const icon = ch.status === "ok"
+          ? '<span class="ws-brief-tick" aria-hidden="true">✓</span>'
+          : (ch.status === "err"
+            ? '<span class="ws-brief-tick" style="background:rgba(248,113,113,.2);color:#f87171" aria-hidden="true">!</span>'
+            : '<span class="ws-brief-spin" aria-hidden="true"></span>');
         return '<div class="ws-brief-chk' + cls + '">' +
+          '<div class="ws-brief-chk-left">' + icon +
           '<div style="min-width:0"><div style="font-weight:600;color:var(--tx)">' + esc(ch.label) + '</div>' +
-          '<div style="font-size:11.5px;color:var(--mu);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ch.detail) + '</div></div>' +
+          '<div style="font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ch.detail) + '</div></div></div>' +
           '<span class="ws-brief-status">' + esc(badge) + '</span>' +
           '</div>';
       }).join("");
       const ready = !!BRIEFING_STATE.ready;
       const pct = Math.min(100, Math.max(0, Number(BRIEFING_STATE.progressPct || 0)));
       const dn = USER_NAME && USER_NAME !== "Student" ? USER_NAME : (USER_EMAIL || "Student");
-      const aptOk = BRIEFING_STATE.checks[1].status === "ok";
-      const libOk = BRIEFING_STATE.checks[2].status === "ok";
-      const accOk = BRIEFING_STATE.checks[0].status === "ok";
-      const wsOk = !!(BRIEFING_STATE.checks[3] && BRIEFING_STATE.checks[3].status === "ok");
-      const libCnt = (typeof PRACTICE_LIB_CACHE !== "undefined" && Array.isArray(PRACTICE_LIB_CACHE.items)) ? PRACTICE_LIB_CACHE.items.length : 0;
       const modCards = [
-        { title: "Aptitude", ok: aptOk, badge: aptOk ? "Synced ✓" : "Checking", desc: "14 levels, completed lessons & saved MCQ answers" },
-        { title: "Python Programming", ok: wsOk, badge: wsOk ? "Ready ✓" : "Checking", desc: "Pyodide runtime & saved coding progress" },
-        { title: "Linux", ok: aptOk, badge: aptOk ? "Synced ✓" : "Checking", desc: "Command-line lessons & watched state" },
-        { title: "Data SQL", ok: aptOk, badge: aptOk ? "Synced ✓" : "Checking", desc: "7 SQL Lab levels & test case progress" },
-        { title: "Code Library", ok: libOk, badge: libOk ? (libCnt + " Saved ✓") : "Checking", desc: "Cloud-synced snippets & program viewer" },
-        { title: "Student Account", ok: accOk, badge: accOk ? "Verified ✓" : "Checking", desc: "Persistent Google Auth & profile state" }
-      ].map(m => '<div class="ws-brief-mod' + (m.ok ? ' is-ok' : '') + '">' +
-        '<div class="ws-brief-mod-top"><span class="ws-brief-mod-title">' + esc(m.title) + '</span><span class="ws-brief-mod-badge">' + esc(m.badge) + '</span></div>' +
+        { title: "Multi-Language Workspace", desc: "C, C++, Python & Java compilers with saved progress" },
+        { title: "Aptitude & Linux", desc: "14 Aptitude levels, MCQs & Linux command lessons" },
+        { title: "SQL Lab & Code Library", desc: "7 SQL Lab levels & cloud-synced code snippets" }
+      ].map(m => '<div class="ws-brief-mod">' +
+        '<div class="ws-brief-mod-title">' + esc(m.title) + '</div>' +
         '<div class="ws-brief-mod-desc">' + esc(m.desc) + '</div>' +
         '</div>').join("");
 
@@ -8865,19 +8863,20 @@
         '</div>' +
         '<div style="flex:1;min-width:220px">' +
         '<span class="ws-brief-pill">Session Verification · Returning Student</span>' +
-        '<h1 style="margin:6px 0 2px;font-size:21px;color:#f8fafc">WS Portal Cyber Briefing &amp; Verification</h1>' +
-        '<p style="margin:0;font-size:13px;color:var(--mu)">Welcome back, <b style="color:#e9d5ff">' + esc(dn) + '</b>. Restoring your learning modules and cloud state.</p>' +
+        '<h1 style="margin:5px 0 2px;font-size:20px;color:#f8fafc">WS Portal Cyber Briefing &amp; Verification</h1>' +
+        '<p style="margin:0;font-size:12.5px;color:var(--mu)">Welcome back, <b style="color:#e9d5ff">' + esc(dn) + '</b>. Verifying your session and restoring progress.</p>' +
         '</div>' +
         '</div>' +
         '<div class="ws-brief-modules">' + modCards + '</div>' +
+        '<div class="ws-brief-rules"><b style="color:#e9d5ff;letter-spacing:.04em">TEST GUARDRAILS</b><span>• Fullscreen during assessments</span><span>• 5-strike tab-switch guard</span><span>• 10-min test idle auto-ends test</span></div>' +
         '<div class="ws-brief-prog-wrap">' +
         '<div class="ws-brief-prog-head"><span>' + (ready ? 'All Systems Verified' : 'Verifying Portal Modules...') + '</span><span>' + pct + '%</span></div>' +
         '<div class="ws-brief-prog-bar"><div class="ws-brief-prog-fill" style="width:' + pct + '%"></div></div>' +
         '</div>' +
         '<div class="ws-brief-checks">' + checksHtml + '</div>' +
-        (BRIEFING_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(BRIEFING_STATE.err) + '</div>' : '') +
+        (BRIEFING_STATE.err ? '<div class="warn" style="margin-bottom:10px">' + esc(BRIEFING_STATE.err) + '</div>' : '') +
         '<div class="ws-brief-actions">' +
-        '<button type="button" class="btn" id="ws-brief-enter-btn" style="flex:1;min-width:220px;padding:11px 18px;font-size:14px;font-weight:700"' + (ready ? '' : ' disabled') + '>' +
+        '<button type="button" class="btn" id="ws-brief-enter-btn" style="flex:1;min-width:220px;padding:10px 18px;font-size:14px;font-weight:700"' + (ready ? '' : ' disabled') + '>' +
         (ready ? 'LOGIN WS PORTAL →' : 'Verifying Account Data...') +
         '</button>' +
         (BRIEFING_STATE.err ? '<button type="button" class="btn o" id="ws-brief-retry-btn" style="padding:10px 14px;font-size:13px">Retry Verification</button>' : '') +
@@ -9366,11 +9365,12 @@
         .replace(/[A-Za-z]:\\[^\s:]+[/\\]/g, "")
         .replace(/\/(?:tmp|Users|home|var|workspace|app)\/[^\s:]+[/\\]/g, "");
       const isPySyntax = lang === "python" && /SyntaxError|IndentationError|TabError/i.test(rawErr);
-      const isCompile = !isPySyntax && (!!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr)));
-      const isInputErr = !isCompile && !isPySyntax && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(rawErr);
+      const isCodeSyntax = isPySyntax || (lang !== "sql" && /expected\s*['";:)\]}]|missing\s+semicolon|unterminated|illegal start|reached end of file|Syntax error/i.test(rawErr));
+      const isCompile = !isCodeSyntax && (!!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr)));
+      const isInputErr = !isCompile && !isCodeSyntax && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(rawErr);
       const kindLabel = lang === "sql"
         ? "SQL Error"
-        : isPySyntax
+        : isCodeSyntax
           ? "Syntax Error"
           : isCompile
             ? "Compilation Error"
@@ -9380,10 +9380,10 @@
       if (lang === "c" || lang === "cpp") {
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
-        const locBadge = gcc.line > 0 ? ("Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
+        const locBadge = gcc.line > 0 ? (", Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
         const gccText = (gcc.text && String(gcc.text).trim()) ? gcc.text : (rawErr || "Compilation or runtime error occurred.");
         return '<div class="diag">' +
-          '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
+          '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
           '<pre class="gvp-gcc-diag">' + esc(gccText) + '</pre>' +
           '</div>';
       }
@@ -9395,7 +9395,7 @@
       const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
       const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
       const friendly = friendlyDiagList(cleanedDisplayErr, L, lang);
-      const locBadge = (L > 0 ? 'Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
+      const locBadge = (L > 0 ? ', Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
       const itemsHtml = friendly.length
         ? friendly.map(d => {
           const tip = explainDiagDetail(d.msg, lang);
@@ -9413,7 +9413,7 @@
           (L > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + L + '">Jump to Line ' + L + ' ↗</button>' : '') +
           '</div></div>';
       return '<div class="diag">' +
-        '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
+        '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
         itemsHtml +
         '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Raw traceback</summary><pre class="gvp-gcc-diag" style="margin-top:6px">' + esc(rawErr) + '</pre></details>' +
         '</div>';
@@ -9702,7 +9702,11 @@
               pui.errLine = Number((errPayload && errPayload._diagLine) || errLine(errPayload) || 0);
               erEl.innerHTML = pui.diag;
               lay.classList.add("has-diag");
-              const dp = $("diag-panel"); if (dp) dp.classList.add("is-open");
+              const dp = $("diag-panel");
+              if (dp) {
+                dp.classList.add("is-open");
+                if (dp.scrollIntoView) dp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }
               edCtl.setErrLine(pui.errLine);
             }
             if (window.GvpSound) GvpSound.play("error");
@@ -10326,6 +10330,7 @@
             }
           } else {
             SQL_LAB_STATE.outByQ[targetId] = resData;
+            if (!resData || !resData.ok) delete SQL_LAB_STATE.submitByQ[targetId];
             if (window.GvpSound) GvpSound.play(resData.ok ? "run" : "error");
           }
           savePerQuestionDraft("sql", "level" + lvNum, "set" + setNum, targetId, {
@@ -10335,6 +10340,10 @@
           });
           if (SQL_LAB_STATE.seq === callSeq && V === "sqllab" && SQL_LAB_STATE.curId === targetId) {
             rSqlLab();
+            if (SQL_LAB_STATE.outByQ[targetId] && SQL_LAB_STATE.outByQ[targetId].err) {
+              const dp = $("diag-panel");
+              if (dp && dp.scrollIntoView) dp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
           }
         } catch (sqlErr) {
           if (SQL_LAB_STATE.seq === callSeq) {
@@ -11388,6 +11397,10 @@
       const edCtl = wire(ta, $("gut"), $("pop"), () => run(), () => {
         att.code[qi] = ta.value;
         ui.errLine = 0;
+        if (att.res && att.res[qi]) {
+          delete att.res[qi];
+          if ($("rs")) $("rs").innerHTML = "";
+        }
         savePerQuestionDraft(c, lvId, att.l, qi, { code: ta.value, errLine: 0 });
         save();
         setExamSyncPill("is-draft", "Saved Locally");
@@ -11472,17 +11485,23 @@
             : Object.assign({}, r || { ok: false, compile: false }, { ok: false, err: (r && r.out && String(r.out).trim()) ? r.out : "Execution failed (runtime or compilation error)." });
           if (window.GvpSound) GvpSound.play("error");
           ui.out = "";
+          if (att.res && att.res[runQi]) delete att.res[runQi];
+          if (isStillActive() && $("rs")) $("rs").innerHTML = "";
           const prCol = document.querySelector("#exam-shell .pr");
           if (prCol) prCol.classList.add("ws-has-err");
           showDiag(errPayload, runCode);
           if (isStillActive()) {
             if ($("out")) $("out").textContent = "";
-            const dp = $("diag-panel"); if (dp) dp.classList.add("is-open");
+            const dp = $("diag-panel");
+            if (dp) {
+              dp.classList.add("is-open");
+              if (dp.scrollIntoView) dp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
             if (errPayload && errLine(errPayload)) {
               const L = errLine(errPayload), ls = runCode.split("\n");
               let pos = 0;
               for (let i = 0; i < L - 1; i++) pos += ls[i].length + 1;
-              ta.focus();
+              ta.focus({ preventScroll: true });
               ta.setSelectionRange(pos, pos + (ls[L - 1] || "").length);
             }
           }
