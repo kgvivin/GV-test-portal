@@ -9197,15 +9197,18 @@
       const rawErr = compilerMsg(r, code)
         .replace(/[A-Za-z]:\\[^\s:]+[/\\]/g, "")
         .replace(/\/(?:tmp|Users|home|var|workspace|app)\/[^\s:]+[/\\]/g, "");
-      const isCompile = !!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr));
-      const isInputErr = !isCompile && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(rawErr);
+      const isPySyntax = lang === "python" && /SyntaxError|IndentationError|TabError/i.test(rawErr);
+      const isCompile = !isPySyntax && (!!(r && r.compile) || ((lang === "c" || lang === "cpp") && /variable\s+\w+\s+does not exist|function\s+\w+\s+does not exist|Parsing Failure:/i.test(rawErr)));
+      const isInputErr = !isCompile && !isPySyntax && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(rawErr);
       const kindLabel = lang === "sql"
         ? "SQL Error"
-        : isCompile
-          ? "Compilation Error"
-          : isInputErr
-            ? "Input Error"
-            : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
+        : isPySyntax
+          ? "Syntax Error"
+          : isCompile
+            ? "Compilation Error"
+            : isInputErr
+              ? "Input Error"
+              : (/Time limit/i.test(rawErr) ? "Time Limit Exceeded" : "Runtime Error");
       if (lang === "c" || lang === "cpp") {
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
@@ -9215,10 +9218,14 @@
           '<pre class="gvp-gcc-diag">' + esc(gcc.text) + '</pre>' +
           '</div>';
       }
+      const cleanedDisplayErr = rawErr
+        .replace(/^\s*File\s+"<(?:exec|string|student_code)>",\s*line\s+\d+.*(?:\r?\n)?/gim, "")
+        .replace(/^\s*in\s+_gv_exec_python.*(?:\r?\n)?/gim, "")
+        .trim() || rawErr;
       const L = errLine(r);
       const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
       const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
-      const friendly = friendlyDiagList(rawErr, L, lang);
+      const friendly = friendlyDiagList(cleanedDisplayErr, L, lang);
       const locBadge = (L > 0 ? 'Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
       const itemsHtml = friendly.length
         ? friendly.map(d => {
@@ -9235,17 +9242,17 @@
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
         itemsHtml +
-        '<pre class="gvp-gcc-diag">' + esc(rawErr) + '</pre>' +
+        '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Raw traceback</summary><pre class="gvp-gcc-diag" style="margin-top:6px">' + esc(rawErr) + '</pre></details>' +
         '</div>';
     }
     function explainDiagDetail(msg, lang) {
       const m = String(msg || "");
-      if (/semicolon/i.test(m)) return { why: "Statements in " + lang.toUpperCase() + " must end with ';' (இந்த வரி முடிவில் ';' சேர்க்கவும்).", fix: "Add ';' at the end of the flagged statement." };
-      if (/closing brace '\}'/i.test(m)) return { why: "Every opening '{' block needs a matching '}' (திறந்த '{' க்கு '}' மூட வேண்டும்).", fix: "Add the missing '}' to close your block or function." };
-      if (/closing bracket '\)'/i.test(m)) return { why: "An opening '(' is missing its matching ')' (திறந்த '(' க்கு ')' சேர்க்கவும்).", fix: "Add ')' before the semicolon or block." };
-      if (/indentation/i.test(m)) return { why: "Python uses consistent spaces/tabs for blocks (வரிசையின் இடைவெளியை சரியாக வைக்கவும்).", fix: "Align indentation inside your function, loop, or if block." };
-      if (/Undefined variable/i.test(m)) return { why: "Variable used before declaration (இந்த variable-ஐ முதலில் declare செய்யவும்).", fix: "Declare the variable (or check spelling/case) before using it." };
-      if (/Division by zero/i.test(m)) return { why: "Dividing or modulo by 0 is undefined (0-ஆல் வகுக்க முடியாது).", fix: "Guard the denominator so it cannot be 0." };
+      if (/semicolon/i.test(m)) return { why: "Statements in " + lang.toUpperCase() + " must end with a semicolon (;).", fix: "Add ';' at the end of the flagged statement." };
+      if (/closing brace '\}'/i.test(m)) return { why: "Every opening '{' block must have a matching closing '}'.", fix: "Add the missing '}' to close your block or function." };
+      if (/closing bracket '\)'/i.test(m)) return { why: "An opening '(' in a function call or condition is missing its matching ')'.", fix: "Add ')' before the semicolon or block." };
+      if (/indentation/i.test(m)) return { why: "Python uses consistent spaces/tabs to define code blocks.", fix: "Align indentation inside your function, loop, or if block." };
+      if (/Undefined variable/i.test(m)) return { why: "The identifier was used before being declared or imported.", fix: "Declare the variable (or check spelling/case) before using it." };
+      if (/Division by zero/i.test(m)) return { why: "Dividing or taking modulo by 0 is undefined at runtime.", fix: "Guard the denominator so it cannot be 0." };
       return null;
     }
     const PRACTICE_UI = {};
@@ -10997,8 +11004,8 @@
           : (r && /Time limit/i.test(r.err || '') ? 'Time Limit Exceeded' : 'Runtime Error');
       const errTerm = (r && r.err)
         ? '<div class="given" style="margin:6px 0;border-color:rgba(248,113,113,.45)">' +
-          '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + errKind + '</div>' +
-          '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.35);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(r.err) + '</pre></div>'
+        '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + errKind + '</div>' +
+        '<pre style="margin:0;padding:10px 12px;border-radius:8px;background:#0b0c14;color:#fca5a5;border:1px solid rgba(248,113,113,.35);font:12.5px/1.5 Consolas,monospace;overflow-x:auto;white-space:pre-wrap">' + esc(r.err) + '</pre></div>'
         : "";
       const diff = (r && r.openFail && !r.err)
         ? '<div class="given" style="margin:6px 0;font-size:12.5px"><b>Test Case Failure (Expected vs Actual Output):</b>' +
@@ -12015,41 +12022,41 @@
             const showApprovalMgmt = activeMode === "INSTITUTIONAL_AND_PERSONAL_APPROVAL" || reqList.length > 0 || auditList.length > 0;
             const reqCardsHtml = filteredReqs.length
               ? filteredReqs.map(rq => {
-                  const st = rq.status || "pending";
-                  const tagCls = st === "approved" ? "Completed" : (st === "pending" ? "InProgress" : "Locked");
-                  const tagLabel = st === "approved" ? "Approved ✓" : (st === "pending" ? "Pending Approval" : (st === "revoked" ? "Revoked" : "Rejected"));
-                  return '<div class="ws-lac-req-card" data-lac-email-row="' + esc(rq.email) + '">' +
-                    '<div style="flex:1;min-width:210px">' +
-                    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(rq.email) + '</b><span class="tag ' + tagCls + '" style="margin:0">' + tagLabel + '</span></div>' +
-                    '<div style="font-size:12px;color:var(--mu);margin-top:4px">' +
-                      (rq.displayName ? 'Name: <b>' + esc(rq.displayName) + '</b> · ' : '') +
-                      'Requested: <b>' + esc(rq.requestedIst || (rq.requestedAt ? new Date(rq.requestedAt).toLocaleString() : "—")) + '</b>' +
-                      (rq.reviewedAt ? ' · Reviewed by <b>' + esc(rq.reviewedBy || "admin") + '</b> (' + esc(rq.reviewedIst || "") + ')' : '') +
-                    '</div>' +
-                    (rq.decisionNote ? '<div style="font-size:12px;color:var(--mu);margin-top:2px">Note: ' + esc(rq.decisionNote) + '</div>' : '') +
-                    '</div>' +
-                    '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                    (st === "pending"
-                      ? '<button type="button" class="btn" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>' +
-                        '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="reject" data-lac-email="' + esc(rq.email) + '">Reject</button>'
-                      : (st === "approved"
-                        ? '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="revoke" data-lac-email="' + esc(rq.email) + '">Revoke Access</button>'
-                        : '<button type="button" class="btn o" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>')) +
-                    '</div></div>';
-                }).join("")
+                const st = rq.status || "pending";
+                const tagCls = st === "approved" ? "Completed" : (st === "pending" ? "InProgress" : "Locked");
+                const tagLabel = st === "approved" ? "Approved ✓" : (st === "pending" ? "Pending Approval" : (st === "revoked" ? "Revoked" : "Rejected"));
+                return '<div class="ws-lac-req-card" data-lac-email-row="' + esc(rq.email) + '">' +
+                  '<div style="flex:1;min-width:210px">' +
+                  '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>' + esc(rq.email) + '</b><span class="tag ' + tagCls + '" style="margin:0">' + tagLabel + '</span></div>' +
+                  '<div style="font-size:12px;color:var(--mu);margin-top:4px">' +
+                  (rq.displayName ? 'Name: <b>' + esc(rq.displayName) + '</b> · ' : '') +
+                  'Requested: <b>' + esc(rq.requestedIst || (rq.requestedAt ? new Date(rq.requestedAt).toLocaleString() : "—")) + '</b>' +
+                  (rq.reviewedAt ? ' · Reviewed by <b>' + esc(rq.reviewedBy || "admin") + '</b> (' + esc(rq.reviewedIst || "") + ')' : '') +
+                  '</div>' +
+                  (rq.decisionNote ? '<div style="font-size:12px;color:var(--mu);margin-top:2px">Note: ' + esc(rq.decisionNote) + '</div>' : '') +
+                  '</div>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                  (st === "pending"
+                    ? '<button type="button" class="btn" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>' +
+                    '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="reject" data-lac-email="' + esc(rq.email) + '">Reject</button>'
+                    : (st === "approved"
+                      ? '<button type="button" class="btn r" style="padding:5px 12px;font-size:12.5px" data-lac-dec="revoke" data-lac-email="' + esc(rq.email) + '">Revoke Access</button>'
+                      : '<button type="button" class="btn o" style="padding:5px 12px;font-size:12.5px" data-lac-dec="approve" data-lac-email="' + esc(rq.email) + '">Approve</button>')) +
+                  '</div></div>';
+              }).join("")
               : '<div class="tc" style="margin-top:8px;color:var(--mu)">No personal email access requests in this filter.</div>';
 
             const auditHtml = auditList.length
               ? '<div style="display:grid;gap:6px;margin-top:8px;max-height:240px;overflow-y:auto">' +
-                auditList.slice(0, 40).map(a =>
-                  '<div class="ws-lac-audit-item">' +
-                  '<b>' + esc(String(a.eventType || "").replace(/_/g, " ").toUpperCase()) + '</b> · ' +
-                  (a.targetEmail ? ('Target: <b>' + esc(a.targetEmail) + '</b> · ') : '') +
-                  ((a.previousValue || a.newValue) ? (esc(a.previousValue || "none") + ' → <b>' + esc(a.newValue || "") + '</b> · ') : '') +
-                  'By <b>' + esc(a.actorId || a.actorType || "admin") + '</b> at <span>' + esc(a.createdIst || "") + '</span>' +
-                  (a.note ? ('<div style="color:var(--mu);margin-top:2px">' + esc(a.note) + '</div>') : '') +
-                  '</div>'
-                ).join("") + '</div>'
+              auditList.slice(0, 40).map(a =>
+                '<div class="ws-lac-audit-item">' +
+                '<b>' + esc(String(a.eventType || "").replace(/_/g, " ").toUpperCase()) + '</b> · ' +
+                (a.targetEmail ? ('Target: <b>' + esc(a.targetEmail) + '</b> · ') : '') +
+                ((a.previousValue || a.newValue) ? (esc(a.previousValue || "none") + ' → <b>' + esc(a.newValue || "") + '</b> · ') : '') +
+                'By <b>' + esc(a.actorId || a.actorType || "admin") + '</b> at <span>' + esc(a.createdIst || "") + '</span>' +
+                (a.note ? ('<div style="color:var(--mu);margin-top:2px">' + esc(a.note) + '</div>') : '') +
+                '</div>'
+              ).join("") + '</div>'
               : '<div style="font-size:12.5px;color:var(--mu);margin-top:6px">No access control decisions logged yet.</div>';
 
             return '<div class="card" style="margin-top:16px" id="adm-login-access-card">' +
@@ -12083,23 +12090,23 @@
               '</div>' +
               (showApprovalMgmt
                 ? '<div id="adm-personal-access-panel" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--bd)">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-                  '<h3 style="margin:0">Personal Email Approval Management</h3>' +
-                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                  '<button type="button" class="btn ' + (filterKey === "all" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="all">All (' + cnt.total + ')</button>' +
-                  '<button type="button" class="btn ' + (filterKey === "pending" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="pending">Pending (' + cnt.pending + ')</button>' +
-                  '<button type="button" class="btn ' + (filterKey === "approved" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="approved">Approved (' + cnt.approved + ')</button>' +
-                  '<button type="button" class="btn ' + (filterKey === "rejected_revoked" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="rejected_revoked">Rejected / Revoked (' + (Number(cnt.rejected || 0) + Number(cnt.revoked || 0)) + ')</button>' +
-                  '</div></div>' +
-                  '<p style="color:var(--mu);font-size:12.5px;margin:4px 0 8px">' +
-                    (activeMode === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
-                      ? 'Pending personal email access requests stay blocked until you click Approve. Revoking an approved user immediately invalidates all active sessions.'
-                      : 'Review historical approvals, revoke access if needed (immediately invalidates active sessions), and inspect the access audit log.') +
-                  '</p>' +
-                  reqCardsHtml +
-                  '<h4 style="margin:14px 0 4px">Access Decisions &amp; Policy Audit Log (' + auditList.length + ')</h4>' +
-                  '<div id="adm-lac-audit-list">' + auditHtml + '</div>' +
-                  '</div>'
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+                '<h3 style="margin:0">Personal Email Approval Management</h3>' +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                '<button type="button" class="btn ' + (filterKey === "all" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="all">All (' + cnt.total + ')</button>' +
+                '<button type="button" class="btn ' + (filterKey === "pending" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="pending">Pending (' + cnt.pending + ')</button>' +
+                '<button type="button" class="btn ' + (filterKey === "approved" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="approved">Approved (' + cnt.approved + ')</button>' +
+                '<button type="button" class="btn ' + (filterKey === "rejected_revoked" ? "" : "o") + '" style="padding:4px 10px;font-size:12px" data-lac-filter="rejected_revoked">Rejected / Revoked (' + (Number(cnt.rejected || 0) + Number(cnt.revoked || 0)) + ')</button>' +
+                '</div></div>' +
+                '<p style="color:var(--mu);font-size:12.5px;margin:4px 0 8px">' +
+                (activeMode === "INSTITUTIONAL_AND_PERSONAL_APPROVAL"
+                  ? 'Pending personal email access requests stay blocked until you click Approve. Revoking an approved user immediately invalidates all active sessions.'
+                  : 'Review historical approvals, revoke access if needed (immediately invalidates active sessions), and inspect the access audit log.') +
+                '</p>' +
+                reqCardsHtml +
+                '<h4 style="margin:14px 0 4px">Access Decisions &amp; Policy Audit Log (' + auditList.length + ')</h4>' +
+                '<div id="adm-lac-audit-list">' + auditHtml + '</div>' +
+                '</div>'
                 : '') +
               '</div>';
           })() +
@@ -12349,28 +12356,28 @@
           const histCnt = Number(ad.historicalActivityCount || 0);
           const studentCardHtml = stuList.length
             ? stuList.map(st => {
-                const accKey = st.storageKey || st.uid || st.email;
-                const badge = st.authProvider === 'google.com'
-                  ? '<span class="tag Completed">Google Sign-In ✓</span>'
-                  : '<span class="tag InProgress">Legacy Account</span>';
-                const statusTag = st.deletedAt
-                  ? '<span class="tag Locked" style="margin-left:6px">Soft-Deleted</span>'
-                  : (st.blocked ? '<span class="tag Locked" style="margin-left:6px">Blocked</span>' : '<span class="tag Completed" style="margin-left:6px">Active</span>');
-                return '<div class="tc" style="margin-top:8px">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-                  '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge + statusTag +
-                  (st.uid ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Firebase UID: <code>' + esc(st.uid) + '</code></div>' : '') +
-                  '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
-                  '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div>' +
-                  ((Array.isArray(st.recentAssessments) && st.recentAssessments.length)
-                    ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Recent Scores: ' + st.recentAssessments.map(a => esc(String(a.cat || '').toUpperCase()) + ' #' + Number(a.level || 0) + ': <b>' + Number(a.score || 0) + '/' + Number(a.maxScore || 100) + '</b> ' + esc(a.status || (a.elig ? 'PASS' : 'NOT PASS'))).join(' · ') + '</div>'
-                    : '') +
-                  '</div>' +
-                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                  '<button type="button" class="btn ' + (st.blocked ? 'o' : 'r') + '" style="padding:4px 10px;font-size:12px" data-stu-block="' + esc(st.email) + '" data-stu-blocked="' + (st.blocked ? '0' : '1') + '">' + (st.blocked ? 'Unblock Account' : 'Block Account') + '</button>' +
-                  (!st.deletedAt ? '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-stu-del="' + esc(st.email) + '">Soft Delete</button>' : '') +
-                  '</div></div></div>';
-              }).join('')
+              const accKey = st.storageKey || st.uid || st.email;
+              const badge = st.authProvider === 'google.com'
+                ? '<span class="tag Completed">Google Sign-In ✓</span>'
+                : '<span class="tag InProgress">Legacy Account</span>';
+              const statusTag = st.deletedAt
+                ? '<span class="tag Locked" style="margin-left:6px">Soft-Deleted</span>'
+                : (st.blocked ? '<span class="tag Locked" style="margin-left:6px">Blocked</span>' : '<span class="tag Completed" style="margin-left:6px">Active</span>');
+              return '<div class="tc" style="margin-top:8px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+                '<div><b>' + esc(st.name) + '</b> (' + esc(st.email) + ') ' + badge + statusTag +
+                (st.uid ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Firebase UID: <code>' + esc(st.uid) + '</code></div>' : '') +
+                '<div style="font-size:12px;color:var(--mu);margin-top:4px">Registered: ' + esc(st.createdIst || st.createdAt || '—') + ' · Last Login: ' + esc(st.lastLoginIst || '—') + '</div>' +
+                '<div style="font-size:12px;color:var(--mu);margin-top:2px">C L2: ' + Number(st.c2Done || 0) + '/28 · C L3: ' + Number(st.c3Done || 0) + '/26</div>' +
+                ((Array.isArray(st.recentAssessments) && st.recentAssessments.length)
+                  ? '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">Recent Scores: ' + st.recentAssessments.map(a => esc(String(a.cat || '').toUpperCase()) + ' #' + Number(a.level || 0) + ': <b>' + Number(a.score || 0) + '/' + Number(a.maxScore || 100) + '</b> ' + esc(a.status || (a.elig ? 'PASS' : 'NOT PASS'))).join(' · ') + '</div>'
+                  : '') +
+                '</div>' +
+                '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                '<button type="button" class="btn ' + (st.blocked ? 'o' : 'r') + '" style="padding:4px 10px;font-size:12px" data-stu-block="' + esc(st.email) + '" data-stu-blocked="' + (st.blocked ? '0' : '1') + '">' + (st.blocked ? 'Unblock Account' : 'Block Account') + '</button>' +
+                (!st.deletedAt ? '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-stu-del="' + esc(st.email) + '">Soft Delete</button>' : '') +
+                '</div></div></div>';
+            }).join('')
             : '<div class="tc" style="margin-top:8px"><b>No matching student accounts.</b></div>';
 
           tabBody =

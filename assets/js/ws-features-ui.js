@@ -1436,7 +1436,7 @@
       '<div class="card">' +
       '<h2 style="margin:0 0 6px">E. Application Preferences</h2>' +
       '<div class="ws-ss-kv">' +
-      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">PWA Installation Status</div><b>' + (ctx.isStandalone ? 'Installed (Standalone App)' : 'Browser Mode') + '</b>' + (ctx.canInstall ? '<div style="margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ss-install-pwa">Install WS Portal</button></div>' : '') + '</div>' +
+      '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">PWA Installation Status</div><b>' + (ctx.isStandalone ? 'Installed (Standalone App)' : 'Browser Mode') + '</b>' + (ctx.canInstall ? '<div style="margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ss-install-pwa">Install WS Portal</button></div>' : '') + '<div style="font-size:11.5px;color:var(--mu);margin-top:6px">Pin to Desktop / App via Edge (⋯ → Apps → Install) or Chrome (⊕ Install).</div></div>' +
       '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Sound Volume (<span id="ss-vol-lbl">' + volPct + '%</span>)</div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input id="ss-vol-slider" type="range" min="5" max="100" value="' + volPct + '" style="flex:1"><button type="button" class="btn o gvp-xs-btn" id="ss-test-snd">Test</button></div></div>' +
       '<div class="ws-ss-kv-item"><div style="font-size:11.5px;color:var(--mu)">Notifications</div><b>In-App Notification Bell (' + Number(uiState.unreadCount || 0) + ' unread)</b><div style="margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ss-open-contact">Contact Admin</button></div></div>' +
       '</div></div>' +

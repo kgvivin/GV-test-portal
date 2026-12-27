@@ -1337,8 +1337,8 @@ body:not(.dark) .ws-dash-intro {
 @media (hover: hover) and (pointer: fine) {
   .gvp-course-card:hover {
     transform: translateY(-2px);
-    border-color: rgba(148, 163, 184, 0.32);
-    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.22);
+    border-color: rgba(167, 139, 250, 0.48);
+    box-shadow: 0 10px 26px rgba(167, 139, 250, 0.14);
   }
 }
 
@@ -1587,7 +1587,7 @@ body.dark::after {
 
   .gvp-course-card,
   .ws-qa-card {
-    background-image: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(0, 229, 255, 0.08), transparent 65%);
+    background-image: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(167, 139, 250, 0.10), transparent 65%);
   }
 }
 
@@ -2173,13 +2173,16 @@ body.ws-reduce-motion .ws-bg-blobs {
 .ed-layout.has-diag {
   grid-template-columns: minmax(0, 1fr) !important;
 }
+
 .ws-out-box {
   background: #0f1115;
   border-color: #252a36;
 }
+
 .ws-out-box #out {
   color: #34d399;
 }
+
 .ws-err-drawer {
   margin-top: 10px;
   padding: 10px 12px;
@@ -2189,6 +2192,7 @@ body.ws-reduce-motion .ws-bg-blobs {
   border-left: 3px solid #f59e0b;
   animation: wsErrSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
 .ws-jump-err-chip {
   display: inline-flex;
   align-items: center;
@@ -2202,17 +2206,35 @@ body.ws-reduce-motion .ws-bg-blobs {
   font-weight: 700;
   cursor: pointer;
 }
+
 .ws-jump-err-chip:hover {
   background: rgba(245, 158, 11, 0.26);
 }
+
 @keyframes wsErrSlideIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
 @keyframes wsErrPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35); }
-  50% { box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.15); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.15);
+  }
 }
+
 #errband.ws-err-pulse {
   animation: wsErrPulse 0.9s ease 2;
 }
