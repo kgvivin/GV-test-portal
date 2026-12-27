@@ -2343,3 +2343,175 @@ body.ws-reduce-motion .ws-bg-blobs {
     display: none !important;
   }
 }
+
+/* Returning-User Startup Verification Briefing Screen */
+.ws-brief-wrap {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, rgba(167, 139, 250, 0.12), transparent 58%), #0b0f17;
+}
+
+.ws-brief-stars,
+.ws-brief-stars::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 26% 74%, rgba(196, 181, 253, 0.75), transparent),
+    radial-gradient(1.8px 1.8px at 44% 22%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.2px 1.2px at 63% 68%, rgba(167, 139, 250, 0.85), transparent),
+    radial-gradient(1.5px 1.5px at 78% 15%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 88% 82%, rgba(196, 181, 253, 0.75), transparent),
+    radial-gradient(1.4px 1.4px at 34% 48%, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(1.2px 1.2px at 71% 41%, rgba(255, 255, 255, 0.7), transparent);
+  animation: wsStarTwinkle 3.8s ease-in-out infinite alternate;
+}
+
+.ws-brief-stars::after {
+  opacity: 0.6;
+  transform: scale(1.12);
+  animation-duration: 5.2s;
+  animation-delay: -1.6s;
+}
+
+@keyframes wsStarTwinkle {
+  0% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.48; }
+}
+
+.ws-brief-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 500px;
+  padding: 28px 24px 24px;
+  border-radius: 18px;
+  background: rgba(17, 24, 39, 0.88);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  box-shadow: 0 22px 60px rgba(2, 6, 23, 0.7), 0 0 38px rgba(167, 139, 250, 0.14);
+  backdrop-filter: blur(14px);
+  text-align: center;
+}
+
+.ws-brief-logo-stage {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ws-brief-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 26px rgba(167, 139, 250, 0.28), inset 0 0 18px rgba(167, 139, 250, 0.16);
+  animation: wsBriefSpin 9s linear infinite;
+}
+
+.ws-brief-logo {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  box-shadow: 0 8px 24px rgba(167, 139, 250, 0.25);
+  animation: wsLogoPopSpin 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ws-brief-logo img {
+  width: 54px;
+  height: 54px;
+  display: block;
+}
+
+.ws-brief-logo::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  left: -90%;
+  width: 60%;
+  height: 180%;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.48) 50%, transparent 80%);
+  transform: rotate(20deg);
+  animation: wsLogoShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes wsBriefSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes wsLogoPopSpin {
+  0% { opacity: 0; transform: scale(0.45) rotate(-180deg); }
+  70% { opacity: 1; transform: scale(1.06) rotate(8deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes wsLogoShine {
+  0%, 45% { left: -90%; }
+  75%, 100% { left: 145%; }
+}
+
+.ws-brief-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 18px 0;
+  text-align: left;
+}
+
+.ws-brief-chk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 13px;
+}
+
+.ws-brief-chk.is-ok {
+  border-color: rgba(167, 139, 250, 0.36);
+}
+
+.ws-brief-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mu);
+  white-space: nowrap;
+}
+
+.ws-brief-chk.is-ok .ws-brief-status {
+  color: #34d399;
+}
+
+.ws-brief-chk.is-err .ws-brief-status {
+  color: #f87171;
+}
+
+.ws-brief-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}

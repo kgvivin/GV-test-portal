@@ -99,6 +99,7 @@ function normalizeSettings(raw) {
     unlockCpp: !!s.unlockCpp,
     unlockDsa: !!s.unlockDsa,
     hideGoogleSyncUi: !!s.hideGoogleSyncUi,
+    strictPrerequisitesEnabled: s.strictPrerequisitesEnabled === undefined ? true : !!s.strictPrerequisitesEnabled,
     mobileUiUx: normalizeMobileUiUx(s.mobileUiUx),
     enabledLanguages: normalizeEnabledLanguages(s.enabledLanguages),
     examConfig: normalizeExamConfig(s.examConfig)
@@ -162,13 +163,13 @@ async function readPortalUsersMap() {
   return db.getAllPortalUsersMap();
 }
 
-function computeAptLevelStatus(u) {
+function computeAptLevelStatus(u, strictPrerequisites = false) {
   const watched = (u && u.aptLevels && u.aptLevels.watched) || {};
   const results = (u && u.aptLevels && u.aptLevels.results) || {};
   const activeAttempts = (u && u.aptLevels && u.aptLevels.activeAttempts) || {};
   const historyMap = (u && u.aptLevels && u.aptLevels.history) || {};
   const now = Date.now();
-  return APT_LEVEL_DEFS.map((def) => {
+  const list = APT_LEVEL_DEFS.map((def) => {
     const reqKeys = [...new Set(def.requiredVideos.map(v => v.key))];
     const missingKeys = reqKeys.filter(k => !watched[k]);
     const act = activeAttempts[def.code];
@@ -187,6 +188,8 @@ function computeAptLevelStatus(u) {
       watchedCount: reqKeys.length - missingKeys.length,
       missingKeys,
       assessmentUnlocked: missingKeys.length === 0,
+      prereqLocked: false,
+      prereqLevel: '',
       result: resObj,
       passed,
       historyCount: hist.length,
@@ -199,6 +202,18 @@ function computeAptLevelStatus(u) {
       } : null
     };
   });
+  if (strictPrerequisites) {
+    for (let i = 1; i < list.length; i++) {
+      const prev = list[i - 1];
+      const prevDone = !!(prev.passed || (prev.watchedCount >= prev.totalRequired && prev.result));
+      if (!prevDone) {
+        list[i].prereqLocked = true;
+        list[i].prereqLevel = prev.code;
+        list[i].assessmentUnlocked = false;
+      }
+    }
+  }
+  return list;
 }
 
 function isC3Completed(u) {
@@ -319,6 +334,7 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       if (typeof body.unlockCpp === 'boolean') settings.unlockCpp = body.unlockCpp;
       if (typeof body.unlockDsa === 'boolean') settings.unlockDsa = body.unlockDsa;
       if (typeof body.hideGoogleSyncUi === 'boolean') settings.hideGoogleSyncUi = body.hideGoogleSyncUi;
+      if (typeof body.strictPrerequisitesEnabled === 'boolean') settings.strictPrerequisitesEnabled = body.strictPrerequisitesEnabled;
       if (body.mobileUiUx !== undefined) {
         if (!body.mobileUiUx || typeof body.mobileUiUx !== 'object' || Array.isArray(body.mobileUiUx)) {
           sendJson(res, 400, { ok: false, code: 'INVALID_MOBILE_SETTINGS', err: 'mobileUiUx must be an object.' });
@@ -749,10 +765,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
   if (req.method === 'GET' && pathname === '/api/aptitude/level/status') {
     const { userKey, u, existed } = await loadPortalUser(sessionEmail);
     if (!existed) await db.savePortalUser(userKey, u);
+    const strictPre = settings.strictPrerequisitesEnabled !== false;
     sendJson(res, 200, {
       ok: true,
+      strictPrerequisitesEnabled: strictPre,
       watched: u.aptLevels.watched,
-      levels: computeAptLevelStatus(u)
+      levels: computeAptLevelStatus(u, strictPre)
     });
     return true;
   }
@@ -771,10 +789,12 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
       }
     });
     await db.savePortalUser(userKey, u);
+    const strictPre = settings.strictPrerequisitesEnabled !== false;
     sendJson(res, 200, {
       ok: true,
+      strictPrerequisitesEnabled: strictPre,
       watched: u.aptLevels.watched,
-      levels: computeAptLevelStatus(u)
+      levels: computeAptLevelStatus(u, strictPre)
     });
     return true;
   }
@@ -782,7 +802,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
   if (req.method === 'GET' && pathname === '/api/aptitude/level/mcq') {
     const levelCode = String(reqUrl.searchParams.get('level') || '').trim().toUpperCase();
     const { u } = await loadPortalUser(sessionEmail);
-    const statusList = computeAptLevelStatus(u);
+    const strictPre = settings.strictPrerequisitesEnabled !== false;
+    const statusList = computeAptLevelStatus(u, strictPre);
     const lvStatus = statusList.find(x => x.code === levelCode);
     if (!lvStatus) {
       sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level: ' + levelCode });
@@ -806,7 +827,8 @@ async function handlePortalRoute(req, reqUrl, res, sendJson, isAdminAuthorized) 
     const body = await readJsonBody(req);
     const levelCode = String(body.level || '').trim().toUpperCase();
     const { userKey, u } = await loadPortalUser(sessionEmail);
-    const statusList = computeAptLevelStatus(u);
+    const strictPre = settings.strictPrerequisitesEnabled !== false;
+    const statusList = computeAptLevelStatus(u, strictPre);
     const lvStatus = statusList.find(x => x.code === levelCode);
     if (!lvStatus) {
       sendJson(res, 404, { ok: false, err: 'Unknown Aptitude level.' });

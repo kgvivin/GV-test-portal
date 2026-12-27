@@ -451,38 +451,17 @@
       };
     }
 
-    var loWrap = document.getElementById('ws-lo-wrap');
     var loBtn = document.getElementById('lo');
-    if (loWrap && loBtn) {
+    if (loBtn) {
       loBtn.onclick = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
-        var old = document.getElementById('ws-lo-popover');
-        if (old) { old.remove(); uiState.popOpen = null; return; }
-        uiState.popOpen = 'logout';
-        loWrap.insertAdjacentHTML('beforeend',
-          '<div class="ws-mini-pop" id="ws-lo-popover" style="width:240px">' +
-          '<b style="font-size:14px">Sign out of WS Portal?</b>' +
-          '<p style="font-size:12.5px;color:var(--mu);margin:6px 0 12px">Your cloud progress and snippets are synced before sign-out.</p>' +
-          '<div style="display:flex;gap:8px;justify-content:flex-end">' +
-          '<button type="button" class="btn o" id="ws-lo-cancel" style="padding:6px 12px;font-size:12.5px">Stay</button>' +
-          '<button type="button" class="btn" id="ws-lo-confirm" style="padding:6px 12px;font-size:12.5px">Logout</button>' +
-          '</div></div>'
-        );
-        var cBtn = document.getElementById('ws-lo-cancel');
-        var yBtn = document.getElementById('ws-lo-confirm');
-        if (cBtn) cBtn.onclick = function () {
-          uiState.popOpen = null;
-          var p = document.getElementById('ws-lo-popover');
-          if (p) p.remove();
-        };
-        if (yBtn) yBtn.onclick = function () {
-          yBtn.disabled = true;
-          playSound('click');
-          uiState.popOpen = null;
-          var popEl = document.getElementById('ws-lo-popover');
-          if (popEl) popEl.remove();
-          ctx.doLogout();
-        };
+        loBtn.disabled = true;
+        playSound('click');
+        uiState.popOpen = null;
+        var popEl = document.getElementById('ws-lo-popover');
+        if (popEl) popEl.remove();
+        ctx.doLogout();
       };
     }
 
@@ -547,7 +526,7 @@
         }).join('')
         : '<div class="card" style="text-align:center;padding:24px"><p style="margin:0;color:var(--mu)">' + (filterMode === 'unread' ? 'No unread notifications.' : 'No notifications yet.') + '</p></div>');
 
-    app.innerHTML = ctx.topbar('<span>NOTIFICATION CENTER</span>') +
+    app.innerHTML = ctx.topbar('') +
       '<div class="wrap gvp-fade-in" id="ws-nc-root">' +
       '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
       '<button type="button" class="btn o" id="nc-back">← Home</button>' +
@@ -556,7 +535,7 @@
       '<button type="button" class="btn o" id="nc-contact">Report a Problem</button>' +
       '</div></div>' +
       '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
-      '<h2 style="margin:0">Notifications (' + unreadCnt + ' Unread)</h2>' +
+      '<h2 style="margin:0">Notification Center (' + unreadCnt + ' Unread)</h2>' +
       '<div class="adm-tabs" style="margin:0">' +
       '<button type="button" class="adm-tab' + (filterMode === 'all' ? ' on' : '') + '" data-nc-filter="all">All (' + allList.length + ')</button>' +
       '<button type="button" class="adm-tab' + (filterMode === 'unread' ? ' on' : '') + '" data-nc-filter="unread">Unread (' + unreadCnt + ')</button>' +
@@ -752,7 +731,7 @@
       }).join('')
       : '<p style="color:var(--mu);font-size:13px;margin:6px 0 0">No feedback tickets submitted yet.</p>';
 
-    app.innerHTML = ctx.topbar('<span>CONTACT ADMIN &amp; REPORT PROBLEM</span>') +
+    app.innerHTML = ctx.topbar('') +
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="ct-back">← Home</button></div>' +
       '<div class="card gvp-panel">' +
@@ -856,7 +835,7 @@
     });
     subHistory.sort(function (a, b) { return b.at - a.at; });
 
-    app.innerHTML = ctx.topbar('<span>MY PROGRESS</span>') +
+    app.innerHTML = ctx.topbar('') +
       '<div class="wrap gvp-fade-in">' +
       '<div class="apt-head"><button type="button" class="btn o" id="mp-back">← Home</button></div>' +
       '<div class="card gvp-panel" style="margin-bottom:16px">' +
@@ -1378,7 +1357,7 @@
         '</div>';
     };
 
-    app.innerHTML = ctx.topbar('<span>STUDENT SETTINGS</span>') +
+    app.innerHTML = ctx.topbar('') +
       '<div class="wrap gvp-fade-in ws-ss-grid">' +
       '<div class="apt-head"><button type="button" class="btn o" id="ss-back">← Home</button></div>' +
 

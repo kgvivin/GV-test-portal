@@ -7612,51 +7612,63 @@
     const doLogoutAction = () => {
       if (window.__wsLoggingOut) return;
       window.__wsLoggingOut = true;
-      if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
-      if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
-      CLOUD_SYNC_ERR = "";
-      window.__gvpPendingCodeSave = null;
-      if (typeof GvpFirebase !== "undefined") {
-        try { Promise.resolve(GvpFirebase.signOutGoogle()).catch(() => { }); } catch (_) { }
+      try {
+        if (window.GvpSound) GvpSound.play("click");
+        if (CLOUD_SAVE_TIMER) { clearTimeout(CLOUD_SAVE_TIMER); CLOUD_SAVE_TIMER = null; }
+        if (BACKEND_MERGE_TIMER) { clearTimeout(BACKEND_MERGE_TIMER); BACKEND_MERGE_TIMER = null; }
+        if (typeof _admOverviewCtrl !== "undefined" && _admOverviewCtrl) { try { _admOverviewCtrl.abort(); } catch (_) { } _admOverviewCtrl = null; }
+        CLOUD_SYNC_ERR = "";
+        window.__gvpPendingCodeSave = null;
+        if (typeof BRIEFING_STATE !== "undefined") {
+          BRIEFING_STATE.pendingUser = null;
+          BRIEFING_STATE.running = false;
+          BRIEFING_STATE.ready = false;
+        }
+        if (typeof GvpFirebase !== "undefined") {
+          try { Promise.resolve(GvpFirebase.signOutGoogle()).catch(() => { }); } catch (_) { }
+        }
+        try {
+          const loCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          if (loCtrl) setTimeout(() => { try { loCtrl.abort(); } catch (_) { } }, 1500);
+          fetch("/api/auth/logout", Object.assign({ method: "POST", credentials: "same-origin", keepalive: true }, loCtrl ? { signal: loCtrl.signal } : {})).catch(() => { });
+        } catch (e) { }
+        if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
+        if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
+        portalAdminData = null;
+        U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false; PENDING_PERSONAL_ACCESS = null;
+        PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false, strictPrerequisitesEnabled: true, mobileUiUx: normalizeMobileUiUx() };
+        PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
+        LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
+        if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
+        if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
+        if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
+        if (typeof GvpCodeLibraryUI !== "undefined") GvpCodeLibraryUI.resetState();
+        if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
+        try {
+          if (typeof localStorage !== "undefined") {
+            Object.keys(localStorage).forEach(lk => {
+              if (lk && (lk === "gvp_session" || lk.startsWith("firebase:authUser"))) localStorage.removeItem(lk);
+            });
+          }
+          if (typeof sessionStorage !== "undefined") {
+            sessionStorage.setItem("ws_just_logged_out", "1");
+        sessionStorage.removeItem("ws_briefing_done");
+            sessionStorage.removeItem("gvp_adm_tok");
+            sessionStorage.removeItem("ws_intro_seen_v1");
+            sessionStorage.removeItem("gvp_google_redirect_pending");
+            Object.keys(sessionStorage).forEach(sk => {
+              if (sk && (sk.startsWith("gvp_cl_pending_") || sk.startsWith("firebase:authUser"))) sessionStorage.removeItem(sk);
+            });
+          }
+        } catch (_) { }
+        LOGIN_STATE = { mode: "login", err: "", msg: "Signed out cleanly.", busy: false };
+        LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
+        NAV_STACK.length = 0;
+        try { if (typeof history !== "undefined" && history.replaceState) history.replaceState(null, "", location.pathname + location.search); } catch (_) { }
+        go("login");
+      } finally {
+        window.__wsLoggingOut = false;
       }
-      try {
-        const loCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        if (loCtrl) setTimeout(() => { try { loCtrl.abort(); } catch (_) { } }, 1500);
-        fetch("/api/auth/logout", Object.assign({ method: "POST", credentials: "same-origin", keepalive: true }, loCtrl ? { signal: loCtrl.signal } : {})).catch(() => { });
-      } catch (e) { }
-      if (MOB_CLOCK_TIMER) { clearInterval(MOB_CLOCK_TIMER); MOB_CLOCK_TIMER = null; }
-      if (typeof portalAdminToken !== "undefined") portalAdminToken = "";
-      portalAdminData = null;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; P = null; BACKEND_LOCKS = {}; C3_COMPLETED = false; PENDING_PERSONAL_ACCESS = null;
-      PORTAL_SETTINGS = { unlockPython: false, unlockJava: false, unlockCpp: false, unlockDsa: false, hideGoogleSyncUi: false, mobileUiUx: normalizeMobileUiUx() };
-      PORTAL_CONTENT = { loaded: false, videos: [], resources: [], courseVideoOverrides: {} };
-      LINUX_STATE = { loaded: false, loading: false, unlocked: true, lockReason: "", videos: LINUX_COURSE_VIDEOS, linuxWatched: {}, msg: "", err: "" };
-      if (typeof aptLevelStatusMap !== "undefined") aptLevelStatusMap = {};
-      if (typeof aptLevelStatusLoaded !== "undefined") aptLevelStatusLoaded = false;
-      if (typeof GvpDsaUI !== "undefined") GvpDsaUI.resetState();
-      if (typeof GvpCodeLibraryUI !== "undefined") GvpCodeLibraryUI.resetState();
-      if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
-      try {
-        if (typeof localStorage !== "undefined") {
-          Object.keys(localStorage).forEach(lk => {
-            if (lk && (lk === "gvp_session" || lk.startsWith("firebase:authUser"))) localStorage.removeItem(lk);
-          });
-        }
-        if (typeof sessionStorage !== "undefined") {
-          sessionStorage.setItem("ws_just_logged_out", "1");
-          sessionStorage.removeItem("gvp_adm_tok");
-          sessionStorage.removeItem("ws_intro_seen_v1");
-          sessionStorage.removeItem("gvp_google_redirect_pending");
-          Object.keys(sessionStorage).forEach(sk => {
-            if (sk && (sk.startsWith("gvp_cl_pending_") || sk.startsWith("firebase:authUser"))) sessionStorage.removeItem(sk);
-          });
-        }
-      } catch (_) { }
-      LOGIN_STATE = { mode: "login", err: "", msg: "Signed out cleanly.", busy: false };
-      LOGIN_WELCOME_PLAYED = false; DASHBOARD_WELCOME_SHOWN = false; if (typeof PRACTICE_LIB_CACHE !== "undefined") { PRACTICE_LIB_CACHE.loaded = false; PRACTICE_LIB_CACHE.loading = false; PRACTICE_LIB_CACHE.items = []; } if (typeof PRACTICE_META !== "undefined") { PRACTICE_META.title = ""; PRACTICE_META.programKey = ""; PRACTICE_META.lastSyncedSource = ""; PRACTICE_META.syncState = "idle"; }
-      NAV_STACK.length = 0;
-      go("login");
-      window.__wsLoggingOut = false;
     };
     if (typeof GvpAptExamUI !== "undefined") {
       GvpAptExamUI.init({
@@ -7982,6 +7994,7 @@
         aptmcq: rAptMcq,
         aptleveltest: rAptLevelTest,
         linux: rLinux,
+        briefing: rBriefing,
         profilesetup: rProfileSetup,
         practice: rPractice,
         sqllevels: rSqlLevels,
@@ -8641,7 +8654,7 @@
       app.querySelectorAll("[data-lang-card]").forEach(b => b.onclick = () => { LANG_CUR = b.dataset.langCard; go("lang"); });
     }
     function rCourses() {
-      app.innerHTML = topbar('<span>ALL 8 COURSES</span>') +
+      app.innerHTML = topbar('') +
         '<div class="wrap gvp-fade-in">' +
         '<section id="courses-section">' +
         '<div class="gvp-sec-head"><div><h2 style="margin:0">All 8 Courses &amp; Skill Tracks</h2><p style="color:var(--mu);margin:4px 0 0;font-size:13.5px">Every track and level is unlocked. Choose a track below to start solving or watching lessons.</p></div></div>' +
@@ -8731,6 +8744,105 @@
             if ($("dl-win-status")) $("dl-win-status").textContent = "Use Chrome or Edge \"Install WS Portal\" above for Windows desktop installation.";
           });
       }
+    }
+    let BRIEFING_STATE = {
+      pendingUser: null,
+      running: false,
+      ready: false,
+      checks: [
+        { id: "session", label: "Session & Account Verification", status: "pending", detail: "Waiting..." },
+        { id: "progress", label: "Restoring Saved Progress & Data", status: "pending", detail: "Waiting..." },
+        { id: "library", label: "Code Library & Compiler Workspace", status: "pending", detail: "Waiting..." }
+      ]
+    };
+    async function runBriefingChecks() {
+      if (BRIEFING_STATE.running) return;
+      BRIEFING_STATE.running = true;
+      BRIEFING_STATE.ready = false;
+      const paint = () => { if (V === "briefing") rBriefing(); };
+      try {
+        // 1. Session & Identity
+        BRIEFING_STATE.checks[0] = { id: "session", label: "Session & Account Verification", status: "checking", detail: "Verifying session..." };
+        paint();
+        const usr = BRIEFING_STATE.pendingUser;
+        if (!usr || !U) {
+          BRIEFING_STATE.checks[0] = { id: "session", label: "Session & Account Verification", status: "err", detail: "Session expired" };
+          paint();
+          return;
+        }
+        BRIEFING_STATE.checks[0] = { id: "session", label: "Session & Account Verification", status: "ok", detail: "Verified (" + (USER_EMAIL || USER_NAME || U) + ")" };
+        paint();
+
+        // 2. Cloud Progress & Data Sync
+        BRIEFING_STATE.checks[1] = { id: "progress", label: "Restoring Saved Progress & Data", status: "checking", detail: "Syncing cloud data..." };
+        paint();
+        await load();
+        BRIEFING_STATE.checks[1] = { id: "progress", label: "Restoring Saved Progress & Data", status: "ok", detail: "Progress & settings synced" };
+        paint();
+
+        // 3. Code Library & Workspace Readiness
+        BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Compiler Workspace", status: "checking", detail: "Preparing workspace..." };
+        paint();
+        if (USER_ROLE === "student" && typeof authFetch === "function") {
+          try {
+            const clr = await authFetch("/api/code-library", { credentials: "same-origin" });
+            const cld = await clr.json().catch(() => ({}));
+            if (clr.ok && cld && cld.ok && Array.isArray(cld.entries) && typeof PRACTICE_LIB_CACHE !== "undefined") {
+              PRACTICE_LIB_CACHE.items = cld.entries;
+              PRACTICE_LIB_CACHE.loaded = true;
+            }
+          } catch (_) { }
+        }
+        BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Compiler Workspace", status: "ok", detail: "Workspace ready" };
+        BRIEFING_STATE.ready = true;
+        paint();
+      } finally {
+        BRIEFING_STATE.running = false;
+      }
+    }
+    function rBriefing() {
+      const checksHtml = BRIEFING_STATE.checks.map(ch => {
+        const cls = ch.status === "ok" ? " is-ok" : (ch.status === "err" ? " is-err" : "");
+        const badge = ch.status === "ok" ? "Verified ✓" : (ch.status === "err" ? "Failed" : (ch.status === "checking" ? "Checking..." : "Pending"));
+        return '<div class="ws-brief-chk' + cls + '">' +
+          '<div><div style="font-weight:600;color:var(--tx)">' + esc(ch.label) + '</div>' +
+          '<div style="font-size:11.5px;color:var(--mu);margin-top:2px">' + esc(ch.detail) + '</div></div>' +
+          '<span class="ws-brief-status">' + esc(badge) + '</span>' +
+          '</div>';
+      }).join("");
+      const ready = !!BRIEFING_STATE.ready;
+      const dn = USER_NAME && USER_NAME !== "Student" ? USER_NAME : (USER_EMAIL || "Student");
+      app.innerHTML =
+        '<div class="ws-brief-wrap">' +
+        '<div class="ws-brief-stars" aria-hidden="true"></div>' +
+        '<div class="ws-brief-card">' +
+        '<div class="ws-brief-logo-stage">' +
+        '<div class="ws-brief-ring" aria-hidden="true"></div>' +
+        '<div class="ws-brief-logo"><img src="/assets/images/ws-logo.svg?v=ws29" alt="WS Portal Logo"></div>' +
+        '</div>' +
+        '<h1 style="margin:0;font-size:21px;color:#f8fafc">Welcome back, ' + esc(dn) + '</h1>' +
+        '<p style="margin:6px 0 0;font-size:13px;color:var(--mu)">Verifying your saved session, restoring progress, and preparing your workspace.</p>' +
+        '<div class="ws-brief-checks">' + checksHtml + '</div>' +
+        '<div class="ws-brief-actions">' +
+        '<button type="button" class="btn" id="ws-brief-enter-btn" style="width:100%;padding:11px 16px;font-size:14.5px;font-weight:700"' + (ready ? '' : ' disabled') + '>' +
+        (ready ? 'Login Portal →' : 'Verifying Account Data...') +
+        '</button>' +
+        '<button type="button" class="btn o" id="ws-brief-logout-btn" style="width:100%;padding:8px 14px;font-size:12.5px">Sign Out / Switch Account</button>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+      if (document.documentElement) document.documentElement.classList.remove("gvp-login-html");
+      if (document.body) document.body.classList.remove("gvp-login-view");
+      const enterBtn = $("ws-brief-enter-btn");
+      if (enterBtn) enterBtn.onclick = () => {
+        if (!BRIEFING_STATE.ready) return;
+        try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("ws_briefing_done", "1"); } catch (_) { }
+        const target = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "courses";
+        BRIEFING_STATE.pendingUser = null;
+        go(target);
+      };
+      const outBtn = $("ws-brief-logout-btn");
+      if (outBtn) outBtn.onclick = () => doLogoutAction();
     }
     function rProfileSetup() {
       const createdLbl = USER_CREATED_AT
@@ -9194,7 +9306,7 @@
       return { line, col: col || 1, text: head + (snip ? "\n" + snip : "") };
     }
     function renderStructuredDiagHtml(r, code, lang) {
-      const rawErr = compilerMsg(r, code)
+      const rawErr = (compilerMsg(r, code) || (r && r.out ? String(r.out) : "") || "Execution failed without an error message.")
         .replace(/[A-Za-z]:\\[^\s:]+[/\\]/g, "")
         .replace(/\/(?:tmp|Users|home|var|workspace|app)\/[^\s:]+[/\\]/g, "");
       const isPySyntax = lang === "python" && /SyntaxError|IndentationError|TabError/i.test(rawErr);
@@ -9213,15 +9325,16 @@
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
         const locBadge = gcc.line > 0 ? ("Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
+        const gccText = (gcc.text && String(gcc.text).trim()) ? gcc.text : (rawErr || "Compilation or runtime error occurred.");
         return '<div class="diag">' +
           '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
-          '<pre class="gvp-gcc-diag">' + esc(gcc.text) + '</pre>' +
+          '<pre class="gvp-gcc-diag">' + esc(gccText) + '</pre>' +
           '</div>';
       }
       const cleanedDisplayErr = rawErr
         .replace(/^\s*File\s+"<(?:exec|string|student_code)>",\s*line\s+\d+.*(?:\r?\n)?/gim, "")
         .replace(/^\s*in\s+_gv_exec_python.*(?:\r?\n)?/gim, "")
-        .trim() || rawErr;
+        .trim() || rawErr || "Execution failed.";
       const L = errLine(r);
       const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
       const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
@@ -9238,7 +9351,11 @@
             (tip ? '<div style="margin-top:4px;font-size:12px;color:var(--mu)">' + esc(tip.why) + ' <b>Fix:</b> ' + esc(tip.fix) + '</div>' : '') +
             '</div>';
         }).join('')
-        : '';
+        : '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div>' + (L > 0 ? '<b>Line ' + L + ':</b> ' : '') + '<b>' + esc(cleanedDisplayErr) + '</b></div>' +
+          (L > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + L + '">Jump to Line ' + L + ' ↗</button>' : '') +
+          '</div></div>';
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel) + (locBadge ? ' <span style="font-size:11.5px;color:var(--mu)">(' + esc(locBadge) + ')</span>' : '') + '</div>' +
         itemsHtml +
@@ -9327,7 +9444,7 @@
         });
       };
 
-      app.innerHTML = topbar('<span>Practice Arena</span>') +
+      app.innerHTML = topbar('') +
         '<div class="exam" id="prac-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(lang) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(lang) ? 'on' : 'off') + '" data-mob-tab="code">' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="code" class="on">Code Editor</button><button type="button" data-mtab="input">Input</button><button type="button" data-mtab="output">Output</button></div>' +
         '<div class="split ws-prac-split">' +
@@ -9517,20 +9634,28 @@
           if (runSeq !== window.__wsPracRunSeq || V !== "practice" || PRACTICE_LANG !== runLang) return;
           const _ms = Number((r && r.execMs) || Math.max(1, Date.now() - _t0));
           if ($("prac-exec-ms")) $("prac-exec-ms").textContent = "Execution time: " + _ms + " ms · ";
-          if (!r || (!r.ok && r.err)) {
+          if (!r || !r.ok) {
+            const errPayload = r && String(r.err || "").trim()
+              ? r
+              : Object.assign({}, r || { ok: false, compile: false }, { ok: false, err: (r && r.out && String(r.out).trim()) ? r.out : "Execution failed (runtime or compilation error)." });
             outEl.textContent = "";
             pui.out = "";
             if (mainEl) mainEl.classList.add("ws-has-err");
             if (erEl && lay) {
-              pui.diag = renderStructuredDiagHtml(r || { ok: false, err: "Execution failed.", compile: false }, ta.value, runLang);
-              pui.errLine = Number((r && r._diagLine) || errLine(r) || 0);
+              pui.diag = renderStructuredDiagHtml(errPayload, ta.value, runLang);
+              pui.errLine = Number((errPayload && errPayload._diagLine) || errLine(errPayload) || 0);
               erEl.innerHTML = pui.diag;
               lay.classList.add("has-diag");
+              const dp = $("diag-panel"); if (dp) dp.classList.add("is-open");
               edCtl.setErrLine(pui.errLine);
             }
             if (window.GvpSound) GvpSound.play("error");
           } else {
             if (mainEl) mainEl.classList.remove("ws-has-err");
+            if (erEl) erEl.innerHTML = "";
+            if (lay) lay.classList.remove("has-diag");
+            const dp = $("diag-panel"); if (dp) dp.classList.remove("is-open");
+            pui.diag = ""; pui.errLine = 0; edCtl.setErrLine(0);
             outEl.textContent = (r.out && String(r.out).length > 0) ? r.out : "Execution completed without producing output.";
             pui.out = outEl.textContent;
             const outPane = $("prac-out-pane");
@@ -11285,16 +11410,20 @@
         if (seq !== __wsRunSeq) return;
         const _ems = Number((r && r.execMs) || Math.max(1, Date.now() - _et0));
         if (isStillActive() && $("ex-exec-ms")) $("ex-exec-ms").textContent = "Execution time: " + _ems + " ms";
-        if (!r || (!r.ok && r.err)) {
+        if (!r || !r.ok) {
+          const errPayload = r && String(r.err || "").trim()
+            ? r
+            : Object.assign({}, r || { ok: false, compile: false }, { ok: false, err: (r && r.out && String(r.out).trim()) ? r.out : "Execution failed (runtime or compilation error)." });
           if (window.GvpSound) GvpSound.play("error");
-          ui.out = (r && r.out) || "";
+          ui.out = "";
           const prCol = document.querySelector("#exam-shell .pr");
           if (prCol) prCol.classList.add("ws-has-err");
-          showDiag(r || { ok: false, err: "Execution failed.", compile: false }, runCode);
+          showDiag(errPayload, runCode);
           if (isStillActive()) {
-            if ($("out")) $("out").textContent = ui.out;
-            if (r && errLine(r)) {
-              const L = errLine(r), ls = runCode.split("\n");
+            if ($("out")) $("out").textContent = "";
+            const dp = $("diag-panel"); if (dp) dp.classList.add("is-open");
+            if (errPayload && errLine(errPayload)) {
+              const L = errLine(errPayload), ls = runCode.split("\n");
               let pos = 0;
               for (let i = 0; i < L - 1; i++) pos += ls[i].length + 1;
               ta.focus();
@@ -11303,6 +11432,10 @@
           }
         } else {
           if (window.GvpSound) GvpSound.play("run");
+          clearDiag();
+          const prCol = document.querySelector("#exam-shell .pr");
+          if (prCol) prCol.classList.remove("ws-has-err");
+          const dp = $("diag-panel"); if (dp) dp.classList.remove("is-open");
           ui.out = (r.out && String(r.out).length > 0) ? r.out : "Execution completed without producing output.";
           if (isStillActive() && $("out")) {
             $("out").textContent = ui.out;
@@ -11821,6 +11954,7 @@
       if (_admOverviewCtrl) { try { _admOverviewCtrl.abort(); } catch (_) { } }
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       _admOverviewCtrl = ctrl;
+      const timeoutId = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, 12000) : null;
       try {
         const opts = ctrl ? { credentials: "same-origin", headers: admHeaders(), signal: ctrl.signal } : { credentials: "same-origin", headers: admHeaders() };
         const [rOv, rSet, rLac, rDemo] = await Promise.allSettled([
@@ -11844,6 +11978,7 @@
           const ds = await rSet.value.json().catch(() => ({}));
           if (ds.settings) {
             PORTAL_SETTINGS.hideGoogleSyncUi = !!ds.settings.hideGoogleSyncUi;
+            PORTAL_SETTINGS.strictPrerequisitesEnabled = ds.settings.strictPrerequisitesEnabled === undefined ? true : !!ds.settings.strictPrerequisitesEnabled;
             if (ds.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(ds.settings.mobileUiUx);
           }
         }
@@ -11863,10 +11998,15 @@
         }
         if (V === "adminpanel") rAdminPanel();
       } catch (err) {
-        if (err && err.name === "AbortError") return;
+        if (err && err.name === "AbortError") {
+          portalAdminData = { error: "Admin overview request timed out. Tap Retry or Refresh." };
+          if (V === "adminpanel") rAdminPanel();
+          return;
+        }
         portalAdminData = { error: "Unable to load admin overview from server." };
         if (V === "adminpanel") rAdminPanel();
       } finally {
+        if (timeoutId) clearTimeout(timeoutId);
         if (_admOverviewCtrl === ctrl) _admOverviewCtrl = null;
       }
     }
@@ -11982,6 +12122,14 @@
           '<div style="margin-top:6px"><span class="tag ' + (PORTAL_SETTINGS.hideGoogleSyncUi ? 'Completed' : 'Locked') + '" id="adm-hide-gsync-status">' + (PORTAL_SETTINGS.hideGoogleSyncUi ? 'ON · Banner Hidden' : 'OFF · Banner Visible') + '</span></div>' +
           '</div>' +
           '<button type="button" class="btn ' + (PORTAL_SETTINGS.hideGoogleSyncUi ? 'r' : '') + '" data-adm-set="hideGoogleSyncUi">' + (PORTAL_SETTINGS.hideGoogleSyncUi ? 'Turn OFF' : 'Turn ON') + '</button>' +
+          '</div>' +
+          '<div class="adm-switch" style="margin-top:10px">' +
+          '<div style="flex:1;min-width:220px">' +
+          '<b>Strict Sequential Prerequisites (Aptitude 1A → 1B → 1C &amp; Videos)</b>' +
+          '<div style="font-size:13px;color:var(--mu);margin-top:3px">Require students to complete each Aptitude level and video lesson in sequence before unlocking the next.</div>' +
+          '<div style="margin-top:6px"><span class="tag ' + (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false ? 'Completed' : 'Locked') + '" id="adm-strict-prereq-status">' + (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false ? 'ON · Sequential Lock Active' : 'OFF · All Levels Open') + '</span></div>' +
+          '</div>' +
+          '<button type="button" class="btn ' + (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false ? 'r' : '') + '" id="adm-strict-prereq-btn" data-adm-set="strictPrerequisitesEnabled">' + (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false ? 'Turn OFF' : 'Turn ON') + '</button>' +
           '</div>' +
           '</div>' +
           (() => {
@@ -12623,23 +12771,36 @@
         };
         app.querySelectorAll("[data-adm-set]").forEach(btn => btn.onclick = async () => {
           const key = btn.dataset.admSet;
-          const nextVal = !PORTAL_SETTINGS[key];
-          const r = await fetch("/api/admin/settings", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: admHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ [key]: nextVal })
-          });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok && d.settings) {
-            PORTAL_SETTINGS.hideGoogleSyncUi = !!d.settings.hideGoogleSyncUi;
-            if (d.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(d.settings.mobileUiUx);
-            if (d.locks) applyBackendLockMap(d.locks);
-            await syncProgressWithBackend();
-            ADM_STATE.setMsg = nextVal
-              ? "Hide Google Sync Banner turned ON."
-              : "Hide Google Sync Banner turned OFF.";
+          const curVal = key === "strictPrerequisitesEnabled" ? (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false) : !!PORTAL_SETTINGS[key];
+          const nextVal = !curVal;
+          btn.disabled = true;
+          try {
+            const r = await fetch("/api/admin/settings", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: admHeaders({ "Content-Type": "application/json" }),
+              body: JSON.stringify({ [key]: nextVal })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok && d.settings) {
+              PORTAL_SETTINGS.hideGoogleSyncUi = !!d.settings.hideGoogleSyncUi;
+              PORTAL_SETTINGS.strictPrerequisitesEnabled = d.settings.strictPrerequisitesEnabled === undefined ? true : !!d.settings.strictPrerequisitesEnabled;
+              if (d.settings.mobileUiUx) PORTAL_SETTINGS.mobileUiUx = normalizeMobileUiUx(d.settings.mobileUiUx);
+              if (d.locks) applyBackendLockMap(d.locks);
+              await syncProgressWithBackend().catch(() => { });
+              ADM_STATE.setMsg = key === "strictPrerequisitesEnabled"
+                ? ("Strict Sequential Prerequisites turned " + (nextVal ? "ON." : "OFF."))
+                : ("Hide Google Sync Banner turned " + (nextVal ? "ON." : "OFF."));
+              rAdminPanel();
+            } else {
+              ADM_STATE.setMsg = (d && d.err) || "Failed to save setting.";
+              rAdminPanel();
+            }
+          } catch (_) {
+            ADM_STATE.setMsg = "Network error while saving setting.";
             rAdminPanel();
+          } finally {
+            btn.disabled = false;
           }
         });
         const saveMobileUiUx = async (nextMob, msg) => {
@@ -13181,7 +13342,7 @@
         : '';
 
       app.innerHTML =
-        topbar('<span>LINUX VIDEOS</span><span style="color:var(--mu);font-size:13px">' + doneCount + ' / ' + videos.length + ' Watched</span>') +
+        topbar('') +
         '<div class="wrap">' +
         '<div class="apt-head">' +
         '<div><button type="button" class="btn o" id="lin-back">← Back to Dashboard</button></div>' +
@@ -13513,9 +13674,11 @@
       let watched = req.filter(k => aptIsKeyWatched(k)).length;
       if (srv && srv.watchedCount > watched) watched = srv.watchedCount;
       const total = srv ? srv.totalRequired : req.length;
-      const unlocked = (srv && srv.assessmentUnlocked) || (total > 0 ? watched >= total : true);
+      const prereqLocked = !!(srv && srv.prereqLocked);
+      const prereqLevel = (srv && srv.prereqLevel) || "";
+      const unlocked = !prereqLocked && ((srv && srv.assessmentUnlocked) || (total > 0 ? watched >= total : true));
       const result = (srv && srv.result) || (P && P.apt && P.apt.levelResults && P.apt.levelResults[lv.code]) || null;
-      return { watched: Math.min(watched, total), total, unlocked, result };
+      return { watched: Math.min(watched, total), total, unlocked, prereqLocked, prereqLevel, result };
     }
 
     async function fetchAptLevelStatus(force = false) {
@@ -13535,6 +13698,9 @@
         const res = await fetch("/api/aptitude/level/status?user=" + encodeURIComponent(U || "student"), { credentials: "same-origin" });
         const d = await res.json().catch(() => ({}));
         if (d && d.ok && Array.isArray(d.levels)) {
+          if (typeof d.strictPrerequisitesEnabled === "boolean") {
+            PORTAL_SETTINGS.strictPrerequisitesEnabled = d.strictPrerequisitesEnabled;
+          }
           aptLevelStatusMap = {};
           d.levels.forEach(x => { aptLevelStatusMap[x.code] = x; });
           if (d.watched && typeof d.watched === "object") {
@@ -13795,7 +13961,7 @@
 
     function rAptitude() {
       fetchAptLevelStatus();
-      app.innerHTML = topbar('<span>APTITUDE</span><span style="color:var(--mu);font-size:13px">14 Levels (1A – 1N)</span>') +
+      app.innerHTML = topbar('') +
         '<div class="wrap">' +
         '<div class="apt-head"><button class="btn o" id="bk">← Home</button><button class="btn" id="apt-all-btn">All Videos</button></div>' +
         '<h2>Aptitude Level 1 (1A – 1N)</h2>' +
@@ -13804,20 +13970,24 @@
         '<div class="apt-levels">' +
         APT_LEVELS.map(lv => {
           const prog = aptLevelWatchProgress(lv);
-          const statTxt = prog.unlocked
-            ? ('Completed – All Videos Watched' + (prog.result ? (' · Score: ' + prog.result.score + '/50 (' + prog.result.pct + '%)') : ''))
-            : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos');
-          const statClr = prog.unlocked ? 'var(--ok)' : '#f59e0b';
-          const btnLbl = prog.unlocked
-            ? (prog.result ? 'Open ' + lv.name + ' (Start Test / Retake)' : 'Open ' + lv.name + ' · Start Test')
-            : 'Watch All Videos';
+          const statTxt = prog.prereqLocked
+            ? ('Locked – Complete ' + (prog.prereqLevel || 'Previous Level') + ' First')
+            : (prog.unlocked
+              ? ('Completed – All Videos Watched' + (prog.result ? (' · Score: ' + prog.result.score + '/50 (' + prog.result.pct + '%)') : ''))
+              : ('Locked – ' + prog.watched + '/' + prog.total + ' Videos'));
+          const statClr = prog.prereqLocked ? '#ef4444' : (prog.unlocked ? 'var(--ok)' : '#f59e0b');
+          const btnLbl = prog.prereqLocked
+            ? ('Locked (' + (prog.prereqLevel || 'Previous') + ' Required)')
+            : (prog.unlocked
+              ? (prog.result ? 'Open ' + lv.name + ' (Start Test / Retake)' : 'Open ' + lv.name + ' · Start Test')
+              : 'Watch All Videos');
           return '<div class="apt-lcard">' +
             '<div>' +
             (lv.img ? '<div class="gvp-img-wrap"><img src="' + esc(lv.img) + '" alt="' + esc(lv.name) + '" loading="lazy"></div>' : '') +
             '<b>' + esc(lv.name) + '</b>' +
             '<ul>' + lv.topics.map(t => '<li>' + esc(t.name) + '</li>').join("") + '</ul></div>' +
             '<div><div style="font-size:12px;font-weight:700;color:' + statClr + ';margin-bottom:8px">' + esc(statTxt) + '</div>' +
-            '<button type="button" class="btn' + (prog.unlocked ? '' : ' o') + '" style="width:100%" data-lv="' + esc(lv.code) + '">' + esc(btnLbl) + '</button></div>' +
+            '<button type="button" class="btn' + (prog.unlocked ? '' : ' o') + '" style="width:100%" data-lv="' + esc(lv.code) + '"' + (prog.prereqLocked ? ' disabled' : '') + '>' + esc(btnLbl) + '</button></div>' +
             '</div>';
         }).join("") +
         '</div></div>' + foot;
@@ -14899,7 +15069,7 @@
       U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
       render();
-      const applyBootUser = async (usr) => {
+      const applyBootUser = async (usr, showBriefing = false) => {
         if (U) return;
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
@@ -14911,8 +15081,8 @@
         USER_NAME = USER_PROFILE_COMPLETED
           ? (usr.displayName || customDn || ((usr.name && usr.name !== "Student") ? usr.name : (usr.username ? String(usr.username) : "Student")))
           : "Student";
-        await load();
         if ((USER_ROLE === "admin" || portalAdminToken) && typeof GvpAptExamUI !== "undefined" && typeof GvpAptExamUI.getDemoMarker === "function" && GvpAptExamUI.getDemoMarker()) {
+          await load();
           await GvpAptExamUI.openAdminDemo({ autoStart: false });
           return;
         }
@@ -14920,10 +15090,28 @@
           ? GvpAptExamUI.getActiveLevelMarker()
           : "";
         if (activeExamLv) {
+          await load();
           APT_STATE.levelCode = activeExamLv;
           await openAptLevelTest(activeExamLv);
           return;
         }
+        let briefingDoneInTab = false;
+        try { briefingDoneInTab = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_briefing_done") === "1"; } catch (_) { }
+        if (showBriefing && !briefingDoneInTab && USER_ROLE !== "admin" && USER_PROFILE_COMPLETED) {
+          BRIEFING_STATE.pendingUser = usr;
+          BRIEFING_STATE.ready = false;
+          BRIEFING_STATE.running = false;
+          BRIEFING_STATE.checks = [
+            { id: "session", label: "Session & Account Verification", status: "pending", detail: "Waiting..." },
+            { id: "progress", label: "Restoring Saved Progress & Data", status: "pending", detail: "Waiting..." },
+            { id: "library", label: "Code Library & Compiler Workspace", status: "pending", detail: "Waiting..." }
+          ];
+          V = "briefing";
+          render();
+          runBriefingChecks();
+          return;
+        }
+        await load();
         V = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "home";
         render();
       };
@@ -14964,8 +15152,10 @@
           if (meRes.status === "fulfilled" && meRes.value) {
             const d = await meRes.value.json().catch(() => ({}));
             if (d && d.loginAccessMode) setClientLoginAccessMode(d.loginAccessMode);
-            if (meRes.value.ok && d.authenticated && d.user) {
-              await applyBootUser(d.user);
+            let justLoggedOutBoot = false;
+            try { justLoggedOutBoot = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_just_logged_out") === "1"; } catch (_) { }
+            if (!justLoggedOutBoot && meRes.value.ok && d.authenticated && d.user) {
+              await applyBootUser(d.user, true);
               return;
             }
           }
@@ -14997,7 +15187,7 @@
               }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
+                await applyBootUser(fbData.user, true);
                 return;
               }
               bootErr = fbData.err || "";
@@ -15017,7 +15207,7 @@
               }, 8000, 1);
               const fbData = await fbRes.json().catch(() => ({}));
               if (fbRes.ok && fbData.ok && fbData.user) {
-                await applyBootUser(fbData.user);
+                await applyBootUser(fbData.user, true);
                 return;
               }
               if (fbData && fbData.code && /^PERSONAL_/.test(fbData.code)) {
