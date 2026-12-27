@@ -7642,6 +7642,7 @@
         CLOUD_SYNC_ERR = "";
         window.__gvpPendingCodeSave = null;
         if (typeof BRIEFING_STATE !== "undefined") {
+          if (typeof clearBriefingTimers === "function") clearBriefingTimers();
           BRIEFING_STATE.pendingUser = null;
           BRIEFING_STATE.running = false;
           BRIEFING_STATE.ready = false;
@@ -7954,8 +7955,25 @@
       if ($("mob-theme-auto")) $("mob-theme-auto").onclick = () => { applyTheme(getTheme() === "auto" ? "dark" : "auto"); if (md) md.classList.remove("open"); };
       if ($("mob-lo")) $("mob-lo").onclick = doLogoutAction;
     }
+    function isBlockedMobileDevice() {
+      try {
+        const ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+      } catch (_) { return false; }
+    }
     // ===== render =====
     function render() {
+      if (isBlockedMobileDevice()) {
+        app.innerHTML =
+          '<div class="ws-brief-wrap">' +
+          '<div class="ws-brief-stars" aria-hidden="true"></div>' +
+          '<div class="ws-brief-card" style="max-width:520px;text-align:center;padding:30px 24px">' +
+          '<div class="ws-brief-logo-stage" style="margin:0 auto 14px"><div class="ws-brief-ring" aria-hidden="true"></div><div class="ws-brief-logo">W</div></div>' +
+          '<h1 style="margin:0 0 10px;font-size:20px;color:#f8fafc">Desktop &amp; Laptop Access Only</h1>' +
+          '<p style="margin:0;font-size:14px;line-height:1.55;color:#cbd5e1">WS Portal is designed for Laptop and Desktop use only. Please open this portal on a Windows, macOS, or Linux computer.</p>' +
+          '</div></div>';
+        return;
+      }
       if (!U && V !== "login" && V !== "about" && V !== "download" && V !== "admin" && !(V === "adminpanel" && portalAdminToken)) V = "login";
       if (isMobileRestricted() && !MOBILE_ALLOWED_VIEWS.has(V)) V = U ? "home" : "login";
       const onLoginView = V === "login";
@@ -8098,12 +8116,15 @@
 
       const animWord = !LOGIN_WELCOME_PLAYED;
       LOGIN_WELCOME_PLAYED = true;
-      const wSpan = (txt, idx) => animWord
-        ? '<span class="gvp-word" style="--i:' + idx + '">' + txt + '</span>'
-        : txt;
+      const typeLine = (txt, offset) => {
+        if (!animWord) return esc(txt);
+        return String(txt).split("").map((ch, idx) =>
+          ch === " " ? " " : '<span class="ws-type-char" style="--ci:' + (offset + idx) + '">' + esc(ch) + '</span>'
+        ).join("");
+      };
       const welcomeHtml =
-        wSpan("Welcome", 0) + " " + wSpan("to", 1) + "<br>" +
-        wSpan("Way", 2) + " " + wSpan("to", 3) + " " + wSpan("Success", 4) + " " + wSpan("Portal", 5);
+        typeLine("Welcome to", 0) + "<br>" +
+        typeLine("Way to Success Portal", 11);
 
       const googleSvg = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.58-5.15 3.58-8.84z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3.01c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28v-3.1H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1C6.22 6.86 8.87 4.75 12 4.75z"/></svg>';
 
@@ -8787,21 +8808,33 @@
         { id: "workspace", label: "Compiler & Workspace", status: "pending", detail: "Waiting..." }
       ]
     };
+    function clearBriefingTimers() {
+      if (Array.isArray(window.__wsBriefTimerIds)) {
+        window.__wsBriefTimerIds.forEach(id => { try { clearTimeout(id); } catch (_) { } });
+        window.__wsBriefTimerIds = [];
+      }
+    }
     async function runBriefingChecks() {
       if (BRIEFING_STATE.running) return;
+      clearBriefingTimers();
+      window.__wsBriefTimerIds = [];
       BRIEFING_STATE.running = true;
       BRIEFING_STATE.ready = false;
       BRIEFING_STATE.err = "";
       BRIEFING_STATE.progressPct = 10;
       const paint = () => { if (V === "briefing") rBriefing(); };
       const isFastE2E = (() => { try { return typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_e2e_fast_briefing") === "1"; } catch (_) { return false; } })();
-      const stepWait = (ms) => new Promise(resolve => setTimeout(resolve, isFastE2E ? 40 : ms));
+      const stepWait = (ms) => new Promise(resolve => {
+        const tid = setTimeout(resolve, isFastE2E ? 40 : ms);
+        window.__wsBriefTimerIds.push(tid);
+      });
       try {
-        // 1. Student Account & Session (3s)
+        // 1. Student Account & Session (5s)
         BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "checking", detail: "Verifying @gmail.com session..." };
         BRIEFING_STATE.progressPct = 18;
         paint();
-        await stepWait(3000);
+        await stepWait(5000);
+        if (V !== "briefing") return;
         const usr = BRIEFING_STATE.pendingUser;
         if (!usr || !U) {
           BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "err", detail: "Session expired" };
@@ -8813,19 +8846,20 @@
         BRIEFING_STATE.progressPct = 35;
         paint();
 
-        // 2. Course Progress & Saved Answers (3s)
+        // 2. Course Progress & Saved Answers (5s)
         BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "checking", detail: "Restoring progress & answers..." };
         BRIEFING_STATE.progressPct = 50;
         paint();
         await Promise.all([
-          Promise.race([load(), new Promise(resolve => setTimeout(resolve, 4000))]),
-          stepWait(3000)
+          Promise.race([load(), new Promise(resolve => setTimeout(resolve, 4500))]),
+          stepWait(5000)
         ]);
+        if (V !== "briefing") return;
         BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "ok", detail: "Progress & levels synced" };
         BRIEFING_STATE.progressPct = 65;
         paint();
 
-        // 3. Code Library & Cloud Sync (3s)
+        // 3. Code Library & Cloud Sync (5s)
         BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "checking", detail: "Syncing saved programs..." };
         BRIEFING_STATE.progressPct = 80;
         paint();
@@ -8838,19 +8872,21 @@
                 PRACTICE_LIB_CACHE.loaded = true;
               }
             }).catch(() => { }),
-            new Promise(resolve => setTimeout(resolve, 2500))
+            new Promise(resolve => setTimeout(resolve, 3500))
           ])
           : Promise.resolve();
-        await Promise.all([libFetch, stepWait(3000)]);
+        await Promise.all([libFetch, stepWait(5000)]);
+        if (V !== "briefing") return;
         BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "ok", detail: "Snippets synchronized" };
         BRIEFING_STATE.progressPct = 88;
         paint();
 
-        // 4. Compiler & Workspace Readiness (3s)
+        // 4. Compiler & Workspace Readiness (5s)
         BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "checking", detail: "Preparing C, C++, Python, Java & SQL..." };
         BRIEFING_STATE.progressPct = 95;
         paint();
-        await stepWait(3000);
+        await stepWait(5000);
+        if (V !== "briefing") return;
         BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "ok", detail: "C, C++, Python, Java & SQL ready" };
         BRIEFING_STATE.progressPct = 100;
         BRIEFING_STATE.ready = true;
@@ -8870,7 +8906,7 @@
           ? '<span class="ws-brief-tick" aria-hidden="true">✓</span>'
           : (ch.status === "err"
             ? '<span class="ws-brief-tick" style="background:rgba(248,113,113,.2);color:#f87171" aria-hidden="true">!</span>'
-            : '<span class="ws-brief-spin" aria-hidden="true"></span>');
+            : '<span class="ws-brief-orbit" aria-hidden="true"><span></span><span></span><span></span></span>');
         return '<div class="ws-brief-chk' + cls + '">' +
           '<div class="ws-brief-chk-left">' + icon +
           '<div style="min-width:0"><div style="font-weight:600;color:var(--tx)">' + esc(ch.label) + '</div>' +
@@ -8899,7 +8935,7 @@
         '<div class="ws-brief-logo-stage">' +
         '<div class="ws-brief-ring" aria-hidden="true"></div>' +
         '<div class="ws-brief-ring-inner" aria-hidden="true"></div>' +
-        '<div class="ws-brief-logo"><img src="/assets/images/ws-logo.svg?v=ws29" alt="WS Portal Logo"></div>' +
+        '<div class="ws-brief-logo">W</div>' +
         '</div>' +
         '<div style="flex:1;min-width:220px">' +
         '<span class="ws-brief-pill">Session Verification · Returning Student</span>' +
@@ -8929,9 +8965,11 @@
       const enterBtn = $("ws-brief-enter-btn");
       if (enterBtn) enterBtn.onclick = () => {
         if (!BRIEFING_STATE.ready) return;
+        clearBriefingTimers();
         try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem("ws_briefing_done", "1"); } catch (_) { }
         const target = (USER_ROLE !== "admin" && !USER_PROFILE_COMPLETED) ? "profilesetup" : "courses";
         BRIEFING_STATE.pendingUser = null;
+        BRIEFING_STATE.running = false;
         go(target);
       };
       const retryBtn = $("ws-brief-retry-btn");
@@ -9578,7 +9616,7 @@
         '</div>' +
         '</div>' +
         '<div class="ed-layout' + (pui.diag ? ' has-diag' : '') + '" id="ed-layout">' +
-        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Practice code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '</div>' +
         '<div class="bot">' +
         '<div class="ws-bot-bar">' +
@@ -10279,7 +10317,7 @@
         '<button type="button" class="btn" id="sqllab-submit">Submit Answer</button>' +
         '</div>' +
         '<div class="ed-layout' + (runRes && runRes.err ? ' has-diag' : '') + '" id="ed-layout">' +
-        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="SQL editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="SQL editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         '</div>' +
         '<div class="bot"><div class="ws-out-box"><h3 style="margin:0">Execution Output</h3><div id="out" style="min-height:84px">' +
         (runRes ? (runRes.err ? execLogsHtml + '<span style="color:var(--bad)">' + esc(runRes.err) + '</span>' : execLogsHtml + execTablesHtml) : 'Run your SQL query to verify tables, rows, and constraints.') +
@@ -10745,6 +10783,24 @@
       if (window.GvpSound) GvpSound.play("open");
       go("exam", c);
     }
+    const C_FN = "main printf scanf strlen strcmp strcpy strcat strstr atoi atof malloc calloc realloc free sqrt pow abs fabs floor ceil".split(" ");
+    const C_KW = "auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while".split(" ");
+    const C_HDR = ["stdio.h", "stdlib.h", "string.h", "math.h", "ctype.h", "stdbool.h", "limits.h"];
+    const C_FN_SET = new Set(C_FN);
+    const AC_LIST = [
+      ...C_FN.map(k => ({ name: k, kind: "fn" })),
+      ...C_KW.map(k => ({ name: k, kind: "kw" })),
+      { name: "#include", kind: "hdr" }
+    ];
+    const SN = {
+      "for": "for (int i = 0; i < §; i++) {\n    \n}",
+      "while": "while (§) {\n    \n}",
+      "do": "do {\n    §\n} while ();",
+      "if": "if (§) {\n    \n}",
+      "else": "else {\n    §\n}",
+      "main": "int main() {\n    §\n    return 0;\n}",
+      "#include": "#include <§>"
+    };
     const PY_KW = "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" ");
     const PY_FN = "print input int float str list dict set tuple len range sum min max abs sorted reversed enumerate zip map filter round pow any all".split(" ");
     const JAVA_KW = "abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null".split(" ");
@@ -10927,9 +10983,9 @@
 
     function wire(ta, gut, pop, run, onEdit, lang = "c") {
       const syntax = $("syntax"), errBand = $("errband");
-      const acItems = LANG_AC[lang] || AC_LIST;
-      const snMap = LANG_SN[lang] || SN;
-      const hdrList = lang === "cpp" ? CPP_HDR : lang === "c" ? C_HDR : [];
+      const acItems = (typeof LANG_AC !== "undefined" && LANG_AC[lang]) || (typeof AC_LIST !== "undefined" ? AC_LIST : []);
+      const snMap = (typeof LANG_SN !== "undefined" && LANG_SN[lang]) || (typeof SN !== "undefined" ? SN : {});
+      const hdrList = lang === "cpp" ? CPP_HDR : lang === "c" ? (typeof C_HDR !== "undefined" ? C_HDR : []) : [];
       let curErrLine = 0;
       const syncErrBand = () => {
         if (!errBand) return;
@@ -10943,7 +10999,11 @@
       const upd = () => {
         const lines = ta.value.split("\n");
         gut.innerHTML = lines.map((_, i) => '<div class="gl' + (i + 1 === curErrLine ? " err" : "") + '">' + (i + 1) + "</div>").join("");
-        syntax.innerHTML = syntaxHTML(ta.value, ta.selectionStart, lang);
+        try {
+          syntax.innerHTML = syntaxHTML(ta.value, ta.selectionStart, lang);
+        } catch (_) {
+          syntax.textContent = ta.value;
+        }
         gut.scrollTop = ta.scrollTop;
         syntax.scrollTop = ta.scrollTop;
         syntax.scrollLeft = ta.scrollLeft;
@@ -10973,7 +11033,13 @@
         pop.style.top = top + "px";
         pop.style.left = left + "px";
       };
-      const closeP = () => { pop.style.display = "none"; items = [] };
+      const closeP = () => { if (pop) pop.style.display = "none"; items = [] };
+      ta.addEventListener("blur", () => { setTimeout(closeP, 120); });
+      if (typeof window !== "undefined") {
+        if (window.__wsPopBlurHandler) window.removeEventListener("blur", window.__wsPopBlurHandler);
+        window.__wsPopBlurHandler = () => closeP();
+        window.addEventListener("blur", window.__wsPopBlurHandler);
+      }
       const openP = () => {
         const p = ta.selectionStart, v = ta.value, ls = v.lastIndexOf("\n", p - 1) + 1, lineBefore = v.slice(ls, p);
         const incM = hdrList.length ? lineBefore.match(/^(\s*#\s*include\s*[<"]?)([A-Za-z0-9_.]*)$/) : null;
@@ -11294,7 +11360,7 @@
         '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div>' +
         '<div class="ws-ed-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(lang.toUpperCase()) + '</span><span class="ws-sync-pill is-draft" id="ex-autosave-pill" style="margin-top:0">Saved Locally</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="ex-format" style="padding:4px 10px;font-size:12px">Format</button><button type="button" class="btn o" id="ex-save" style="padding:4px 10px;font-size:12px">Save Code</button><button type="button" class="btn o" id="clr-code" title="Reset Editor Content" style="border-radius:999px;padding:4px 10px;font-size:12px">↺ Reset</button></div></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
-        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
+        '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         "</div>" +
         '<div class="ws-ed-actions" style="justify-content:flex-end"><button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button></div>' +
         '<div class="bot">' +
@@ -15340,7 +15406,7 @@
       } catch (_) { return false; }
     }
     function canInstallPwa() {
-      return !isPwaStandalone();
+      return !isPwaStandalone() && !isBlockedMobileDevice();
     }
     if (typeof window !== "undefined" && window.addEventListener) {
       if (window.__wsDeferredInstallPrompt && !deferredInstallPrompt) {
@@ -15348,6 +15414,7 @@
       }
       window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
+        if (isBlockedMobileDevice()) return;
         deferredInstallPrompt = e;
         window.__wsDeferredInstallPrompt = e;
         if (U && V === "home") rHome();
