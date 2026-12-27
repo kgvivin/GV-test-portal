@@ -6593,19 +6593,29 @@
       if (typeof fetch !== "function" || (typeof location !== "undefined" && location.protocol === "file:")) {
         return inputs.map(() => ({ ok: false, out: "", err: "Start the portal server (npm start) to submit " + lang.toUpperCase() + " test cases.", line: 0, compile: false }));
       }
+      if (window.__wsActiveExecCtrl) { try { window.__wsActiveExecCtrl.abort(); } catch (_) { } }
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      window.__wsActiveExecCtrl = ctrl;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) { } }, 35000) : null;
       try {
-        const res = await fetch("/api/code/test", {
+        const res = await fetch("/api/code/test", Object.assign({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ lang, code, inputs })
-        });
+        }, ctrl ? { signal: ctrl.signal } : {}));
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !Array.isArray(data.results)) {
           return inputs.map(() => ({ ok: false, out: "", err: data.err || ("Test execution failed (HTTP " + res.status + ")"), line: 0, compile: false }));
         }
         return data.results;
       } catch (e) {
+        if (e && e.name === "AbortError") {
+          return inputs.map(() => ({ ok: false, out: "", err: "Submission cancelled or timed out.", aborted: true, line: 0, compile: false }));
+        }
         return inputs.map(() => ({ ok: false, out: "", err: "Network error reaching backend execution sandbox.", line: 0, compile: false }));
+      } finally {
+        if (tid) clearTimeout(tid);
+        if (window.__wsActiveExecCtrl === ctrl) window.__wsActiveExecCtrl = null;
       }
     }
     const errLine = r => {
@@ -9585,7 +9595,7 @@
             return;
           }
           const r = await runLangCode(runLang, ta.value, cinVal);
-          if (runSeq !== window.__wsPracRunSeq || V !== "practice" || PRACTICE_LANG !== runLang) return;
+          if ((r && r.aborted) || runSeq !== window.__wsPracRunSeq || V !== "practice" || PRACTICE_LANG !== runLang) return;
           const _ms = Number((r && r.execMs) || Math.max(1, Date.now() - _t0));
           if ($("prac-exec-ms")) $("prac-exec-ms").textContent = "Execution time: " + _ms + " ms · ";
           if (!r || !r.ok) {
@@ -10713,13 +10723,6 @@
 
     const LANG_SYNTAX = {
       python: {
-        re: /(#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:int|float|str|bool|list|dict|set|tuple|True|False|None)\b|\b(?:def|class|if|elif|else|for|while|break|continue|return|import|from|as|in|is|and|or|not|pass|raise|try|except|finally|with|yield|lambda|global|nonlocal|assert|del)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|\/\/=?|\*\*=?|<<=|>>=|[=!<>+\-*/%&|^]=|<<|>>|[+\-*/%=<>!&|^~:@]|[()\[\]{};,.])/g,
-        typeRe: /^(int|float|str|bool|list|dict|set|tuple|True|False|None)$/,
-        kwRe: /^(def|class|if|elif|else|for|while|break|continue|return|import|from|as|in|is|and|or|not|pass|raise|try|except|finally|with|yield|lambda|global|nonlocal|assert|del)$/,
-        fnSet: new Set(PY_FN),
-        pyComment: true
-      },
-      java: {
         re: /(\b(?:import|package)\b[^\n;]*;|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:int|long|double|float|char|boolean|byte|short|void|String|Scanner|Integer|Double|Long|Character|Arrays|ArrayList|Collections|Math|System|StringBuilder|BufferedReader)\b|\b(?:public|private|protected|static|final|class|interface|extends|implements|new|return|if|else|for|while|do|switch|case|break|continue|default|try|catch|finally|throw|throws|instanceof|true|false|null|this|super)\b|\b\d+(?:\.\d+)?[lLfFdD]?\b|\b[A-Za-z_]\w*\b|>>>=|<<=|>>=|->|\+\+|--|&&|\|\||[=!<>+\-*/%&|^]=|>>>|<<|>>|[+\-*/%=<>!&|^~?:]|[()\[\]{};,.])/g,
         typeRe: /^(int|long|double|float|char|boolean|byte|short|void|String|Scanner|Integer|Double|Long|Character|Arrays|ArrayList|Collections|Math|System|StringBuilder|BufferedReader)$/,
         kwRe: /^(public|private|protected|static|final|class|interface|extends|implements|new|return|if|else|for|while|do|switch|case|break|continue|default|try|catch|finally|throw|throws|instanceof|true|false|null|this|super)$/,
@@ -11368,7 +11371,7 @@
         } finally {
           if (exRunBtn && isStillActive()) { exRunBtn.disabled = false; exRunBtn.innerHTML = exRunPrev || "▶ Run Code"; }
         }
-        if (seq !== __wsRunSeq) return;
+        if ((r && r.aborted) || seq !== __wsRunSeq || !isStillActive()) return;
         const _ems = Number((r && r.execMs) || Math.max(1, Date.now() - _et0));
         if (isStillActive() && $("ex-exec-ms")) $("ex-exec-ms").textContent = "Execution time: " + _ems + " ms";
         if (!r || !r.ok) {
@@ -11472,7 +11475,8 @@
         return;
       }
       att._submittingQ = true;
-      if (b) b.disabled = true;
+      const prevSubHtml = b ? b.innerHTML : "";
+      if (b) { b.disabled = true; b.innerHTML = '<span class="ws-btn-spin" aria-hidden="true"></span>Running...'; }
       if (window.GvpSound) GvpSound.play("submit");
       try {
         att.ui = att.ui || {};
@@ -11492,6 +11496,7 @@
           if (window.GvpSound) GvpSound.play("error");
           return;
         }
+        if (allRes && allRes[0] && allRes[0].aborted) return;
         if (!Array.isArray(allRes) || !allRes.length) {
           if (isSameQuestionView()) {
             if ($("out")) $("out").textContent = subUi.out || "";
@@ -11711,7 +11716,10 @@
         setTimeout(() => { if ($("sub")) { $("sub").disabled = false; $("sub").textContent = "Submit" } }, 900);
       } finally {
         att._submittingQ = false;
-        if (b) b.disabled = false;
+        if (b) {
+          b.disabled = false;
+          if (b.innerHTML && b.innerHTML.includes("ws-btn-spin")) b.innerHTML = prevSubHtml || "Submit Answer";
+        }
       }
     }
     async function finish(c) {
