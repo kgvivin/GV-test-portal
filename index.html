@@ -4077,6 +4077,27 @@
       display: none
     }
 
+    @media (min-width: 768px) {
+      #exam-shell .bot {
+        display: grid;
+        grid-template-columns: minmax(170px, 0.65fr) 1.35fr;
+        gap: 10px;
+        align-items: stretch;
+        max-height: none;
+        min-height: 150px;
+        overflow: visible;
+      }
+      #exam-shell .ws-in-box textarea {
+        height: 100%;
+        min-height: 92px;
+      }
+      #exam-shell .ws-out-box {
+        min-width: 0;
+        overflow: auto;
+        max-height: 240px;
+      }
+    }
+
     .ws-in-box,
     .ws-out-box {
       display: flex;
@@ -7647,6 +7668,7 @@
         if (typeof GvpAptExamUI !== "undefined") GvpAptExamUI.resetState();
         try {
           if (typeof localStorage !== "undefined") {
+            localStorage.removeItem("ws_has_session");
             Object.keys(localStorage).forEach(lk => {
               if (lk && (lk === "gvp_session" || lk.startsWith("firebase:authUser"))) localStorage.removeItem(lk);
             });
@@ -8271,7 +8293,13 @@
       };
 
       const finishLogin = async (data) => {
-        try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem("ws_just_logged_out"); } catch (_) { }
+        try {
+          if (typeof sessionStorage !== "undefined") {
+            sessionStorage.removeItem("ws_just_logged_out");
+            sessionStorage.setItem("ws_briefing_done", "1");
+          }
+          if (typeof localStorage !== "undefined") localStorage.setItem("ws_has_session", "1");
+        } catch (_) { }
         PENDING_PERSONAL_ACCESS = null;
         U = data.user.uid || data.user.username || data.user.email;
         USER_EMAIL = data.user.email || "";
@@ -8764,13 +8792,16 @@
       BRIEFING_STATE.running = true;
       BRIEFING_STATE.ready = false;
       BRIEFING_STATE.err = "";
-      BRIEFING_STATE.progressPct = 15;
+      BRIEFING_STATE.progressPct = 10;
       const paint = () => { if (V === "briefing") rBriefing(); };
+      const isFastE2E = (() => { try { return typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_e2e_fast_briefing") === "1"; } catch (_) { return false; } })();
+      const stepWait = (ms) => new Promise(resolve => setTimeout(resolve, isFastE2E ? 40 : ms));
       try {
-        // 1. Student Account & Session
+        // 1. Student Account & Session (3s)
         BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "checking", detail: "Verifying @gmail.com session..." };
-        BRIEFING_STATE.progressPct = 28;
+        BRIEFING_STATE.progressPct = 18;
         paint();
+        await stepWait(3000);
         const usr = BRIEFING_STATE.pendingUser;
         if (!usr || !U) {
           BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "err", detail: "Session expired" };
@@ -8779,38 +8810,47 @@
           return;
         }
         BRIEFING_STATE.checks[0] = { id: "session", label: "Student Account & Session", status: "ok", detail: "Verified (" + (USER_EMAIL || USER_NAME || U) + ")" };
-        BRIEFING_STATE.progressPct = 48;
+        BRIEFING_STATE.progressPct = 35;
         paint();
 
-        // 2. Course Progress & Saved Answers (Aptitude, Python, Linux, SQL)
+        // 2. Course Progress & Saved Answers (3s)
         BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "checking", detail: "Restoring progress & answers..." };
+        BRIEFING_STATE.progressPct = 50;
         paint();
-        await Promise.race([load(), new Promise(resolve => setTimeout(resolve, 4000))]);
+        await Promise.all([
+          Promise.race([load(), new Promise(resolve => setTimeout(resolve, 4000))]),
+          stepWait(3000)
+        ]);
         BRIEFING_STATE.checks[1] = { id: "progress", label: "Aptitude, Python, Linux & SQL", status: "ok", detail: "Progress & levels synced" };
-        BRIEFING_STATE.progressPct = 74;
+        BRIEFING_STATE.progressPct = 65;
         paint();
 
-        // 3. Code Library & Cloud Sync
+        // 3. Code Library & Cloud Sync (3s)
         BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "checking", detail: "Syncing saved programs..." };
+        BRIEFING_STATE.progressPct = 80;
         paint();
-        if (USER_ROLE === "student" && typeof authFetch === "function") {
-          try {
-            const clr = await Promise.race([
-              authFetch("/api/code-library", { credentials: "same-origin" }),
-              new Promise(resolve => setTimeout(() => resolve(null), 2500))
-            ]);
-            const cld = clr ? await clr.json().catch(() => ({})) : {};
-            if (clr && clr.ok && cld && cld.ok && Array.isArray(cld.entries) && typeof PRACTICE_LIB_CACHE !== "undefined") {
-              PRACTICE_LIB_CACHE.items = cld.entries;
-              PRACTICE_LIB_CACHE.loaded = true;
-            }
-          } catch (_) { }
-        }
+        const libFetch = (USER_ROLE === "student" && typeof authFetch === "function")
+          ? Promise.race([
+            authFetch("/api/code-library", { credentials: "same-origin" }).then(async clr => {
+              const cld = clr ? await clr.json().catch(() => ({})) : {};
+              if (clr && clr.ok && cld && cld.ok && Array.isArray(cld.entries) && typeof PRACTICE_LIB_CACHE !== "undefined") {
+                PRACTICE_LIB_CACHE.items = cld.entries;
+                PRACTICE_LIB_CACHE.loaded = true;
+              }
+            }).catch(() => { }),
+            new Promise(resolve => setTimeout(resolve, 2500))
+          ])
+          : Promise.resolve();
+        await Promise.all([libFetch, stepWait(3000)]);
         BRIEFING_STATE.checks[2] = { id: "library", label: "Code Library & Cloud Sync", status: "ok", detail: "Snippets synchronized" };
-        BRIEFING_STATE.progressPct = 90;
+        BRIEFING_STATE.progressPct = 88;
         paint();
 
-        // 4. Compiler & Workspace Readiness
+        // 4. Compiler & Workspace Readiness (3s)
+        BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "checking", detail: "Preparing C, C++, Python, Java & SQL..." };
+        BRIEFING_STATE.progressPct = 95;
+        paint();
+        await stepWait(3000);
         BRIEFING_STATE.checks[3] = { id: "workspace", label: "Compiler & Workspace", status: "ok", detail: "C, C++, Python, Java & SQL ready" };
         BRIEFING_STATE.progressPct = 100;
         BRIEFING_STATE.ready = true;
@@ -10705,39 +10745,6 @@
       if (window.GvpSound) GvpSound.play("open");
       go("exam", c);
     }
-    // ===== exam =====
-    const C_KW = "auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while".split(" ");
-    const C_FN = "printf scanf getchar putchar gets puts strlen strcpy strcat strcmp sqrt pow abs malloc calloc free fopen fclose fscanf fprintf".split(" ");
-    const C_HDR = ["stdio.h", "stdlib.h", "string.h", "math.h", "ctype.h", "time.h"];
-    const AC_LIST = [
-      ...C_FN.map(k => ({ name: k, kind: "fn" })),
-      ...C_KW.map(k => ({ name: k, kind: "kw" })),
-      { name: "main", kind: "pat" },
-      { name: "#include", kind: "hdr" },
-      { name: "NULL", kind: "id" },
-      { name: "EOF", kind: "id" }
-    ];
-    const SN = {
-      "for": "for (int i = 0; i < §; i++) {\n    \n}",
-      "while": "while (§) {\n    \n}",
-      "do": "do {\n    §\n} while ();",
-      "if": "if (§) {\n    \n}",
-      "else": "else {\n    §\n}",
-      "switch": "switch (§) {\n    case 1:\n        break;\n    default:\n        break;\n}",
-      "break": "break;",
-      "continue": "continue;",
-      "return": "return §;",
-      "sizeof": "sizeof(§)",
-      "main": "int main(void) {\n    §\n    return 0;\n}",
-      "#include": "#include <§>",
-      "getchar": "getchar()",
-      "printf": "printf(§)",
-      "scanf": "scanf(§)"
-    };
-    C_FN.forEach(fn => { if (!SN[fn]) SN[fn] = fn + "(§)"; });
-
-    const C_FN_SET = new Set([...C_FN, "main"]);
-
     const PY_KW = "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" ");
     const PY_FN = "print input int float str list dict set tuple len range sum min max abs sorted reversed enumerate zip map filter round pow any all".split(" ");
     const JAVA_KW = "abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null".split(" ");
@@ -15141,11 +15148,24 @@
         if (document.body) document.body.classList.add("gvp-login-view");
       }
       if (typeof window !== "undefined") window.__gvpBootDone = true;
-      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student"; V = "login";
+      U = null; USER_EMAIL = ""; USER_NAME = ""; USER_ROLE = "student";
       LOGIN_STATE = { mode: "login", err: "", msg: "", busy: false };
-      render();
+      let justLoggedOutInit = false;
+      let hasSavedSessionHint = false;
+      try {
+        justLoggedOutInit = typeof sessionStorage !== "undefined" && sessionStorage.getItem("ws_just_logged_out") === "1";
+        hasSavedSessionHint = typeof localStorage !== "undefined" && localStorage.getItem("ws_has_session") === "1";
+      } catch (_) { }
+      if (justLoggedOutInit) {
+        V = "login";
+        render();
+      } else if (hasSavedSessionHint) {
+        V = "briefing";
+        render();
+      }
       const applyBootUser = async (usr, showBriefing = false) => {
         if (U) return;
+        try { if (typeof localStorage !== "undefined") localStorage.setItem("ws_has_session", "1"); } catch (_) { }
         U = usr.uid || usr.username || usr.email;
         USER_EMAIL = usr.email || "";
         USER_ROLE = usr.role || "student";
@@ -15222,8 +15242,8 @@
       if (typeof fetch === "function" && (typeof location === "undefined" || location.protocol !== "file:")) {
         try {
           const [policyRes, meRes] = await Promise.allSettled([
-            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 2500, 0),
-            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 3000, 0)
+            fetchWithRetry("/api/auth/login-policy", { credentials: "same-origin", cache: "no-store" }, 4000, 0),
+            fetchWithRetry("/api/auth/me", { credentials: "same-origin" }, 10000, 1)
           ]);
           if (policyRes.status === "fulfilled" && policyRes.value) {
             const pd = await policyRes.value.json().catch(() => ({}));
@@ -15307,10 +15327,10 @@
         await GvpAptExamUI.openAdminDemo({ autoStart: false });
         return;
       }
-      if (bootErr && V === "login" && !U) {
-        LOGIN_STATE.err = bootErr;
-        render();
-      }
+      try { if (typeof localStorage !== "undefined") localStorage.removeItem("ws_has_session"); } catch (_) { }
+      V = "login";
+      if (bootErr) LOGIN_STATE.err = bootErr;
+      render();
     }
     let deferredInstallPrompt = null;
     function isPwaStandalone() {
