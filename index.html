@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws32" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws34" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4374,7 +4374,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws32">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws34">
 </head>
 
 <body>
@@ -5060,25 +5060,144 @@
     // ===== C Programming Expanded Levels (C1, C3B, C4, C5, C6; preserving C2=56 & C3=52) =====
     const lq = (t, sc, task, s, h, f) => ({ t, sc, task, con: [], s, s2: h[0], h, f, keep: 1 });
     const parseNums = x => String(x).trim().split(/\s+/).filter(Boolean).map(Number);
+    const wsNextDate = x => {
+      const m = String(x).trim().match(/^(\d{1,2})\s*[\/\-\s]\s*(\d{1,2})\s*[\/\-\s]\s*(\d{1,4})$/);
+      if (!m) return "Invalid input";
+      let d = +m[1], mo = +m[2], y = +m[3];
+      if (y < 1 || mo < 1 || mo > 12 || d < 1) return "Invalid input";
+      const leap = (y % 400 === 0) || (y % 4 === 0 && y % 100 !== 0);
+      const days = [0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      if (d > days[mo]) return "Invalid input";
+      d++;
+      if (d > days[mo]) { d = 1; mo++; if (mo > 12) { mo = 1; y++; } }
+      return String(d).padStart(2, "0") + "/" + String(mo).padStart(2, "0") + "/" + String(y).padStart(4, "0");
+    };
+    const wsSingleCharVowel = x => {
+      const s = String(x == null ? "" : x).trim();
+      if (!/^[A-Za-z]$/.test(s)) return "Invalid input";
+      return "aeiouAEIOU".includes(s) ? "Vowel" : "Consonant";
+    };
+    const wsTempConvert = x => {
+      const parts = String(x).trim().split(/\s+/);
+      if (parts.length !== 2) return "Invalid input";
+      const v = Number(parts[0]), u = parts[1].toUpperCase();
+      if (!Number.isFinite(v)) return "Invalid input";
+      if (u === "C") { if (v < -273.15) return "Invalid input"; return "F=" + ((v * 9 / 5) + 32).toFixed(2) + " K=" + (v + 273.15).toFixed(2); }
+      if (u === "F") { if (v < -459.67) return "Invalid input"; const c = (v - 32) * 5 / 9; return "C=" + c.toFixed(2) + " K=" + (c + 273.15).toFixed(2); }
+      if (u === "K") { if (v < 0) return "Invalid input"; const c = v - 273.15; return "C=" + c.toFixed(2) + " F=" + ((c * 9 / 5) + 32).toFixed(2); }
+      return "Invalid input";
+    };
+    const wsDecimalGrade = x => {
+      const s = String(x).trim();
+      if (!s || isNaN(Number(s))) return "Invalid input";
+      const m = Number(s);
+      if (m < 0 || m > 100) return "Invalid input";
+      return m >= 90 ? "Grade A" : m >= 75 ? "Grade B" : m >= 60 ? "Grade C" : m >= 40 ? "Grade D" : "Fail";
+    };
+    const wsMartBill = x => {
+      const p = parseNums(x);
+      if (p.length < 4 || p.some(v => !Number.isFinite(v))) return "Invalid input";
+      const [price, qty, disc, gst] = p;
+      if (price <= 0 || qty <= 0 || disc < 0 || disc > 100 || gst < 0 || gst > 100) return "Invalid input";
+      const afterDisc = (price * qty) * (1 - disc / 100);
+      return (afterDisc * (1 + gst / 100)).toFixed(2);
+    };
+    const wsElecSurcharge = x => {
+      const u = Number(String(x).trim());
+      if (!String(x).trim() || !Number.isFinite(u) || u < 0) return "Invalid input";
+      const energy = u <= 100 ? u * 2 : u <= 200 ? 200 + (u - 100) * 3.5 : 550 + (u - 200) * 5;
+      const base = energy + 50;
+      const total = base > 1000 ? base * 1.15 : base;
+      return total.toFixed(2);
+    };
+    const wsFiveSubjMarks = x => {
+      const a = parseNums(x);
+      if (a.length < 5 || a.slice(0, 5).some(v => !Number.isFinite(v) || v < 0 || v > 100)) return "Invalid input";
+      const m = a.slice(0, 5), sum = m.reduce((s, v) => s + v, 0), pct = sum / 5;
+      if (m.some(v => v < 35)) return pct.toFixed(2) + "% FAIL";
+      return pct.toFixed(2) + (pct >= 75 ? "% DISTINCTION" : "% PASS");
+    };
+    const wsOddBorderMatrix = x => {
+      const n = Number(String(x).trim());
+      if (!Number.isInteger(n) || n < 2 || n > 15) return "Invalid input";
+      const g = Array.from({ length: n }, () => new Array(n).fill(0));
+      let odd = 1;
+      for (let c = 0; c < n; c++) { g[0][c] = odd; odd += 2; }
+      for (let r = 1; r < n; r++) { g[r][n - 1] = odd; odd += 2; }
+      for (let c = n - 2; c >= 0; c--) { g[n - 1][c] = odd; odd += 2; }
+      for (let r = n - 2; r >= 1; r--) { g[r][0] = odd; odd += 2; }
+      for (let r = 1; r < n - 1; r++) for (let c = 1; c < n - 1; c++) g[r][c] = (r + 1) * (c + 1);
+      return g.map(row => row.join(" ")).join("\n");
+    };
+    const wsOddBorderRingSum = x => {
+      const n = Number(String(x).trim());
+      if (!Number.isInteger(n) || n < 2 || n > 20) return "Invalid input";
+      const borderCount = 4 * n - 4;
+      const borderSum = borderCount * borderCount;
+      let innerSum = 0;
+      for (let r = 1; r < n - 1; r++) for (let c = 1; c < n - 1; c++) innerSum += (r + 1) * (c + 1);
+      return borderSum + " " + innerSum;
+    };
+
+    C2.push(
+      lq("Next Date & Calendar Validator",
+        "Validate calendar dates including leap years, 30/31-day boundaries, and year rollover in C.",
+        "Read a date in DD/MM/YYYY format. Print the next date in DD/MM/YYYY format, or print 'Invalid input' for invalid dates (e.g., 31/11/2026 or 30/02/2024).",
+        "29/02/2024", ["31/12/2026", "31/11/2026", "30/02/2024", "28/02/2023", "29/02/2000"],
+        wsNextDate
+      ),
+      lq("Shopping Mart Cart Billing (Discount & GST)",
+        "Compute itemized retail billing with discount percentage, GST percentage, and validation in C.",
+        "Read price, qty, discountPct, and gstPct. If price <= 0, qty <= 0, or percentages are outside 0..100, print 'Invalid input'. Otherwise print final payable amount rounded to 2 decimal places.",
+        "500 3 10 18", ["100 0 10 5", "250.5 2 20 12", "100 2 -5 18", "99.99 1 0 5", "-50 2 0 0"],
+        wsMartBill
+      ),
+      lq("Border Odd-Number Matrix Pattern",
+        "Fill an N x N matrix perimeter clockwise with odd numbers (1, 3, 5, 7, ...) and interior cells with deterministic (r+1)*(c+1) arithmetic.",
+        "Read integer N (2 <= N <= 15). Fill outer border clockwise with odd numbers 1, 3, 5, 7, ... (not Fibonacci or factorial) and interior cells with (row+1)*(col+1). Print N rows space-separated, or 'Invalid input' if N < 2.",
+        "4", ["2", "3", "5", "1", "6"],
+        wsOddBorderMatrix
+      )
+    );
+    C3.push(
+      lq("5-Subject Marks, Percentage & Distinction Evaluator",
+        "Validate 5 subject marks, compute decimal percentage, and classify PASS, FAIL, or DISTINCTION.",
+        "Read 5 integer marks (0..100). If any mark is outside 0..100, print 'Invalid input'. If any mark < 35 print '<pct>% FAIL'; else if average >= 75 print '<pct>% DISTINCTION'; else '<pct>% PASS' (2 decimals).",
+        "80 75 90 70 85", ["90 90 34 90 90", "101 80 80 80 80", "35 35 35 35 35", "74 75 75 75 76", "-1 50 50 50 50"],
+        wsFiveSubjMarks
+      ),
+      lq("Utility Electricity Slab Billing With Surcharge",
+        "Compute multi-tier electricity billing with fixed charge and 15% surcharge over 1000.",
+        "Read units u (>=0). Slabs: 0..100 @ 2.00, 101..200 @ 3.50, >200 @ 5.00, plus 50.00 fixed charge. If subtotal > 1000, add 15% surcharge. Print 2-decimal bill or 'Invalid input' if u < 0.",
+        "250", ["-10", "0", "100", "300", "450"],
+        wsElecSurcharge
+      ),
+      lq("Odd-Border Ring Sum vs Interior Arithmetic Sum",
+        "Compute the sum of clockwise odd-number border cells (1, 3, 5, 7, ...) and interior (r+1)*(c+1) cells of an N x N matrix.",
+        "Read integer N (2 <= N <= 20). Print '<borderSum> <interiorSum>' separated by a space, or 'Invalid input' if N < 2.",
+        "4", ["2", "3", "5", "1", "6"],
+        wsOddBorderRingSum
+      )
+    );
 
     const C_L1 = [
-      lq("Sum and Difference of Two Integers",
-        "Use integer variables and arithmetic operators (+ and -) in C.",
-        "Read two integers a and b. Print (a + b) and (a - b) separated by a single space.",
-        "10 4", ["25 10", "-5 3", "0 0", "100 45", "-8 -12"],
-        x => { const [a, b] = parseNums(x); return (a + b) + " " + (a - b); }
+      lq("Single-Character Vowel or Consonant Validator",
+        "Validate single alphabetic character input and reject multi-char strings, digits, or symbols.",
+        "Read a token. If it is not a single English letter (reject multi-char like 'aa', digits '123', symbols '@'), print 'Invalid input'. Otherwise print 'Vowel' or 'Consonant'.",
+        "E", ["aa", "123", "@", "z", "a"],
+        wsSingleCharVowel
       ),
-      lq("Simple Interest Integer Calculator",
-        "Apply arithmetic precedence and variables to compute simple interest.",
-        "Read three integers P, R, and T. Compute Simple Interest using (P * R * T) / 100 with integer division and print the result.",
-        "1000 5 2", ["5000 10 3", "1200 8 5", "750 4 2", "2000 6 1", "10000 12 2"],
-        x => { const [p, r, t] = parseNums(x); return String(Math.trunc((p * r * t) / 100)); }
+      lq("5-Subject Marks & Distinction Evaluator",
+        "Validate 5 subject marks (0..100), check pass threshold (<35 fails), and classify distinction (>=75%).",
+        "Read 5 integer marks. Print 'Invalid input' if any is outside 0..100; otherwise print '<pct>% FAIL', '<pct>% DISTINCTION', or '<pct>% PASS' with 2 decimals.",
+        "80 75 90 70 85", ["90 90 34 90 90", "101 80 80 80 80", "35 35 35 35 35", "74 75 75 75 76", "-1 50 50 50 50"],
+        wsFiveSubjMarks
       ),
-      lq("Swap Two Numbers",
-        "Read two variables, swap their values, and print them.",
-        "Read integers a and b. Swap their values and print the new a and b separated by a space.",
-        "15 27", ["1 2", "-5 9", "0 100", "42 42", "-11 -3"],
-        x => { const [a, b] = parseNums(x); return b + " " + a; }
+      lq("Border Odd-Number Matrix Pattern",
+        "Generate an N x N matrix with odd-number progression (1, 3, 5, 7, ...) on the outer border and (r+1)*(c+1) inside.",
+        "Read N (2..15). Print N rows of space-separated integers with clockwise odd numbers on the border and (r+1)*(c+1) interior, or 'Invalid input' if N < 2.",
+        "3", ["2", "4", "5", "1", "6"],
+        wsOddBorderMatrix
       ),
       lq("Largest of Three Integers",
         "Use conditional if / else if / else comparisons on three variables.",
@@ -5355,29 +5474,29 @@
     // ===== Python, Java & C++ Assessments (Python L1-6, Java L1-3 + Blocked L4-5, C++ L1-5 + Blocked L6-10) =====
 
     const PY_L1 = [
-      lq("Number Sign Classifier",
-        "Classify an integer using if / elif / else statements in Python.",
-        "Read an integer n using int(input()). Print 'Positive' if n > 0, 'Negative' if n < 0, or 'Zero' if n == 0.",
-        "12", ["-7", "0", "1", "-100", "450"],
-        x => { const n = parseNums(x)[0]; return n > 0 ? "Positive" : n < 0 ? "Negative" : "Zero"; }
+      lq("Next Date & Calendar Validator",
+        "Use if / elif / else (no custom functions) to validate calendar dates, leap years, and month/year rollovers in Python.",
+        "Read a date string in DD/MM/YYYY format. Handle 30/31-day months, leap-year February (29/02/2024 -> 01/03/2024), year rollover (31/12/2026 -> 01/01/2027), and print 'Invalid input' for invalid dates (e.g., 31/11/2026, 30/02/2024).",
+        "29/02/2024", ["31/12/2026", "31/11/2026", "30/02/2024", "28/02/2023", "29/02/2000"],
+        wsNextDate
       ),
-      lq("Even or Odd Checker",
-        "Determine parity using Python modulo and if-else.",
-        "Read an integer n. Print 'Even' if n % 2 == 0, otherwise print 'Odd'.",
-        "14", ["7", "0", "-8", "-3", "101"],
-        x => parseNums(x)[0] % 2 === 0 ? "Even" : "Odd"
+      lq("Vowel vs Consonant Strict Validator",
+        "Validate strictly single alphabetic character input using Python if / elif / else.",
+        "Read an input string. Reject multi-character strings (e.g., 'aa'), digits ('123'), or symbols ('@') with 'Invalid input'. Classify a/e/i/o/u (case-insensitive) as 'Vowel' and other single letters as 'Consonant'.",
+        "E", ["aa", "123", "@", "z", "a"],
+        wsSingleCharVowel
       ),
-      lq("Pass or Fail Evaluator",
-        "Evaluate an exam score using Python conditional logic.",
-        "Read an integer score m (0 to 100). Print 'Pass' if m >= 40, otherwise print 'Fail'.",
-        "68", ["40", "39", "0", "100", "15"],
-        x => parseNums(x)[0] >= 40 ? "Pass" : "Fail"
+      lq("Temperature Converter With Absolute-Zero Guard",
+        "Convert Celsius, Fahrenheit, and Kelvin with absolute-zero boundary checks and 2-decimal formatting.",
+        "Read '<value> <scale>' where scale is C, F, or K. Reject values below absolute zero (-273.15 C, -459.67 F, 0 K) or invalid scales with 'Invalid input'. Print the other two scales formatted to 2 decimal places (e.g., 'F=212.00 K=373.15').",
+        "100 C", ["-300 C", "32 F", "0 K", "-5 K", "25 X"],
+        wsTempConvert
       ),
-      lq("Voting Eligibility Checker",
-        "Check age eligibility using if-else in Python.",
-        "Read an integer age. Print 'Eligible' if age >= 18, otherwise print 'Not Eligible'.",
-        "20", ["18", "17", "65", "5", "12"],
-        x => parseNums(x)[0] >= 18 ? "Eligible" : "Not Eligible"
+      lq("Decimal Grade Evaluator",
+        "Evaluate decimal marks (0..100) with boundary precision and out-of-range rejection.",
+        "Read decimal marks m. If m < 0 or m > 100, print 'Invalid input'. Print 'Grade A' (>=90), 'Grade B' (>=75), 'Grade C' (>=60), 'Grade D' (>=40), or 'Fail' (<40).",
+        "89.99", ["90.0", "100.5", "-0.1", "74.99", "39.99"],
+        wsDecimalGrade
       ),
       lq("Largest of Three Numbers (Nested If)",
         "Find the maximum of three space-separated integers using nested if statements in Python.",
@@ -5414,6 +5533,18 @@
         "Read three positive integers a, b, c. If valid (sum of any two > third), print 'Equilateral', 'Isosceles', or 'Scalene'; otherwise print 'Invalid'.",
         "5 5 8", ["6 6 6", "3 4 5", "1 2 3", "10 4 5", "7 7 7"],
         x => { const [a, b, c] = parseNums(x); if (a + b <= c || a + c <= b || b + c <= a) return "Invalid"; return (a === b && b === c) ? "Equilateral" : (a === b || b === c || a === c) ? "Isosceles" : "Scalene"; }
+      ),
+      lq("Shopping Mart Cart Billing (Python)",
+        "Compute cart subtotal, discount %, GST %, and 2-decimal rounding with negative/range guards.",
+        "Read price, qty, discountPct, gstPct. Print 'Invalid input' if price <= 0, qty <= 0, or percentages are outside 0..100; else print final payable amount to 2 decimals.",
+        "500 3 10 18", ["100 0 10 5", "250.5 2 20 12", "100 2 -5 18", "99.99 1 0 5", "-50 2 0 0"],
+        wsMartBill
+      ),
+      lq("5-Subject Marks & Distinction Rules (Python)",
+        "Validate 5 subject marks, compute decimal percentage, and enforce pass/fail and distinction thresholds.",
+        "Read 5 integer marks (0..100). Print 'Invalid input' if any is out of range; else print '<pct>% FAIL' (if any <35), '<pct>% DISTINCTION' (>=75%), or '<pct>% PASS' (2 decimals).",
+        "80 75 90 70 85", ["90 90 34 90 90", "101 80 80 80 80", "35 35 35 35 35", "74 75 75 75 76", "-1 50 50 50 50"],
+        wsFiveSubjMarks
       )
     ];
 
@@ -5733,29 +5864,29 @@
     ];
 
     const JAVA_L1 = [
-      lq("Positive, Negative, or Zero (Java)",
-        "Use Scanner and if-else statements in Java to classify a number.",
-        "Read an integer n using Scanner. Print 'Positive', 'Negative', or 'Zero'.",
-        "25", ["-14", "0", "1", "-999", "80"],
-        x => { const n = parseNums(x)[0]; return n > 0 ? "Positive" : n < 0 ? "Negative" : "Zero"; }
+      lq("Next Date & Calendar Validator (Java)",
+        "Validate DD/MM/YYYY dates including leap years, 30/31-day months, and Dec->Jan rollover in Java.",
+        "Read date string DD/MM/YYYY. Print next date DD/MM/YYYY, or 'Invalid input' for invalid calendar dates.",
+        "29/02/2024", ["31/12/2026", "31/11/2026", "30/02/2024", "28/02/2023", "29/02/2000"],
+        wsNextDate
       ),
-      lq("Even or Odd Using Modulus",
-        "Test divisibility by 2 with % in Java.",
-        "Read integer n using Scanner. Print 'Even' if divisible by 2, else print 'Odd'.",
-        "9", ["12", "0", "-4", "-7", "88"],
-        x => parseNums(x)[0] % 2 === 0 ? "Even" : "Odd"
+      lq("Decimal Grade Evaluator (Java)",
+        "Evaluate decimal marks (0..100) with boundary precision and out-of-range rejection in Java.",
+        "Read double marks m. Print 'Invalid input' if <0 or >100; else 'Grade A' (>=90), 'Grade B' (>=75), 'Grade C' (>=60), 'Grade D' (>=40), or 'Fail'.",
+        "89.99", ["90.0", "100.5", "-0.1", "74.99", "39.99"],
+        wsDecimalGrade
       ),
-      lq("Larger of Two Numbers",
-        "Compare two integer inputs in Java using if / else if / else.",
-        "Read two integers a and b. Print the larger number, or print 'Equal' if a == b.",
-        "18 42", ["50 12", "7 7", "-5 -9", "0 -3", "100 99"],
-        x => { const [a, b] = parseNums(x); return a === b ? "Equal" : String(Math.max(a, b)); }
+      lq("Shopping Mart Cart Billing (Java)",
+        "Compute price * qty with discount %, GST %, 2-decimal formatting, and negative/range guards.",
+        "Read price, qty, discountPct, gstPct. Print 'Invalid input' on invalid values; else print final amount to 2 decimal places.",
+        "500 3 10 18", ["100 0 10 5", "250.5 2 20 12", "100 2 -5 18", "99.99 1 0 5", "-50 2 0 0"],
+        wsMartBill
       ),
-      lq("Absolute Value Without Math.abs",
-        "Negate negative values using a Java if condition.",
-        "Read an integer n. Compute and print its absolute value using an if-else check.",
-        "-42", ["17", "0", "-1", "205", "-99"],
-        x => String(Math.abs(parseNums(x)[0]))
+      lq("Utility Electricity Slab Billing With Surcharge (Java)",
+        "Compute tiered electricity charges with fixed fee and 15% surcharge above 1000 in Java.",
+        "Read units u (>=0). Slabs: 0..100 @ 2.00, 101..200 @ 3.50, >200 @ 5.00 + 50.00 fixed fee (+15% surcharge if > 1000). Print 2-decimal total or 'Invalid input'.",
+        "250", ["-10", "0", "100", "300", "450"],
+        wsElecSurcharge
       ),
       lq("Maximum of Three Numbers (Nested If)",
         "Find the largest of three integers with nested if statements in Java.",
@@ -5792,6 +5923,12 @@
         "Read integer n. Print 'Divisible' if n is divisible by both 5 and 11, else print 'Not Divisible'.",
         "55", ["110", "25", "33", "0", "165"],
         x => { const n = parseNums(x)[0]; return (n % 5 === 0 && n % 11 === 0) ? "Divisible" : "Not Divisible"; }
+      ),
+      lq("Temperature Converter With Absolute-Zero Guard (Java)",
+        "Convert Celsius, Fahrenheit, and Kelvin with absolute-zero checks and 2-decimal formatting in Java.",
+        "Read '<value> <scale>' (C, F, or K). Print 'Invalid input' below absolute zero or unknown scale; else print the other two scales to 2 decimals.",
+        "100 C", ["-300 C", "32 F", "0 K", "-5 K", "25 X"],
+        wsTempConvert
       )
     ];
 
@@ -6048,29 +6185,29 @@
     ];
 
     const CPP_L1 = [
-      lq("Number Sign Check (cin / cout)",
-        "Use cin, cout, and if / else if / else in C++.",
-        "Read an integer n via cin. Print 'Positive', 'Negative', or 'Zero'.",
-        "-19", ["45", "0", "-1", "1000", "3"],
-        x => { const n = parseNums(x)[0]; return n > 0 ? "Positive" : n < 0 ? "Negative" : "Zero"; }
+      lq("Temperature Converter With Absolute-Zero Guard (C++)",
+        "Convert C/F/K temperatures with absolute-zero validation and fixed setprecision(2) formatting in C++.",
+        "Read '<value> <scale>' (C, F, or K). Print 'Invalid input' below absolute zero or unknown scale; else print the other two scales to 2 decimals.",
+        "100 C", ["-300 C", "32 F", "0 K", "-5 K", "25 X"],
+        wsTempConvert
       ),
-      lq("Odd or Even Check",
-        "Check parity using C++ if-else branching.",
-        "Read integer n. Print 'Even' if divisible by 2, else print 'Odd'.",
-        "22", ["13", "0", "-6", "-11", "77"],
-        x => parseNums(x)[0] % 2 === 0 ? "Even" : "Odd"
+      lq("Shopping Mart Cart Billing (C++)",
+        "Compute price * qty with discount %, GST %, 2-decimal formatting, and invalid/negative guards in C++.",
+        "Read price, qty, discountPct, gstPct. Print 'Invalid input' on invalid values; else print final amount to 2 decimals.",
+        "500 3 10 18", ["100 0 10 5", "250.5 2 20 12", "100 2 -5 18", "99.99 1 0 5", "-50 2 0 0"],
+        wsMartBill
       ),
-      lq("Smallest of Two Numbers",
-        "Compare two numbers using C++ conditionals.",
-        "Read two integers a and b. Print the smaller value using an if-else statement.",
-        "24 15", ["9 40", "12 12", "-8 -3", "0 -15", "75 25"],
-        x => String(Math.min(...parseNums(x)))
+      lq("Utility Electricity Slab Billing With Surcharge (C++)",
+        "Calculate tiered electricity bill with fixed charge and 15% surcharge above 1000 in C++.",
+        "Read units u (>=0). Slabs: 0..100 @ 2.00, 101..200 @ 3.50, >200 @ 5.00 + 50.00 fixed fee (+15% surcharge if > 1000). Print 2-decimal total or 'Invalid input'.",
+        "250", ["-10", "0", "100", "300", "450"],
+        wsElecSurcharge
       ),
-      lq("Discount Price Calculator",
-        "Apply threshold-based billing logic in C++.",
-        "Read integer purchase amount amt. If amt >= 1000, apply a 10% integer discount (amt - amt / 10); else apply 0 discount. Print the final payable amount.",
-        "1500", ["999", "1000", "2450", "500", "1200"],
-        x => { const a = parseNums(x)[0]; return String(a >= 1000 ? a - Math.trunc(a / 10) : a); }
+      lq("5-Subject Marks & Distinction Rules (C++)",
+        "Validate 5 subject marks, compute decimal percentage, and apply pass/fail and distinction thresholds in C++.",
+        "Read 5 integer marks (0..100). Print 'Invalid input' if out of range; else '<pct>% FAIL' (any <35), '<pct>% DISTINCTION' (>=75%), or '<pct>% PASS'.",
+        "80 75 90 70 85", ["90 90 34 90 90", "101 80 80 80 80", "35 35 35 35 35", "74 75 75 75 76", "-1 50 50 50 50"],
+        wsFiveSubjMarks
       ),
       lq("Largest of Three Integers",
         "Use nested if or else-if branches in C++.",
@@ -6107,6 +6244,12 @@
         "Read three integers x, l, r (with l <= r). Print 'Inside' if l <= x && x <= r, otherwise print 'Outside'.",
         "15 10 20", ["10 10 20", "20 10 20", "25 10 20", "0 -5 5", "-10 -5 5"],
         x => { const [vx, l, r] = parseNums(x); return (l <= vx && vx <= r) ? "Inside" : "Outside"; }
+      ),
+      lq("Next Date & Calendar Validator (C++)",
+        "Validate DD/MM/YYYY dates including leap years, 30/31-day boundaries, and year rollover in C++.",
+        "Read DD/MM/YYYY date string. Print next date DD/MM/YYYY, or 'Invalid input' for invalid calendar dates.",
+        "29/02/2024", ["31/12/2026", "31/11/2026", "30/02/2024", "28/02/2023", "29/02/2000"],
+        wsNextDate
       )
     ];
 
@@ -9289,11 +9432,18 @@
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
         const locBadge = gcc.line > 0 ? (", Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
-        const gccText = (gcc.text && String(gcc.text).trim()) ? gcc.text : (rawErr || "Compilation or runtime error occurred.");
+        const firstLine = String((gcc.text || rawErr || "Compilation or runtime error occurred.")).split(/\r?\n/)[0].trim();
+        const specificMsg = firstLine
+          .replace(/^(?:Main\.(?:c|cpp)|main\.(?:c|cpp)):?\d*(?::\d*)?:\s*(?:error:\s*)?/i, "")
+          .replace(/^error:\s*/i, "")
+          .trim() || firstLine;
         return '<div class="diag">' +
           '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
-          '<pre class="gvp-gcc-diag">' + esc(gccText) + '</pre>' +
-          '</div>';
+          '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);font-size:13px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<div>' + (gcc.line > 0 ? '<b>Line ' + gcc.line + ':</b> ' : '') + '<b>' + esc(specificMsg) + '</b></div>' +
+          (gcc.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + gcc.line + '">Jump to Line ' + gcc.line + ' ↗</button>' : '') +
+          '</div></div></div>';
       }
       const cleanedDisplayErr = rawErr
         .replace(/^\s*File\s+"<(?:exec|string|student_code)>",\s*line\s+\d+.*(?:\r?\n)?/gim, "")
@@ -9302,28 +9452,24 @@
       const L = errLine(r);
       const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
       const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
-      const friendly = friendlyDiagList(cleanedDisplayErr, L, lang);
+      const friendly = friendlyDiagList(cleanedDisplayErr, L, lang).slice(0, 2);
       const locBadge = (L > 0 ? ', Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
       const itemsHtml = friendly.length
         ? friendly.map(d => {
-          const tip = explainDiagDetail(d.msg, lang);
-          return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">' +
+          return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
             (d.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + d.line + '">Jump to Line ' + d.line + ' ↗</button>' : '') +
-            '</div>' +
-            (tip ? '<div style="margin-top:4px;font-size:12px;color:var(--mu)">' + esc(tip.why) + ' <b>Fix:</b> ' + esc(tip.fix) + '</div>' : '') +
-            '</div>';
+            '</div></div>';
         }).join('')
-        : '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:8px;font-size:13px">' +
+        : '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);font-size:13px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div>' + (L > 0 ? '<b>Line ' + L + ':</b> ' : '') + '<b>' + esc(cleanedDisplayErr) + '</b></div>' +
+          '<div>' + (L > 0 ? '<b>Line ' + L + ':</b> ' : '') + '<b>' + esc(cleanedDisplayErr.split(/\r?\n/)[0]) + '</b></div>' +
           (L > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + L + '">Jump to Line ' + L + ' ↗</button>' : '') +
           '</div></div>';
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
         itemsHtml +
-        '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--mu)">Raw traceback</summary><pre class="gvp-gcc-diag" style="margin-top:6px">' + esc(rawErr) + '</pre></details>' +
         '</div>';
     }
     function explainDiagDetail(msg, lang) {
@@ -9383,7 +9529,7 @@
           const badge = String(it.language || "c").toUpperCase();
           return '<button type="button" class="ws-prac-snip-item' + (isCur ? ' on' : '') + '" data-prac-load-lang="' + esc(it.language || "c") + '" data-prac-load-key="' + esc(it.programKey || "") + '">' +
             '<b>' + esc(it.programName || "Untitled Snippet") + '</b>' +
-            '<span>' + esc(badge) + ' · Cloud Snippet</span>' +
+            '<span>' + esc(badge) + ' · New Snippet</span>' +
             '</button>';
         }).join("");
       };
@@ -9466,7 +9612,7 @@
       wireSnippetSidebarButtons();
       if (U && !PRACTICE_LIB_CACHE.loaded && !PRACTICE_LIB_CACHE.loading) {
         PRACTICE_LIB_CACHE.loading = true;
-        authFetch("/api/code-library", { credentials: "same-origin" })
+        authFetch("/api/snippets", { credentials: "same-origin" })
           .then(r => r.json().catch(() => ({})))
           .then(d => {
             PRACTICE_LIB_CACHE.loaded = true;
@@ -9757,7 +9903,7 @@
         if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
         if (btnAs) btnAs.disabled = true;
         try {
-          const r = await authFetch("/api/code-library/save", {
+          const r = await authFetch("/api/snippets/save", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
@@ -9770,15 +9916,8 @@
               PRACTICE_META.lastSyncedSource = savedEntry.sourceCode != null ? savedEntry.sourceCode : codeText;
               PRACTICE_META.syncState = "saved";
             }
-            if (P) {
-              P._codeLib = P._codeLib || {};
-              P._codeLib[(savedEntry.language || lang) + ":" + (savedEntry.programKey || pk)] = savedEntry;
-              saveLocalOnly();
-              scheduleCloudSave(true);
-            }
             PRACTICE_LIB_CACHE.loaded = false;
-            if (typeof GvpCodeLibraryUI !== "undefined" && typeof GvpCodeLibraryUI.resetState === "function") GvpCodeLibraryUI.resetState();
-            pui.msg = (asNew ? "Saved new program '" : "Saved '") + rawTitle + "' to Cloud Code Library ✓";
+            pui.msg = (asNew ? "Saved new snippet '" : "Saved '") + rawTitle + "' to New Snippet History ✓";
             if (window.GvpSound) GvpSound.play("pass");
           } else {
             if (typeof PRACTICE_META !== "undefined") PRACTICE_META.syncState = "error";
@@ -9798,7 +9937,7 @@
         let restored = PRACTICE_META.lastSyncedSource;
         if (typeof restored !== "string" || (!restored && PRACTICE_META.programKey)) {
           try {
-            const rr = await authFetch("/api/code-library/item?lang=" + encodeURIComponent(lang) + "&key=" + encodeURIComponent(PRACTICE_META.programKey), { credentials: "same-origin" });
+            const rr = await authFetch("/api/snippets/item?lang=" + encodeURIComponent(lang) + "&key=" + encodeURIComponent(PRACTICE_META.programKey), { credentials: "same-origin" });
             const rd = await rr.json().catch(() => ({}));
             const rec = rd && (rd.entry || rd.item);
             if (rr.ok && rd.ok && rec && typeof rec.sourceCode === "string") restored = rec.sourceCode;
@@ -10238,7 +10377,6 @@
             }
           } else {
             SQL_LAB_STATE.outByQ[targetId] = resData;
-            if (!resData || !resData.ok) delete SQL_LAB_STATE.submitByQ[targetId];
             if (window.GvpSound) GvpSound.play(resData.ok ? "run" : "error");
           }
           savePerQuestionDraft("sql", "level" + lvNum, "set" + setNum, targetId, {
@@ -10613,7 +10751,7 @@
       if (window.GvpSound) GvpSound.play("open");
       go("exam", c);
     }
-    const C_FN = "main printf scanf strlen strcmp strcpy strcat strstr atoi atof malloc calloc realloc free sqrt pow abs fabs floor ceil".split(" ");
+    const C_FN = "main printf scanf sprintf snprintf fprintf fgets fputs getchar putchar puts strlen strcmp strcpy strncpy strcat strchr strstr atoi atol atof strtol malloc calloc realloc free sqrt pow abs fabs floor ceil round isalpha isdigit isalnum isspace tolower toupper".split(" ");
     const C_KW = "auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while".split(" ");
     const C_HDR = ["stdio.h", "stdlib.h", "string.h", "math.h", "ctype.h", "stdbool.h", "limits.h"];
     const C_FN_SET = new Set(C_FN);
@@ -10632,9 +10770,9 @@
       "#include": "#include <§>"
     };
     const PY_KW = "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" ");
-    const PY_FN = "print input int float str list dict set tuple len range sum min max abs sorted reversed enumerate zip map filter round pow any all".split(" ");
+    const PY_FN = "print input int float str bool list dict set tuple len range sum min max abs sorted reversed enumerate zip map filter round pow any all isinstance isalpha isdigit strip split join replace lower upper format append extend pop keys values items".split(" ");
     const JAVA_KW = "abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null".split(" ");
-    const JAVA_FN = "main println print printf nextInt nextLong nextDouble next nextLine hasNext hasNextInt length charAt equals equalsIgnoreCase substring trim split sort fill toString parseInt parseDouble max min abs pow sqrt".split(" ");
+    const JAVA_FN = "main println print printf nextInt nextLong nextDouble next nextLine hasNext hasNextInt length charAt equals equalsIgnoreCase substring trim split replace toLowerCase toUpperCase isLetter isDigit sort fill toString parseInt parseDouble max min abs pow sqrt StringBuilder HashMap HashSet".split(" ");
     const CPP_KW = "alignas alignof and asm auto bool break case catch char class const constexpr continue default delete do double else enum explicit export extern false float for friend goto if inline int long mutable namespace new nullptr operator private protected public register return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while".split(" ");
     const CPP_FN = "main cin cout cerr endl getline fixed setprecision max min swap sort reverse push_back size strlen strcmp strcpy sqrt pow abs printf scanf".split(" ");
     const CPP_HDR = ["iostream", "vector", "algorithm", "iomanip", "cmath", "string", "climits", "cstdio"];
@@ -10838,7 +10976,7 @@
         ta.setSelectionRange(p, p);
         ta.dispatchEvent(new Event("input"));
       };
-      let sel = 0, items = [], ws = 0, we = 0, kdHandled = false;
+      let sel = 0, items = [], ws = 0, we = 0, kdHandled = false, skipAcOnce = false;
       const positionPop = () => {
         const p = ta.selectionStart || 0;
         const before = ta.value.slice(0, p);
@@ -10882,12 +11020,22 @@
         ws = p - w.length; we = p;
         const wl = w.toLowerCase();
         const nxCh = v[p] || "";
-        items = acItems.filter(it => {
+        const seenAc = new Set(acItems.map(it => it.name.toLowerCase()));
+        const bufTokens = (v.slice(0, ws) + " " + v.slice(we)).match(/\b[A-Za-z_][A-Za-z0-9_]{1,31}\b/g) || [];
+        const dynItems = [];
+        for (const tok of bufTokens) {
+          const tl = tok.toLowerCase();
+          if (!seenAc.has(tl)) {
+            seenAc.add(tl);
+            dynItems.push({ name: tok, kind: "var" });
+          }
+        }
+        items = acItems.concat(dynItems).filter(it => {
           const nl = it.name.toLowerCase();
           if (!nl.startsWith(wl)) return false;
           if (nl === wl && !(it.kind === "fn" && nxCh !== "(")) return false;
           return true;
-        }).slice(0, 8);
+        }).slice(0, 10);
         sel = 0;
         if (!items.length) { closeP(); return }
         pop.innerHTML = items.map((it, i) => '<div class="ac-item' + (i ? "" : " on") + '" data-i="' + i + '"><span>' + esc(it.name) + '</span><small>' + esc(it.kind) + '</small></div>').join("");
@@ -10898,12 +11046,15 @@
         if (!it) return;
         let t = it.insert || snMap[it.name] || it.name;
         const start = it.start != null ? it.start : ws;
+        const end = it.end != null ? it.end : we;
         const c = t.indexOf("§");
         t = t.replace("§", "");
         ta.setRangeText(t, start, end, "end");
         const p = start + (c < 0 ? t.length : c);
+        if (document.activeElement !== ta) ta.focus();
         ta.setSelectionRange(p, p);
         closeP();
+        skipAcOnce = true;
         ta.dispatchEvent(new Event("input"));
         if (it.name === "#include") setTimeout(openP, 0);
       };
@@ -10911,11 +11062,12 @@
         const d = e.target.closest("[data-i]");
         if (d) { e.preventDefault(); acc(items[+d.dataset.i]); }
       };
-      pop.addEventListener(window.PointerEvent ? "pointerdown" : "mousedown", pickItem);
+      pop.addEventListener("mousedown", pickItem);
+      pop.addEventListener("touchstart", pickItem, { passive: false });
       ta.addEventListener("input", () => {
         if (curErrLine > 0) curErrLine = 0;
         upd();
-        openP();
+        if (skipAcOnce) { skipAcOnce = false; } else { openP(); }
         if (onEdit) onEdit();
       });
       ta.addEventListener("click", () => { upd(); closeP(); });
@@ -11171,7 +11323,9 @@
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
       const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button></div>' +
+      const profLabel = (typeof STUDENT_PROFILE !== "undefined" && STUDENT_PROFILE && STUDENT_PROFILE.displayName) ? STUDENT_PROFILE.displayName : (U || "Student");
+      const cinOpen = !!ui.cinOpen;
+      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="ws-ex-prof-pill">' + esc(profLabel) + '</span><span class="logo">WS Portal</span><span>' + esc(lang.toUpperCase()) + " · " + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><button type="button" class="btn o" id="ex-finish-btn">Finish Session</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl">' +
         (att.qs.length > 1
@@ -11186,9 +11340,12 @@
         "</div>" +
         '<div class="ws-ed-actions" style="justify-content:flex-end"><button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button></div>' +
         '<div class="bot">' +
-        '<div class="ws-in-box"><h3 style="margin:0;font-size:13px">Custom Input (STDIN)</h3><textarea id="cin" spellcheck="false"></textarea></div>' +
         '<div class="ws-out-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:13px">Output / Execution Result</h3><div style="display:flex;gap:6px;align-items:center"><span id="ex-exec-ms" style="font-size:12px;color:var(--ac)"></span><button type="button" class="btn o gvp-xs-btn" id="ex-copy-out">Copy Output</button><button type="button" class="btn o gvp-xs-btn" id="ex-snap">Save Snapshot</button></div></div><pre id="out" style="min-height:64px"></pre>' +
         '<div class="ws-err-drawer diag-panel' + (ui.diag ? ' is-open' : '') + '" id="diag-panel"><div id="er">' + (ui.diag || "") + "</div></div>" +
+        '</div>' +
+        '<div class="ws-custom-tc-drawer">' +
+        '<button type="button" class="ws-custom-tc-toggle" id="ex-cin-toggle" aria-expanded="' + (cinOpen ? 'true' : 'false') + '"><span>Custom Testcase (STDIN)</span><span class="ws-custom-tc-arrow" aria-hidden="true">' + (cinOpen ? '▴' : '▾') + '</span></button>' +
+        '<div class="ws-in-box" id="ex-cin-body" style="display:' + (cinOpen ? 'block' : 'none') + '"><textarea id="cin" spellcheck="false" placeholder="Enter custom input..."></textarea></div>' +
         '</div>' +
         '</div></div></div></div>';
       if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
@@ -11292,10 +11449,6 @@
       const edCtl = wire(ta, $("gut"), $("pop"), () => run(), () => {
         att.code[qi] = ta.value;
         ui.errLine = 0;
-        if (att.res && att.res[qi]) {
-          delete att.res[qi];
-          if ($("rs")) $("rs").innerHTML = "";
-        }
         savePerQuestionDraft(c, lvId, att.l, qi, { code: ta.value, errLine: 0 });
         save();
         setExamSyncPill("is-draft", "Saved Locally");
@@ -11380,8 +11533,6 @@
             : Object.assign({}, r || { ok: false, compile: false }, { ok: false, err: (r && r.out && String(r.out).trim()) ? r.out : "Execution failed (runtime or compilation error)." });
           if (window.GvpSound) GvpSound.play("error");
           ui.out = "";
-          if (att.res && att.res[runQi]) delete att.res[runQi];
-          if (isStillActive() && $("rs")) $("rs").innerHTML = "";
           const prCol = document.querySelector("#exam-shell .pr");
           if (prCol) prCol.classList.add("ws-has-err");
           showDiag(errPayload, runCode);
@@ -11446,6 +11597,21 @@
       if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { flushCurrentQ(); att.cur++; save(); render(); } };
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
+      if ($("ex-cin-toggle")) $("ex-cin-toggle").onclick = () => {
+        ui.cinOpen = !ui.cinOpen;
+        const b = $("ex-cin-body");
+        if (b) b.style.display = ui.cinOpen ? "block" : "none";
+        $("ex-cin-toggle").setAttribute("aria-expanded", ui.cinOpen ? "true" : "false");
+        const arr = $("ex-cin-toggle").querySelector(".ws-custom-tc-arrow");
+        if (arr) arr.textContent = ui.cinOpen ? "▴" : "▾";
+      };
+      if ($("ex-finish-btn")) $("ex-finish-btn").onclick = () => {
+        flushCurrentQ();
+        save();
+        if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); }
+        else if (String(c || "").startsWith("c")) go("cprog");
+        else go("courses");
+      };
       if ($("gvp-back")) $("gvp-back").onclick = () => {
         flushCurrentQ();
         save();

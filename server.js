@@ -442,7 +442,7 @@ async function requestHandler(req, res) {
       const handled = await handleAptMcqRoute(req, reqUrl, res, sendJson, checkAdminAuth);
       if (handled) return;
     }
-    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save' || reqUrl.pathname === '/api/code-library/item' || reqUrl.pathname === '/api/code-library/delete') {
+    if (reqUrl.pathname === '/api/code-library' || reqUrl.pathname === '/api/code-library/save' || reqUrl.pathname === '/api/code-library/item' || reqUrl.pathname === '/api/code-library/delete' || reqUrl.pathname === '/api/snippets' || reqUrl.pathname === '/api/snippets/save' || reqUrl.pathname === '/api/snippets/item' || reqUrl.pathname === '/api/snippets/delete') {
       const handled = await handleCodeLibraryRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }

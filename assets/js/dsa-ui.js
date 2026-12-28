@@ -405,7 +405,10 @@
           outRes = { ok: false, out: '', err: 'Runner unavailable.' };
         }
         state.dsa.submitting = false;
-        state.dsa.runOut = { lang, out: outRes.out || '', err: outRes.err || '', ok: !!outRes.ok };
+        const errFallback = (!outRes || !outRes.ok)
+          ? (String((outRes && outRes.err) || '').trim() || String((outRes && outRes.out) || '').trim() || 'Execution failed without error output.')
+          : String((outRes && outRes.err) || '');
+        state.dsa.runOut = { lang, out: (outRes && outRes.out) || '', err: errFallback, ok: !!(outRes && outRes.ok) };
         if (typeof host.playSound === 'function') host.playSound(outRes.ok ? 'run' : 'error');
         renderDsaScreen();
       };

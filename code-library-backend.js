@@ -69,9 +69,51 @@ async function saveSubmittedProgram(studentKey, payload, authSess) {
   });
 }
 
+async function getIsolatedSnippets(studentKey) {
+  const rec = await db.getPortalMeta('ws_new_snippets_' + studentKey);
+  return Array.isArray(rec && rec.entries) ? rec.entries : [];
+}
+
+async function saveIsolatedSnippet(studentKey, payload, authSess) {
+  const lang = db.normalizeCodeLibraryLang(payload && payload.language);
+  const rawProgramKey = String((payload && payload.programKey) || '').trim();
+  const programKey = rawProgramKey || `prac_${lang}_${Date.now()}`;
+  const programName = String((payload && (payload.programName || payload.title)) || `${String(lang || '').toUpperCase()} Snippet`).trim();
+  const sourceCode = String((payload && payload.sourceCode) == null ? '' : payload.sourceCode);
+  const latestOutput = String((payload && payload.latestOutput) == null ? '' : payload.latestOutput);
+  if (!lang) throw new Error('Unsupported programming language.');
+  if (!programKey || !programName) throw new Error('Snippet key and name are required.');
+  if (!sourceCode.trim()) throw new Error('Snippet source code cannot be empty.');
+  const list = await getIsolatedSnippets(studentKey);
+  const now = Date.now();
+  const idx = list.findIndex(x => x.programKey === programKey && x.language === lang);
+  const entry = {
+    studentKey,
+    studentUid: (authSess && authSess.uid) || studentKey,
+    language: lang,
+    programKey,
+    programName,
+    sourceCode,
+    latestOutput,
+    isNewSnippetOnly: true,
+    createdAt: idx >= 0 ? (list[idx].createdAt || now) : now,
+    updatedAt: now
+  };
+  if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+  await db.setPortalMeta('ws_new_snippets_' + studentKey, { entries: list.slice(0, 100), updatedAt: now });
+  return entry;
+}
+
 async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
+  const isSnippetRoute = (
+    pathname === '/api/snippets' ||
+    pathname === '/api/snippets/save' ||
+    pathname === '/api/snippets/item' ||
+    pathname === '/api/snippets/delete'
+  );
   if (
+    !isSnippetRoute &&
     pathname !== '/api/code-library' &&
     pathname !== '/api/code-library/save' &&
     pathname !== '/api/code-library/item' &&
@@ -89,6 +131,51 @@ async function handleCodeLibraryRoute(req, reqUrl, res, sendJson) {
   if (!studentKey) {
     sendJson(res, 401, { ok: false, code: 'AUTH_REQUIRED', err: 'Valid account identity required.' });
     return true;
+  }
+
+  if (isSnippetRoute) {
+    if (req.method === 'GET' && pathname === '/api/snippets') {
+      const langParam = reqUrl.searchParams.get('lang') || '';
+      let entries = await getIsolatedSnippets(studentKey);
+      if (langParam) {
+        const nl = db.normalizeCodeLibraryLang(langParam);
+        if (!nl) { sendJson(res, 400, { ok: false, err: 'Unsupported language filter.' }); return true; }
+        entries = entries.filter(e => e.language === nl);
+      }
+      sendJson(res, 200, { ok: true, entries });
+      return true;
+    }
+    if (req.method === 'GET' && pathname === '/api/snippets/item') {
+      const langParam = db.normalizeCodeLibraryLang(reqUrl.searchParams.get('lang') || '');
+      const keyParam = String(reqUrl.searchParams.get('key') || '').trim();
+      const entries = await getIsolatedSnippets(studentKey);
+      const entry = entries.find(e => e.programKey === keyParam && (!langParam || e.language === langParam));
+      if (!entry) { sendJson(res, 404, { ok: false, err: 'Saved snippet not found.' }); return true; }
+      sendJson(res, 200, { ok: true, entry });
+      return true;
+    }
+    if (req.method === 'POST' && pathname === '/api/snippets/save') {
+      let body;
+      try { body = await readJsonBody(req); } catch (e) { sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' }); return true; }
+      try {
+        const entry = await saveIsolatedSnippet(studentKey, body, sess);
+        sendJson(res, 200, { ok: true, entry, message: `Saved "${entry.programName}" to New Snippet History.` });
+      } catch (e) {
+        sendJson(res, 400, { ok: false, code: 'SAVE_FAILED', err: e.message || 'Unable to save snippet.' });
+      }
+      return true;
+    }
+    if (req.method === 'POST' && pathname === '/api/snippets/delete') {
+      let body;
+      try { body = await readJsonBody(req); } catch (e) { sendJson(res, 400, { ok: false, err: e.message || 'Bad JSON' }); return true; }
+      const keyParam = String(body.programKey || body.key || '').trim();
+      const list = await getIsolatedSnippets(studentKey);
+      const next = list.filter(e => e.programKey !== keyParam);
+      if (next.length === list.length) { sendJson(res, 404, { ok: false, err: 'Saved snippet not found.' }); return true; }
+      await db.setPortalMeta('ws_new_snippets_' + studentKey, { entries: next, updatedAt: Date.now() });
+      sendJson(res, 200, { ok: true, deleted: true, programKey: keyParam });
+      return true;
+    }
   }
 
   if (req.method === 'GET' && pathname === '/api/code-library') {

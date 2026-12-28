@@ -377,9 +377,9 @@ body:not(.dark) .ws-diff-hard {
   overflow-y: auto !important;
 }
 
-/* Unified Output / Error Panel: hide Output box when Error diagnostic is active */
-.pr.ws-has-err .ws-out-box,
-.ws-prac-main.ws-has-err #prac-out-pane {
+/* Unified Output / Error Panel: hide stdout #out when Error diagnostic #er is active */
+.pr.ws-has-err .ws-out-box #out,
+.ws-prac-main.ws-has-err #prac-out-pane #out {
   display: none !important;
 }
 
@@ -2458,4 +2458,49 @@ body.ws-reduce-motion .ws-bg-blobs {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* Workspace Profile Pill & Collapsible Custom Testcase Drawer */
+.ws-ex-prof-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(167, 139, 250, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  color: var(--tx);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-custom-tc-drawer {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--c1);
+  overflow: hidden;
+}
+.ws-custom-tc-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: transparent;
+  border: 0;
+  color: var(--tx);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-custom-tc-toggle:hover {
+  background: rgba(167, 139, 250, 0.08);
+}
+.ws-custom-tc-drawer .ws-in-box {
+  border: 0;
+  border-top: 1px solid var(--bd);
+  border-radius: 0;
+  padding: 10px 12px;
 }
