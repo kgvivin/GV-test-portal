@@ -2502,5 +2502,14 @@ body.ws-reduce-motion .ws-bg-blobs {
   border: 0;
   border-top: 1px solid var(--bd);
   border-radius: 0;
-  padding: 10px 12px;
+  padding: 0 12px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.2s ease;
+}
+.ws-custom-tc-drawer .ws-custom-tc-body.is-open {
+  padding: 10px 12px 12px;
+  max-height: 900px;
+  opacity: 1;
 }

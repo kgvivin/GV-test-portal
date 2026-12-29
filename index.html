@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws34" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws35" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4374,7 +4374,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws34">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws35">
 </head>
 
 <body>
@@ -11350,14 +11350,14 @@
         "</div>" +
         '<div class="ws-ed-actions" style="justify-content:flex-end"><button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button></div>' +
         '<div class="bot">' +
-        '<div class="ws-out-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:13px">Output / Execution Result</h3><div style="display:flex;gap:6px;align-items:center"><span id="ex-exec-ms" style="font-size:12px;color:var(--ac)"></span><button type="button" class="btn o gvp-xs-btn" id="ex-copy-out">Copy Output</button><button type="button" class="btn o gvp-xs-btn" id="ex-snap">Save Snapshot</button></div></div><pre id="out" style="min-height:64px"></pre>' +
+        '<div class="ws-custom-tc-drawer' + (cinOpen ? ' is-open' : '') + '" id="ex-cin-drawer">' +
+        '<button type="button" class="ws-custom-tc-toggle" id="ex-cin-toggle" aria-expanded="' + (cinOpen ? 'true' : 'false') + '"><span>⚙ Custom Test Case</span><span class="ws-custom-tc-arrow" aria-hidden="true">' + (cinOpen ? '▴' : '▾') + '</span></button>' +
+        '<div class="ws-in-box ws-custom-tc-body' + (cinOpen ? ' is-open' : '') + '" id="ex-cin-body">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:12.5px;font-weight:700;color:var(--mu)">Input:</span><button type="button" class="btn o gvp-xs-btn" id="ex-cin-clear">Clear</button></div>' +
+        '<textarea id="cin" spellcheck="false" placeholder="Enter custom input..."></textarea>' +
+        '<div class="ws-out-box" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:13px">Output Result:</h3><div style="display:flex;gap:6px;align-items:center"><span id="ex-exec-ms" style="font-size:12px;color:var(--ac)"></span><button type="button" class="btn o gvp-xs-btn" id="ex-copy-out">Copy Output</button><button type="button" class="btn o gvp-xs-btn" id="ex-snap">Save Snapshot</button></div></div><pre id="out" style="min-height:64px"></pre>' +
         '<div class="ws-err-drawer diag-panel' + (ui.diag ? ' is-open' : '') + '" id="diag-panel"><div id="er">' + (ui.diag || "") + "</div></div>" +
-        '</div>' +
-        '<div class="ws-custom-tc-drawer">' +
-        '<button type="button" class="ws-custom-tc-toggle" id="ex-cin-toggle" aria-expanded="' + (cinOpen ? 'true' : 'false') + '"><span>Custom Testcase (STDIN)</span><span class="ws-custom-tc-arrow" aria-hidden="true">' + (cinOpen ? '▴' : '▾') + '</span></button>' +
-        '<div class="ws-in-box" id="ex-cin-body" style="display:' + (cinOpen ? 'block' : 'none') + '"><textarea id="cin" spellcheck="false" placeholder="Enter custom input..."></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ex-cin-clear">Clear Input</button></div></div>' +
-        '</div>' +
-        '</div></div></div></div>';
+        '</div></div></div></div></div></div></div>';
       if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
       if ($("ex-bookmark") && window.GvpLearnBoost) {
         $("ex-bookmark").onclick = () => {
@@ -11515,6 +11515,15 @@
         ui.cin = $("cin").value;
         const isStillActive = () => (window.__wsExamRenderSeq === runRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === runQi);
         if (isStillActive()) {
+          ui.cinOpen = true;
+          const dr = $("ex-cin-drawer"), bd = $("ex-cin-body"), tg = $("ex-cin-toggle");
+          if (dr) dr.classList.add("is-open");
+          if (bd) bd.classList.add("is-open");
+          if (tg) {
+            tg.setAttribute("aria-expanded", "true");
+            const arr = tg.querySelector(".ws-custom-tc-arrow");
+            if (arr) arr.textContent = "▴";
+          }
           if ($("out")) $("out").textContent = "Running...";
           if ($("ex-exec-ms")) $("ex-exec-ms").textContent = "";
           const prCol = document.querySelector("#exam-shell .pr");
@@ -11609,8 +11618,9 @@
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
       if ($("ex-cin-toggle")) $("ex-cin-toggle").onclick = () => {
         ui.cinOpen = !ui.cinOpen;
-        const b = $("ex-cin-body");
-        if (b) b.style.display = ui.cinOpen ? "block" : "none";
+        const dr = $("ex-cin-drawer"), b = $("ex-cin-body");
+        if (dr) dr.classList.toggle("is-open", ui.cinOpen);
+        if (b) b.classList.toggle("is-open", ui.cinOpen);
         $("ex-cin-toggle").setAttribute("aria-expanded", ui.cinOpen ? "true" : "false");
         const arr = $("ex-cin-toggle").querySelector(".ws-custom-tc-arrow");
         if (arr) arr.textContent = ui.cinOpen ? "▴" : "▾";
