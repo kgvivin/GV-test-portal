@@ -1,0 +1,200 @@
+[
+  {
+    "id": "dsa1_pdf_1",
+    "track": "dsa",
+    "level": 1,
+    "title": "Insertion Sort (Descending)",
+    "description": "Read N followed by N space-separated integers. Sort them in descending order using Insertion Sort and print the final sorted array.",
+    "sampleInput": "5\n32 28 35 30 31",
+    "sampleOutput": "35 32 31 30 28",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa1_p1",
+    "track": "dsa",
+    "level": 1,
+    "title": "Recursive Sum of Digits",
+    "description": "Read a non-negative integer N and compute the sum of its digits using recursion.",
+    "sampleInput": "1234",
+    "sampleOutput": "10",
+    "constraints": "0 <= N <= 10^9",
+    "needsReview": false
+  },
+  {
+    "id": "dsa1_p2",
+    "track": "dsa",
+    "level": 1,
+    "title": "Recursive Power (x^n)",
+    "description": "Read two integers base x and exponent n (n >= 0) and print x raised to the power n using recursion.",
+    "sampleInput": "2 5",
+    "sampleOutput": "32",
+    "constraints": "-10 <= x <= 10, 0 <= n <= 12",
+    "needsReview": false
+  },
+  {
+    "id": "dsa2_pdf_1",
+    "track": "dsa",
+    "level": 2,
+    "title": "Pass the Key to Day",
+    "description": "Simulate passing a key across N days where each person shares after delay days and forgets after forget days; print total people who know the key on day N.",
+    "sampleInput": "6 2 4",
+    "sampleOutput": "5",
+    "constraints": "2 <= n <= 1000, 1 <= delay < forget <= n",
+    "needsReview": false
+  },
+  {
+    "id": "dsa2_p1",
+    "track": "dsa",
+    "level": 2,
+    "title": "Maximum Element in Array",
+    "description": "Read N followed by N space-separated integers. Print the maximum value in the array.",
+    "sampleInput": "5\n3 9 2 15 4",
+    "sampleOutput": "15",
+    "constraints": "1 <= N <= 1000",
+    "needsReview": false
+  },
+  {
+    "id": "dsa2_p2",
+    "track": "dsa",
+    "level": 2,
+    "title": "Reverse Array (Two Pointers)",
+    "description": "Read N and N integers. Reverse the array elements in-place and print them space-separated.",
+    "sampleInput": "5\n1 2 3 4 5",
+    "sampleOutput": "5 4 3 2 1",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa3_p1",
+    "track": "dsa",
+    "level": 3,
+    "title": "Sum & Count of Linked Nodes Sequence",
+    "description": "Read N node values representing a singly linked list head-to-tail and print \"Sum=<total> Count=<n>\".",
+    "sampleInput": "3\n4 5 6",
+    "sampleOutput": "Sum=15 Count=3",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa3_p2",
+    "track": "dsa",
+    "level": 3,
+    "title": "Search Key in Linked List Sequence",
+    "description": "Read N node values and a target key K. Print the 0-based position of the first matching node, or -1 if absent.",
+    "sampleInput": "5\n12 24 36 48 60\n36",
+    "sampleOutput": "2",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa4_p1",
+    "track": "dsa",
+    "level": 4,
+    "title": "Stack LIFO Reverse Print",
+    "description": "Read N integers, push them onto a stack in order, and print them popped in LIFO order.",
+    "sampleInput": "4\n10 20 30 40",
+    "sampleOutput": "40 30 20 10",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa4_p2",
+    "track": "dsa",
+    "level": 4,
+    "title": "Balanced Parentheses Stack Validation",
+    "description": "Given a string consisting solely of \"(\", \")\", \"{\", \"}\", \"[\", \"]\", print \"VALID\" if brackets are balanced, else \"INVALID\".",
+    "sampleInput": "{[()]}",
+    "sampleOutput": "VALID",
+    "constraints": "1 <= |S| <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa5_p1",
+    "track": "dsa",
+    "level": 5,
+    "title": "Binary Search Target Index",
+    "description": "Read N, N sorted ascending integers, and target X. Print 0-based index of X or -1 if not found.",
+    "sampleInput": "5\n2 4 6 8 10\n8",
+    "sampleOutput": "3",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa5_p2",
+    "track": "dsa",
+    "level": 5,
+    "title": "Sort Array in Ascending Order",
+    "description": "Read N and N integers. Sort them in non-decreasing order and print separated by spaces.",
+    "sampleInput": "5\n9 1 5 3 2",
+    "sampleOutput": "1 2 3 5 9",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa6_p1",
+    "track": "dsa",
+    "level": 6,
+    "title": "Complete Binary Tree Height",
+    "description": "Given node count N of a complete binary tree (N >= 1), print its number of levels (floor(log2(N)) + 1).",
+    "sampleInput": "7",
+    "sampleOutput": "3",
+    "constraints": "1 <= N <= 10^9",
+    "needsReview": false
+  },
+  {
+    "id": "dsa6_p2",
+    "track": "dsa",
+    "level": 6,
+    "title": "Validate Min-Heap Array Property",
+    "description": "Given N and N array values (0-indexed), print \"YES\" if it satisfies the Min-Heap invariant arr[i] <= arr[2i+1] and arr[i] <= arr[2i+2], else \"NO\".",
+    "sampleInput": "5\n1 3 5 7 9",
+    "sampleOutput": "YES",
+    "constraints": "1 <= N <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa7_p1",
+    "track": "dsa",
+    "level": 7,
+    "title": "Undirected Graph Degree Sum",
+    "description": "Read V vertices and E undirected edges (u v). Print the sum of all vertex degrees across the graph.",
+    "sampleInput": "4 3\n0 1\n1 2\n2 3",
+    "sampleOutput": "6",
+    "constraints": "1 <= V <= 100, 0 <= E <= 500",
+    "needsReview": false
+  },
+  {
+    "id": "dsa7_p2",
+    "track": "dsa",
+    "level": 7,
+    "title": "Most Frequent Element (Frequency Hash)",
+    "description": "Read N integers in range 0..1000 and print the value that occurs most frequently (smallest value on tie).",
+    "sampleInput": "6\n4 2 4 1 2 4",
+    "sampleOutput": "4",
+    "constraints": "1 <= N <= 500, 0 <= arr[i] <= 1000",
+    "needsReview": false
+  },
+  {
+    "id": "dsa8_p1",
+    "track": "dsa",
+    "level": 8,
+    "title": "Nth Fibonacci via Dynamic Programming",
+    "description": "Read integer N (0 <= N <= 40) and compute F(N) where F(0)=0, F(1)=1, F(n)=F(n-1)+F(n-2).",
+    "sampleInput": "10",
+    "sampleOutput": "55",
+    "constraints": "0 <= N <= 40",
+    "needsReview": false
+  },
+  {
+    "id": "dsa8_p2",
+    "track": "dsa",
+    "level": 8,
+    "title": "Minimum Coins Greedy Change",
+    "description": "Using standard Indian coin/note denominations [1, 2, 5, 10, 20, 50, 100, 500], print the minimum count of coins/notes needed to make amount A.",
+    "sampleInput": "93",
+    "sampleOutput": "5",
+    "constraints": "1 <= A <= 10^5",
+    "needsReview": false
+  }
+]

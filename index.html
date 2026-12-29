@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws36" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws37" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4374,7 +4374,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws36">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws37">
 </head>
 
 <body>
@@ -11348,20 +11348,19 @@
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         "</div>" +
-        '<div class="ws-ed-actions" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<button type="button" class="btn o ws-cin-btn" id="ex-cin-toggle" aria-haspopup="dialog" aria-expanded="false"><span>Custom Test Case</span><span class="ws-custom-tc-arrow" aria-hidden="true">▾</span></button>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button></div>' +
+        '<div class="ws-ed-actions" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn o" id="run">▶ Run Code</button><button type="button" class="btn" id="sub">Submit Answer</button>' +
         '</div>' +
-        '<div class="bot" style="margin-top:10px">' +
-        '<div class="ws-out-box ws-out-primary"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:13.5px">Output / Execution Result</h3><div style="display:flex;gap:6px;align-items:center"><span id="ex-exec-ms" style="font-size:12px;color:var(--ac)"></span><button type="button" class="btn o gvp-xs-btn" id="ex-copy-out">Copy Output</button><button type="button" class="btn o gvp-xs-btn" id="ex-snap">Save Snapshot</button></div></div><pre id="out" class="ws-out-pre-lg"></pre>' +
+        '<div class="bot" style="margin-top:10px;display:flex;flex-direction:column;gap:12px">' +
+        '<div class="ws-custom-tc-drawer' + (cinOpen ? ' is-open' : '') + '" id="ex-cin-drawer">' +
+        '<button type="button" class="ws-custom-tc-toggle" id="ex-cin-toggle" aria-expanded="' + (cinOpen ? 'true' : 'false') + '"><span>⚙ Custom Test Case</span><span class="ws-custom-tc-arrow" aria-hidden="true">' + (cinOpen ? '▴' : '▾') + '</span></button>' +
+        '<div class="ws-in-box ws-custom-tc-body' + (cinOpen ? ' is-open' : '') + '" id="ex-cin-body">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:12.5px;font-weight:700;color:var(--mu)">Input:</span><button type="button" class="btn ws-cin-clear-btn gvp-xs-btn" id="ex-cin-clear">🗑 Clear</button></div>' +
+        '<textarea id="cin" spellcheck="false" rows="4" placeholder="Enter custom input..."></textarea>' +
+        '</div></div>' +
+        '<div class="ws-out-box ws-out-primary"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:13.5px">🖥 Output Result</h3><div style="display:flex;gap:6px;align-items:center"><span id="ex-exec-ms" style="font-size:12px;color:var(--ac)"></span><button type="button" class="btn o gvp-xs-btn" id="ex-copy-out">Copy Output</button><button type="button" class="btn o gvp-xs-btn" id="ex-snap">Save Snapshot</button></div></div><pre id="out" class="ws-out-pre-lg"></pre>' +
         '<div class="ws-err-drawer diag-panel' + (ui.diag ? ' is-open' : '') + '" id="diag-panel"><div id="er">' + (ui.diag || "") + "</div></div>" +
         '</div>' +
-        '<div class="ws-cin-modal-backdrop" id="ex-cin-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="ex-cin-modal-title">' +
-        '<div class="ws-cin-modal">' +
-        '<div class="ws-cin-modal-head"><b id="ex-cin-modal-title" style="font-size:14px">Custom Test Case</b><button type="button" class="btn o gvp-xs-btn" id="ex-cin-close" aria-label="Close Custom Test Case">✕</button></div>' +
-        '<textarea id="cin" spellcheck="false" rows="5" placeholder="Enter optional custom input (STDIN)..."></textarea>' +
-        '<div class="ws-cin-modal-foot"><button type="button" class="btn o gvp-xs-btn" id="ex-cin-clear">Clear</button><div style="display:flex;gap:8px"><button type="button" class="btn o" id="ex-cin-cancel">Close</button><button type="button" class="btn" id="ex-cin-exec">▶ Execute Custom Input</button></div></div>' +
-        '</div></div>' +
         '</div></div></div></div>';
       if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
       if ($("ex-bookmark") && window.GvpLearnBoost) {
@@ -11373,7 +11372,7 @@
       if (window.GvpLearnBoost && U) {
         GvpLearnBoost.recordActivity(U, { label: (examTitle || c) + " · " + (q.title || q.t), action: cat.lang && cat.lang !== "c" ? ("lang:" + (cat.lang === "python" ? "py" : cat.lang)) : "cprog" });
       }
-      const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "Run your code to view output...";
+      const ta = $("code"); ta.value = att.code[qi]; $("cin").value = ui.cin == null ? q.s : ui.cin; $("out").textContent = ui.out || "Output will appear here...";
       const flushCurrentQ = () => {
         if (ta) att.code[qi] = ta.value;
         if ($("cin")) ui.cin = $("cin").value;
@@ -11518,7 +11517,7 @@
         const runCode = ta.value;
         att.code[runQi] = runCode;
         ui.cin = $("cin") ? $("cin").value : "";
-        const execInput = useCustomInput ? ui.cin : (T && T.op && T.op[0] != null ? T.op[0] : (q.s || ""));
+        const execInput = (useCustomInput || String(ui.cin || "").trim().length > 0) ? ui.cin : (T && T.op && T.op[0] != null ? T.op[0] : (q.s || ""));
         const isStillActive = () => (window.__wsExamRenderSeq === runRenderSeq && CUR === c && P && P[c] && P[c].att && Number(P[c].att.l) === Number(att.l) && P[c].att.qs && P[c].att.qs[P[c].att.cur] === runQi);
         if (isStillActive()) {
           if ($("out")) $("out").textContent = "Running...";
@@ -11613,20 +11612,14 @@
       if ($("nextq")) $("nextq").onclick = () => { if (att.cur < att.qs.length - 1) { flushCurrentQ(); att.cur++; save(); render(); } };
       applyTheme(getTheme());
       if ($("themeToggle")) $("themeToggle").onclick = toggleTheme;
-      const openCinModal = (open) => {
-        const m = $("ex-cin-modal"), tg = $("ex-cin-toggle");
-        if (m) m.style.display = open ? "flex" : "none";
-        if (tg) tg.setAttribute("aria-expanded", open ? "true" : "false");
-        if (open && $("cin")) setTimeout(() => $("cin").focus(), 20);
-      };
-      if ($("ex-cin-toggle")) $("ex-cin-toggle").onclick = () => openCinModal(true);
-      if ($("ex-cin-close")) $("ex-cin-close").onclick = () => openCinModal(false);
-      if ($("ex-cin-cancel")) $("ex-cin-cancel").onclick = () => openCinModal(false);
-      if ($("ex-cin-modal")) $("ex-cin-modal").onclick = (ev) => { if (ev.target === $("ex-cin-modal")) openCinModal(false); };
-      if ($("ex-cin-exec")) $("ex-cin-exec").onclick = () => {
-        if ($("cin")) ui.cin = $("cin").value;
-        openCinModal(false);
-        run(true);
+      if ($("ex-cin-toggle")) $("ex-cin-toggle").onclick = () => {
+        ui.cinOpen = !ui.cinOpen;
+        const dr = $("ex-cin-drawer"), b = $("ex-cin-body");
+        if (dr) dr.classList.toggle("is-open", ui.cinOpen);
+        if (b) b.classList.toggle("is-open", ui.cinOpen);
+        $("ex-cin-toggle").setAttribute("aria-expanded", ui.cinOpen ? "true" : "false");
+        const arr = $("ex-cin-toggle").querySelector(".ws-custom-tc-arrow");
+        if (arr) arr.textContent = ui.cinOpen ? "▴" : "▾";
       };
       if ($("ex-cin-clear")) $("ex-cin-clear").onclick = () => {
         if ($("cin")) $("cin").value = "";
