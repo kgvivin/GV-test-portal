@@ -4429,6 +4429,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/JSCPP@2.0.6/dist/JSCPP.es5.min.js" defer></script>
   <script src="/assets/js/scoring.js"></script>
+  <script src="/assets/js/pdf-questions.js"></script>
   <script src="/assets/js/apt-exam-ui.js"></script>
   <script src="/assets/js/code-library-ui.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
@@ -6637,6 +6638,12 @@
     if (CATS.py1) CATS.py1.req = null;
     if (CATS.jv1) CATS.jv1.req = null;
     if (CATS.cpp1) CATS.cpp1.req = null;
+    if (typeof window !== "undefined" && window.GvpPdfQuestions) {
+      window.GvpPdfQuestions.applyPdfImports(CATS);
+    }
+    const getOrderedQuestionIndices = (qs) => (typeof window !== "undefined" && window.GvpPdfQuestions)
+      ? window.GvpPdfQuestions.getOrderedIndices(qs)
+      : (Array.isArray(qs) ? qs.map((_, i) => i) : []);
     const ALL_ASSESS_KEYS = Object.keys(CATS);
     const nLv = c => Math.ceil(CATS[c].qs.length / 2);
     const qAt = (c, l) => [CATS[c].qs[2 * l - 2], CATS[c].qs[2 * l - 1]].filter(Boolean);
@@ -8795,7 +8802,7 @@
         '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
         '<p>' + esc(sqlMeta.desc) + '</p>' +
-        progRing(sqlDone, 210, 'Open · 7 Levels Ready', 'sql') +
+        progRing(sqlDone, 210, 'Open · 9 Levels Ready', 'sql') +
         '<button type="button" class="btn" id="home-sql-open">Start to Level Up</button></div>';
 
       return [
@@ -9146,7 +9153,7 @@
               { title: "C++ Programming & STL", desc: "cpp vectors classes templates", action: "lang:cpp", kind: "Course" },
               { title: "Python Programming", desc: "python lists dicts strings", action: "lang:py", kind: "Course" },
               { title: "Java Programming", desc: "java oop collections streams", action: "lang:java", kind: "Course" },
-              { title: "SQL / Database Programming (7 Levels)", desc: "sql joins ddl dml queries", action: "sqllevels", kind: "Course" },
+              { title: "SQL / Database Programming (9 Levels)", desc: "sql joins ddl dml queries", action: "sqllevels", kind: "Course" },
               { title: "Linux Command Line & Virtual Lab", desc: "bash shell commands files", action: "linux", kind: "Course" },
               { title: "Data Structures & Algorithms (DSA)", desc: "dsa trees graphs dp", action: "dsa", kind: "Course" }
             ].forEach(cItem => { if ((cItem.title + " " + cItem.desc).toLowerCase().includes(q)) hits.push(cItem); });
@@ -9432,18 +9439,25 @@
         const gcc = formatGccDiagnostic(r, code, lang);
         if (r && gcc.line > 0) r._diagLine = gcc.line;
         const locBadge = gcc.line > 0 ? (", Line " + gcc.line + (gcc.col > 0 ? ", Column " + gcc.col : "")) : "";
-        const firstLine = String((gcc.text || rawErr || "Compilation or runtime error occurred.")).split(/\r?\n/)[0].trim();
-        const specificMsg = firstLine
-          .replace(/^(?:Main\.(?:c|cpp)|main\.(?:c|cpp)):?\d*(?::\d*)?:\s*(?:error:\s*)?/i, "")
-          .replace(/^error:\s*/i, "")
-          .trim() || firstLine;
+        const errLines = String((gcc.text || rawErr || "Compilation or runtime error occurred."))
+          .split(/\r?\n/)
+          .map(s => s.trim())
+          .filter(s => s && !/^\d+\s*\|/.test(s) && !/^\|/.test(s));
+        const multiC = errLines.map(ln => {
+          const lm = ln.match(/(?:Main\.(?:c|cpp)|main\.(?:c|cpp)):(\d+)(?::(\d+))?:\s*(?:error:\s*)?(.*)$/i);
+          if (lm) return { line: Number(lm[1]), msg: lm[3].trim() || ln };
+          return { line: gcc.line || 0, msg: ln.replace(/^error:\s*/i, "").trim() };
+        }).filter(d => d.msg).sort((a, b) => (a.line || 999999) - (b.line || 999999)).slice(0, 5);
+        const cItemsHtml = (multiC.length ? multiC : [{ line: gcc.line || 0, msg: "Compilation or runtime error occurred." }]).map(d => {
+          return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
+            (d.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + d.line + '">Jump to Line ' + d.line + ' ↗</button>' : '') +
+            '</div></div>';
+        }).join('');
         return '<div class="diag">' +
           '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
-          '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);font-size:13px">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div>' + (gcc.line > 0 ? '<b>Line ' + gcc.line + ':</b> ' : '') + '<b>' + esc(specificMsg) + '</b></div>' +
-          (gcc.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + gcc.line + '">Jump to Line ' + gcc.line + ' ↗</button>' : '') +
-          '</div></div></div>';
+          cItemsHtml + '</div>';
       }
       const cleanedDisplayErr = rawErr
         .replace(/^\s*File\s+"<(?:exec|string|student_code)>",\s*line\s+\d+.*(?:\r?\n)?/gim, "")
@@ -9452,7 +9466,10 @@
       const L = errLine(r);
       const colMatch = rawErr.match(/column\s*:?\s*(\d+)|:\d+:(\d+):/i);
       const colNo = colMatch ? Number(colMatch[1] || colMatch[2] || 0) : 0;
-      const friendly = friendlyDiagList(cleanedDisplayErr, L, lang).slice(0, 2);
+      const friendly = friendlyDiagList(cleanedDisplayErr, L, lang)
+        .slice()
+        .sort((a, b) => (a.line || 999999) - (b.line || 999999))
+        .slice(0, 5);
       const locBadge = (L > 0 ? ', Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
       const itemsHtml = friendly.length
         ? friendly.map(d => {
@@ -10062,7 +10079,7 @@
         '<button type="button" class="btn o" id="sql-lv-home">← Home</button>' +
         '<button type="button" class="btn o" id="sql-lv-prac">SQL Practice Sandbox</button>' +
         '</div>' +
-        '<h2>SQL Learning – 7 Levels × 3 Open Sets</h2>' +
+        '<h2>SQL Learning – 9 Levels × Open Sets</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">All 7 SQL levels and 3 sets per level are unlocked. Select any level to solve real interactive SQL scenarios.</p>' +
         (SQL_LAB_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_LAB_STATE.err) + '</div>' : '') +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
@@ -10478,15 +10495,16 @@
           const topics = lv.topic || "";
           const qCardsHtml = isBlocked
             ? '<div class="warn" style="margin:6px 0 0;font-size:12.5px">' + esc(lv.blockedReason || "Runtime Unavailable on Node Serverless.") + '</div>'
-            : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + qs.map((q, qi) => {
+            : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + getOrderedQuestionIndices(qs).map((qi, dispIdx) => {
+              const q = qs[qi];
               const sn = Math.floor(qi / 2) + 1;
               const solved = isQuestionSolved(qi);
               const inProg = !solved && !!(pTr.att && pTr.att.qs && pTr.att.qs.includes(qi));
-              const qTitle = q.title || q.t || ("Question " + (qi + 1));
+              const qTitle = q.title || q.t || ("Question " + (dispIdx + 1));
               const qDiff = q.diff || diffLbl;
               const qDiffCls = "ws-diff-badge ws-diff-" + String(qDiff).toLowerCase();
               return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
-                '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">Question ' + (qi + 1) + ' · ' + esc(qTitle) + '</b>' +
+                '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">Question ' + (dispIdx + 1) + ' · ' + esc(qTitle) + '</b>' +
                 '<span class="' + qDiffCls + '" style="flex-shrink:0">' + esc(qDiff) + '</span></div>' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
                 '<span class="tag ' + (solved ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '" style="margin:0">' + (solved ? 'Solved ✓' : (inProg ? 'In Progress' : 'Open')) + '</span>' +
@@ -10581,16 +10599,17 @@
           qs.forEach((_, qi) => { if (isQuestionSolved(qi)) solvedCount++; });
           const diffLbl = idx === 0 ? "Easy" : (idx <= 2 ? "Medium" : "Hard");
           const diffCls = "ws-diff-badge ws-diff-" + diffLbl.toLowerCase();
-          const qCardsHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + qs.map((q, qi) => {
+          const qCardsHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' + getOrderedQuestionIndices(qs).map((qi, dispIdx) => {
+            const q = qs[qi];
             const sn = Math.floor(qi / 2) + 1;
             const qOff = qi % 2;
             const solved = isQuestionSolved(qi);
             const inProg = !solved && !!(pTr.att && pTr.att.l === sn && pTr.att.res && !pTr.att.res[qi]);
-            const qTitle = q.title || q.t || ("Program " + (qi + 1));
+            const qTitle = q.title || q.t || ("Program " + (dispIdx + 1));
             const qDiff = q.diff || diffLbl;
             const qDiffCls = "ws-diff-badge ws-diff-" + String(qDiff).toLowerCase();
             return '<div class="tc" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px">' +
-              '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">' + (qi + 1) + '. ' + esc(qTitle) + '</b>' +
+              '<div class="gvp-bar-between" style="gap:6px"><b style="font-size:13.5px">' + (dispIdx + 1) + '. ' + esc(qTitle) + '</b>' +
               '<span class="' + qDiffCls + '" style="flex-shrink:0">' + esc(qDiff) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
               '<span class="tag ' + (solved ? 'Completed' : (inProg ? 'InProgress' : 'Unlocked')) + '" style="margin:0">' + (solved ? 'Solved ✓' : (inProg ? 'In Progress' : 'Open')) + '</span>' +
@@ -10676,19 +10695,6 @@
       let h = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
       h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + ' · All ' + qs.length + ' questions unlocked</p>';
       if (cat.dialectNote) h += '<div class="mob-banner" style="margin-bottom:12px">' + esc(cat.dialectNote) + '</div>';
-      if (cat.partialBlockNote) h += '<div class="warn" style="margin-bottom:12px">' + esc(cat.partialBlockNote) + '</div>';
-      if (!trackOk) h += '<div class="warn">' + esc(trackLockMsg(c, 1)) + '</div>';
-      h += '<div class="lv">';
-      qs.forEach((q, qi) => {
-        const sn = Math.floor(qi / 2) + 1;
-        const clRec = codeLibMap[langKey + ":" + c + "_q_" + qi];
-        const solved = !!(clRec && clRec.completionStatus === "Completed") || !!(pTr.scores && Number(pTr.scores[String(qi)] || 0) >= 60) || !!(pTr.done && Number(pTr.done[sn]) >= 90);
-        const qTitle = q.title || q.t || ("Question " + (qi + 1));
-        h += '<div class="lc"><b>Question ' + (qi + 1) + '</b><div style="font-size:12.5px;color:var(--tx);margin-top:4px">' + esc(qTitle) + '</div><div style="font-size:11.5px;color:var(--mu);margin-top:4px">' + (solved ? 'Solved ✓' : 'Open · Ready') + '</div>';
-        h += '<button class="btn" style="margin-top:8px" data-q-open="' + qi + '">' + (solved ? 'Practice Again' : 'Open Question') + '</button>';
-        h += '</div>';
-      });
-      app.innerHTML = h + '</div></div>' + foot; wireTop();
       $("bk-cp").onclick = () => { if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); } else go("cprog"); };
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-q-open]").forEach(b => b.onclick = () => {
@@ -11319,7 +11325,11 @@
       if (!Number.isFinite(att.end)) { att.end = Date.now() + 30 * 60000; save(); }
       const diffLabel = q.diff || (lvId <= 2 ? "Easy" : (lvId <= 4 ? "Medium" : "Hard"));
       const openExp = ex(q, T.op[0]);
-      const open = '<div class="given"><b>Input:</b><pre style="margin:3px 0 8px">' + esc(T.op[0]) + '</pre><b>Expected Output:</b><pre style="margin:3px 0 0">' + esc(openExp) + "</pre></div>";
+      const sample2In = (T.op[1] != null && String(T.op[1]) !== String(T.op[0])) ? T.op[1] : ((q.s2 != null && String(q.s2) !== String(T.op[0])) ? q.s2 : null);
+      const open2Html = sample2In != null
+        ? '<div class="given" style="margin-top:8px"><b>Sample Test Case 2 — Input:</b><pre style="margin:3px 0 8px">' + esc(sample2In) + '</pre><b>Expected Output:</b><pre style="margin:3px 0 0">' + esc(ex(q, sample2In)) + "</pre></div>"
+        : "";
+      const open = '<div class="given"><b>' + (open2Html ? 'Sample Test Case 1 — Input:' : 'Input:') + '</b><pre style="margin:3px 0 8px">' + esc(T.op[0]) + '</pre><b>Expected Output:</b><pre style="margin:3px 0 0">' + esc(openExp) + "</pre></div>" + open2Html;
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
       const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
@@ -11345,7 +11355,7 @@
         '</div>' +
         '<div class="ws-custom-tc-drawer">' +
         '<button type="button" class="ws-custom-tc-toggle" id="ex-cin-toggle" aria-expanded="' + (cinOpen ? 'true' : 'false') + '"><span>Custom Testcase (STDIN)</span><span class="ws-custom-tc-arrow" aria-hidden="true">' + (cinOpen ? '▴' : '▾') + '</span></button>' +
-        '<div class="ws-in-box" id="ex-cin-body" style="display:' + (cinOpen ? 'block' : 'none') + '"><textarea id="cin" spellcheck="false" placeholder="Enter custom input..."></textarea></div>' +
+        '<div class="ws-in-box" id="ex-cin-body" style="display:' + (cinOpen ? 'block' : 'none') + '"><textarea id="cin" spellcheck="false" placeholder="Enter custom input..."></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px"><button type="button" class="btn o gvp-xs-btn" id="ex-cin-clear">Clear Input</button></div></div>' +
         '</div>' +
         '</div></div></div></div>';
       if ($("ex-hint-btn")) $("ex-hint-btn").onclick = () => { ui.showHint = !ui.showHint; flushCurrentQ(); render(); };
@@ -11604,6 +11614,11 @@
         $("ex-cin-toggle").setAttribute("aria-expanded", ui.cinOpen ? "true" : "false");
         const arr = $("ex-cin-toggle").querySelector(".ws-custom-tc-arrow");
         if (arr) arr.textContent = ui.cinOpen ? "▴" : "▾";
+      };
+      if ($("ex-cin-clear")) $("ex-cin-clear").onclick = () => {
+        if ($("cin")) $("cin").value = "";
+        ui.cin = "";
+        flushCurrentQ();
       };
       if ($("ex-finish-btn")) $("ex-finish-btn").onclick = () => {
         flushCurrentQ();
@@ -15117,7 +15132,7 @@
             { label: "Courses (All 8 Tracks)", act: () => go("courses") },
             { label: "Practice Arena", act: () => openPracticeEditor("c") },
             { label: "Code Library", act: () => go("codelibrary") },
-            { label: "SQL Lab (7 Levels)", act: () => go("sqllevels") },
+            { label: "SQL Lab (9 Levels)", act: () => go("sqllevels") },
             { label: "Aptitude (14 Levels)", act: () => go("aptitude") },
             { label: "Linux Virtual Terminal", act: () => go("linux") },
             { label: "Notification Center", act: () => go("notifications") },

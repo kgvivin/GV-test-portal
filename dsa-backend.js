@@ -31,6 +31,25 @@ const DEFAULT_DSA_LEVELS = [
     videos: [],
     codingProblems: [
       makeProblem(
+        'dsa1_pdf_1',
+        'Insertion Sort (Descending)',
+        'Medium',
+        'Read N followed by N space-separated integers. Sort them in descending order using Insertion Sort and print the final sorted array.',
+        'Line 1: N. Line 2: N integers.',
+        'Space-separated integers sorted in descending order.',
+        '1 <= N <= 500',
+        '5\n32 28 35 30 31',
+        '35 32 31 30 28',
+        [{ input: '3\n1 2 3', output: '3 2 1' }, { input: '1\n9', output: '9' }, { input: '4\n-5 0 5 -2', output: '5 0 -2 -5' }],
+        {
+          c: '#include <stdio.h>\nint main(){\n  int n, a[500]; scanf("%d", &n);\n  for(int i=0;i<n;i++) scanf("%d", &a[i]);\n  for(int i=1;i<n;i++){ int key=a[i], j=i-1; while(j>=0 && a[j]<key){ a[j+1]=a[j]; j--; } a[j+1]=key; }\n  for(int i=0;i<n;i++) printf("%d%s", a[i], i+1<n?" ":"");\n  return 0;\n}\n',
+          python: 'n = int(input().strip())\narr = list(map(int, input().split()))[:n]\nfor i in range(1, n):\n    key = arr[i]; j = i - 1\n    while j >= 0 and arr[j] < key:\n        arr[j+1] = arr[j]; j -= 1\n    arr[j+1] = key\nprint(" ".join(map(str, arr)))\n',
+          cpp: '#include <iostream>\nusing namespace std;\nint main(){\n  int n, a[500]; cin >> n;\n  for(int i=0;i<n;i++) cin >> a[i];\n  for(int i=1;i<n;i++){ int key=a[i], j=i-1; while(j>=0 && a[j]<key){ a[j+1]=a[j]; j--; } a[j+1]=key; }\n  for(int i=0;i<n;i++) cout << a[i] << (i+1<n?" ":"");\n  return 0;\n}\n',
+          java: 'import java.util.*;\npublic class Main {\n  public static void main(String[] args){\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt(); int[] a = new int[n];\n    for(int i=0;i<n;i++) a[i] = sc.nextInt();\n    for(int i=1;i<n;i++){ int key=a[i], j=i-1; while(j>=0 && a[j]<key){ a[j+1]=a[j]; j--; } a[j+1]=key; }\n    StringBuilder sb = new StringBuilder();\n    for(int i=0;i<n;i++){ if(sb.length()>0) sb.append(" "); sb.append(a[i]); }\n    System.out.print(sb.toString());\n  }\n}\n'
+        },
+        'Shift elements smaller than key one position right to maintain descending order.'
+      ),
+      makeProblem(
         'dsa1_p1',
         'Recursive Sum of Digits',
         'Easy',
@@ -78,6 +97,25 @@ const DEFAULT_DSA_LEVELS = [
     overview: 'Solve array traversal, two-pointer reversal, and sequence coding problems.',
     videos: [],
     codingProblems: [
+      makeProblem(
+        'dsa2_pdf_1',
+        'Pass the Key to Day',
+        'Medium',
+        'Simulate passing a key across N days where each person shares after delay days and forgets after forget days; print total people who know the key on day N.',
+        'Three integers: n delay forget.',
+        'Single integer: total people knowing the key on day n.',
+        '2 <= n <= 1000, 1 <= delay < forget <= n',
+        '6 2 4',
+        '5',
+        [{ input: '4 1 3', output: '6' }, { input: '5 1 4', output: '14' }, { input: '3 1 2', output: '2' }],
+        {
+          c: '#include <stdio.h>\nint main(){\n  int n, d, f; scanf("%d %d %d", &n, &d, &f);\n  long dp[1005]={0}; dp[1]=1; long share=0, ans=0;\n  for(int i=2;i<=n;i++){ if(i-d>=1) share+=dp[i-d]; if(i-f>=1) share-=dp[i-f]; dp[i]=share; }\n  for(int i=n-f+1;i<=n;i++) if(i>=1) ans+=dp[i];\n  printf("%ld", ans);\n  return 0;\n}\n',
+          python: 'n, d, f = map(int, input().split())\ndp = [0]*(n+1)\ndp[1] = 1\nshare = 0\nfor i in range(2, n+1):\n    if i - d >= 1: share += dp[i-d]\n    if i - f >= 1: share -= dp[i-f]\n    dp[i] = share\nprint(sum(dp[max(1, n-f+1):n+1]))\n',
+          cpp: '#include <iostream>\nusing namespace std;\nint main(){\n  int n, d, f; cin >> n >> d >> f;\n  long dp[1005]={0}; dp[1]=1; long share=0, ans=0;\n  for(int i=2;i<=n;i++){ if(i-d>=1) share+=dp[i-d]; if(i-f>=1) share-=dp[i-f]; dp[i]=share; }\n  for(int i=n-f+1;i<=n;i++) if(i>=1) ans+=dp[i];\n  cout << ans;\n  return 0;\n}\n',
+          java: 'import java.util.*;\npublic class Main {\n  public static void main(String[] args){\n    Scanner sc = new Scanner(System.in);\n    int n = sc.nextInt(), d = sc.nextInt(), f = sc.nextInt();\n    long[] dp = new long[n+1]; dp[1] = 1; long share = 0, ans = 0;\n    for(int i=2;i<=n;i++){ if(i-d>=1) share+=dp[i-d]; if(i-f>=1) share-=dp[i-f]; dp[i]=share; }\n    for(int i=Math.max(1, n-f+1);i<=n;i++) ans+=dp[i];\n    System.out.print(ans);\n  }\n}\n'
+        },
+        'Track newly informed people dp[i] on day i using a sliding share window [i-forget+1, i-delay].'
+      ),
       makeProblem(
         'dsa2_p1',
         'Maximum Element in Array',

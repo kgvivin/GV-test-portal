@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { applyPdfImports } = require('./assets/js/pdf-questions');
 
 let cachedBank = null;
 
@@ -29,6 +30,7 @@ function loadQuestionBank() {
   if (!sb.__bank || !sb.__bank.CATS) {
     throw new Error('Question bank initialization failed');
   }
+  applyPdfImports(sb.__bank.CATS);
   cachedBank = sb.__bank;
   return cachedBank;
 }

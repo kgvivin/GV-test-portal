@@ -1351,6 +1351,53 @@ const SQL_L7 = [
   }
 ];
 
+const SQL_L8 = [
+  {
+    id: 'sql8_s1_q1', level: 8, set: 1, title: 'Views, Composite Index, IN & HAVING',
+    topic: 'Views & Composite Index',
+    scenario: 'A facility operations team wants a view and composite index on regional facilities with net_effect > 80000.',
+    task: 'Create a view v_top_facilities filtering region IN (\'North\', \'West\') and GROUP BY region HAVING SUM(net_effect) > 80000, ordered by region ASC.',
+    schemaDesc: 'facilities(id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER)',
+    sampleTables: 'id | name | region | net_effect',
+    expectedDesc: 'region | total_effect',
+    tpl: 'CREATE VIEW v_top_facilities AS\nSELECT region, SUM(net_effect) AS total_effect\nFROM facilities\nWHERE region IN (\'North\', \'West\')\nGROUP BY region\nHAVING SUM(net_effect) > 80000;\n',
+    mode: 'script', ordered: true,
+    datasets: [
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'HubA','North',50000),(2,'HubB','North',40000),(3,'HubC','West',60000),(4,'HubD','South',95000);",
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'X1','West',85000),(2,'X2','North',20000);",
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'Y1','North',45000),(2,'Y2','North',45000),(3,'Y3','West',82000);",
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'Z1','East',90000),(2,'Z2','West',81000);",
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'P1','North',99000);",
+      "CREATE TABLE facilities (id INTEGER PRIMARY KEY, name TEXT, region TEXT, net_effect INTEGER); INSERT INTO facilities VALUES (1,'Q1','West',50000),(2,'Q2','West',50000);"
+    ],
+    oracleSql: 'CREATE VIEW v_top_facilities AS SELECT region, SUM(net_effect) AS total_effect FROM facilities WHERE region IN (\'North\', \'West\') GROUP BY region HAVING SUM(net_effect) > 80000;',
+    verifySql: 'SELECT region, total_effect FROM v_top_facilities ORDER BY region;'
+  }
+];
+
+const SQL_L9 = [
+  {
+    id: 'sql9_s1_q1', level: 9, set: 1, title: 'Sensor String Formatting Query',
+    topic: 'String Functions & Length Formatting',
+    scenario: 'An IoT telemetry pipeline standardizes sensor codes by combining a 4-char lowercase prefix with the sensor name length.',
+    task: 'Select id and LOWER(SUBSTR(sensor_name, 1, 4)) || LENGTH(sensor_name) AS sensor_code from sensor_readings ordered by id ASC.',
+    schemaDesc: 'sensor_readings(id INTEGER PRIMARY KEY, sensor_name TEXT)',
+    sampleTables: 'id | sensor_name',
+    expectedDesc: 'id | sensor_code',
+    tpl: 'SELECT id, LOWER(SUBSTR(sensor_name, 1, 4)) || LENGTH(sensor_name) AS sensor_code\nFROM sensor_readings\nORDER BY id ASC;\n',
+    mode: 'query', ordered: true,
+    datasets: [
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'ThermalAlpha'),(2,'Humidity'),(3,'Gas');",
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'Pressure'),(2,'Light');",
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'CO2Sensor');",
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'Motion'),(2,'Sonar');",
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'VoltMeter');",
+      "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'Temp01'),(2,'Flow');"
+    ],
+    oracleSql: 'SELECT id, LOWER(SUBSTR(sensor_name, 1, 4)) || LENGTH(sensor_name) AS sensor_code FROM sensor_readings ORDER BY id ASC;'
+  }
+];
+
 const SQL_LEVEL_DEFS = [
   {
     cat: 'sql1', level: 1, name: 'Level 1', title: 'Database Programming – Level 1',
@@ -1387,6 +1434,16 @@ const SQL_LEVEL_DEFS = [
     cat: 'sql7', level: 7, name: 'Level 7', title: 'Database Programming – Level 7',
     topic: '1. Optimization Techniques · 2. Normalization (1NF, 2NF, 3NF) · 3. Locking & Transactions',
     prereqText: 'Database Programming Level 6', qs: SQL_L7
+  },
+  {
+    cat: 'sql8', level: 8, name: 'Level 8', title: 'Database Programming – Level 8',
+    topic: '1. Views & Composite Indexes · 2. IN & HAVING Multi-Column Filtering',
+    prereqText: 'Database Programming Level 7', qs: SQL_L8
+  },
+  {
+    cat: 'sql9', level: 9, name: 'Level 9', title: 'Database Programming – Level 9',
+    topic: '1. String Formatting & Telemetry Expressions',
+    prereqText: 'Database Programming Level 8', qs: SQL_L9
   }
 ];
 

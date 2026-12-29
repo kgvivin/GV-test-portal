@@ -1,73 +1,44 @@
-# WS Portal – Full Audit, Upgrade & Verification Report
+# WS Portal – Complete Programming Portal Upgrade & PDF Question Bank Import Report
 
 **Repository:** `kgvivin/GV-test-portal` (`main`)
-**Date:** 2026-12-28
+**Date:** 2026-12-29
 
 ---
 
-## 1. Summary of Completed Upgrades
+## 1. Completed Upgrades & Architecture
 
-### A. Code Editor Autocomplete & Specific Error Reporting
-- **Autocomplete (`index.html`):**
-  - Fixed `acc(it)` by defining `const end = it.end != null ? it.end : we;` so caret-scoped token replacement (`ta.setRangeText(t, start, end, "end")`) works reliably without `ReferenceError`.
-  - Bound `mousedown` and `touchstart` with `e.preventDefault()` on `#pop` so blur never dismisses the suggestion popup before insertion, and added `skipAcOnce` so accepted suggestions stay closed cleanly.
-  - Expanded `C_FN`, `PY_FN`, and `JAVA_FN` and merged live identifiers/tokens from the current editor buffer (`v = ta.value`) into `openP()` across C, C++, Python, Java, and SQL.
-- **Specific Output / Error Panel (`assets/css/ws-brand.css`, `assets/js/dsa-ui.js`, `index.html`):**
-  - Scoped `.ws-has-err` CSS hiding to `#out` only so `#diag-panel` and `#er` remain visible inside `.ws-out-box` / `#prac-out-pane`.
-  - Simplified `renderStructuredDiagHtml(r, code, lang)` across C, C++, Python, Java, and SQL to display the exact error type, line/column, concise error message, and `Jump to Line N ↗` without verbose `explainDiagDetail` paragraphs or raw traceback dumps.
-  - Added `errFallback` in `assets/js/dsa-ui.js` so failed runs never render a blank error box.
+### A. PDF Question Bank Import (6 Courses Only, Zero Duplicates, First-Ordered)
+- **Scope:** Imported unique missing questions from the 4-page Master PS Question Bank PDF for **C (L1–L6)**, **C++ (L1–L4)**, **Python (L1–L5)**, **Java (L1–L4)**, **DBMS/SQL (L1–L9)**, and **DSA (L1–L2)** — excluding Linux and General Solving Skills as instructed.
+- **Deduplication (`assets/js/pdf-questions.js`, `question-bank.js`):** Normalized title and keyword overlap matching skipped every duplicate/equivalent problem (e.g., Palindrome, Fibonacci, Armstrong, Harshad, Prime, Anagram, Binary Search) while preserving all existing question IDs, submissions, and progress.
+- **Invisible First-Ordered Display (`getOrderedIndices` in `assets/js/pdf-questions.js`, `rCProg`, `rLang` in `index.html`):** Newly imported unique questions appear **first** within each course and level, followed immediately by previously existing questions, with **zero** New/Old/Priority badges or labels.
+- **Missing Levels Created:** Added **DBMS / SQL Level 8** (`Views, Composite Index, IN & HAVING`) and **DBMS / SQL Level 9** (`Sensor String Formatting Query`) in `sql-questions.js`.
+- **DSA Level 1 & Level 2 Additions (`dsa-backend.js`):** Prepended unique PDF DSA problems (`Insertion Sort (Descending)` in `dsa1`, `Pass the Key to Day` in `dsa2`) with C, C++, Python, and Java templates + hidden test cases.
 
-### B. Coding Workspace Layout & Finish Session
-- **Top Bar (`index.html`, `assets/css/ws-brand.css`):**
-  - Added `.ws-ex-prof-pill` on the left showing the active student profile, language + track label, and a **Finish Session** (`#ex-finish-btn`) button on the top-right corner that saves/flushes drafts and returns directly to that course's home screen without showing marks/scores.
-- **Right Column:**
-  - Placed the Output / Execution Result box directly under **Run Code** and **Submit Answer**.
-  - Moved **Custom Testcase (STDIN)** into a collapsible `.ws-custom-tc-drawer` (`#ex-cin-toggle` + `#ex-cin-body`) that stays **closed by default** and opens only when toggled.
+| Course | Levels | Final Question Count |
+|---|---|---:|
+| **C** | L1–L6 (+ L3B) | 182 (`c1`: 17, `c2`: 63, `c3`: 60, `c3b`: 10, `c4`: 14, `c5`: 13, `c6`: 8 — 185 total across all C tracks) |
+| **C++** | L1–L5 | 55 (`cpp1`: 14, `cpp2`: 13, `cpp3`: 13, `cpp4`: 11, `cpp5`: 6 — 57 total) |
+| **Python** | L1–L6 | 72 (`py1`: 15, `py2`: 13, `py3`: 13, `py4`: 13, `py5`: 11, `py6`: 10) |
+| **Java** | L1–L5 | 62 (`jv1`: 14, `jv2`: 13, `jv3`: 13, `jv4`: 12, `jv5`: 10) |
+| **DBMS / SQL** | L1–L9 | 72 (`L1–L7`: 10 each, `L8`: 1, `L9`: 1) |
+| **DSA** | L1–L8 | 18 (`dsa1`: 3, `dsa2`: 3, `dsa3–dsa8`: 2 each) |
 
-### C. Strict Run vs Submit & Testcase Visibility
-- Removed `delete att.res[runQi]` and `$("rs").innerHTML = ""` from `run()` and `onEdit` in `rExam()` (`index.html`), and removed `delete SQL_LAB_STATE.submitByQ[targetId]` from `execSqlLab(false)`.
-- Clicking **Run Code** never hides or mutates Sample/Hidden Testcase cards; only **Submit Answer** evaluates and updates Pass/Fail testcase states.
-
-### D. Question Bank Audit & +10 Extra Tough Programs (320 Total)
-- Audited all existing questions (`310` baseline -> `320` total, `0` errors) and replaced trivial starter problems in `C_L1`, `PY_L1`, `JAVA_L1`, and `CPP_L1` with edge-case-heavy problems + appended **10 extra tough programs** across `C2` (+3), `C3` (+3), `PY_L1` (+2), `JAVA_L1` (+1), and `CPP_L1` (+1):
-  - Next Date & Calendar Validator (`DD/MM/YYYY`, leap years, 30/31-day boundaries, Dec->Jan rollover, invalid dates)
-  - Single-Character Vowel vs Consonant Strict Validator (rejects multi-char, digits, symbols)
-  - Temperature Converter With Absolute-Zero Guard (`C/F/K`, 2-decimal formatting)
-  - Decimal Grade Evaluator (decimal boundaries + out-of-range rejection)
-  - Shopping Mart Cart Billing (price, qty, discount %, GST %, rounding, negative/range checks)
-  - Utility Electricity Slab Billing With Fixed Fee & 15% Surcharge
-  - 5-Subject Marks, Decimal Percentage, Pass/Fail & Distinction Evaluator
-  - Border Odd-Number Matrix Pattern (`1, 3, 5, 7, ...` perimeter, deterministic `(r+1)*(c+1)` interior) & Odd-Border Ring Sum
-
-| Track | Count |
-|---|---:|
-| `c1` (hidden) | 10 |
-| `c2` (C Level 2) | 59 |
-| `c3` (C Level 3) | 55 |
-| `c3b`, `c4`, `c5`, `c6` | 10, 10, 10, 6 |
-| `py1`–`py6` | 12, 10, 10, 10, 10, 10 |
-| `jv1`–`jv5` | 11, 10, 10, 10, 10 |
-| `cpp1`–`cpp5` | 11, 10, 10, 10, 6 |
-| **Total** | **320** |
-
-### E. Strict Data & History Isolation (New Snippet vs Courses vs Code Library)
-- Added isolated `/api/snippets`, `/api/snippets/save`, `/api/snippets/item`, and `/api/snippets/delete` endpoints in `code-library-backend.js` and `server.js` backed by `ws_new_snippets_<studentKey>` in `portal_meta`.
-- Updated `rPractice()` in `index.html` to load and save strictly via `/api/snippets*`, preventing any leakage between New Snippet History, Course completions, and Code Library.
+### B. Workspace UI, 2 Sample Cases, Custom Testcase Clear & Multi-Error Diagnostics
+- **Left Panel (`index.html`):** Displays Scenario, Problem Statement, Constraints, **Sample Test Case 1 & Sample Test Case 2** (when distinct), and Hidden Test Case status cards.
+- **Right Panel (`index.html`, `assets/css/ws-brand.css`):** Profile pill + **Finish Session** button on top-right; Code Editor, **Run Code** & **Submit Answer** above the **Custom Testcase (STDIN)** collapsible drawer (closed by default, includes **Clear Input** button), followed by the unified Output / Error panel.
+- **Run vs Submit Isolation:** Clicking Run Code never hides or mutates Sample/Hidden test case cards or submission scores.
+- **Multi-Error Diagnostics (`renderStructuredDiagHtml`):** Displays up to 5 errors sorted in ascending line order across C, C++, Python, Java, and SQL with exact error type, line number, concise message, and `Jump to Line N ↗`.
+- **New Snippet vs Code Library Isolation (`code-library-backend.js`, `server.js`, `index.html`):** Dedicated `/api/snippets*` endpoints keep New Snippet History strictly isolated from Code Library and Course completions.
 
 ---
 
-## 2. Verification Results
+## 2. Final Verification Results
 
-- **Syntax & Diff Checks:**
-  - `node --check server.js` — PASS (exit 0)
-  - `node --check code-library-backend.js` — PASS (exit 0)
-  - `node --check sw.js` — PASS (exit 0)
-  - `node --check assets/js/dsa-ui.js` — PASS (exit 0)
-  - `vm.Script` on `index.html` — `MAIN_SCRIPT_OK`
-  - `git diff --check` — PASS (exit 0)
-- **Question Bank Validation (`question-bank.js`):** `TOTAL: 320 ERRS: 0`
-- **Diagnostics Suite (`test_diagnostics.js`):** `7/7` suites passed
-- **Multi-Language Suite (`test_all_languages.js`):** `13/13` passed
-- **Backend Suite (`verify_ws_backend.js`):** `17/17` passed
-- **Autocomplete & Run-Error E2E (`test_autocomplete_click.js`):** PASS (`0` runtime exceptions)
-- **Full Desktop & Mobile UI E2E (`verify_ws_ui_e2e.js`):** `9/9` scenarios passed (`CONSOLE ERRORS: 0`, `PAGE ERRORS: 0`, `SERVER 5xx ERRORS: 0`)
+- **Syntax & Diff Checks:** `node --check` on `assets/js/pdf-questions.js`, `question-bank.js`, `sql-questions.js`, `dsa-backend.js`, `code-library-backend.js`, `server.js`, `sw.js`, `vm.Script` on `index.html` (`MAIN_SCRIPT_OK`), and `git diff --check` — **PASS**
+- **Question Bank Validation (`question-bank.js`):** **`TOTAL: 379 ERRS: 0`** (every question verified with Sample 1, Sample 2, and 5 Hidden Test Cases)
+- **Diagnostics Suite (`test_diagnostics.js`):** **`7/7` passed**
+- **Multi-Language Execution (`test_all_languages.js`):** **`13/13` passed**
+- **Backend Verification (`verify_ws_backend.js`):** **`17/17` passed** (including SQL 9-level curriculum & DSA 8 levels)
+- **Autocomplete & Run-Error E2E (`test_autocomplete_click.js`):** **PASS** (`0` runtime exceptions)
+- **Full Desktop & Mobile UI E2E (`verify_ws_ui_e2e.js`):** **`9/9` passed** (`CONSOLE ERRORS: 0`, `PAGE ERRORS: 0`, `SERVER 5xx ERRORS: 0`)
+- **Database Integrity:** `DB_HASH_MATCH=true` against `gv-portal.sqlite` backup
