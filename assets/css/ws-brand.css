@@ -2460,22 +2460,7 @@ body.ws-reduce-motion .ws-bg-blobs {
   }
 }
 
-/* Workspace Profile Pill & Collapsible Custom Testcase Drawer */
-.ws-ex-prof-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: rgba(167, 139, 250, 0.14);
-  border: 1px solid rgba(167, 139, 250, 0.35);
-  color: var(--tx);
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Collapsible Custom Testcase Drawer & Primary Output Box */
 .ws-custom-tc-drawer {
   border: 1px solid var(--bd);
   border-radius: 10px;

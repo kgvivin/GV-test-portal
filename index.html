@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws37" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws38" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4374,7 +4374,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws37">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws38">
 </head>
 
 <body>
@@ -7752,14 +7752,14 @@
     }
     function topbar(extraHtml) {
       const showBack = U && V !== "login" && V !== "home";
-      const displayName = USER_NAME || U || "";
+      const displayName = USER_NAME || (USER_EMAIL ? USER_EMAIL.split("@")[0] : "Student");
       const isAdmin = USER_ROLE === "admin";
       const gIstHead = typeof getKolkataGreetingData === "function" ? getKolkataGreetingData(new Date()) : { greeting: "Welcome" };
       const headFirst = String(displayName || "").trim();
       const showAdminNav = isAdmin || (typeof portalAdminToken !== "undefined" && !!portalAdminToken);
       const gearSvg = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
       const profilePill = U
-        ? '<span class="prof-pill" title="' + esc(USER_EMAIL || U) + '"><span class="prof-av">' + esc(displayName ? String(displayName).trim()[0].toUpperCase() : "G") + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span>'
+        ? '<span class="prof-pill" title="' + esc(USER_EMAIL || "Student") + '"><span class="prof-av">' + esc(displayName ? String(displayName).trim()[0].toUpperCase() : "G") + '</span><span class="top-desk-only">' + esc(displayName) + (isAdmin ? ' · Admin' : '') + '</span></span>'
         : '';
       const navLinks = U
         ? '<nav class="gvp-top-nav top-desk-only" aria-label="Main Navigation">' +
@@ -8238,7 +8238,7 @@
             go,
             authFetch,
             uid: U || "",
-            userName: USER_NAME || U || "Student",
+            userName: USER_NAME || "Student",
             setUserName: (v) => { USER_NAME = v; },
             userEmail: USER_EMAIL || "",
             getTheme,
@@ -9009,7 +9009,7 @@
       const existingWelcomeToast = $("ws-welcome-toast");
       const coursesHtml = buildSevenCoursesHtml();
 
-      const studentFullName = USER_NAME || U || "Student";
+      const studentFullName = USER_NAME || "Student";
       const installBtn = (typeof canInstallPwa === "function" && canInstallPwa())
         ? '<button type="button" class="btn o" id="pwa-install-btn">Install App</button>'
         : '';
@@ -11333,9 +11333,8 @@
       const conHtml = (Array.isArray(q.con) && q.con.length) ? '<div class="given" style="margin-top:10px"><b>Constraints:</b><div style="margin-top:4px">' + q.con.map(esc).join(" · ") + '</div></div>' : '';
       const hintHtml = q.hint ? '<div style="margin-top:10px"><button type="button" class="btn o" id="ex-hint-btn" style="padding:5px 10px;font-size:12.5px">' + (ui.showHint ? 'Hide Hint' : 'Show Hint') + '</button>' + (ui.showHint ? '<div class="given" style="margin-top:6px">' + esc(q.hint) + '</div>' : '') + '</div>' : '';
       const examTitle = (cat.lang && cat.lang !== "c") ? String(cat.name || "").replace(/^LEVEL\s*\d+\s*[–-]\s*/i, "") : cat.name;
-      const profLabel = (typeof STUDENT_PROFILE !== "undefined" && STUDENT_PROFILE && STUDENT_PROFILE.displayName) ? STUDENT_PROFILE.displayName : (U || "Student");
       const cinOpen = !!ui.cinOpen;
-      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="ws-ex-prof-pill">' + esc(profLabel) + '</span><span class="logo">WS Portal</span><span>' + esc(lang.toUpperCase()) + " · " + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><button type="button" class="btn o" id="ex-finish-btn">Finish Session</button></div>' +
+      app.innerHTML = '<div class="exam" id="exam-shell" data-ws-mob-ux="' + (isMobileUiUxEnabled(c) ? 'on' : 'off') + '" data-ws-mob-prog="' + (isMobileProgrammingAllowed(c) ? 'on' : 'off') + '" data-mob-tab="' + esc(ui.mobTab || "problem") + '"><div class="top"><button type="button" class="btn o top-back" id="gvp-back">← Back</button><span class="gvp-gv-mark" aria-hidden="true"><img src="/assets/images/ws-logo.svg?v=ws29" alt="" width="28" height="28" style="border-radius:7px;display:block"></span><span class="logo">WS Portal</span><span>' + esc(lang.toUpperCase()) + " · " + esc(examTitle) + " · Question " + (qi + 1) + '</span><div class="sp"></div><button type="button" class="btn o top-desk-only" id="ex-report-btn">Report Problem</button><button type="button" class="btn o top-desk-only" id="ex-fs-btn">⛶ Fullscreen</button><button type="button" class="btn o top-desk-only" id="themeToggle"></button><button type="button" class="btn o" id="ex-finish-btn">Finish Session</button></div>' +
         '<div class="ws-mob-tabs" id="ws-mob-tabs"><button type="button" data-mtab="problem" class="' + ((ui.mobTab || "problem") === "problem" ? "on" : "") + '">Problem</button><button type="button" data-mtab="code" class="' + (ui.mobTab === "code" ? "on" : "") + '">Code Editor</button><button type="button" data-mtab="input" class="' + (ui.mobTab === "input" ? "on" : "") + '">Input</button><button type="button" data-mtab="output" class="' + (ui.mobTab === "output" ? "on" : "") + '">Output</button></div>' +
         '<div class="split"><div class="pl">' +
         (att.qs.length > 1
