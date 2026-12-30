@@ -534,7 +534,12 @@ async function getDsaCurriculumState(studentKey) {
       topics: Array.isArray(lv.topics) ? lv.topics : [],
       overview: lv.overview || '',
       videos: Array.isArray(lv.videos) ? lv.videos : [],
-      codingProblems: problems,
+      codingProblems: problems.map(pr => {
+        const clone = Object.assign({}, pr);
+        clone.hiddenTestCount = Array.isArray(pr.hiddenTests) ? pr.hiddenTests.length : 0;
+        delete clone.hiddenTests;
+        return clone;
+      }),
       unlocked,
       lockReason: '',
       progress: {

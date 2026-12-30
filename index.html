@@ -10554,7 +10554,7 @@
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-lang-practice">Open Practice Editor</button></div>' +
         '<h2>' + esc(niceName) + ' Programming Roadmap</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">All levels and individual questions are unlocked. Select any question directly to open its workspace.</p>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search ' + esc(niceName) + ' questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search ' + esc(niceName) + ' questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><select id="ws-prog-diff" aria-label="Filter by difficulty" style="padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><option value="">All Difficulties</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
         '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching ' + esc(niceName) + ' questions found.</p></div>' +
         renderCourseVideoBox(lg.video, lg.key) +
         roadmapHtml +
@@ -10564,27 +10564,31 @@
       $("bk").onclick = () => go("home");
       if ($("open-lang-practice")) $("open-lang-practice").onclick = () => openPracticeEditor(lg.lang);
       if ($("ws-prog-search")) {
-        const sInp = $("ws-prog-search"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
+        const sInp = $("ws-prog-search"), sDiff = $("ws-prog-diff"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
         const applyProgSearch = () => {
           const qTxt = String(sInp.value || "").trim().toLowerCase();
-          if (sClr) sClr.style.display = qTxt ? "" : "none";
+          const dVal = sDiff ? String(sDiff.value || "").toLowerCase() : "";
+          const activeFilter = !!(qTxt || dVal);
+          if (sClr) sClr.style.display = activeFilter ? "" : "none";
           let totalHits = 0;
           app.querySelectorAll(".ws-roadmap-lv").forEach((lvCard, li) => {
             let lvHits = 0;
             lvCard.querySelectorAll(".ws-roadmap-body .tc").forEach(qCard => {
-              const match = !qTxt || qCard.textContent.toLowerCase().includes(qTxt);
+              const txt = qCard.textContent.toLowerCase();
+              const match = (!qTxt || txt.includes(qTxt)) && (!dVal || txt.includes(dVal));
               qCard.style.display = match ? "flex" : "none";
               if (match) lvHits++;
             });
-            lvCard.style.display = (!qTxt || lvHits > 0) ? "" : "none";
-            if (qTxt && lvHits > 0) lvCard.classList.add("open");
-            else if (!qTxt && li > 0) lvCard.classList.remove("open");
+            lvCard.style.display = (!activeFilter || lvHits > 0) ? "" : "none";
+            if (activeFilter && lvHits > 0) lvCard.classList.add("open");
+            else if (!activeFilter && li > 0) lvCard.classList.remove("open");
             totalHits += lvHits;
           });
-          if (sEmp) sEmp.style.display = (qTxt && totalHits === 0) ? "" : "none";
+          if (sEmp) sEmp.style.display = (activeFilter && totalHits === 0) ? "" : "none";
         };
         sInp.oninput = applyProgSearch;
-        if (sClr) sClr.onclick = () => { sInp.value = ""; applyProgSearch(); sInp.focus(); };
+        if (sDiff) sDiff.onchange = applyProgSearch;
+        if (sClr) sClr.onclick = () => { sInp.value = ""; if (sDiff) sDiff.value = ""; applyProgSearch(); sInp.focus(); };
       }
       app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = (ev) => {
         if (ev.target && ev.target.closest && ev.target.closest("[data-lv-cat]")) return;
@@ -10658,7 +10662,7 @@
         '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk">← Home</button><button type="button" class="btn" id="open-c-practice">Open Practice Editor</button></div>' +
         '<h2>C Programming Roadmap</h2>' +
         '<p style="color:var(--mu);margin:4px 0 14px">Visible roadmap begins at Level 2 (Level 1 foundations remain preserved safely in backend storage). Every challenge opens directly in its coding workspace.</p>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search C questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><input id="ws-prog-search" type="search" placeholder="Search C questions by title, number, or keyword..." style="flex:1;min-width:220px;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><select id="ws-prog-diff" aria-label="Filter by difficulty" style="padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--c1);color:var(--tx)"><option value="">All Difficulties</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select><button type="button" class="btn o" id="ws-prog-search-clr" style="display:none">Clear</button></div>' +
         '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching C questions found.</p></div>' +
         renderCourseVideoBox(cVideo, "c") +
         roadmapHtml +
@@ -10668,27 +10672,31 @@
       $("bk").onclick = () => go("home");
       if ($("open-c-practice")) $("open-c-practice").onclick = () => openPracticeEditor("c");
       if ($("ws-prog-search")) {
-        const sInp = $("ws-prog-search"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
+        const sInp = $("ws-prog-search"), sDiff = $("ws-prog-diff"), sClr = $("ws-prog-search-clr"), sEmp = $("ws-prog-empty");
         const applyCSearch = () => {
           const qTxt = String(sInp.value || "").trim().toLowerCase();
-          if (sClr) sClr.style.display = qTxt ? "" : "none";
+          const dVal = sDiff ? String(sDiff.value || "").toLowerCase() : "";
+          const activeFilter = !!(qTxt || dVal);
+          if (sClr) sClr.style.display = activeFilter ? "" : "none";
           let totalHits = 0;
           app.querySelectorAll(".ws-roadmap-lv").forEach((lvCard, li) => {
             let lvHits = 0;
             lvCard.querySelectorAll(".ws-roadmap-body .tc").forEach(qCard => {
-              const match = !qTxt || qCard.textContent.toLowerCase().includes(qTxt);
+              const txt = qCard.textContent.toLowerCase();
+              const match = (!qTxt || txt.includes(qTxt)) && (!dVal || txt.includes(dVal));
               qCard.style.display = match ? "flex" : "none";
               if (match) lvHits++;
             });
-            lvCard.style.display = (!qTxt || lvHits > 0) ? "" : "none";
-            if (qTxt && lvHits > 0) lvCard.classList.add("open");
-            else if (!qTxt && li > 0) lvCard.classList.remove("open");
+            lvCard.style.display = (!activeFilter || lvHits > 0) ? "" : "none";
+            if (activeFilter && lvHits > 0) lvCard.classList.add("open");
+            else if (!activeFilter && li > 0) lvCard.classList.remove("open");
             totalHits += lvHits;
           });
-          if (sEmp) sEmp.style.display = (qTxt && totalHits === 0) ? "" : "none";
+          if (sEmp) sEmp.style.display = (activeFilter && totalHits === 0) ? "" : "none";
         };
         sInp.oninput = applyCSearch;
-        if (sClr) sClr.onclick = () => { sInp.value = ""; applyCSearch(); sInp.focus(); };
+        if (sDiff) sDiff.onchange = applyCSearch;
+        if (sClr) sClr.onclick = () => { sInp.value = ""; if (sDiff) sDiff.value = ""; applyCSearch(); sInp.focus(); };
       }
       app.querySelectorAll("[data-rm-toggle]").forEach(btn => btn.onclick = () => {
         const card = btn.closest(".ws-roadmap-lv");
@@ -11254,9 +11262,14 @@
       const dispStatus = r ? (qEval ? qEval.status : (r.completed ? "PASS" : "NOT PASS")) : "";
       const errKind = (r && r.compile)
         ? 'Compilation Error'
-        : (r && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(r.err || ''))
-          ? 'Input Error'
-          : (r && /Time limit/i.test(r.err || '') ? 'Time Limit Exceeded' : 'Runtime Error');
+        : (r && /Memory limit|OutOfMemoryError|MemoryError|std::bad_alloc/i.test(r.err || ''))
+          ? 'Memory Limit Exceeded'
+          : (r && /Time limit/i.test(r.err || ''))
+            ? 'Time Limit Exceeded'
+            : (r && /EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(r.err || ''))
+              ? 'Runtime Error (Input)'
+              : 'Runtime Error';
+      const verdict = !r ? '' : (r.completed ? 'Accepted' : (r.err ? errKind : 'Wrong Answer'));
       const errTerm = (r && r.err)
         ? '<div class="given" style="margin:6px 0;border-color:rgba(248,113,113,.45)">' +
         '<div style="font-size:12px;font-weight:700;color:var(--bad);margin-bottom:4px">' + errKind + '</div>' +
@@ -11279,7 +11292,7 @@
         '<div class="ws-hd-panel">' +
         '<div class="ws-hd-panel-head"><b style="font-size:13px">Hidden Test Cases</b><span class="tag ' + (r && r.completed ? 'Completed' : 'Unlocked') + '" style="margin:0">' + hd.length + ' Protected Cases</span></div>' +
         '<div class="ws-hd-grid">' + hdCards + '</div>' +
-        (r ? '<div class="tc" style="margin:8px 0 0">' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.completed ? ' <span class="p">· Completed</span>' : "") + "</div>" : "") +
+        (r ? '<div class="tc" style="margin:8px 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>Verdict:</b> <span class="' + (r.completed ? 'p' : 'f') + '">' + esc(verdict) + '</span> · ' + dispHp + '/' + totalHd + ' Test Cases Passed (' + esc(dispStatus) + ')' + (r.execMs ? (' · ' + Number(r.execMs) + ' ms') : '') + '</span>' + (r.completed ? '<span class="p">Completed ✓</span>' : '') + "</div>" : "") +
         '</div>';
     }
     function getPerQuestionStateKey(courseId, levelId, setId, qId) {
@@ -11355,7 +11368,7 @@
         '<div class="ws-q-meta-row"><h2 style="margin:0">' + esc(q.t) + '</h2><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="ws-star-btn' + (window.GvpLearnBoost && GvpLearnBoost.isBookmarked(U, c + ":" + qi) ? ' on' : '') + '" id="ex-bookmark" aria-label="Bookmark question" title="Bookmark question">★</button><span class="tag Unlocked" style="margin:0">LEVEL ' + esc(String(lvId)) + '</span><span class="tag ' + (diffLabel === "Easy" ? "Completed" : "InProgress") + '" style="margin:0">' + esc(diffLabel.toUpperCase()) + '</span></div></div>' +
         (q.ai ? '<div class="warn">AI-authored question, review required.</div>' : "") + "<h3>Problem</h3><p>" + esc(q.sc) + "</p><p>" + esc(q.task) + "</p>" + conHtml + '<h3 style="margin-top:14px">Sample Test Cases</h3>' + open + '<div id="rs" style="margin-top:10px">' + resBox(rs, T.hd.length) + "</div>" + hintHtml + "</div>" +
         '<div class="pr"><div class="ws-mob-prog-disabled"><b>Mobile Programming Disabled</b><br>Coding editor &amp; execution on mobile are disabled by the Administrator. Course videos remain accessible, or open WS Portal on a Desktop/Laptop to write and submit code.</div>' +
-        '<div class="ws-ed-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(lang.toUpperCase()) + '</span><span class="ws-sync-pill is-draft" id="ex-autosave-pill" style="margin-top:0">Saved Locally</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="ex-format" style="padding:4px 10px;font-size:12px">Format</button><button type="button" class="btn o" id="ex-save" style="padding:4px 10px;font-size:12px">Save Code</button><button type="button" class="btn o" id="clr-code" title="Reset Editor Content" style="border-radius:999px;padding:4px 10px;font-size:12px">↺ Reset</button></div></div>' +
+        '<div class="ws-ed-strip"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0">' + esc(lang.toUpperCase()) + '</span><span class="ws-sync-pill is-draft" id="ex-autosave-pill" style="margin-top:0">Saved Locally</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn o" id="ex-format" style="padding:4px 10px;font-size:12px">Format</button><button type="button" class="btn o" id="ex-copy-code" style="padding:4px 10px;font-size:12px">Copy</button><button type="button" class="btn o" id="ex-save" style="padding:4px 10px;font-size:12px">Save Code</button><button type="button" class="btn o" id="clr-code" title="Reset Editor Content" style="border-radius:999px;padding:4px 10px;font-size:12px">↺ Reset</button></div></div>' +
         '<div class="ed-layout' + (ui.diag ? " has-diag" : "") + '" id="ed-layout">' +
         '<div class="ed"><pre class="gutter" id="gut"></pre><div class="codewrap"><div id="errband" style="display:none;position:absolute;left:0;right:0;height:20px;background:rgba(255,107,107,.18);border-left:3px solid var(--bad);pointer-events:none;z-index:1"></div><pre class="syntax" id="syntax" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="' + esc(lang.toUpperCase()) + ' code editor"></textarea></div><div class="ac" id="pop"></div></div>' +
         "</div>" +
@@ -11453,6 +11466,12 @@
         }
       };
       if ($("ex-save")) $("ex-save").onclick = () => saveExamCodeToCloud(false);
+      if ($("ex-copy-code")) $("ex-copy-code").onclick = async () => {
+        try {
+          if (navigator.clipboard) await navigator.clipboard.writeText(ta.value || "");
+          setExamSyncPill("is-saved ws-save-tick", "Copied ✓");
+        } catch (_) { }
+      };
       if ($("ex-format")) $("ex-format").onclick = () => {
         if (lang === "python") {
           if ($("out")) $("out").textContent = "Auto-formatting is configured for C, C++, and Java; Python indentation is kept as written.";
@@ -11863,8 +11882,15 @@
             clStatusHtml = '<div id="cl-save-banner" class="warn" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Code Library save failed: ' + esc((clErr && clErr.message) || "Network error") + '. Your submitted code is preserved.</span><button type="button" class="btn o" id="cl-retry-save">Retry Save</button></div>';
           }
         }
+        const subExecMs = Number((opRes && opRes.execMs) || 0);
+        const subVerdict = qEval.completed ? "Accepted" : (firstErrRes ? (firstErrRes.compile ? "Compilation Error" : (/Time limit/i.test(firstErrRes.err || "") ? "Time Limit Exceeded" : (/Memory limit|OutOfMemoryError|MemoryError/i.test(firstErrRes.err || "") ? "Memory Limit Exceeded" : "Runtime Error"))) : "Wrong Answer");
+        P[c].subHist = P[c].subHist || {};
+        const qHistList = Array.isArray(P[c].subHist[qi]) ? P[c].subHist[qi] : [];
+        qHistList.unshift({ at: Date.now(), lang, verdict: subVerdict, passed: qEval.passedCases, total: qEval.totalCases, execMs: subExecMs, attempt: qHistList.length + 1 });
+        P[c].subHist[qi] = qHistList.slice(0, 10);
+        const histHtml = '<div class="given" style="margin-top:8px"><b style="font-size:12px">Submission History (' + P[c].subHist[qi].length + ' attempts)</b><div style="display:grid;gap:4px;margin-top:6px">' + P[c].subHist[qi].slice(0, 5).map(h => '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--mu)"><span>#' + h.attempt + ' · ' + esc(h.verdict) + ' (' + h.passed + '/' + h.total + ')</span><span>' + new Date(h.at).toLocaleTimeString() + '</span></div>').join('') + '</div></div>';
         if (isSameQuestionView() && $("rs")) {
-          $("rs").innerHTML = resBox(att.res[qi], T.hd.length) + srvVerifyNote + clStatusHtml;
+          $("rs").innerHTML = resBox(Object.assign({}, att.res[qi], { execMs: subExecMs }), T.hd.length) + srvVerifyNote + clStatusHtml + histHtml;
           const _passedNow = !!(att.res[qi] && att.res[qi].completed);
           if (!_passedNow && window.GvpAnim && typeof GvpAnim.shake === "function") {
             GvpAnim.shake($("rs"));
