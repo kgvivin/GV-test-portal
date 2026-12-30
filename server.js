@@ -10,6 +10,7 @@ const { handleAuthRoute, handleAdminActivityRoute, handleAdminPasswordRoute, han
 const { handleDsaAndCourseRoute } = require('./dsa-backend');
 const { handleGoalsAndLinuxRoute } = require('./planner-backend');
 const { handleCodeLibraryRoute } = require('./code-library-backend');
+const { handleProgressAnalyticsRoute } = require('./progress-analytics-backend');
 const { handleSqlRoute } = require('./sql-backend');
 const { handleWsFeaturesRoute } = require('./ws-features-backend');
 const { getDbInfo } = require('./central-db');
@@ -470,6 +471,10 @@ async function requestHandler(req, res) {
       const handled = await handleWsFeaturesRoute(req, reqUrl, res, sendJson);
       if (handled) return;
     }
+    if (reqUrl.pathname === '/api/progress/analytics' || reqUrl.pathname === '/api/progress/leaderboard' || reqUrl.pathname === '/api/admin/analytics') {
+      const handled = await handleProgressAnalyticsRoute(req, reqUrl, res, sendJson);
+      if (handled) return;
+    }
     if (reqUrl.pathname.startsWith('/api/sql/')) {
       const handled = await handleSqlRoute(req, reqUrl, res, sendJson);
       if (handled) return;
@@ -500,7 +505,7 @@ async function requestHandler(req, res) {
       'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
       'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
       'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js', 'sql-lab-level1.js',
-      'code-library-backend.js', 'ws-features-backend.js', 'question-bank.js',
+      'code-library-backend.js', 'progress-analytics-backend.js', 'ws-features-backend.js', 'question-bank.js',
       'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
     ]);
     if (

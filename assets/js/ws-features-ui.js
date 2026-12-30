@@ -790,94 +790,260 @@
     if (!app) return;
     var esc = ctx.esc;
     var P = ctx.P || {};
-    var sumSets = function (keys) {
-      var done = 0, total = 0;
-      keys.forEach(function (k) {
-        var tr = P[k] || {};
-        done += Object.keys(tr.done || {}).length;
-        total += ctx.nLv(k);
+    var CATS = ctx.CATS || {};
+
+    var computeLocalFallback = function () {
+      var trackSpecs = [
+        { key: 'c', name: 'C', total: 185, keys: ['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
+        { key: 'python', name: 'Python', total: 75, keys: ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
+        { key: 'java', name: 'Java', total: 62, keys: ['jv1', 'jv2', 'jv3', 'jv4', 'jv5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
+        { key: 'cpp', name: 'C++', total: 57, keys: ['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
+        { key: 'sql', name: 'SQL', total: 72, keys: [], tierNames: ['Level 1'] },
+        { key: 'dsa', name: 'DSA', total: 18, keys: [], tierNames: ['Level 1'] }
+      ];
+      var cl = (P._codeLib && typeof P._codeLib === 'object') ? P._codeLib : {};
+      var totalCompleted = 0, totalCorrect = 0, totalIncorrect = 0;
+      var tracks = trackSpecs.map(function (sp) {
+        var comp = 0, cor = 0, inc = 0, hiLv = 0;
+        if (sp.key === 'sql') {
+          comp = Math.min(sp.total, Number(ctx.sqlPassedCount || 0));
+          cor = comp;
+        } else if (sp.key === 'dsa') {
+          comp = Math.min(sp.total, Number(ctx.dsaSolvedCount || 0));
+          cor = comp;
+        } else {
+          var solved = {};
+          sp.keys.forEach(function (k) {
+            var qs = (CATS[k] && Array.isArray(CATS[k].qs)) ? CATS[k].qs : [];
+            var dm = (P[k] && P[k].done) || {};
+            var lvN = Number((k.match(/\d+/) || [1])[0]);
+            Object.keys(dm).forEach(function (sk) {
+              if (Number(dm[sk]) >= 90) {
+                hiLv = Math.max(hiLv, lvN);
+                var sn = Number(sk);
+                if (isFinite(sn)) {
+                  solved[k + '_q_' + (sn * 2 - 2)] = true;
+                  if ((sn * 2 - 1) < qs.length) solved[k + '_q_' + (sn * 2 - 1)] = true;
+                }
+              }
+            });
+            Object.keys(cl).forEach(function (ck) {
+              if (ck.indexOf(sp.key + ':' + k + '_q_') === 0 && cl[ck] && cl[ck].completionStatus === 'Completed') {
+                solved[ck.split(':')[1]] = true;
+                hiLv = Math.max(hiLv, lvN);
+              }
+            });
+            if (P[k] && Array.isArray(P[k].hist)) {
+              P[k].hist.forEach(function (h) {
+                if (h && (h.status === 'PASS' || h.elig || Number(h.score || 0) >= 90)) cor++; else inc++;
+              });
+            }
+          });
+          comp = Math.min(sp.total, Object.keys(solved).length);
+          cor = Math.max(cor, comp);
+        }
+        var pct = sp.total > 0 ? Math.round((comp / sp.total) * 1000) / 10 : 0;
+        var tierIdx = pct >= 90 ? 4 : pct >= 65 ? 3 : pct >= 35 ? 2 : pct > 0 ? 1 : 0;
+        var curLv = (sp.key === 'sql' || sp.key === 'dsa') ? ('Level ' + Math.max(1, hiLv || 1)) : sp.tierNames[tierIdx];
+        totalCompleted += comp;
+        totalCorrect += cor;
+        totalIncorrect += inc;
+        return {
+          key: sp.key, name: sp.name, totalQuestions: sp.total, completedQuestions: comp,
+          pendingQuestions: Math.max(0, sp.total - comp), attemptedQuestions: comp,
+          correctSubmissions: cor, incorrectSubmissions: inc,
+          completionPct: pct, accuracyPct: (cor + inc) > 0 ? Math.round((cor / (cor + inc)) * 1000) / 10 : (comp > 0 ? 100 : 0),
+          currentLevel: curLv, highestCompletedLevel: hiLv
+        };
       });
-      return { done: done, total: total };
+      var sorted = tracks.slice().sort(function (a, b) { return b.completionPct - a.completionPct; });
+      return {
+        totalQuestions: 469,
+        totalCompleted: totalCompleted,
+        totalPending: Math.max(0, 469 - totalCompleted),
+        overallPct: Math.round((totalCompleted / 469) * 1000) / 10,
+        successRatePct: (totalCorrect + totalIncorrect) > 0 ? Math.round((totalCorrect / (totalCorrect + totalIncorrect)) * 1000) / 10 : (totalCompleted > 0 ? 100 : 0),
+        improvementPct: 0,
+        learningStreakDays: totalCompleted > 0 ? 1 : 0,
+        totalLearningMinutes: totalCompleted * 6,
+        mostCompletedTrack: sorted[0] ? sorted[0].name : 'C',
+        leastCompletedTrack: sorted[sorted.length - 1] ? sorted[sorted.length - 1].name : 'DSA',
+        continueTarget: { track: 'c', name: 'C', level: 'Beginner' },
+        tracks: tracks,
+        dailyPerformance: [],
+        weeklyPerformance: [],
+        monthlyPerformance: [],
+        achievements: [
+          { id: 'first_q', title: 'First Question Solved', desc: 'Complete your first programming question', unlocked: totalCompleted >= 1 },
+          { id: 'q_10', title: '10 Questions Completed', desc: 'Solve 10 unique questions across tracks', unlocked: totalCompleted >= 10 },
+          { id: 'q_50', title: '50 Questions Completed', desc: 'Solve 50 unique questions across tracks', unlocked: totalCompleted >= 50 },
+          { id: 'q_100', title: '100 Questions Completed', desc: 'Solve 100 unique questions across tracks', unlocked: totalCompleted >= 100 }
+        ],
+        recentlyCompleted: []
+      };
     };
-    var cStats = sumSets(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']);
-    var pyStats = sumSets(['py1', 'py2', 'py3', 'py4', 'py5', 'py6']);
-    var jvStats = sumSets(['jv1', 'jv2', 'jv3', 'jv4', 'jv5']);
-    var cppStats = sumSets(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5']);
-    var aptRes = (P.apt && P.apt.levelResults) ? Object.keys(P.apt.levelResults).length : 0;
-    var linWatched = Object.keys((ctx.linuxState && ctx.linuxState.linuxWatched) || {}).length;
 
-    var cards = [
-      { title: 'C Programming', stat: cStats.done + ' / ' + cStats.total + ' Sets Passed', action: function () { ctx.go('cprog'); } },
-      { title: 'Python', stat: pyStats.done + ' / ' + pyStats.total + ' Sets Passed', action: function () { ctx.setLang('py'); ctx.go('lang'); } },
-      { title: 'Java', stat: jvStats.done + ' / ' + jvStats.total + ' Sets Passed', action: function () { ctx.setLang('java'); ctx.go('lang'); } },
-      { title: 'C++', stat: cppStats.done + ' / ' + cppStats.total + ' Sets Passed', action: function () { ctx.setLang('cpp'); ctx.go('lang'); } },
-      { title: 'SQL / Database', stat: (ctx.sqlPassedCount || 0) + ' Questions Passed', action: function () { ctx.go('sqllevels'); } },
-      { title: 'Aptitude', stat: aptRes + ' / 14 Level Assessments Taken', action: function () { ctx.go('aptitude'); } },
-      { title: 'Linux Lab', stat: linWatched + ' Videos Watched · Terminal Active', action: function () { ctx.go('linux'); } },
-      { title: 'Data Structures & Algorithms', stat: (ctx.dsaSolvedCount || 0) + ' Problems Solved', action: function () { ctx.go('dsa'); } }
-    ];
+    var openTrack = function (tKey) {
+      if (tKey === 'c') ctx.go('cprog');
+      else if (tKey === 'python') { ctx.setLang('py'); ctx.go('lang'); }
+      else if (tKey === 'java') { ctx.setLang('java'); ctx.go('lang'); }
+      else if (tKey === 'cpp') { ctx.setLang('cpp'); ctx.go('lang'); }
+      else if (tKey === 'sql') ctx.go('sqllevels');
+      else if (tKey === 'dsa') ctx.go('dsa');
+    };
 
-    var subHistory = [];
-    Object.keys(P).forEach(function (cat) {
-      var tr = P[cat];
-      if (!tr || !Array.isArray(tr.hist)) return;
-      tr.hist.forEach(function (h) {
-        if (!h || typeof h !== 'object') return;
-        subHistory.push({
-          cat: cat,
-          level: Number(h.level || 0),
-          score: Number(h.score || 0),
-          maxScore: Number(h.maxScore || 100),
-          status: h.status || (h.elig ? 'PASS' : 'NOT PASS'),
-          at: Number(h.at || 0)
+    var renderBody = function (an, lbRows, lbPeriod, lbTrack) {
+      var trackIcons = { c: 'C', python: 'Py', java: 'Jv', cpp: 'C++', sql: 'SQL', dsa: 'DSA' };
+      var subHistory = [];
+      Object.keys(P).forEach(function (cat) {
+        var tr = P[cat];
+        if (!tr || !Array.isArray(tr.hist)) return;
+        tr.hist.forEach(function (h) {
+          if (!h || typeof h !== 'object') return;
+          subHistory.push({
+            cat: cat, level: Number(h.level || 0), score: Number(h.score || 0),
+            maxScore: Number(h.maxScore || 100), status: h.status || (h.elig ? 'PASS' : 'NOT PASS'), at: Number(h.at || 0)
+          });
         });
       });
-    });
-    subHistory.sort(function (a, b) { return b.at - a.at; });
+      subHistory.sort(function (a, b) { return b.at - a.at; });
 
-    app.innerHTML = ctx.topbar('') +
-      '<div class="wrap gvp-fade-in">' +
-      '<div class="apt-head"><button type="button" class="btn o" id="mp-back">← Home</button></div>' +
-      '<div class="card gvp-panel" style="margin-bottom:16px">' +
-      '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:10px">' +
-      '<div><h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
-      '<p style="margin:0;color:var(--mu);font-size:13.5px">Live assessment counts synced across PostgreSQL and Cloud Firestore for <b>' + esc(ctx.userEmail || ctx.userName) + '</b>. All courses and levels are open to explore anytime.</p></div>' +
-      '<button type="button" class="btn o" id="mp-cert-btn">Export Progress Certificate</button>' +
-      '</div></div>' +
-      '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' +
-      cards.map(function (c, i) {
-        return '<div class="card gvp-course-card">' +
-          '<h3 style="margin:0 0 6px">' + esc(c.title) + '</h3>' +
-          '<p style="font-weight:700;color:var(--lav-tx);margin:0 0 12px">' + esc(c.stat) + '</p>' +
-          '<button type="button" class="btn o" data-mp-go="' + i + '">Open Course →</button>' +
-          '</div>';
-      }).join('') +
-      '</div>' +
-      '<div class="card" style="margin-top:16px" id="mp-submissions-card">' +
-      '<h3 style="margin:0 0 8px">My Assessment Submissions (' + subHistory.length + ')</h3>' +
-      (subHistory.length
-        ? '<div style="display:grid;gap:8px">' + subHistory.slice(0, 12).map(function (s) {
-          return '<div class="tc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<span><b>' + esc(String(s.cat || '').toUpperCase()) + '</b> · Set/Level ' + s.level + '</span>' +
-            '<span><span class="tag ' + (s.status === 'PASS' ? 'Completed' : 'InProgress') + '" style="margin:0 8px 0 0">' + esc(s.status) + '</span><b>' + s.score + ' / ' + s.maxScore + '</b></span>' +
-            '</div>';
-        }).join('') + '</div>'
-        : '<p style="margin:0;color:var(--mu);font-size:13px">No completed assessment submissions recorded yet. Complete and finish any set to view verified scores here.</p>') +
-      '</div></div>' + ctx.foot;
-
-    ctx.wireTop();
-    var bk = document.getElementById('mp-back');
-    if (bk) bk.onclick = function () { ctx.go('home'); };
-    var certBtn = document.getElementById('mp-cert-btn');
-    if (certBtn) certBtn.onclick = function () {
-      openProgressCertificate(ctx.userName || ctx.userEmail || 'Student', 'WS Portal Engineering Curriculum', 'Verified Progress Summary');
-    };
-    app.querySelectorAll('[data-mp-go]').forEach(function (b) {
-      b.onclick = function () {
-        var idx = Number(b.dataset.mpGo || 0);
-        if (cards[idx]) cards[idx].action();
+      var renderBarSeries = function (list, title) {
+        if (!Array.isArray(list) || !list.length) return '<div style="font-size:12.5px;color:var(--mu)">No activity recorded in this period yet.</div>';
+        var maxV = Math.max(1, Math.max.apply(null, list.map(function (x) { return Number(x.completed || 0); })));
+        return '<div><div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--lav-tx)">' + esc(title) + '</div>' +
+          '<div style="display:flex;align-items:flex-end;gap:8px;height:90px;padding:6px 4px;background:var(--c2);border-radius:10px">' +
+          list.map(function (pt) {
+            var hPct = Math.max(8, Math.round((Number(pt.completed || 0) / maxV) * 100));
+            return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end">' +
+              '<span style="font-size:10.5px;font-weight:700">' + Number(pt.completed || 0) + '</span>' +
+              '<div style="width:100%;max-width:26px;height:' + hPct + '%;background:var(--ac);border-radius:5px 5px 2px 2px"></div>' +
+              '<span style="font-size:10px;color:var(--mu)">' + esc(pt.label) + '</span></div>';
+          }).join('') + '</div></div>';
       };
-    });
+
+      app.innerHTML = ctx.topbar('') +
+        '<div class="wrap gvp-fade-in">' +
+        '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button type="button" class="btn o" id="mp-back">← Home</button><button type="button" class="btn" id="mp-continue-btn">Continue Learning (' + esc((an.continueTarget && an.continueTarget.name) || 'C') + ') →</button></div>' +
+        '<div class="card gvp-panel" style="margin-bottom:16px">' +
+        '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:10px">' +
+        '<div><h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
+        '<p style="margin:0;color:var(--mu);font-size:13.5px">Live verified counts across all 6 programming tracks (469 total questions) for <b>' + esc(ctx.userName || ctx.userEmail || 'Student') + '</b>.</p></div>' +
+        '<button type="button" class="btn o" id="mp-cert-btn">Export Progress Certificate</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:14px">' +
+        '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Overall Progress</div><b style="font-size:20px;color:var(--lav-tx)">' + an.overallPct + '%</b><div style="font-size:11.5px;color:var(--mu)">' + an.totalCompleted + ' / ' + an.totalQuestions + ' Completed</div></div>' +
+        '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Pending Questions</div><b style="font-size:20px">' + an.totalPending + '</b><div style="font-size:11.5px;color:var(--mu)">Remaining across tracks</div></div>' +
+        '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Success Rate</div><b style="font-size:20px;color:var(--ok)">' + an.successRatePct + '%</b><div style="font-size:11.5px;color:var(--mu)">Improvement: ' + (an.improvementPct >= 0 ? '+' : '') + an.improvementPct + '%</div></div>' +
+        '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Learning Streak</div><b style="font-size:20px">' + an.learningStreakDays + ' Days</b><div style="font-size:11.5px;color:var(--mu)">~' + an.totalLearningMinutes + ' mins practiced</div></div>' +
+        '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Most Completed</div><b style="font-size:17px">' + esc(an.mostCompletedTrack) + '</b><div style="font-size:11.5px;color:var(--mu)">Least: ' + esc(an.leastCompletedTrack) + '</div></div>' +
+        '</div></div>' +
+
+        '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
+        an.tracks.map(function (t) {
+          return '<div class="card gvp-course-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">' +
+            '<div style="display:flex;align-items:center;gap:8px"><span class="tag Unlocked" style="margin:0;font-weight:800">' + esc(trackIcons[t.key] || t.name) + '</span><h3 style="margin:0">' + esc(t.name) + '</h3></div>' +
+            '<span style="font-weight:800;color:var(--lav-tx)">' + t.completionPct + '%</span></div>' +
+            '<div class="gvp-prog-bar" style="margin-bottom:10px" aria-hidden="true"><div class="gvp-prog-fill" style="width:' + Math.min(100, t.completionPct) + '%;transition:width .5s ease"></div></div>' +
+            '<div style="font-size:12.5px;color:var(--mu);display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px">' +
+            '<span>Completed: <b>' + t.completedQuestions + '/' + t.totalQuestions + '</b></span>' +
+            '<span>Pending: <b>' + t.pendingQuestions + '</b></span>' +
+            '<span>Correct: <b>' + t.correctSubmissions + '</b> · Fail: <b>' + t.incorrectSubmissions + '</b></span>' +
+            '<span>Level: <b>' + esc(t.currentLevel) + '</b></span>' +
+            '</div>' +
+            '<button type="button" class="btn o" data-mp-track="' + esc(t.key) + '" style="width:100%">Continue Learning →</button>' +
+            '</div>';
+        }).join('') +
+        '</div>' +
+
+        '<div class="card" style="margin-top:16px">' +
+        '<h3 style="margin:0 0 12px">Performance Analytics (Daily · Weekly · Monthly)</h3>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">' +
+        renderBarSeries(an.dailyPerformance, 'Daily (Last 7 Days)') +
+        renderBarSeries(an.weeklyPerformance, 'Weekly (Last 4 Weeks)') +
+        renderBarSeries(an.monthlyPerformance, 'Monthly (Last 3 Months)') +
+        '</div></div>' +
+
+        '<div class="card" style="margin-top:16px">' +
+        '<h3 style="margin:0 0 10px">Achievement Badges (' + an.achievements.filter(function (a) { return a.unlocked; }).length + ' / ' + an.achievements.length + ' Unlocked)</h3>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px">' +
+        an.achievements.map(function (a) {
+          return '<div class="tc" style="opacity:' + (a.unlocked ? '1' : '0.58') + ';border-color:' + (a.unlocked ? 'var(--ok)' : 'var(--bd)') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>' + (a.unlocked ? '🏆 ' : '🔒 ') + esc(a.title) + '</b>' +
+            '<span class="tag ' + (a.unlocked ? 'Completed' : 'Locked') + '" style="margin:0">' + (a.unlocked ? 'Unlocked' : 'Locked') + '</span></div>' +
+            '<div style="font-size:12px;color:var(--mu);margin-top:4px">' + esc(a.desc) + '</div></div>';
+        }).join('') +
+        '</div></div>' +
+
+        '<div class="card" style="margin-top:16px" id="mp-leaderboard-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+        '<h3 style="margin:0">Student Leaderboard</h3>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<select id="mp-lb-period" aria-label="Leaderboard Period"><option value="all"' + (lbPeriod === 'all' ? ' selected' : '') + '>All Time</option><option value="weekly"' + (lbPeriod === 'weekly' ? ' selected' : '') + '>Weekly</option><option value="monthly"' + (lbPeriod === 'monthly' ? ' selected' : '') + '>Monthly</option></select>' +
+        '<select id="mp-lb-track" aria-label="Leaderboard Track"><option value="all"' + (lbTrack === 'all' ? ' selected' : '') + '>All Tracks</option><option value="c"' + (lbTrack === 'c' ? ' selected' : '') + '>C</option><option value="python"' + (lbTrack === 'python' ? ' selected' : '') + '>Python</option><option value="java"' + (lbTrack === 'java' ? ' selected' : '') + '>Java</option><option value="cpp"' + (lbTrack === 'cpp' ? ' selected' : '') + '>C++</option><option value="sql"' + (lbTrack === 'sql' ? ' selected' : '') + '>SQL</option><option value="dsa"' + (lbTrack === 'dsa' ? ' selected' : '') + '>DSA</option></select>' +
+        '</div></div>' +
+        (Array.isArray(lbRows) && lbRows.length
+          ? '<div style="display:grid;gap:6px">' + lbRows.slice(0, 15).map(function (r) {
+            return '<div class="tc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;' + (r.isCurrentUser ? 'border-color:var(--ac)' : '') + '">' +
+              '<span><b>#' + r.rank + ' ' + esc(r.displayName) + (r.isCurrentUser ? ' (You)' : '') + '</b></span>' +
+              '<span style="font-size:12.5px;color:var(--mu)">Solved: <b>' + r.completedQuestions + '</b> · Accuracy: <b>' + r.accuracyPct + '%</b> · Points: <b style="color:var(--lav-tx)">' + r.points + '</b></span>' +
+              '</div>';
+          }).join('') + '</div>'
+          : '<p style="margin:0;color:var(--mu);font-size:13px">Leaderboard rankings populate as students submit verified solutions.</p>') +
+        '</div>' +
+
+        '<div class="card" style="margin-top:16px" id="mp-submissions-card">' +
+        '<h3 style="margin:0 0 8px">My Assessment Submissions (' + subHistory.length + ')</h3>' +
+        (subHistory.length
+          ? '<div style="display:grid;gap:8px">' + subHistory.slice(0, 12).map(function (s) {
+            return '<div class="tc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<span><b>' + esc(String(s.cat || '').toUpperCase()) + '</b> · Set/Level ' + s.level + '</span>' +
+              '<span><span class="tag ' + (s.status === 'PASS' ? 'Completed' : 'InProgress') + '" style="margin:0 8px 0 0">' + esc(s.status) + '</span><b>' + s.score + ' / ' + s.maxScore + '</b></span>' +
+              '</div>';
+          }).join('') + '</div>'
+          : '<p style="margin:0;color:var(--mu);font-size:13px">No completed assessment submissions recorded yet. Complete and finish any set to view verified scores here.</p>') +
+        '</div></div>' + ctx.foot;
+
+      ctx.wireTop();
+      var bk = document.getElementById('mp-back');
+      if (bk) bk.onclick = function () { ctx.go('home'); };
+      var contB = document.getElementById('mp-continue-btn');
+      if (contB) contB.onclick = function () { openTrack((an.continueTarget && an.continueTarget.track) || 'c'); };
+      var certBtn = document.getElementById('mp-cert-btn');
+      if (certBtn) certBtn.onclick = function () {
+        openProgressCertificate(ctx.userName || ctx.userEmail || 'Student', 'WS Portal Engineering Curriculum', 'Verified Progress Summary');
+      };
+      app.querySelectorAll('[data-mp-track]').forEach(function (b) {
+        b.onclick = function () { openTrack(b.dataset.mpTrack); };
+      });
+      var loadLb = function (per, trk) {
+        if (typeof ctx.authFetch !== 'function') return;
+        ctx.authFetch('/api/progress/leaderboard?period=' + encodeURIComponent(per) + '&track=' + encodeURIComponent(trk), { credentials: 'same-origin' })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) { if (d && d.ok) renderBody(an, d.leaderboard || [], per, trk); })
+          .catch(function () { });
+      };
+      var pSel = document.getElementById('mp-lb-period');
+      var tSel = document.getElementById('mp-lb-track');
+      if (pSel) pSel.onchange = function () { loadLb(pSel.value, tSel ? tSel.value : 'all'); };
+      if (tSel) tSel.onchange = function () { loadLb(pSel ? pSel.value : 'all', tSel.value); };
+    };
+
+    var curAn = computeLocalFallback();
+    renderBody(curAn, [], 'all', 'all');
+
+    if (typeof ctx.authFetch === 'function') {
+      Promise.all([
+        ctx.authFetch('/api/progress/analytics', { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }); }).catch(function () { return {}; }),
+        ctx.authFetch('/api/progress/leaderboard?period=all&track=all', { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }); }).catch(function () { return {}; })
+      ]).then(function (res) {
+        var anRes = res[0], lbRes = res[1];
+        if (anRes && anRes.ok && anRes.analytics) curAn = anRes.analytics;
+        var rows = (lbRes && lbRes.ok && Array.isArray(lbRes.leaderboard)) ? lbRes.leaderboard : [];
+        if (document.getElementById('mp-submissions-card')) renderBody(curAn, rows, 'all', 'all');
+      }).catch(function () { });
+    }
   }
 
   function renderAdminExtraTab(tabName, ctx) {

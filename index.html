@@ -8184,7 +8184,7 @@
         download: rDownload,
         cprog: rCProg,
         lang: rLang,
-        levels: rLevels,
+        levels: () => (String(LVC || "").startsWith("c") ? rCProg() : rLang()),
         exam: rExam,
         result: rResult,
         admin: rAdminLock,
@@ -8264,7 +8264,7 @@
             if (snap && snap.passed && typeof snap.passed === "object") dsaDone = Object.values(snap.passed).filter(Boolean).length;
           } catch (_) { }
           window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderMyProgressScreen({
-            esc, topbar, foot, wireTop, go, nLv, P, linuxState: LINUX_STATE,
+            esc, topbar, foot, wireTop, go, authFetch, nLv, CATS, P, linuxState: LINUX_STATE,
             sqlPassedCount: sqlDone, dsaSolvedCount: dsaDone,
             setLang: (k) => { LANG = k; }, userEmail: USER_EMAIL || "", userName: USER_NAME || "Student"
           });
@@ -8744,18 +8744,43 @@
         return '<div style="margin:0 0 10px;width:100%"><span class="tag Completed" style="margin:0;align-self:flex-start">' + esc(lbl) + ' · <span class="ws-pct-count" data-track-pct-key="' + esc(pKey) + '" data-from-pct="' + prev + '" data-to-pct="' + pct + '">' + prev + '%</span></span>' +
           '<div class="gvp-prog-bar" aria-hidden="true"><div class="gvp-prog-fill ws-prog-scale" data-scale-from="' + (prev / 100).toFixed(3) + '" data-scale-to="' + (pct / 100).toFixed(3) + '" style="width:100%;transform:scaleX(' + (prev / 100).toFixed(3) + ')"></div></div></div>';
       };
-      const sumDone = (keys) => {
-        let d = 0, t = 0;
-        keys.forEach(k => { d += Object.keys((P && P[k] && P[k].done) || {}).length; t += nLv(k); });
-        return { d, t };
+      const sumDone = (keys, langKey) => {
+        const solved = new Set();
+        let t = 0;
+        const cl = (P && P._codeLib && typeof P._codeLib === "object") ? P._codeLib : {};
+        keys.forEach(k => {
+          const qs = (CATS[k] && Array.isArray(CATS[k].qs)) ? CATS[k].qs : [];
+          t += qs.length;
+          const doneMap = (P && P[k] && P[k].done) || {};
+          Object.keys(doneMap).forEach(sk => {
+            if (Number(doneMap[sk]) >= 90) {
+              const sn = Number(sk);
+              if (Number.isFinite(sn)) {
+                solved.add(k + "_q_" + (sn * 2 - 2));
+                if ((sn * 2 - 1) < qs.length) solved.add(k + "_q_" + (sn * 2 - 1));
+              }
+            }
+          });
+          Object.keys(cl).forEach(ck => {
+            if (ck.startsWith(langKey + ":" + k + "_q_") && cl[ck] && cl[ck].completionStatus === "Completed") {
+              solved.add(ck.split(":")[1]);
+            }
+          });
+        });
+        return { d: Math.min(t, solved.size), t };
       };
-      const cPr = sumDone(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6']);
-      const pyPr = sumDone(['py1', 'py2', 'py3', 'py4', 'py5', 'py6']);
-      const jvPr = sumDone(['jv1', 'jv2', 'jv3', 'jv4', 'jv5']);
-      const cppPr = sumDone(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5']);
+      const cPr = sumDone(['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6'], 'c');
+      const pyPr = sumDone(['py1', 'py2', 'py3', 'py4', 'py5', 'py6'], 'python');
+      const jvPr = sumDone(['jv1', 'jv2', 'jv3', 'jv4', 'jv5'], 'java');
+      const cppPr = sumDone(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'], 'cpp');
       const aptDone = (P && P.apt && P.apt.levelResults) ? Object.keys(P.apt.levelResults).length : 0;
       const linDone = Object.keys((LINUX_STATE && LINUX_STATE.linuxWatched) || {}).length;
       const sqlDone = (P && P.sqlLab && P.sqlLab.passed) ? Object.values(P.sqlLab.passed).filter(Boolean).length : 0;
+      let dsaDone = 0;
+      try {
+        const dSnap = (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {};
+        if (dSnap && dSnap.passed) dsaDone = Object.values(dSnap.passed).filter(Boolean).length;
+      } catch (_) { }
 
       const aptCardHtml =
         '<div class="card dash-card gvp-course-card" data-track="aptitude"><div class="gvp-img-wrap"><img src="' + esc(aptMeta.img) + '" alt="' + esc(aptMeta.title) + '"></div>' +
@@ -8768,7 +8793,7 @@
         '<div class="card dash-card gvp-course-card" data-track="c"><div class="gvp-img-wrap"><img src="' + esc(cMeta.img) + '" alt="' + esc(cMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.cprog + '</span><h2>' + esc(cMeta.title) + '</h2></div>' +
         '<p>' + esc(cMeta.desc) + '</p>' +
-        progRing(cPr.d, cPr.t, 'Open · Level 2 Ready', 'c') +
+        progRing(cPr.d, cPr.t, cPr.d + ' / ' + cPr.t + ' Questions', 'c') +
         '<button type="button" class="btn" id="cprog">Start to Level Up</button></div>';
 
       const makeLangCard = (k, metaObj) => {
@@ -8778,7 +8803,7 @@
         return '<div class="card lang-card gvp-course-card" data-track="' + esc(trk) + '"><div class="gvp-img-wrap"><img src="' + esc(metaObj.img) + '" alt="' + esc(metaObj.title) + '" loading="lazy"></div>' +
           '<div class="dash-head"><span class="lang-ico">' + icons.lang + '</span><h2>' + esc(metaObj.title) + '</h2></div>' +
           '<p>' + esc(metaObj.desc) + '</p>' +
-          progRing(pr.d, pr.t, 'Open · All Levels Ready', trk) +
+          progRing(pr.d, pr.t, pr.d + ' / ' + pr.t + ' Questions', trk) +
           '<button type="button" class="btn" data-lang-card="' + esc(lg.key) + '">Start to Level Up</button></div>';
       };
 
@@ -8794,7 +8819,7 @@
         '<div class="card dash-card gvp-course-card" data-track="dsa"><div class="gvp-img-wrap"><img src="' + esc(dsaMeta.img) + '" alt="' + esc(dsaMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.dsa + '</span><h2>' + esc(dsaMeta.title) + '</h2></div>' +
         '<p>' + esc(dsaMeta.desc) + '</p>' +
-        progRing(0, 8, 'Open · 8 Modules Ready', 'dsa') +
+        progRing(dsaDone, 18, dsaDone + ' / 18 Questions', 'dsa') +
         '<button type="button" class="btn" id="dsa-open">Start to Level Up</button></div>';
 
       const sqlCourseCardHtml =
@@ -8802,7 +8827,7 @@
         '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
         '<p>' + esc(sqlMeta.desc) + '</p>' +
-        progRing(sqlDone, 210, 'Open · 9 Levels Ready', 'sql') +
+        progRing(sqlDone, 72, sqlDone + ' / 72 Questions', 'sql') +
         '<button type="button" class="btn" id="home-sql-open">Start to Level Up</button></div>';
 
       return [
@@ -10682,19 +10707,6 @@
       const p = P[c];
       if (p.done[l] != null) return "Completed";
       if (p.att && p.att.l === l) return "In Progress";
-      return "Unlocked";
-    }
-    function rLevels() {
-      const c = LVC, cat = CATS[c];
-      const qs = Array.isArray(cat.qs) ? cat.qs : [];
-      const trackOk = isTrackUnlocked(c);
-      const backLabel = cat.langKey ? ("← " + (cat.langTitle === "C++" ? "C++" : cat.langTitle[0] + cat.langTitle.slice(1).toLowerCase())) : "← C Programming";
-      const codeLibMap = (P && P._codeLib && typeof P._codeLib === "object") ? P._codeLib : {};
-      const langKey = cat.lang || "c";
-      const pTr = (P && P[c]) || { done: {}, scores: {} };
-      let h = topbar('<span>' + esc(cat.title || cat.name) + '</span>') + '<div class="wrap gvp-fade-in"><div class="apt-head"><button type="button" class="btn o" id="bk-cp">' + esc(backLabel) + '</button><button type="button" class="btn o" id="bk">← Home</button></div>';
-      h += '<h2 style="margin-bottom:4px">' + esc(cat.title || cat.name) + '</h2><p style="color:var(--mu);margin:0 0 12px"><b>Topics:</b> ' + esc(cat.topic || cat.desc) + ' · All ' + qs.length + ' questions unlocked</p>';
-      if (cat.dialectNote) h += '<div class="mob-banner" style="margin-bottom:12px">' + esc(cat.dialectNote) + '</div>';
       $("bk-cp").onclick = () => { if (cat.langKey) { LANG_CUR = cat.langKey; go("lang"); } else go("cprog"); };
       $("bk").onclick = () => go("home");
       app.querySelectorAll("[data-q-open]").forEach(b => b.onclick = () => {
@@ -12700,6 +12712,7 @@
             '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Manage @bitsathy.ac.in Google Sign-In access, soft-delete accounts, or migrate legacy progress non-destructively.</p>' +
             studentCardHtml +
             '</div>' +
+            '<div class="card" id="adm-analytics-card" style="margin-top:14px"><h2>Portal Usage &amp; Track Participation</h2><div id="adm-analytics-body" style="color:var(--mu);font-size:13px">Loading portal analytics...</div></div>' +
             '<div class="card" style="margin-top:14px"><h2>One-Time Legacy Progress Migration (Non-Destructive)</h2>' +
             '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Merge progress, course completions, SQL Lab records, DSA submissions, and Code Library from a legacy key/email/UID into the verified <b>@bitsathy.ac.in</b> Firebase UID without overwriting or deleting newer records.</p>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -12930,6 +12943,27 @@
             $("adm-pw-err").textContent = "Unable to reach WS Portal server.";
           }
         };
+        if ($("adm-analytics-body")) {
+          fetch("/api/admin/analytics", { credentials: "same-origin", headers: admHeaders() })
+            .then(r => r.json().catch(() => ({})))
+            .then(d => {
+              const el = $("adm-analytics-body");
+              if (!el || !d || !d.ok || !d.summary) return;
+              const sm = d.summary;
+              const tp = sm.trackParticipation || {};
+              el.innerHTML =
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px">' +
+                '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Registered Students</div><b style="font-size:18px">' + Number(sm.totalRegisteredStudents || 0) + '</b></div>' +
+                '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Active (7 Days)</div><b style="font-size:18px;color:var(--ok)">' + Number(sm.activeStudents7d || 0) + '</b></div>' +
+                '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Inactive</div><b style="font-size:18px">' + Number(sm.inactiveStudents || 0) + '</b></div>' +
+                '<div class="tc"><div style="font-size:11.5px;color:var(--mu)">Total Completed Qs</div><b style="font-size:18px;color:var(--lav-tx)">' + Number(sm.totalCompletedQuestions || 0) + '</b></div>' +
+                '</div>' +
+                '<div style="font-size:12.5px;color:var(--mu)">Track Participation: ' +
+                Object.keys(tp).map(k => '<b>' + esc(k) + '</b>: ' + Number(tp[k] || 0)).join(' · ') +
+                '</div>';
+            })
+            .catch(() => { });
+        }
         app.querySelectorAll("[data-adm-set]").forEach(btn => btn.onclick = async () => {
           const key = btn.dataset.admSet;
           const curVal = key === "strictPrerequisitesEnabled" ? (PORTAL_SETTINGS.strictPrerequisitesEnabled !== false) : !!PORTAL_SETTINGS[key];
