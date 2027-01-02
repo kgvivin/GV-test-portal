@@ -1,7 +1,12 @@
 const zlib = require('zlib');
 const https = require('https');
+const crypto = require('crypto');
 const { getAuthSession, checkAdminAuth, readEnvSetting } = require('./auth-backend');
 const db = require('./central-db');
+const {
+  extractPdfPagesLocal,
+  smartExtractAndClassify
+} = require('./smart-pdf-extractor');
 
 function readBodyBuffer(req, maxBytes = 6 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
@@ -681,7 +686,7 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
     }
   }
 
-  // 5. Custom Admin Questions CRUD + PDF Question Import (with optional OCR)
+  // 5. Custom Admin Questions CRUD + Smart Mixed-Subject PDF Question Import, Review & History
   if (req.method === 'GET' && pathname === '/api/questions/custom') {
     const sess = await getAuthSession(req);
     const adm = await checkAdminAuth(req);
@@ -691,7 +696,19 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
     }
     const course = reqUrl.searchParams.get('course') || '';
     const items = await db.listCustomQuestions(course);
-    sendJson(res, 200, { ok: true, questions: items });
+    const outItems = adm
+      ? items
+      : items.map((q) => {
+          const clone = Object.assign({}, q);
+          delete clone.correctAnswer;
+          delete clone.correctIndex;
+          delete clone.answerIndex;
+          delete clone.answer;
+          delete clone.hiddenTests;
+          delete clone.explanation;
+          return clone;
+        });
+    sendJson(res, 200, { ok: true, questions: outItems });
     return true;
   }
 
@@ -739,6 +756,165 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
     }
   }
 
+  if (req.method === 'GET' && pathname === '/api/admin/pdf-import/history') {
+    if (!(await checkAdminAuth(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const list = await db.getPortalMeta('ws_pdf_imports_v1', []);
+    const safeList = (Array.isArray(list) ? list : []).map(b => ({
+      batchId: b.batchId,
+      fileName: b.fileName,
+      uploadedAt: b.uploadedAt,
+      pageCount: b.pageCount || 1,
+      extractionMethod: b.extractionMethod || 'pdf-text-layer',
+      extractionStatus: b.extractionStatus || 'Completed',
+      importStatus: b.importStatus || 'Pending Review',
+      totalDetected: Number((b.counts && b.counts.totalDetected) || 0),
+      validCount: Number((b.counts && b.counts.validCount) || 0),
+      importedCount: Number(b.importedCount || 0),
+      skippedCount: Number(b.skippedCount || 0),
+      duplicateCount: Number((b.counts && b.counts.duplicateCount) || 0),
+      failedCount: Number(b.failedCount || 0),
+      summaryBySubject: b.summaryBySubject || {}
+    }));
+    sendJson(res, 200, { ok: true, history: safeList });
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/pdf-import/batch') {
+    if (!(await checkAdminAuth(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    const batchId = String(reqUrl.searchParams.get('id') || '').trim();
+    const list = await db.getPortalMeta('ws_pdf_imports_v1', []);
+    const batch = (Array.isArray(list) ? list : []).find(b => b.batchId === batchId);
+    if (!batch) {
+      sendJson(res, 404, { ok: false, err: 'Import batch not found.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, batch });
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/pdf-import/approve') {
+    if (!(await checkAdminAuth(req))) {
+      sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
+      return true;
+    }
+    try {
+      const body = await readJsonBody(req, 2 * 1024 * 1024);
+      const batchId = String(body.batchId || '').trim();
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (!rawItems.length) {
+        sendJson(res, 400, { ok: false, err: 'Select at least one reviewed question to publish.' });
+        return true;
+      }
+
+      const existingCustom = await db.listCustomQuestions();
+      const savedList = [];
+      const skippedDuplicates = [];
+      const failedItems = [];
+      const existingIds = new Set(existingCustom.map(q => q.id));
+
+      for (const rawQ of rawItems.slice(0, 120)) {
+        if (!rawQ) continue;
+        const title = String(rawQ.title || '').trim();
+        const desc = String(rawQ.description || '').trim();
+        const course = String(rawQ.course || 'c').trim().toLowerCase();
+        if (!title || !desc) {
+          failedItems.push({ title: title || 'Untitled', reason: 'Missing title or question description.' });
+          continue;
+        }
+        const isDupFlag = rawQ.reviewStatus === 'duplicate' && !rawQ.allowDuplicate;
+        if (isDupFlag) {
+          skippedDuplicates.push({ title: title || 'Untitled', course, reason: rawQ.statusReason || 'Skipped duplicate question.' });
+          continue;
+        }
+        if (course === 'unclassified') {
+          failedItems.push({ title, reason: 'Assign a valid subject category before publishing.' });
+          continue;
+        }
+        let qId = String(rawQ.id || ('cq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)));
+        while (existingIds.has(qId)) {
+          qId = 'cq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        }
+        existingIds.add(qId);
+        const options = Array.isArray(rawQ.options) ? rawQ.options.map(String).filter(Boolean) : [];
+        const saved = await db.upsertCustomQuestion({
+          id: qId,
+          course,
+          level: Math.max(1, Number(rawQ.level || 1) || 1),
+          setNum: Math.max(1, Number(rawQ.setNum || 1) || 1),
+          title,
+          topic: String(rawQ.topic || '').trim(),
+          difficulty: ['Easy', 'Medium', 'Hard'].includes(rawQ.difficulty) ? rawQ.difficulty : 'Easy',
+          questionType: rawQ.questionType || (options.length >= 2 ? 'mcq' : 'coding'),
+          description: desc,
+          options,
+          correctAnswer: String(rawQ.correctAnswer || ''),
+          correctIndex: rawQ.correctIndex != null ? Number(rawQ.correctIndex) : null,
+          explanation: String(rawQ.explanation || ''),
+          inputFormat: String(rawQ.inputFormat || ''),
+          outputFormat: String(rawQ.outputFormat || ''),
+          constraints: String(rawQ.constraints || ''),
+          sampleInput: String(rawQ.sampleInput || ''),
+          expectedOutput: String(rawQ.expectedOutput || ''),
+          hiddenTests: (rawQ.sampleInput && rawQ.expectedOutput) ? [{ input: String(rawQ.sampleInput), output: String(rawQ.expectedOutput) }] : (Array.isArray(rawQ.hiddenTests) ? rawQ.hiddenTests : []),
+          sourcePdf: String(rawQ.sourcePdf || body.fileName || ''),
+          sourcePage: Number(rawQ.sourcePage || 1),
+          sourcePageEnd: Number(rawQ.sourcePageEnd || rawQ.sourcePage || 1),
+          importBatchId: batchId || null,
+          importedAt: Date.now()
+        });
+        savedList.push(saved);
+      }
+
+      // Update Import History record non-destructively
+      const histList = await db.getPortalMeta('ws_pdf_imports_v1', []);
+      let updatedRecord = null;
+      if (Array.isArray(histList) && batchId) {
+        const idx = histList.findIndex(b => b.batchId === batchId);
+        if (idx >= 0) {
+          const rec = histList[idx];
+          const totalDet = Number((rec.counts && rec.counts.totalDetected) || rawItems.length);
+          rec.importedCount = Number(rec.importedCount || 0) + savedList.length;
+          rec.skippedCount = Math.max(0, totalDet - rec.importedCount - failedItems.length);
+          rec.failedCount = failedItems.length;
+          rec.importStatus = savedList.length > 0
+            ? (rec.importedCount >= totalDet ? 'Approved & Published' : 'Partially Approved')
+            : 'No Items Published';
+          rec.approvedAt = Date.now();
+          updatedRecord = rec;
+          await db.setPortalMeta('ws_pdf_imports_v1', histList);
+        }
+      }
+
+      if (typeof db.appendAccessAuditLog === 'function') {
+        await db.appendAccessAuditLog({
+          eventType: 'ADMIN_PDF_IMPORT_APPROVE',
+          targetEmail: 'admin',
+          actor: 'admin',
+          detail: { batchId, savedCount: savedList.length, skippedDuplicates: skippedDuplicates.length, failedCount: failedItems.length }
+        }).catch(() => { });
+      }
+
+      const allItems = await db.listCustomQuestions();
+      sendJson(res, 200, {
+        ok: true,
+        savedCount: savedList.length,
+        skippedDuplicates,
+        failedItems,
+        questions: allItems,
+        importRecord: updatedRecord
+      });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, err: e.message || 'Unable to approve imported questions.' });
+    }
+    return true;
+  }
+
   if (req.method === 'POST' && pathname === '/api/admin/pdf-import') {
     if (!(await checkAdminAuth(req))) {
       sendJson(res, 401, { ok: false, err: 'Admin authentication required.' });
@@ -746,25 +922,33 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
     }
     try {
       const body = await readJsonBody(req, 6 * 1024 * 1024);
-      const defaultCourse = String(body.course || 'c').toLowerCase();
+      const defaultCourse = String(body.course || body.defaultCourse || 'auto').toLowerCase();
       const defaultLevel = Number(body.level || 1) || 1;
+      const fileName = String(body.fileName || (body.pdfBase64 ? 'uploaded-questions.pdf' : 'pasted-questions.txt')).trim().slice(0, 140);
       let rawText = String(body.rawText || '').trim();
+      let pages = [];
       let extractionMethod = 'manual-text';
+      let pdfSha256 = '';
 
       if (!rawText && body.pdfBase64) {
         const b64 = String(body.pdfBase64).replace(/^data:application\/pdf;base64,/i, '');
         const buf = Buffer.from(b64, 'base64');
-        rawText = extractPdfTextLocal(buf);
+        pdfSha256 = crypto.createHash('sha256').update(buf).digest('hex');
+        pages = extractPdfPagesLocal(buf);
+        rawText = pages.map(p => p.text).filter(Boolean).join('\n\n').trim();
         extractionMethod = 'pdf-text-layer';
-        if (rawText.length < 40) {
+        if (rawText.length < 25) {
           const ocr = await callExternalOcrIfConfigured(b64);
           if (ocr.used && ocr.text) {
             rawText = ocr.text;
+            pages = [{ pageNumber: 1, text: rawText }];
             extractionMethod = 'external-ocr';
           } else {
             sendJson(res, 200, {
               ok: false,
               needsOcr: true,
+              fileName,
+              pageCount: pages.length || 1,
               extractionMethod,
               rawText,
               questions: [],
@@ -782,12 +966,61 @@ async function handleWsFeaturesRoute(req, reqUrl, res, sendJson) {
         return true;
       }
 
-      const questions = structureQuestionsFromText(rawText, defaultCourse, defaultLevel);
+      const existingCustom = await db.listCustomQuestions().catch(() => []);
+      const extracted = smartExtractAndClassify({
+        pages: pages.length ? pages : [{ pageNumber: 1, text: rawText }],
+        rawText,
+        defaultCourse,
+        defaultLevel,
+        existingCustomQuestions: existingCustom
+      });
+
+      const batchId = 'pdf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const questionsWithMeta = extracted.items.map(it => Object.assign({}, it, { sourcePdf: fileName, importBatchId: batchId }));
+
+      const batchRecord = {
+        batchId,
+        fileName,
+        pdfSha256,
+        uploadedAt: Date.now(),
+        pageCount: extracted.pageCount,
+        extractionMethod,
+        extractionStatus: 'Completed',
+        importStatus: 'Pending Review',
+        importedCount: 0,
+        skippedCount: 0,
+        failedCount: 0,
+        counts: extracted.counts,
+        summaryBySubject: extracted.summaryBySubject,
+        strippedNotes: extracted.strippedNotes.slice(0, 30),
+        items: questionsWithMeta
+      };
+
+      const prevHistory = await db.getPortalMeta('ws_pdf_imports_v1', []);
+      const nextHistory = [batchRecord].concat(Array.isArray(prevHistory) ? prevHistory : []).slice(0, 40);
+      await db.setPortalMeta('ws_pdf_imports_v1', nextHistory);
+
       sendJson(res, 200, {
         ok: true,
+        batchId,
+        fileName,
+        pageCount: extracted.pageCount,
         extractionMethod,
-        rawTextPreview: rawText.slice(0, 3000),
-        questions
+        extractionStatus: 'Completed',
+        rawTextPreview: (extracted.combinedText || rawText).slice(0, 4000),
+        counts: extracted.counts,
+        summaryBySubject: extracted.summaryBySubject,
+        strippedNotes: extracted.strippedNotes.slice(0, 30),
+        questions: questionsWithMeta,
+        importRecord: {
+          batchId,
+          fileName,
+          uploadedAt: batchRecord.uploadedAt,
+          pageCount: batchRecord.pageCount,
+          extractionStatus: batchRecord.extractionStatus,
+          importStatus: batchRecord.importStatus,
+          counts: batchRecord.counts
+        }
       });
     } catch (e) {
       sendJson(res, 400, { ok: false, err: e.message || 'Unable to parse PDF file.' });

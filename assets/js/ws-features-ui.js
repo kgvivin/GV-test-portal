@@ -20,6 +20,11 @@
   function setSoundEnabled(on) {
     try {
       localStorage.setItem(SOUND_KEY, on ? '1' : '0');
+      var raw = localStorage.getItem(UI_PREFS_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      parsed = (parsed && typeof parsed === 'object') ? parsed : {};
+      parsed.soundEffects = !!on;
+      localStorage.setItem(UI_PREFS_KEY, JSON.stringify(parsed));
     } catch (_) { }
   }
 
@@ -44,6 +49,7 @@
   var DEFAULT_UI_PREFS = {
     animations: true,
     soundEffects: true,
+    notificationsEnabled: true,
     notificationSounds: true,
     bgmEnabled: true,
     welcomeMessage: true,
@@ -112,6 +118,8 @@
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.toggle('ws-no-anim', p.animations === false);
       document.body.classList.toggle('ws-reduce-motion', p.reducedMotion === true);
+      document.body.classList.toggle('ws-no-vfx', p.visualEffects === false);
+      document.body.classList.toggle('ws-no-notif', p.notificationsEnabled === false);
     }
     return p;
   }
@@ -241,6 +249,14 @@
     fbLoaded: false,
     customQuestions: [],
     pdfImportItems: [],
+    pdfBatchId: '',
+    pdfFileName: '',
+    pdfPageCount: 0,
+    pdfSummaryBySubject: null,
+    pdfCounts: null,
+    pdfActiveFilter: 'all',
+    pdfImportHistory: [],
+    pdfSubTab: 'upload',
     pdfRawPreview: '',
     pdfMsg: '',
     annAdminItems: [],
@@ -468,10 +484,11 @@
     refreshNotificationsAndAnnouncements(ctx.authFetch).then(function () {
       var badge = document.getElementById('ws-bell-badge');
       var bellBtnEl = document.getElementById('ws-bell-btn');
+      var allowNotif = loadUiPrefs().notificationsEnabled !== false;
       var prevBellCount = Number(uiState._lastBellUnread || 0);
       uiState._lastBellUnread = Number(uiState.unreadCount || 0);
       if (bellBtnEl) {
-        if (uiState.unreadCount > 0) {
+        if (allowNotif && uiState.unreadCount > 0) {
           if (!badge) {
             badge = document.createElement('span');
             badge.className = 'ws-badge';
@@ -798,38 +815,93 @@
         { key: 'python', name: 'Python', total: 75, keys: ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
         { key: 'java', name: 'Java', total: 62, keys: ['jv1', 'jv2', 'jv3', 'jv4', 'jv5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
         { key: 'cpp', name: 'C++', total: 57, keys: ['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
-        { key: 'sql', name: 'SQL', total: 72, keys: [], tierNames: ['Level 1'] },
+        { key: 'sql', name: 'SQL', total: Number(ctx.sqlTotalCount || 82), keys: [], tierNames: ['Level 1'] },
         { key: 'dsa', name: 'DSA', total: 18, keys: [], tierNames: ['Level 1'] }
       ];
       var cl = (P._codeLib && typeof P._codeLib === 'object') ? P._codeLib : {};
-      var totalCompleted = 0, totalCorrect = 0, totalIncorrect = 0;
+      var totalQAll = 0, totalCompleted = 0, totalCorrect = 0, totalIncorrect = 0;
       var tracks = trackSpecs.map(function (sp) {
-        var comp = 0, cor = 0, inc = 0, hiLv = 0;
+        var comp = 0, cor = 0, inc = 0, hiLv = 0, lvList = [], trTot = 0;
         if (sp.key === 'sql') {
-          comp = Math.min(sp.total, Number(ctx.sqlPassedCount || 0));
+          trTot = sp.total;
+          var sqlData = ctx.sqlLabData && Array.isArray(ctx.sqlLabData.levels) ? ctx.sqlLabData.levels : [];
+          if (sqlData.length) {
+            var sqlSolved = {};
+            var curQ = 1;
+            trTot = 0;
+            sqlData.forEach(function (lv) {
+              var lvTot = 0, lvDone = 0;
+              var setsOut = (lv.sets || []).map(function (st) {
+                var stQs = Array.isArray(st.questions) ? st.questions : [];
+                var stDone = 0;
+                stQs.forEach(function (sq) {
+                  if (sq && sq.passed) {
+                    stDone++;
+                    sqlSolved[sq.id] = true;
+                  }
+                });
+                lvTot += stQs.length;
+                lvDone += stDone;
+                return {
+                  setNumber: Number(st.setNumber || 1),
+                  title: st.title || ('Set ' + st.setNumber),
+                  totalQuestions: stQs.length,
+                  completedQuestions: stDone,
+                  pendingQuestions: Math.max(0, stQs.length - stDone),
+                  completionPct: stQs.length > 0 ? Math.round((stDone / stQs.length) * 1000) / 10 : 0
+                };
+              });
+              var stQ = curQ, enQ = lvTot > 0 ? (curQ + lvTot - 1) : curQ;
+              if (lvTot > 0) curQ += lvTot;
+              trTot += lvTot;
+              if (lvDone > 0) hiLv = Math.max(hiLv, Number(lv.level || 1));
+              lvList.push({
+                levelNum: Number(lv.level || 1),
+                catKey: 'sql' + Number(lv.level || 1),
+                title: lv.title || ('SQL Level ' + lv.level),
+                topic: lv.topic || lv.subtitle || '',
+                qRange: lvTot > 0 ? ('Q' + stQ + '–Q' + enQ) : '—',
+                totalQuestions: lvTot,
+                completedQuestions: lvDone,
+                pendingQuestions: Math.max(0, lvTot - lvDone),
+                completionPct: lvTot > 0 ? Math.round((lvDone / lvTot) * 1000) / 10 : 0,
+                sets: setsOut
+              });
+            });
+            comp = Math.min(trTot, Object.keys(sqlSolved).length);
+          } else {
+            comp = Math.min(sp.total, Number(ctx.sqlPassedCount || 0));
+          }
           cor = comp;
         } else if (sp.key === 'dsa') {
+          trTot = sp.total;
           comp = Math.min(sp.total, Number(ctx.dsaSolvedCount || 0));
           cor = comp;
         } else {
           var solved = {};
-          sp.keys.forEach(function (k) {
-            var qs = (CATS[k] && Array.isArray(CATS[k].qs)) ? CATS[k].qs : [];
+          var cursorQ = 1;
+          sp.keys.forEach(function (k, ki) {
+            var qs = (CATS[k] && Array.isArray(CATS[k].qs)) ? CATS[k].qs.filter(Boolean) : [];
+            var lvTotal = qs.length;
+            var lvSolved = {};
             var dm = (P[k] && P[k].done) || {};
-            var lvN = Number((k.match(/\d+/) || [1])[0]);
+            var lvN = Number((k.match(/\d+/) || [ki + 1])[0]);
             Object.keys(dm).forEach(function (sk) {
               if (Number(dm[sk]) >= 90) {
                 hiLv = Math.max(hiLv, lvN);
                 var sn = Number(sk);
-                if (isFinite(sn)) {
-                  solved[k + '_q_' + (sn * 2 - 2)] = true;
-                  if ((sn * 2 - 1) < qs.length) solved[k + '_q_' + (sn * 2 - 1)] = true;
+                if (isFinite(sn) && sn >= 1) {
+                  var i0 = sn * 2 - 2, i1 = sn * 2 - 1;
+                  if (i0 >= 0 && i0 < lvTotal) { solved[k + '_q_' + i0] = true; lvSolved[k + '_q_' + i0] = true; }
+                  if (i1 >= 0 && i1 < lvTotal) { solved[k + '_q_' + i1] = true; lvSolved[k + '_q_' + i1] = true; }
                 }
               }
             });
             Object.keys(cl).forEach(function (ck) {
               if (ck.indexOf(sp.key + ':' + k + '_q_') === 0 && cl[ck] && cl[ck].completionStatus === 'Completed') {
-                solved[ck.split(':')[1]] = true;
+                var qKey = ck.split(':')[1];
+                solved[qKey] = true;
+                lvSolved[qKey] = true;
                 hiLv = Math.max(hiLv, lvN);
               }
             });
@@ -838,30 +910,52 @@
                 if (h && (h.status === 'PASS' || h.elig || Number(h.score || 0) >= 90)) cor++; else inc++;
               });
             }
+            var lvComp = Math.min(lvTotal, Object.keys(lvSolved).length);
+            var stQ = cursorQ, enQ = lvTotal > 0 ? (cursorQ + lvTotal - 1) : cursorQ;
+            if (lvTotal > 0) cursorQ += lvTotal;
+            trTot += lvTotal;
+            var catDef = CATS[k] || {};
+            var rawN = k === 'c3b' ? '3B' : String((k.match(/\d+/) || [ki + 1])[0]);
+            lvList.push({
+              levelNum: k === 'c3b' ? 3.5 : lvN,
+              catKey: k,
+              title: catDef.title || catDef.name || (sp.name + ' Level ' + rawN),
+              topic: catDef.topic || catDef.desc || '',
+              hidden: !!catDef.hidden,
+              qRange: lvTotal > 0 ? ('Q' + stQ + '–Q' + enQ) : '—',
+              totalQuestions: lvTotal,
+              completedQuestions: lvComp,
+              pendingQuestions: Math.max(0, lvTotal - lvComp),
+              completionPct: lvTotal > 0 ? Math.round((lvComp / lvTotal) * 1000) / 10 : 0
+            });
           });
-          comp = Math.min(sp.total, Object.keys(solved).length);
+          if (!trTot) trTot = sp.total;
+          comp = Math.min(trTot, Object.keys(solved).length);
           cor = Math.max(cor, comp);
         }
-        var pct = sp.total > 0 ? Math.round((comp / sp.total) * 1000) / 10 : 0;
+        var effTot = trTot || sp.total;
+        var pct = effTot > 0 ? Math.round((comp / effTot) * 1000) / 10 : 0;
         var tierIdx = pct >= 90 ? 4 : pct >= 65 ? 3 : pct >= 35 ? 2 : pct > 0 ? 1 : 0;
         var curLv = (sp.key === 'sql' || sp.key === 'dsa') ? ('Level ' + Math.max(1, hiLv || 1)) : sp.tierNames[tierIdx];
+        totalQAll += effTot;
         totalCompleted += comp;
         totalCorrect += cor;
         totalIncorrect += inc;
         return {
-          key: sp.key, name: sp.name, totalQuestions: sp.total, completedQuestions: comp,
-          pendingQuestions: Math.max(0, sp.total - comp), attemptedQuestions: comp,
+          key: sp.key, name: sp.name, totalQuestions: effTot, completedQuestions: comp,
+          pendingQuestions: Math.max(0, effTot - comp), attemptedQuestions: comp,
           correctSubmissions: cor, incorrectSubmissions: inc,
           completionPct: pct, accuracyPct: (cor + inc) > 0 ? Math.round((cor / (cor + inc)) * 1000) / 10 : (comp > 0 ? 100 : 0),
-          currentLevel: curLv, highestCompletedLevel: hiLv
+          currentLevel: curLv, highestCompletedLevel: hiLv, levels: lvList
         };
       });
       var sorted = tracks.slice().sort(function (a, b) { return b.completionPct - a.completionPct; });
+      var grandTot = totalQAll || 479;
       return {
-        totalQuestions: 469,
+        totalQuestions: grandTot,
         totalCompleted: totalCompleted,
-        totalPending: Math.max(0, 469 - totalCompleted),
-        overallPct: Math.round((totalCompleted / 469) * 1000) / 10,
+        totalPending: Math.max(0, grandTot - totalCompleted),
+        overallPct: grandTot > 0 ? Math.round((totalCompleted / grandTot) * 1000) / 10 : 0,
         successRatePct: (totalCorrect + totalIncorrect) > 0 ? Math.round((totalCorrect / (totalCorrect + totalIncorrect)) * 1000) / 10 : (totalCompleted > 0 ? 100 : 0),
         improvementPct: 0,
         learningStreakDays: totalCompleted > 0 ? 1 : 0,
@@ -928,7 +1022,7 @@
         '<div class="card gvp-panel" style="margin-bottom:16px">' +
         '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:10px">' +
         '<div><h2 style="margin:0 0 6px">My Verified Learning Progress</h2>' +
-        '<p style="margin:0;color:var(--mu);font-size:13.5px">Live verified counts across all 6 programming tracks (469 total questions) for <b>' + esc(ctx.userName || ctx.userEmail || 'Student') + '</b>.</p></div>' +
+        '<p style="margin:0;color:var(--mu);font-size:13.5px">Live verified counts across all 6 programming tracks (' + Number(an.totalQuestions || 479) + ' total questions) for <b>' + esc(ctx.userName || ctx.userEmail || 'Student') + '</b>.</p></div>' +
         '<button type="button" class="btn o" id="mp-cert-btn">Export Progress Certificate</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:14px">' +
@@ -956,6 +1050,44 @@
             '</div>';
         }).join('') +
         '</div>' +
+
+        '<div class="card" style="margin-top:16px" id="mp-levelwise-section">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+        '<div><h3 style="margin:0">Level-Wise Progress Breakdown</h3><p style="margin:4px 0 0;font-size:12.5px;color:var(--mu)">Actual question ranges, completed/pending counts, and progress bars for every level (and SQL sets).</p></div>' +
+        '</div>' +
+        '<div style="display:grid;gap:14px">' +
+        an.tracks.filter(function (t) { return Array.isArray(t.levels) && t.levels.length; }).map(function (t) {
+          var lvs = t.levels || [];
+          return '<div class="tc" id="mp-lv-track-' + esc(t.key) + '" style="padding:14px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag Unlocked" style="margin:0;font-weight:800">' + esc(trackIcons[t.key] || t.name) + '</span><b style="font-size:15px">' + esc(t.name === 'C' ? 'C Programming' : t.name) + ' (' + lvs.length + ' Levels · ' + t.totalQuestions + ' Questions)</b></div>' +
+            '<span style="font-size:12.5px;font-weight:700;color:var(--lav-tx)">' + t.completedQuestions + ' / ' + t.totalQuestions + ' Completed (' + t.completionPct + '%) · Pending: ' + t.pendingQuestions + '</span>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">' +
+            lvs.map(function (lv) {
+              var setsHtml = (Array.isArray(lv.sets) && lv.sets.length)
+                ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + lv.sets.map(function (st) {
+                  return '<span class="tag ' + (st.completedQuestions >= st.totalQuestions && st.totalQuestions > 0 ? 'Completed' : 'Unlocked') + '" style="margin:0;font-size:11px">Set ' + st.setNumber + ': ' + st.completedQuestions + '/' + st.totalQuestions + ' (' + st.completionPct + '%)</span>';
+                }).join('') + '</div>'
+                : '';
+              return '<div style="background:var(--c2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">' +
+                '<b style="font-size:13px">' + esc(lv.title) + '</b>' +
+                '<span class="tag Unlocked" style="margin:0;font-size:11px">' + esc(lv.qRange || '') + '</span>' +
+                '</div>' +
+                (lv.topic ? '<div style="font-size:11.5px;color:var(--mu);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + esc(lv.topic) + '">' + esc(lv.topic) + '</div>' : '') +
+                '<div class="gvp-prog-bar" style="margin-bottom:6px" aria-hidden="true"><div class="gvp-prog-fill" style="width:' + Math.min(100, lv.completionPct || 0) + '%;transition:width .4s ease"></div></div>' +
+                '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--mu)">' +
+                '<span>Done: <b>' + lv.completedQuestions + '/' + lv.totalQuestions + '</b></span>' +
+                '<span>Pending: <b>' + lv.pendingQuestions + '</b></span>' +
+                '<b style="color:var(--lav-tx)">' + lv.completionPct + '%</b>' +
+                '</div>' +
+                setsHtml +
+                '</div>';
+            }).join('') +
+            '</div></div>';
+        }).join('') +
+        '</div></div>' +
 
         '<div class="card" style="margin-top:16px">' +
         '<h3 style="margin:0 0 12px">Performance Analytics (Daily · Weekly · Monthly)</h3>' +
@@ -1100,22 +1232,83 @@
     }
 
     if (tabName === 'questions') {
-      var impHtml = (uiState.pdfImportItems || []).length
-        ? '<div class="card" style="margin-top:12px;border-color:var(--lav-bd)">' +
+      var subjOrder = [
+        { k: 'c', lbl: 'C Programming' },
+        { k: 'cpp', lbl: 'C++' },
+        { k: 'python', lbl: 'Python' },
+        { k: 'java', lbl: 'Java' },
+        { k: 'sql', lbl: 'SQL' },
+        { k: 'linux', lbl: 'Linux' },
+        { k: 'dsa', lbl: 'DSA' },
+        { k: 'dbms', lbl: 'DBMS' },
+        { k: 'aptitude', lbl: 'Aptitude' },
+        { k: 'unclassified', lbl: 'Other / Unclassified' }
+      ];
+      var subTab = uiState.pdfSubTab || 'upload';
+      var activeFilter = uiState.pdfActiveFilter || 'all';
+      var allItems = uiState.pdfImportItems || [];
+      var counts = uiState.pdfCounts || {};
+      var summary = uiState.pdfSummaryBySubject || {};
+
+      var filteredList = allItems.filter(function (q) {
+        if (activeFilter === 'all') return true;
+        if (activeFilter === 'flagged') return q.reviewStatus !== 'valid';
+        return q.course === activeFilter;
+      });
+
+      var summaryHtml = Object.keys(summary).length
+        ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' +
+          '<button type="button" class="adm-tab' + (activeFilter === 'all' ? ' on' : '') + '" data-pdf-filter="all">All (' + allItems.length + ')</button>' +
+          subjOrder.map(function (s) {
+            var st = summary[s.k] || { total: 0, valid: 0, duplicate: 0, incomplete: 0, unclassified: 0 };
+            if (!st.total) return '';
+            return '<button type="button" class="adm-tab' + (activeFilter === s.k ? ' on' : '') + '" data-pdf-filter="' + esc(s.k) + '">' + esc(s.lbl) + ' (' + st.valid + ' valid / ' + st.total + ')</button>';
+          }).join('') +
+          '<button type="button" class="adm-tab' + (activeFilter === 'flagged' ? ' on' : '') + '" data-pdf-filter="flagged">Flagged / Review (' + allItems.filter(function (x) { return x.reviewStatus !== 'valid'; }).length + ')</button>' +
+          '</div>'
+        : '';
+
+      var impHtml = allItems.length
+        ? '<div class="card" style="margin-top:12px;border-color:var(--lav-bd)" id="adm-pdf-review-box">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<h3 style="margin:0">Review Extracted Questions Before Publishing (' + uiState.pdfImportItems.length + ')</h3>' +
-          '<button type="button" class="btn" id="adm-pdf-publish">Publish Checked Questions to Question Bank</button>' +
+          '<div><h3 style="margin:0">Admin Extraction Review Dashboard (' + allItems.length + ' Detected · ' + Number(counts.validCount || 0) + ' Valid · ' + Number(counts.duplicateCount || 0) + ' Duplicates · ' + Number(counts.incompleteCount || 0) + ' Incomplete · ' + Number(counts.unclassifiedCount || 0) + ' Unclassified)</h3>' +
+          (uiState.pdfFileName ? '<div style="font-size:12px;color:var(--mu);margin-top:4px">File: <b>' + esc(uiState.pdfFileName) + '</b> · Pages: <b>' + Number(uiState.pdfPageCount || 1) + '</b> · Upload &amp; Extraction: <b>Completed</b></div>' : '') +
           '</div>' +
-          uiState.pdfImportItems.map(function (q, idx) {
-            return '<div class="tc" style="margin-top:10px">' +
-              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
-              '<input type="checkbox" checked data-pdf-chk="' + idx + '"> <b>Question #' + (idx + 1) + '</b>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="btn o" id="adm-pdf-select-valid">Select All Valid</button>' +
+          '<button type="button" class="btn" id="adm-pdf-publish">Approve &amp; Publish Checked</button>' +
+          '</div></div>' +
+          summaryHtml +
+          filteredList.map(function (q) {
+            var idx = allItems.indexOf(q);
+            var isDup = q.reviewStatus === 'duplicate';
+            var isValid = q.reviewStatus === 'valid';
+            var badgeCls = isValid ? 'Completed' : (isDup ? 'InProgress' : 'Locked');
+            var optsTxt = Array.isArray(q.options) ? q.options.join(' | ') : '';
+            var defaultChk = isValid ? ' checked' : '';
+            return '<div class="tc" style="margin-top:10px;border-left:4px solid ' + (isValid ? 'var(--ok)' : (isDup ? '#f59e0b' : 'var(--bad)')) + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<input type="checkbox"' + defaultChk + ' data-pdf-chk="' + idx + '"> <b>#' + (idx + 1) + ' (Page ' + Number(q.sourcePage || 1) + (q.sourcePageEnd && q.sourcePageEnd !== q.sourcePage ? ('–' + q.sourcePageEnd) : '') + ')</b>' +
+              '<span class="tag ' + badgeCls + '" style="margin:0">' + esc(String(q.reviewStatus || 'valid').toUpperCase()) + '</span>' +
+              (q.needsLevelReview ? '<span class="tag" style="margin:0">Level Needs Review</span>' : '') +
               '</div>' +
+              '<button type="button" class="btn r" style="padding:3px 9px;font-size:11.5px" data-pdf-remove="' + idx + '">Remove</button>' +
+              '</div>' +
+              (q.statusReason ? '<div style="font-size:12px;color:var(--mu);margin-bottom:6px">' + esc(q.statusReason) + '</div>' : '') +
+              (q.duplicateOf ? '<div class="warn" style="margin-bottom:6px;font-size:12px">Duplicate Warning: Similar to existing <b>' + esc(String(q.duplicateOf.course || '').toUpperCase()) + '</b> question "<b>' + esc(q.duplicateOf.title) + '</b>". <label style="margin-left:8px"><input type="checkbox" data-pdf-allowdup="' + idx + '"' + (q.allowDuplicate ? ' checked' : '') + '> Allow separate variation</label></div>' : '') +
               '<div class="pln-row">' +
               '<input data-pdf-fld="title" data-pdf-idx="' + idx + '" value="' + esc(q.title) + '" placeholder="Title">' +
+              '<select data-pdf-fld="course" data-pdf-idx="' + idx + '">' + subjOrder.map(function (s) { return '<option value="' + esc(s.k) + '"' + (q.course === s.k ? ' selected' : '') + '>' + esc(s.lbl) + '</option>'; }).join('') + '</select>' +
+              '<input data-pdf-fld="level" data-pdf-idx="' + idx + '" type="number" min="1" max="10" value="' + Number(q.level || 1) + '" style="max-width:80px" title="Level">' +
               '<select data-pdf-fld="difficulty" data-pdf-idx="' + idx + '"><option value="Easy"' + (q.difficulty === 'Easy' ? ' selected' : '') + '>Easy</option><option value="Medium"' + (q.difficulty === 'Medium' ? ' selected' : '') + '>Medium</option><option value="Hard"' + (q.difficulty === 'Hard' ? ' selected' : '') + '>Hard</option></select>' +
               '</div>' +
-              '<textarea data-pdf-fld="description" data-pdf-idx="' + idx + '" rows="2" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx)">' + esc(q.description) + '</textarea>' +
+              '<textarea data-pdf-fld="description" data-pdf-idx="' + idx + '" rows="3" style="width:100%;margin-top:6px;padding:7px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font-family:monospace">' + esc(q.description) + '</textarea>' +
+              '<div class="pln-row" style="margin-top:6px">' +
+              '<input data-pdf-fld="optionsText" data-pdf-idx="' + idx + '" value="' + esc(optsTxt) + '" placeholder="MCQ Options separated by | (if MCQ)">' +
+              '<input data-pdf-fld="correctAnswer" data-pdf-idx="' + idx + '" value="' + esc(q.correctAnswer || '') + '" placeholder="Correct Answer (optional)">' +
+              '<input data-pdf-fld="explanation" data-pdf-idx="' + idx + '" value="' + esc(q.explanation || '') + '" placeholder="Explanation (optional)">' +
+              '</div>' +
               '<div class="pln-row" style="margin-top:6px">' +
               '<input data-pdf-fld="sampleInput" data-pdf-idx="' + idx + '" value="' + esc(q.sampleInput || '') + '" placeholder="Sample Input">' +
               '<input data-pdf-fld="expectedOutput" data-pdf-idx="' + idx + '" value="' + esc(q.expectedOutput || '') + '" placeholder="Sample Output">' +
@@ -1124,38 +1317,60 @@
           '</div>'
         : '';
 
+      var histHtml = '<div style="margin-top:12px">' +
+        '<h3 style="margin:0 0 8px">PDF Upload &amp; Import History (' + (uiState.pdfImportHistory || []).length + ')</h3>' +
+        ((uiState.pdfImportHistory || []).length
+          ? (uiState.pdfImportHistory || []).map(function (b) {
+            return '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<div><b>' + esc(b.fileName || 'uploaded.pdf') + '</b> · ' + Number(b.pageCount || 1) + ' page(s) · ' + esc(fmtNotifTime(b.uploadedAt)) +
+              '<div style="font-size:12px;color:var(--mu);margin-top:3px">Detected: <b>' + Number(b.totalDetected || 0) + '</b> · Imported: <b>' + Number(b.importedCount || 0) + '</b> · Skipped: <b>' + Number(b.skippedCount || 0) + '</b> · Duplicates: <b>' + Number(b.duplicateCount || 0) + '</b> · Failed: <b>' + Number(b.failedCount || 0) + '</b></div>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;gap:8px"><span class="tag ' + (b.importStatus === 'Approved & Published' ? 'Completed' : 'Unlocked') + '" style="margin:0">' + esc(b.importStatus || 'Pending Review') + '</span>' +
+              '<button type="button" class="btn o gvp-xs-btn" data-pdf-load-batch="' + esc(b.batchId) + '">Inspect Batch</button></div>' +
+              '</div>';
+          }).join('')
+          : '<p style="color:var(--mu);font-size:13px">No PDF import batches uploaded yet.</p>') +
+        '</div>';
+
       var cqHtml = (uiState.customQuestions || []).map(function (q) {
         return '<div class="tc" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div><b>' + esc(q.title) + '</b> <span class="tag Unlocked">' + esc(String(q.course || '').toUpperCase()) + ' L' + Number(q.level || 1) + '</span> <span class="tag">' + esc(q.difficulty || 'Easy') + '</span></div>' +
+          '<div><b>' + esc(q.title) + '</b> <span class="tag Unlocked">' + esc(String(q.course || '').toUpperCase()) + ' L' + Number(q.level || 1) + '</span> <span class="tag">' + esc(q.difficulty || 'Easy') + '</span>' + (q.sourcePdf ? (' <span style="font-size:11.5px;color:var(--mu)">from ' + esc(q.sourcePdf) + ' (p.' + Number(q.sourcePage || 1) + ')</span>') : '') + '</div>' +
           '<button type="button" class="btn r" style="padding:4px 10px;font-size:12px" data-adm-cq-del="' + esc(q.id) + '">Delete</button>' +
           '</div>';
       }).join('');
 
-      return '<div class="card"><h2>PDF Question Import &amp; Question Manager</h2>' +
-        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Upload a multi-question PDF (or paste raw text for OCR fallback), review &amp; edit every detected question below, then publish cleanly.</p>' +
+      return '<div class="card"><h2>Smart PDF Question Extractor &amp; Question Manager</h2>' +
+        '<p style="color:var(--mu);font-size:13px;margin:4px 0 10px">Upload a combined mixed-subject PDF containing C, C++, Python, Java, SQL, Linux, DSA, DBMS, or Aptitude questions. The system extracts pages cleanly, classifies subjects automatically, flags duplicates/incomplete items, and awaits your approval.</p>' +
+        '<div class="adm-tabs" style="margin:0 0 12px">' +
+        '<button type="button" class="adm-tab' + (subTab === 'upload' ? ' on' : '') + '" data-pdf-subtab="upload">Upload &amp; Review</button>' +
+        '<button type="button" class="adm-tab' + (subTab === 'history' ? ' on' : '') + '" data-pdf-subtab="history">Import History (' + (uiState.pdfImportHistory || []).length + ')</button>' +
+        '</div>' +
         (uiState.pdfMsg ? '<div class="mob-banner" style="margin-bottom:10px">' + esc(uiState.pdfMsg) + '</div>' : '') +
-        '<div class="pln-row">' +
-        '<select id="adm-pdf-course"><option value="c">C Programming</option><option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="dsa">DSA</option></select>' +
-        '<input id="adm-pdf-level" type="number" min="1" max="10" value="1" placeholder="Level">' +
-        '<input id="adm-pdf-file" type="file" accept=".pdf,application/pdf">' +
-        '<button type="button" class="btn" id="adm-pdf-extract">Extract PDF Questions</button>' +
-        '</div>' +
-        '<textarea id="adm-pdf-raw" rows="3" placeholder="Optional: Paste raw or OCR-extracted question text here to structure into reviewable questions..." style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit">' + esc(uiState.pdfRawPreview || '') + '</textarea>' +
-        impHtml +
-        '<h3 style="margin:16px 0 6px">Add Single Custom Question</h3>' +
-        '<div class="pln-row">' +
-        '<input id="adm-cq-title" placeholder="Question Title">' +
-        '<select id="adm-cq-course"><option value="c">C</option><option value="cpp">C++</option><option value="python">Python</option><option value="java">Java</option><option value="dsa">DSA</option></select>' +
-        '<select id="adm-cq-diff"><option value="Easy">Easy</option><option value="Medium">Medium</option><option value="Hard">Hard</option></select>' +
-        '</div>' +
-        '<textarea id="adm-cq-desc" rows="2" placeholder="Problem statement..." style="width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
-        '<div class="pln-row" style="margin-top:6px">' +
-        '<input id="adm-cq-in" placeholder="Sample Input">' +
-        '<input id="adm-cq-out" placeholder="Expected Output">' +
-        '<button type="button" class="btn" id="adm-cq-add">+ Add Question</button>' +
-        '</div>' +
-        '<h3 style="margin:16px 0 6px">Published Custom Questions (' + (uiState.customQuestions || []).length + ')</h3>' +
-        (cqHtml || '<p style="color:var(--mu);font-size:13px">No custom questions published yet.</p>') +
+        (subTab === 'history' ? histHtml : (
+          '<div class="pln-row">' +
+          '<select id="adm-pdf-course" title="Classification Mode"><option value="auto">Auto-Classify Mixed Subjects (Recommended)</option>' + subjOrder.filter(function (x) { return x.k !== 'unclassified'; }).map(function (s) { return '<option value="' + esc(s.k) + '">' + esc(s.lbl) + ' Default</option>'; }).join('') + '</select>' +
+          '<input id="adm-pdf-level" type="number" min="1" max="10" value="1" placeholder="Level" title="Default Level">' +
+          '<input id="adm-pdf-file" type="file" accept=".pdf,application/pdf">' +
+          '<button type="button" class="btn" id="adm-pdf-extract">Extract &amp; Classify PDF</button>' +
+          '</div>' +
+          '<div id="adm-pdf-progress" style="display:none;margin-top:8px"><div style="font-size:12px;color:var(--lav-tx);margin-bottom:4px" id="adm-pdf-prog-lbl">Extracting pages and classifying subjects...</div><div class="gvp-prog-bar"><div class="gvp-prog-fill" style="width:72%"></div></div></div>' +
+          '<textarea id="adm-pdf-raw" rows="3" placeholder="Optional: Paste mixed raw or OCR-extracted question text here..." style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit">' + esc(uiState.pdfRawPreview || '') + '</textarea>' +
+          impHtml +
+          '<h3 style="margin:16px 0 6px">Add Single Custom Question</h3>' +
+          '<div class="pln-row">' +
+          '<input id="adm-cq-title" placeholder="Question Title">' +
+          '<select id="adm-cq-course">' + subjOrder.filter(function (x) { return x.k !== 'unclassified'; }).map(function (s) { return '<option value="' + esc(s.k) + '">' + esc(s.lbl) + '</option>'; }).join('') + '</select>' +
+          '<select id="adm-cq-diff"><option value="Easy">Easy</option><option value="Medium">Medium</option><option value="Hard">Hard</option></select>' +
+          '</div>' +
+          '<textarea id="adm-cq-desc" rows="2" placeholder="Problem statement..." style="width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:inherit"></textarea>' +
+          '<div class="pln-row" style="margin-top:6px">' +
+          '<input id="adm-cq-in" placeholder="Sample Input">' +
+          '<input id="adm-cq-out" placeholder="Expected Output">' +
+          '<button type="button" class="btn" id="adm-cq-add">+ Add Question</button>' +
+          '</div>' +
+          '<h3 style="margin:16px 0 6px">Published Custom Questions (' + (uiState.customQuestions || []).length + ')</h3>' +
+          (cqHtml || '<p style="color:var(--mu);font-size:13px">No custom questions published yet.</p>')
+        )) +
         '</div>';
     }
     return '';
@@ -1176,6 +1391,11 @@
       var r3 = await admFetch('/api/admin/questions');
       var d3 = await r3.json().catch(function () { return {}; });
       if (d3 && d3.ok) uiState.customQuestions = d3.questions || [];
+    } catch (_) { }
+    try {
+      var r4 = await admFetch('/api/admin/pdf-import/history');
+      var d4 = await r4.json().catch(function () { return {}; });
+      if (d4 && d4.ok) uiState.pdfImportHistory = d4.history || [];
     } catch (_) { }
   }
 
@@ -1269,14 +1489,58 @@
       };
     });
 
+    document.querySelectorAll('[data-pdf-subtab]').forEach(function (b) {
+      b.onclick = function () {
+        uiState.pdfSubTab = b.dataset.pdfSubtab || 'upload';
+        rerender();
+      };
+    });
+    document.querySelectorAll('[data-pdf-filter]').forEach(function (b) {
+      b.onclick = function () {
+        uiState.pdfActiveFilter = b.dataset.pdfFilter || 'all';
+        rerender();
+      };
+    });
+    document.querySelectorAll('[data-pdf-remove]').forEach(function (b) {
+      b.onclick = function () {
+        var idx = Number(b.dataset.pdfRemove);
+        if (idx >= 0 && idx < (uiState.pdfImportItems || []).length) {
+          uiState.pdfImportItems.splice(idx, 1);
+          rerender();
+        }
+      };
+    });
+    document.querySelectorAll('[data-pdf-load-batch]').forEach(function (b) {
+      b.onclick = async function () {
+        var bid = b.dataset.pdfLoadBatch;
+        var r = await admFetch('/api/admin/pdf-import/batch?id=' + encodeURIComponent(bid));
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok && d.batch) {
+          uiState.pdfSubTab = 'upload';
+          uiState.pdfBatchId = d.batch.batchId;
+          uiState.pdfFileName = d.batch.fileName || '';
+          uiState.pdfPageCount = d.batch.pageCount || 1;
+          uiState.pdfCounts = d.batch.counts || {};
+          uiState.pdfSummaryBySubject = d.batch.summaryBySubject || {};
+          uiState.pdfImportItems = d.batch.items || [];
+          uiState.pdfActiveFilter = 'all';
+          uiState.pdfMsg = 'Loaded import report for "' + (d.batch.fileName || bid) + '".';
+          rerender();
+        }
+      };
+    });
+
     var extBtn = document.getElementById('adm-pdf-extract');
     if (extBtn) extBtn.onclick = async function () {
       var fileInp = document.getElementById('adm-pdf-file');
       var rawTxt = ((document.getElementById('adm-pdf-raw') || {}).value || '').trim();
-      var course = (document.getElementById('adm-pdf-course') || {}).value || 'c';
+      var course = (document.getElementById('adm-pdf-course') || {}).value || 'auto';
       var level = Number((document.getElementById('adm-pdf-level') || {}).value || 1) || 1;
-      var payload = { course: course, level: level, rawText: rawTxt };
+      var payload = { course: course, defaultCourse: course, level: level, rawText: rawTxt, fileName: 'pasted-questions.txt' };
+      var progEl = document.getElementById('adm-pdf-progress');
+      if (progEl) progEl.style.display = 'block';
       if (fileInp && fileInp.files && fileInp.files[0]) {
+        payload.fileName = fileInp.files[0].name || 'uploaded.pdf';
         payload.pdfBase64 = await new Promise(function (resolve, reject) {
           var rd = new FileReader();
           rd.onload = function () { resolve(String(rd.result || '')); };
@@ -1292,10 +1556,18 @@
       });
       var d = await r.json().catch(function () { return {}; });
       extBtn.disabled = false;
+      if (progEl) progEl.style.display = 'none';
       uiState.pdfRawPreview = d.rawTextPreview || d.rawText || rawTxt;
       if (r.ok && d.ok) {
+        uiState.pdfBatchId = d.batchId || '';
+        uiState.pdfFileName = d.fileName || payload.fileName;
+        uiState.pdfPageCount = Number(d.pageCount || 1);
+        uiState.pdfCounts = d.counts || {};
+        uiState.pdfSummaryBySubject = d.summaryBySubject || {};
         uiState.pdfImportItems = d.questions || [];
-        uiState.pdfMsg = 'Extracted ' + uiState.pdfImportItems.length + ' question(s) via ' + (d.extractionMethod || 'parser') + '. Review and edit below before publishing.';
+        uiState.pdfActiveFilter = 'all';
+        if (d.importRecord) uiState.pdfImportHistory = [d.importRecord].concat((uiState.pdfImportHistory || []).filter(function (x) { return x.batchId !== d.importRecord.batchId; }));
+        uiState.pdfMsg = 'Extracted ' + uiState.pdfImportItems.length + ' question(s) across ' + uiState.pdfPageCount + ' page(s) via ' + (d.extractionMethod || 'parser') + '. Review and approve below before publishing.';
       } else {
         uiState.pdfImportItems = [];
         uiState.pdfMsg = (d && d.err) || 'Extraction failed.';
@@ -1303,31 +1575,59 @@
       rerender();
     };
 
+    var selValidBtn = document.getElementById('adm-pdf-select-valid');
+    if (selValidBtn) selValidBtn.onclick = function () {
+      (uiState.pdfImportItems || []).forEach(function (q, idx) {
+        var chk = document.querySelector('[data-pdf-chk="' + idx + '"]');
+        if (chk) chk.checked = (q.reviewStatus === 'valid');
+      });
+    };
+
     var pubPdfBtn = document.getElementById('adm-pdf-publish');
     if (pubPdfBtn) pubPdfBtn.onclick = async function () {
       var selected = [];
-      uiState.pdfImportItems.forEach(function (q, idx) {
+      (uiState.pdfImportItems || []).forEach(function (q, idx) {
         var chk = document.querySelector('[data-pdf-chk="' + idx + '"]');
         if (chk && !chk.checked) return;
         var clone = Object.assign({}, q);
         document.querySelectorAll('[data-pdf-idx="' + idx + '"]').forEach(function (el) {
-          clone[el.dataset.pdfFld] = el.value;
+          if (el.dataset.pdfFld === 'optionsText') {
+            clone.options = String(el.value || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+          } else if (el.dataset.pdfFld === 'level') {
+            clone.level = Number(el.value || 1) || 1;
+          } else {
+            clone[el.dataset.pdfFld] = el.value;
+          }
         });
+        var allowDupChk = document.querySelector('[data-pdf-allowdup="' + idx + '"]');
+        if (allowDupChk && allowDupChk.checked) clone.allowDuplicate = true;
         clone.hiddenTests = (clone.sampleInput && clone.expectedOutput) ? [{ input: clone.sampleInput, output: clone.expectedOutput }] : [];
         selected.push(clone);
       });
       if (!selected.length) return;
-      var r = await admFetch('/api/admin/questions', {
+      pubPdfBtn.disabled = true;
+      var r = await admFetch('/api/admin/pdf-import/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questions: selected })
+        body: JSON.stringify({ batchId: uiState.pdfBatchId, fileName: uiState.pdfFileName, items: selected })
       });
       var d = await r.json().catch(function () { return {}; });
+      pubPdfBtn.disabled = false;
       if (r.ok && d.ok) {
         uiState.customQuestions = d.questions || [];
         uiState.pdfImportItems = [];
+        uiState.pdfSummaryBySubject = null;
+        uiState.pdfCounts = null;
         uiState.pdfRawPreview = '';
-        uiState.pdfMsg = 'Published ' + Number(d.savedCount || selected.length) + ' imported question(s) to database.';
+        if (d.importRecord) {
+          uiState.pdfImportHistory = (uiState.pdfImportHistory || []).map(function (b) { return b.batchId === d.importRecord.batchId ? d.importRecord : b; });
+        }
+        uiState.pdfMsg = 'Approved & published ' + Number(d.savedCount || 0) + ' question(s)' +
+          ((d.skippedDuplicates && d.skippedDuplicates.length) ? (', skipped ' + d.skippedDuplicates.length + ' duplicate(s)') : '') +
+          ((d.failedItems && d.failedItems.length) ? (', ' + d.failedItems.length + ' failed validation') : '') + '.';
+        rerender();
+      } else {
+        uiState.pdfMsg = (d && d.err) || 'Publish failed.';
         rerender();
       }
     };
@@ -1548,6 +1848,7 @@
       '<h2 style="margin:0 0 6px">B. Interface Preferences</h2>' +
       toggleRow('ss-pref-anim', 'Animations', 'Smooth page fades, card hover lifts, and UI transitions', prefs.animations !== false) +
       toggleRow('ss-pref-sound', 'Sound Effects', 'Interactive audio feedback for buttons, runs, and submissions', prefs.soundEffects !== false) +
+      toggleRow('ss-pref-notif', 'Notifications', 'Show unread notification indicator and badge alerts in topbar', prefs.notificationsEnabled !== false) +
       toggleRow('ss-pref-notifsound', 'Notification Sounds', 'Audio chime when new messages or announcements arrive', prefs.notificationSounds !== false) +
       toggleRow('ss-pref-bgm', 'Ambient Intro BGM', 'Soft background synth during the WS cinematic intro', isBgmEnabled()) +
       toggleRow('ss-pref-welcome', 'Welcome Message', 'Show 5-second personalized welcome banner after sign-in', prefs.welcomeMessage !== false) +
@@ -1615,6 +1916,7 @@
     };
     bindToggle('ss-pref-anim', 'animations');
     bindToggle('ss-pref-sound', 'soundEffects');
+    bindToggle('ss-pref-notif', 'notificationsEnabled');
     bindToggle('ss-pref-notifsound', 'notificationSounds');
     var bgmBtn = document.getElementById('ss-pref-bgm');
     if (bgmBtn) bgmBtn.onclick = function () { setBgmEnabled(!isBgmEnabled()); renderStudentSettingsScreen(ctx); };

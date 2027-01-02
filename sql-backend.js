@@ -150,7 +150,7 @@ function executeSingleCase(q, setupSql, candidateSql, isOracle = false) {
     registerSafeFunctions(db);
     if (setupSql && setupSql.trim()) db.exec(setupSql);
 
-    if (q.mode === 'select') {
+    if (q.mode === 'select' || q.mode === 'query') {
       return { ok: true, ...runSelectInDb(db, candidateSql) };
     }
 

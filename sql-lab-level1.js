@@ -873,7 +873,9 @@ function buildExpandedSqlCurriculum(userProg) {
     4: 'JOIN Operations (INNER, LEFT, RIGHT, FULL, SELF, CROSS) · 3 Unlocked Sets',
     5: 'String Functions, Subqueries, Views & Indexes · 3 Unlocked Sets',
     6: 'Custom Functions, Triggers & Exception Handling · 3 Unlocked Sets',
-    7: 'Query Optimization, Normalization (1NF–3NF) & Transactions · 3 Unlocked Sets'
+    7: 'Query Optimization, Normalization (1NF–3NF) & Transactions · 3 Unlocked Sets',
+    8: 'Views, Composite Indexes & Multi-Column Filtering',
+    9: 'String Formatting & Telemetry Expressions'
   };
 
   const getSavedSetRec = (lvNum, setNum) => {
@@ -1087,6 +1089,11 @@ function findSqlQuestionContext(curriculum, qId, lvOpt, setOpt) {
 async function handleSqlLabRoute(req, reqUrl, res, sendJson) {
   const pathname = reqUrl.pathname;
   if (!pathname.startsWith('/api/sql/lab/')) return false;
+
+  if (pathname.startsWith('/api/sql/lab/quiz')) {
+    const { handleSqlQuizRoute } = require('./sql-quiz-backend');
+    return await handleSqlQuizRoute(req, reqUrl, res, sendJson, readJsonBody);
+  }
 
   const sess = await getAuthSession(req);
   if (!sess) {

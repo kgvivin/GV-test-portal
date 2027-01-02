@@ -274,7 +274,9 @@ async function initSchema() {
     `CREATE INDEX IF NOT EXISTS idx_ws_aal_created ON ws_access_audit_log (created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions (exp)`,
     `CREATE INDEX IF NOT EXISTS idx_auth_sessions_email ON auth_sessions (email)`,
-    `CREATE INDEX IF NOT EXISTS idx_portal_users_updated ON portal_users (updated_at DESC)`
+    `CREATE INDEX IF NOT EXISTS idx_portal_users_updated ON portal_users (updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_portal_users_lower_email ON portal_users (LOWER(TRIM(email)))`,
+    `CREATE INDEX IF NOT EXISTS idx_auth_users_lower_email ON auth_users (LOWER(TRIM(email)))`
   ];
   for (const stmt of ddl) {
     if (mode === 'postgres') {
@@ -1309,6 +1311,19 @@ async function getDsaProgressMap(userKey) {
   return out;
 }
 
+async function getAllDsaProgressByUserMap() {
+  await ensureDbReady();
+  const rows = await getAll('SELECT user_email, level_id, payload FROM dsa_progress');
+  const out = {};
+  for (const r of rows) {
+    const k = normalizeStorageKey(r.user_email);
+    if (!k) continue;
+    if (!out[k]) out[k] = {};
+    try { out[k][r.level_id] = JSON.parse(r.payload); } catch (_) { }
+  }
+  return out;
+}
+
 async function saveDsaLevelProgress(userKey, levelId, payload) {
   await ensureDbReady();
   const key = normalizeStorageKey(userKey);
@@ -1541,6 +1556,22 @@ async function getCodeLibraryEntries(rawStudentKey, rawLanguage) {
         [studentKey]
       );
   return rows.map(mapCodeLibraryRow);
+}
+
+async function getAllCodeLibraryMap() {
+  await ensureDbReady();
+  const selCols = `student_key, language, program_key, course_level, program_name, source_code, latest_output, updated_at,
+    record_id, student_uid, student_email, course_name, level_number, set_number, question_number,
+    question_text, submission_status, completion_status, test_results_json, created_at`;
+  const rows = await getAll(`SELECT ${selCols} FROM code_library ORDER BY updated_at DESC`);
+  const out = {};
+  for (const r of rows) {
+    const k = normalizeStorageKey(r.student_key);
+    if (!k) continue;
+    if (!out[k]) out[k] = [];
+    out[k].push(mapCodeLibraryRow(r));
+  }
+  return out;
 }
 
 async function getCodeLibraryEntry(rawStudentKey, rawLanguage, rawProgramKey) {
@@ -1914,6 +1945,7 @@ module.exports = {
   getLinuxUser,
   saveLinuxUser,
   getDsaProgressMap,
+  getAllDsaProgressByUserMap,
   saveDsaLevelProgress,
   getAllAptMcqVideosMap,
   saveAptMcqVideo,
@@ -1924,6 +1956,7 @@ module.exports = {
   sanitizeProgramTitle,
   upsertCodeLibraryEntry,
   getCodeLibraryEntries,
+  getAllCodeLibraryMap,
   getCodeLibraryEntry,
   deleteCodeLibraryEntry,
   listAnnouncements,

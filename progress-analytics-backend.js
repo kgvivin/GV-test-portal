@@ -1,18 +1,93 @@
 'use strict';
 
 const { getAuthSession, getAdminSession } = require('./auth-backend');
+const { loadQuestionBank } = require('./question-bank');
+const { buildExpandedSqlCurriculum } = require('./sql-lab-level1');
+const { DEFAULT_DSA_LEVELS } = require('./dsa-backend');
 const db = require('./central-db');
 
 const TRACK_SPECS = [
-  { key: 'c', name: 'C', total: 185, cats: ['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
-  { key: 'python', name: 'Python', total: 75, cats: ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
-  { key: 'java', name: 'Java', total: 62, cats: ['jv1', 'jv2', 'jv3', 'jv4', 'jv5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
-  { key: 'cpp', name: 'C++', total: 57, cats: ['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'], tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'] },
-  { key: 'sql', name: 'SQL', total: 72, cats: [], tierNames: ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8', 'Level 9'] },
-  { key: 'dsa', name: 'DSA', total: 18, cats: [], tierNames: ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8'] }
+  {
+    key: 'c',
+    name: 'C',
+    total: 185,
+    cats: ['c1', 'c2', 'c3', 'c3b', 'c4', 'c5', 'c6'],
+    tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert']
+  },
+  {
+    key: 'python',
+    name: 'Python',
+    total: 75,
+    cats: ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'],
+    tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert']
+  },
+  {
+    key: 'java',
+    name: 'Java',
+    total: 62,
+    cats: ['jv1', 'jv2', 'jv3', 'jv4', 'jv5'],
+    tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert']
+  },
+  {
+    key: 'cpp',
+    name: 'C++',
+    total: 57,
+    cats: ['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'],
+    tierNames: ['Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert']
+  },
+  {
+    key: 'sql',
+    name: 'SQL',
+    total: 82,
+    cats: [],
+    tierNames: ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8', 'Level 9']
+  },
+  {
+    key: 'dsa',
+    name: 'DSA',
+    total: 18,
+    cats: [],
+    tierNames: ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5', 'Level 6', 'Level 7', 'Level 8']
+  }
 ];
 
-const TOTAL_PORTAL_QUESTIONS = TRACK_SPECS.reduce((s, t) => s + t.total, 0); // 469
+function getDynamicTotalPortalQuestions() {
+  let sum = 0;
+  try {
+    const bank = loadQuestionBank();
+    const CATS = (bank && bank.CATS) || {};
+    for (const spec of TRACK_SPECS) {
+      if (spec.cats && spec.cats.length) {
+        let trackSum = 0;
+        for (const ck of spec.cats) {
+          const catObj = CATS[ck];
+          if (catObj && !catObj.blocked && Array.isArray(catObj.qs)) {
+            trackSum += catObj.qs.filter(Boolean).length;
+          }
+        }
+        sum += trackSum > 0 ? trackSum : spec.total;
+      } else if (spec.key === 'sql') {
+        const sqlCurr = buildExpandedSqlCurriculum({});
+        const sqlSum = (sqlCurr && Array.isArray(sqlCurr.levels))
+          ? sqlCurr.levels.reduce((s, lv) => s + Number((lv.progress && lv.progress.totalQuestions) || 0), 0)
+          : 0;
+        sum += sqlSum > 0 ? sqlSum : spec.total;
+      } else if (spec.key === 'dsa') {
+        const dsaSum = Array.isArray(DEFAULT_DSA_LEVELS)
+          ? DEFAULT_DSA_LEVELS.reduce((s, lv) => s + Number((lv.codingProblems && lv.codingProblems.length) || 0), 0)
+          : 0;
+        sum += dsaSum > 0 ? dsaSum : spec.total;
+      } else {
+        sum += spec.total;
+      }
+    }
+  } catch (_) {
+    return TRACK_SPECS.reduce((s, t) => s + t.total, 0);
+  }
+  return sum || TRACK_SPECS.reduce((s, t) => s + t.total, 0);
+}
+
+const TOTAL_PORTAL_QUESTIONS = getDynamicTotalPortalQuestions();
 
 function tierForPct(pct, tierNames) {
   if (!Array.isArray(tierNames) || !tierNames.length) return 'Beginner';
@@ -33,10 +108,16 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
   const P = (portalPayload && typeof portalPayload === 'object') ? portalPayload : {};
   const entries = Array.isArray(codeEntries) ? codeEntries : [];
   const dsaMap = (dsaProgMap && typeof dsaProgMap === 'object') ? dsaProgMap : {};
+  let CATS = {};
+  try {
+    const bank = loadQuestionBank();
+    if (bank && bank.CATS) CATS = bank.CATS;
+  } catch (_) { CATS = {}; }
 
   const tracks = [];
   const recentCompleted = [];
   const activityByDay = new Map();
+  let totalQuestionsAll = 0;
   let totalCompleted = 0;
   let totalAttempted = 0;
   let totalCorrect = 0;
@@ -59,6 +140,8 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
   for (const spec of TRACK_SPECS) {
     const solvedKeys = new Set();
     const attemptedKeys = new Set();
+    const levels = [];
+    let trackTotal = 0;
     let correct = 0;
     let incorrect = 0;
     let attempts = 0;
@@ -66,124 +149,247 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
     let trackLastAt = 0;
 
     if (spec.key === 'sql') {
-      const sqlPassed = (P.sqlLab && P.sqlLab.passed && typeof P.sqlLab.passed === 'object') ? P.sqlLab.passed : {};
-      for (const [qid, ok] of Object.entries(sqlPassed)) {
-        if (ok) {
-          solvedKeys.add('sql:' + qid);
-          attemptedKeys.add('sql:' + qid);
-          correct++;
-          attempts++;
-          const m = String(qid).match(/sql(\d+)/i);
-          if (m) highestLevel = Math.max(highestLevel, Number(m[1]));
-          recentCompleted.push({ track: 'SQL', title: qid, at: lastActivityAt || Date.now() });
-        }
+      const sqlCurr = buildExpandedSqlCurriculum(P);
+      const sqlPassedFlat = (P.sqlLab && P.sqlLab.passed && typeof P.sqlLab.passed === 'object') ? P.sqlLab.passed : {};
+      const extraSolvedByQid = new Set();
+      for (const [qid, ok] of Object.entries(sqlPassedFlat)) {
+        if (ok) extraSolvedByQid.add(String(qid));
       }
       for (const e of entries) {
         if (String(e.language || '').toLowerCase() === 'sql' && !e.isNewSnippetOnly) {
-          const k = 'sql:' + (e.programKey || e.programName);
-          attemptedKeys.add(k);
+          const pk = String(e.programKey || e.programName || '');
+          attemptedKeys.add('sql:' + pk);
           attempts++;
           const ts = Number(e.updatedAt || e.createdAt || 0);
           if (ts > trackLastAt) trackLastAt = ts;
           const isComp = String(e.completionStatus || '').toLowerCase() === 'completed' || String(e.submissionStatus || '').toUpperCase() === 'PASSED';
           if (isComp) {
-            if (!solvedKeys.has(k)) {
-              solvedKeys.add(k);
-              correct++;
-              recentCompleted.push({ track: 'SQL', title: e.programName || k, at: ts });
-            }
+            extraSolvedByQid.add(pk);
           } else if (String(e.submissionStatus || '').toUpperCase() === 'FAILED') {
             incorrect++;
           }
           bumpDay(ts, isComp);
         }
       }
+
+      let cursorQ = 1;
+      for (const lv of (sqlCurr.levels || [])) {
+        const lvSolved = new Set();
+        const setsOut = [];
+        let lvTotal = 0;
+        for (const st of (lv.sets || [])) {
+          const stQs = Array.isArray(st.questions) ? st.questions : [];
+          let stDone = 0;
+          for (const sq of stQs) {
+            const qid = String(sq.id || '');
+            const isSolved = !!(sq.passed || extraSolvedByQid.has(qid));
+            if (isSolved) {
+              stDone++;
+              lvSolved.add(qid);
+              if (!solvedKeys.has('sql:' + qid)) {
+                solvedKeys.add('sql:' + qid);
+                attemptedKeys.add('sql:' + qid);
+                correct++;
+                attempts++;
+                highestLevel = Math.max(highestLevel, Number(lv.level || 1));
+                const qTs = Number(sq.submittedAt || trackLastAt || Date.now());
+                if (qTs > trackLastAt) trackLastAt = qTs;
+                recentCompleted.push({ track: 'SQL', title: sq.title || qid, at: qTs });
+              }
+            }
+          }
+          const stTotal = stQs.length;
+          lvTotal += stTotal;
+          setsOut.push({
+            setNumber: Number(st.setNumber || 1),
+            title: st.title || ('Set ' + st.setNumber),
+            totalQuestions: stTotal,
+            completedQuestions: stDone,
+            pendingQuestions: Math.max(0, stTotal - stDone),
+            completionPct: stTotal > 0 ? Math.round((stDone / stTotal) * 1000) / 10 : 0
+          });
+        }
+        const lvComp = Math.min(lvTotal, lvSolved.size);
+        const lvStart = cursorQ;
+        const lvEnd = lvTotal > 0 ? (cursorQ + lvTotal - 1) : lvStart;
+        if (lvTotal > 0) cursorQ += lvTotal;
+        trackTotal += lvTotal;
+        levels.push({
+          levelNum: Number(lv.level || 1),
+          catKey: 'sql' + Number(lv.level || 1),
+          title: lv.title || ('SQL Level ' + lv.level),
+          topic: lv.topic || lv.subtitle || '',
+          qRange: lvTotal > 0 ? ('Q' + lvStart + '–Q' + lvEnd) : '—',
+          totalQuestions: lvTotal,
+          completedQuestions: lvComp,
+          pendingQuestions: Math.max(0, lvTotal - lvComp),
+          completionPct: lvTotal > 0 ? Math.round((lvComp / lvTotal) * 1000) / 10 : 0,
+          sets: setsOut
+        });
+      }
+      if (!trackTotal) trackTotal = spec.total;
     } else if (spec.key === 'dsa') {
-      for (const [lvId, lvObj] of Object.entries(dsaMap)) {
+      const allDsaLevels = Array.isArray(DEFAULT_DSA_LEVELS) ? DEFAULT_DSA_LEVELS : [];
+      let cursorQ = 1;
+      for (const dLv of allDsaLevels) {
+        const probs = Array.isArray(dLv.codingProblems) ? dLv.codingProblems : [];
+        const lvTotal = probs.length;
+        const lvObj = dsaMap[dLv.id] || {};
         const passed = (lvObj && lvObj.passed && typeof lvObj.passed === 'object') ? lvObj.passed : {};
-        const lvNum = Number(String(lvId).replace(/\D+/g, '') || 0);
-        for (const [pid, ok] of Object.entries(passed)) {
-          if (ok) {
-            solvedKeys.add('dsa:' + pid);
-            attemptedKeys.add('dsa:' + pid);
-            correct++;
-            attempts++;
-            if (lvNum > highestLevel) highestLevel = lvNum;
-            const ts = Number(lvObj.updatedAt || Date.now());
-            if (ts > trackLastAt) trackLastAt = ts;
-            recentCompleted.push({ track: 'DSA', title: pid, at: ts });
-            bumpDay(ts, true);
+        const lvNum = Number(dLv.levelNum || String(dLv.id || '').replace(/\D+/g, '') || 1);
+        let lvComp = 0;
+        for (const p of probs) {
+          if (passed[p.id]) {
+            lvComp++;
+            if (!solvedKeys.has('dsa:' + p.id)) {
+              solvedKeys.add('dsa:' + p.id);
+              attemptedKeys.add('dsa:' + p.id);
+              correct++;
+              attempts++;
+              if (lvNum > highestLevel) highestLevel = lvNum;
+              const ts = Number(lvObj.updatedAt || Date.now());
+              if (ts > trackLastAt) trackLastAt = ts;
+              recentCompleted.push({ track: 'DSA', title: p.title || p.id, at: ts });
+              bumpDay(ts, true);
+            }
           }
         }
+        const lvStart = cursorQ;
+        const lvEnd = lvTotal > 0 ? (cursorQ + lvTotal - 1) : lvStart;
+        if (lvTotal > 0) cursorQ += lvTotal;
+        trackTotal += lvTotal;
+        levels.push({
+          levelNum: lvNum,
+          catKey: dLv.id,
+          title: dLv.title || ('Level ' + lvNum),
+          topic: Array.isArray(dLv.topics) ? dLv.topics.join(', ') : '',
+          qRange: lvTotal > 0 ? ('Q' + lvStart + '–Q' + lvEnd) : '—',
+          totalQuestions: lvTotal,
+          completedQuestions: lvComp,
+          pendingQuestions: Math.max(0, lvTotal - lvComp),
+          completionPct: lvTotal > 0 ? Math.round((lvComp / lvTotal) * 1000) / 10 : 0
+        });
       }
+      if (!trackTotal) trackTotal = spec.total;
     } else {
       const catSet = new Set(spec.cats);
+      const solvedByCat = {};
+      for (const ck of spec.cats) solvedByCat[ck] = new Set();
+
       for (const catKey of spec.cats) {
+        const catDef = CATS[catKey] || {};
+        const catQs = Array.isArray(catDef.qs) ? catDef.qs.filter(Boolean) : [];
+        const lvTotal = catQs.length;
         const tr = P[catKey];
-        if (!tr || typeof tr !== 'object') continue;
-        const lvNum = Number((catKey.match(/\d+/) || [1])[0]);
-        if (tr.done && typeof tr.done === 'object') {
-          for (const [setKey, pctVal] of Object.entries(tr.done)) {
-            const sn = Number(setKey);
-            if (Number(pctVal) >= 90 && Number.isFinite(sn)) {
-              highestLevel = Math.max(highestLevel, lvNum);
-              for (const qOff of [0, 1]) {
-                const qIdx = (sn - 1) * 2 + qOff;
-                const qk = catKey + '_q_' + qIdx;
-                if (!solvedKeys.has(qk)) {
+        if (tr && typeof tr === 'object') {
+          const lvNum = Number((catKey.match(/\d+/) || [1])[0]);
+          if (tr.done && typeof tr.done === 'object') {
+            for (const [setKey, pctVal] of Object.entries(tr.done)) {
+              const sn = Number(setKey);
+              if (Number(pctVal) >= 90 && Number.isFinite(sn) && sn >= 1) {
+                highestLevel = Math.max(highestLevel, lvNum);
+                for (const qOff of [0, 1]) {
+                  const qIdx = (sn - 1) * 2 + qOff;
+                  if (lvTotal > 0 && qIdx >= lvTotal) continue;
+                  const qk = catKey + '_q_' + qIdx;
+                  solvedByCat[catKey].add(qk);
                   solvedKeys.add(qk);
                   attemptedKeys.add(qk);
                 }
               }
             }
           }
-        }
-        if (Array.isArray(tr.hist)) {
-          for (const h of tr.hist) {
-            if (!h || typeof h !== 'object') continue;
-            attempts++;
-            const passed = String(h.status || '').toUpperCase() === 'PASS' || !!h.elig || Number(h.score || 0) >= 90;
-            if (passed) correct++; else incorrect++;
-            bumpDay(h.at, passed);
+          if (Array.isArray(tr.hist)) {
+            for (const h of tr.hist) {
+              if (!h || typeof h !== 'object') continue;
+              attempts++;
+              const passed = String(h.status || '').toUpperCase() === 'PASS' || !!h.elig || Number(h.score || 0) >= 90;
+              if (passed) correct++; else incorrect++;
+              bumpDay(h.at, passed);
+            }
           }
         }
       }
-      for (const e of entries) {
-        if (e.isNewSnippetOnly) continue;
+
+      const clMap = (P._codeLib && typeof P._codeLib === 'object') ? P._codeLib : {};
+      const seenEntryKeys = new Set();
+      const allCandidateEntries = [...entries];
+      for (const [ck, val] of Object.entries(clMap)) {
+        if (val && typeof val === 'object') allCandidateEntries.push(val);
+      }
+
+      for (const e of allCandidateEntries) {
+        if (!e || e.isNewSnippetOnly) continue;
         const pk = String(e.programKey || '');
         const catMatch = spec.cats.find(ck => pk.startsWith(ck + '_q_'));
         const langMatch = String(e.language || '').toLowerCase() === spec.key;
-        if (!catMatch && !(langMatch && catSet.has(String(e.courseLevel || '').toLowerCase()))) continue;
+        const fallbackCat = catMatch || (langMatch && catSet.has(String(e.courseLevel || '').toLowerCase()) ? String(e.courseLevel || '').toLowerCase() : '');
+        if (!fallbackCat) continue;
         const k = pk || (spec.key + ':' + e.programName);
+        if (seenEntryKeys.has(k + '|' + String(e.updatedAt || ''))) continue;
+        seenEntryKeys.add(k + '|' + String(e.updatedAt || ''));
+
         attemptedKeys.add(k);
         attempts++;
         const ts = Number(e.updatedAt || e.createdAt || 0);
         if (ts > trackLastAt) trackLastAt = ts;
         const isComp = String(e.completionStatus || '').toLowerCase() === 'completed';
         if (isComp) {
+          if (solvedByCat[fallbackCat]) solvedByCat[fallbackCat].add(k);
           if (!solvedKeys.has(k)) {
             solvedKeys.add(k);
             correct++;
             recentCompleted.push({ track: spec.name, title: e.programName || k, at: ts });
           }
-          const lv = Number(e.levelNumber || (catMatch ? (catMatch.match(/\d+/) || [1])[0] : 1));
+          const lv = Number(e.levelNumber || (fallbackCat.match(/\d+/) || [1])[0]);
           if (lv > highestLevel) highestLevel = lv;
         } else if (String(e.submissionStatus || '').toUpperCase() === 'SUBMITTED') {
           incorrect++;
         }
         bumpDay(ts, isComp);
       }
+
+      let cursorQ = 1;
+      for (let li = 0; li < spec.cats.length; li++) {
+        const catKey = spec.cats[li];
+        const catDef = CATS[catKey] || {};
+        const catQs = Array.isArray(catDef.qs) ? catDef.qs.filter(Boolean) : [];
+        const lvTotal = catQs.length;
+        const lvComp = Math.min(lvTotal, (solvedByCat[catKey] && solvedByCat[catKey].size) || 0);
+        const lvPending = Math.max(0, lvTotal - lvComp);
+        const lvPct = lvTotal > 0 ? Math.round((lvComp / lvTotal) * 1000) / 10 : 0;
+        const lvStart = cursorQ;
+        const lvEnd = lvTotal > 0 ? (cursorQ + lvTotal - 1) : lvStart;
+        if (lvTotal > 0) cursorQ += lvTotal;
+        trackTotal += lvTotal;
+        const rawNum = catKey === 'c3b' ? '3B' : String((catKey.match(/\d+/) || [li + 1])[0]);
+        levels.push({
+          levelNum: catKey === 'c3b' ? 3.5 : Number((catKey.match(/\d+/) || [li + 1])[0]),
+          catKey,
+          title: catDef.title || catDef.name || (spec.name + ' Level ' + rawNum),
+          topic: catDef.topic || catDef.desc || '',
+          hidden: !!catDef.hidden,
+          qRange: lvTotal > 0 ? ('Q' + lvStart + '–Q' + lvEnd) : '—',
+          totalQuestions: lvTotal,
+          completedQuestions: lvComp,
+          pendingQuestions: lvPending,
+          completionPct: lvPct
+        });
+      }
+      if (!trackTotal) trackTotal = spec.total;
     }
 
-    const completed = Math.min(spec.total, solvedKeys.size);
-    const pending = Math.max(0, spec.total - completed);
+    const effectiveTotal = trackTotal || spec.total;
+    const completed = Math.min(effectiveTotal, solvedKeys.size);
+    const pending = Math.max(0, effectiveTotal - completed);
     const attempted = Math.max(completed, attemptedKeys.size);
-    const pct = spec.total > 0 ? Math.round((completed / spec.total) * 1000) / 10 : 0;
+    const pct = effectiveTotal > 0 ? Math.round((completed / effectiveTotal) * 1000) / 10 : 0;
     const accPct = (correct + incorrect) > 0 ? Math.round((correct / (correct + incorrect)) * 1000) / 10 : (completed > 0 ? 100 : 0);
     const curLevelLabel = (spec.key === 'sql' || spec.key === 'dsa')
       ? ('Level ' + Math.max(1, Math.min(spec.tierNames.length, highestLevel || 1)))
       : tierForPct(pct, spec.tierNames);
 
+    totalQuestionsAll += effectiveTotal;
     totalCompleted += completed;
     totalAttempted += attempted;
     totalCorrect += correct;
@@ -197,7 +403,7 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
     tracks.push({
       key: spec.key,
       name: spec.name,
-      totalQuestions: spec.total,
+      totalQuestions: effectiveTotal,
       completedQuestions: completed,
       pendingQuestions: pending,
       attemptedQuestions: attempted,
@@ -207,12 +413,14 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
       accuracyPct: accPct,
       currentLevel: curLevelLabel,
       highestCompletedLevel: highestLevel,
-      lastActivityAt: trackLastAt
+      lastActivityAt: trackLastAt,
+      levels
     });
   }
 
-  const overallPct = TOTAL_PORTAL_QUESTIONS > 0
-    ? Math.round((totalCompleted / TOTAL_PORTAL_QUESTIONS) * 1000) / 10
+  const grandTotal = totalQuestionsAll || TOTAL_PORTAL_QUESTIONS;
+  const overallPct = grandTotal > 0
+    ? Math.round((totalCompleted / grandTotal) * 1000) / 10
     : 0;
   const sortedByPct = [...tracks].sort((a, b) => b.completionPct - a.completionPct);
   const mostCompletedTrack = sortedByPct[0] ? sortedByPct[0].name : 'C';
@@ -266,21 +474,21 @@ function computeStudentAnalytics(studentKey, portalPayload, codeEntries, dsaProg
     { id: 'q_10', title: '10 Questions Completed', desc: 'Solve 10 unique questions across tracks', unlocked: totalCompleted >= 10 },
     { id: 'q_50', title: '50 Questions Completed', desc: 'Solve 50 unique questions across tracks', unlocked: totalCompleted >= 50 },
     { id: 'q_100', title: '100 Questions Completed', desc: 'Solve 100 unique questions across tracks', unlocked: totalCompleted >= 100 },
-    { id: 'c_master', title: 'C Master', desc: 'Complete all 185 C Programming questions', unlocked: byTrackKey.c.completedQuestions >= 185 },
-    { id: 'py_master', title: 'Python Master', desc: 'Complete all 75 Python questions', unlocked: byTrackKey.python.completedQuestions >= 75 },
-    { id: 'jv_master', title: 'Java Master', desc: 'Complete all 62 Java questions', unlocked: byTrackKey.java.completedQuestions >= 62 },
-    { id: 'cpp_master', title: 'C++ Master', desc: 'Complete all 57 C++ questions', unlocked: byTrackKey.cpp.completedQuestions >= 57 },
-    { id: 'sql_master', title: 'SQL Master', desc: 'Complete all 72 SQL questions', unlocked: byTrackKey.sql.completedQuestions >= 72 },
-    { id: 'dsa_master', title: 'DSA Master', desc: 'Complete all 18 DSA questions', unlocked: byTrackKey.dsa.completedQuestions >= 18 },
-    { id: 'all_tracks', title: 'All Tracks Completed', desc: 'Complete all 469 questions across 6 tracks', unlocked: totalCompleted >= TOTAL_PORTAL_QUESTIONS }
+    { id: 'c_master', title: 'C Master', desc: 'Complete all 185 C Programming questions', unlocked: byTrackKey.c.completedQuestions >= byTrackKey.c.totalQuestions },
+    { id: 'py_master', title: 'Python Master', desc: 'Complete all 75 Python questions', unlocked: byTrackKey.python.completedQuestions >= byTrackKey.python.totalQuestions },
+    { id: 'jv_master', title: 'Java Master', desc: 'Complete all 62 Java questions', unlocked: byTrackKey.java.completedQuestions >= byTrackKey.java.totalQuestions },
+    { id: 'cpp_master', title: 'C++ Master', desc: 'Complete all 57 C++ questions', unlocked: byTrackKey.cpp.completedQuestions >= byTrackKey.cpp.totalQuestions },
+    { id: 'sql_master', title: 'SQL Master', desc: 'Complete all ' + byTrackKey.sql.totalQuestions + ' SQL questions', unlocked: byTrackKey.sql.completedQuestions >= byTrackKey.sql.totalQuestions },
+    { id: 'dsa_master', title: 'DSA Master', desc: 'Complete all 18 DSA questions', unlocked: byTrackKey.dsa.completedQuestions >= byTrackKey.dsa.totalQuestions },
+    { id: 'all_tracks', title: 'All Tracks Completed', desc: 'Complete all ' + grandTotal + ' questions across 6 tracks', unlocked: totalCompleted >= grandTotal }
   ];
 
   recentCompleted.sort((a, b) => b.at - a.at);
 
   return {
-    totalQuestions: TOTAL_PORTAL_QUESTIONS,
+    totalQuestions: grandTotal,
     totalCompleted,
-    totalPending: Math.max(0, TOTAL_PORTAL_QUESTIONS - totalCompleted),
+    totalPending: Math.max(0, grandTotal - totalCompleted),
     totalAttempted,
     totalAttempts,
     correctSubmissions: totalCorrect,
@@ -337,17 +545,22 @@ async function handleProgressAnalyticsRoute(req, reqUrl, res, sendJson) {
     const myKey = db.normalizeStorageKey(sess.uid || sess.username || sess.email);
     const period = String(reqUrl.searchParams.get('period') || 'all').toLowerCase();
     const trackFilter = String(reqUrl.searchParams.get('track') || 'all').toLowerCase();
-    const allUsers = await db.getAllAuthUsers();
-    const allPortal = await db.getAllPortalUsersMap();
+    const [allUsers, allPortal, allCodeByUser, allDsaByUser] = await Promise.all([
+      db.getAllAuthUsers(),
+      db.getAllPortalUsersMap(),
+      typeof db.getAllCodeLibraryMap === 'function' ? db.getAllCodeLibraryMap() : Promise.resolve({}),
+      typeof db.getAllDsaProgressByUserMap === 'function' ? db.getAllDsaProgressByUserMap() : Promise.resolve({})
+    ]);
     const cutoff = period === 'weekly' ? (Date.now() - 7 * 86400000) : period === 'monthly' ? (Date.now() - 30 * 86400000) : 0;
 
     const rows = [];
     for (const u of allUsers) {
       if (!u || u.deletedAt || u.blocked || u.role === 'admin') continue;
       const sk = db.normalizeStorageKey(u.uid || u.email);
-      const portalPayload = allPortal[sk] || allPortal[db.normalizeStorageKey(u.email)] || {};
-      const codeEntries = await db.getCodeLibraryEntries(sk, '');
-      const dsaMap = await db.getDsaProgressMap(sk);
+      const em = db.normalizeStorageKey(u.email);
+      const portalPayload = allPortal[sk] || allPortal[em] || {};
+      const codeEntries = allCodeByUser[sk] || allCodeByUser[em] || [];
+      const dsaMap = allDsaByUser[sk] || allDsaByUser[em] || {};
       const an = computeStudentAnalytics(sk, portalPayload, codeEntries, dsaMap);
       if (cutoff && an.lastActivityAt && an.lastActivityAt < cutoff) continue;
       const trk = trackFilter !== 'all' ? an.tracks.find(t => t.key === trackFilter) : null;
@@ -374,8 +587,13 @@ async function handleProgressAnalyticsRoute(req, reqUrl, res, sendJson) {
       sendJson(res, 403, { ok: false, code: 'ADMIN_REQUIRED', err: 'Admin authentication required.' });
       return true;
     }
-    const allUsers = (await db.getAllAuthUsers()).filter(u => u && !u.deletedAt && u.role !== 'admin');
-    const allPortal = await db.getAllPortalUsersMap();
+    const [rawUsers, allPortal, allCodeByUser, allDsaByUser] = await Promise.all([
+      db.getAllAuthUsers(),
+      db.getAllPortalUsersMap(),
+      typeof db.getAllCodeLibraryMap === 'function' ? db.getAllCodeLibraryMap() : Promise.resolve({}),
+      typeof db.getAllDsaProgressByUserMap === 'function' ? db.getAllDsaProgressByUserMap() : Promise.resolve({})
+    ]);
+    const allUsers = rawUsers.filter(u => u && !u.deletedAt && u.role !== 'admin');
     const weekAgo = Date.now() - 7 * 86400000;
     let active7d = 0;
     let totalCompletedQuestions = 0;
@@ -384,9 +602,10 @@ async function handleProgressAnalyticsRoute(req, reqUrl, res, sendJson) {
 
     for (const u of allUsers) {
       const sk = db.normalizeStorageKey(u.uid || u.email);
-      const portalPayload = allPortal[sk] || allPortal[db.normalizeStorageKey(u.email)] || {};
-      const codeEntries = await db.getCodeLibraryEntries(sk, '');
-      const dsaMap = await db.getDsaProgressMap(sk);
+      const em = db.normalizeStorageKey(u.email);
+      const portalPayload = allPortal[sk] || allPortal[em] || {};
+      const codeEntries = allCodeByUser[sk] || allCodeByUser[em] || [];
+      const dsaMap = allDsaByUser[sk] || allDsaByUser[em] || {};
       const an = computeStudentAnalytics(sk, portalPayload, codeEntries, dsaMap);
       const lastActive = Math.max(Number(u.lastLoginAt || 0), Number(an.lastActivityAt || 0));
       if (lastActive >= weekAgo) active7d++;

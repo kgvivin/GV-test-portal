@@ -33,7 +33,7 @@
   <meta name="twitter:description"
     content="Learn. Practice. Improve. Achieve. Interactive coding and aptitude skill portal.">
   <meta name="twitter:image" content="https://gv-skill-portal.vercel.app/assets/images/icon-512.png?v=ws30">
-  <link rel="preload" href="/assets/css/ws-brand.css?v=ws38" as="style">
+  <link rel="preload" href="/assets/css/ws-brand.css?v=ws39" as="style">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=ws29">
   <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=ws29">
@@ -4374,7 +4374,7 @@
       border-bottom: 1px solid rgba(255, 255, 255, .06)
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws38">
+  <link rel="stylesheet" href="/assets/css/ws-brand.css?v=ws39">
 </head>
 
 <body>
@@ -4434,7 +4434,7 @@
   <script src="/assets/js/code-library-ui.js"></script>
   <script src="/assets/js/dsa-ui.js"></script>
   <script src="/assets/js/firebase-portal.js"></script>
-  <script src="/assets/js/ws-features-ui.js?v=ws30"></script>
+  <script src="/assets/js/ws-features-ui.js?v=ws31"></script>
   <script>
     const num = s => s.trim().split(/\s+/).map(Number);
     const rd = x => { let r = 0; while (x > 9) { r = 0; while (x > 0) { r += x % 10; x = Math.floor(x / 10) } x = r } return x };
@@ -8160,6 +8160,7 @@
           sqllevels: "SQL Level Selection | WS Portal",
           sqlsets: "SQL Set Selection | WS Portal",
           sqllab: "SQL Lab – Workspace | WS Portal",
+          sqlquiz: "SQL Quiz | WS Portal",
           contact: "Contact Admin | WS Portal",
           myprogress: "My Progress | WS Portal",
           sqlfinish: "SQL Test Result | WS Portal",
@@ -8203,6 +8204,7 @@
         sqlsets: rSqlSets,
         sqllab: rSqlLab,
         sqlfinish: rSqlFinish,
+        sqlquiz: rSqlQuiz,
         contact: () => window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderContactScreen({
           esc, topbar, foot, wireTop, go, authFetch, userEmail: USER_EMAIL || "", getView: () => V
         }),
@@ -8252,12 +8254,7 @@
           });
         },
         myprogress: () => {
-          let sqlDone = 0;
-          if (SQL_LAB_STATE && Array.isArray(SQL_LAB_STATE.questions) && SQL_LAB_STATE.passed) {
-            sqlDone = Object.values(SQL_LAB_STATE.passed).filter(Boolean).length;
-          } else if (P && P.sqlLab && P.sqlLab.passed) {
-            sqlDone = Object.values(P.sqlLab.passed).filter(Boolean).length;
-          }
+          const sqlSummary = typeof getSqlProgressSummary === "function" ? getSqlProgressSummary() : { done: 0, total: 82 };
           let dsaDone = 0;
           try {
             const snap = (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {};
@@ -8265,8 +8262,9 @@
           } catch (_) { }
           window.GvpWsFeaturesUI && GvpWsFeaturesUI.renderMyProgressScreen({
             esc, topbar, foot, wireTop, go, authFetch, nLv, CATS, P, linuxState: LINUX_STATE,
-            sqlPassedCount: sqlDone, dsaSolvedCount: dsaDone,
-            setLang: (k) => { LANG = k; }, userEmail: USER_EMAIL || "", userName: USER_NAME || "Student"
+            sqlPassedCount: sqlSummary.done, sqlTotalCount: sqlSummary.total, sqlLabData: SQL_LAB_STATE && SQL_LAB_STATE.data,
+            dsaSolvedCount: dsaDone,
+            setLang: (k) => { LANG_CUR = k; }, userEmail: USER_EMAIL || "", userName: USER_NAME || "Student"
           });
         }
       };
@@ -8710,6 +8708,32 @@
       });
       return doneSets + " / " + totalSets + " Sets completed · " + lg.levels.length + " Levels · " + totalQs + " Questions";
     }
+    function getSqlProgressSummary() {
+      const seen = new Set();
+      let total = 0;
+      if (P && P.sqlLab && P.sqlLab.passed && typeof P.sqlLab.passed === "object") {
+        Object.entries(P.sqlLab.passed).forEach(([k, v]) => { if (v) seen.add(k); });
+      }
+      if (P && P.sqlLab && typeof P.sqlLab === "object") {
+        Object.keys(P.sqlLab).forEach(lk => {
+          if (!/^level\d+$/i.test(lk)) return;
+          const lv = P.sqlLab[lk];
+          if (!lv || typeof lv !== "object") return;
+          Object.keys(lv).forEach(sk => {
+            const st = lv[sk];
+            const qs = st && st.questions && typeof st.questions === "object" ? st.questions : {};
+            Object.entries(qs).forEach(([qid, rec]) => { if (rec && rec.passed) seen.add(qid); });
+          });
+        });
+      }
+      if (SQL_LAB_STATE && SQL_LAB_STATE.data && Array.isArray(SQL_LAB_STATE.data.levels)) {
+        SQL_LAB_STATE.data.levels.forEach(lv => (lv.sets || []).forEach(st => (st.questions || []).forEach(sq => {
+          total++;
+          if (sq && sq.passed) seen.add(sq.id);
+        })));
+      }
+      return { done: seen.size, total: total || 82 };
+    }
     function buildSevenCoursesHtml() {
       const ov = (k, dTitle, dDesc, dImg) => {
         const o = (COURSE_CATALOG_OVERRIDES && COURSE_CATALOG_OVERRIDES[k]) || {};
@@ -8775,7 +8799,9 @@
       const cppPr = sumDone(['cpp1', 'cpp2', 'cpp3', 'cpp4', 'cpp5'], 'cpp');
       const aptDone = (P && P.apt && P.apt.levelResults) ? Object.keys(P.apt.levelResults).length : 0;
       const linDone = Object.keys((LINUX_STATE && LINUX_STATE.linuxWatched) || {}).length;
-      const sqlDone = (P && P.sqlLab && P.sqlLab.passed) ? Object.values(P.sqlLab.passed).filter(Boolean).length : 0;
+      const sqlSum = getSqlProgressSummary();
+      const sqlDone = sqlSum.done;
+      const sqlTot = sqlSum.total;
       let dsaDone = 0;
       try {
         const dSnap = (typeof GvpDsaUI !== "undefined" && typeof GvpDsaUI.getProgressSnapshot === "function") ? GvpDsaUI.getProgressSnapshot() : {};
@@ -8827,7 +8853,7 @@
         '<div class="gvp-img-wrap"><img src="' + esc(sqlMeta.img) + '" alt="' + esc(sqlMeta.title) + '" loading="lazy"></div>' +
         '<div class="dash-head"><span class="dash-ico">' + icons.lang + '</span><h2>' + esc(sqlMeta.title) + '</h2></div>' +
         '<p>' + esc(sqlMeta.desc) + '</p>' +
-        progRing(sqlDone, 72, sqlDone + ' / 72 Questions', 'sql') +
+        progRing(sqlDone, sqlTot, sqlDone + ' / ' + sqlTot + ' Questions', 'sql') +
         '<button type="button" class="btn" id="home-sql-open">Start to Level Up</button></div>';
 
       return [
@@ -9328,6 +9354,75 @@
     };
     const PRACTICE_META = { title: "", programKey: "", customIn: "", lastSyncedSource: "", syncState: "idle", lastResult: null };
     const PRACTICE_LIB_CACHE = { loaded: false, loading: false, items: [] };
+    const CUSTOM_QS_CACHE = { loaded: false, loading: false, fetchedAt: 0, items: [] };
+    function ensureCustomQuestionsLoaded() {
+      const now = Date.now();
+      if (CUSTOM_QS_CACHE.loading || (CUSTOM_QS_CACHE.loaded && (now - CUSTOM_QS_CACHE.fetchedAt) < 30000)) return;
+      if (!U || typeof fetch !== "function" || location.protocol === "file:") return;
+      CUSTOM_QS_CACHE.loading = true;
+      authFetch("/api/questions/custom", { credentials: "same-origin" })
+        .then(r => r.json().catch(() => ({})))
+        .then(d => {
+          CUSTOM_QS_CACHE.loading = false;
+          if (d && d.ok && Array.isArray(d.questions)) {
+            CUSTOM_QS_CACHE.loaded = true;
+            CUSTOM_QS_CACHE.fetchedAt = Date.now();
+            CUSTOM_QS_CACHE.items = d.questions;
+            if (["cprog", "lang", "sqllevels", "linux", "aptitude"].includes(V)) render();
+          }
+        })
+        .catch(() => { CUSTOM_QS_CACHE.loading = false; });
+    }
+    function renderCustomQuestionsBoxHtml(courseKeys, heading) {
+      ensureCustomQuestionsLoaded();
+      const setKeys = new Set((Array.isArray(courseKeys) ? courseKeys : [courseKeys]).map(x => String(x || "").toLowerCase()));
+      const list = (CUSTOM_QS_CACHE.items || []).filter(q => q && setKeys.has(String(q.course || "").toLowerCase()));
+      if (!list.length) return "";
+      return '<div class="card" style="margin-top:18px;border-left:4px solid var(--lav)">' +
+        '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">' +
+        '<h3 style="margin:0">' + esc(heading || "Admin Published Practice Questions") + ' (' + list.length + ')</h3>' +
+        '</div>' +
+        '<div style="display:grid;gap:10px">' +
+        list.map((q, idx) => {
+          const isMcq = Array.isArray(q.options) && q.options.length >= 2;
+          return '<div class="tc">' +
+            '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:6px">' +
+            '<b>' + (idx + 1) + '. ' + esc(q.title) + '</b>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<span class="tag Unlocked" style="margin:0">' + esc(String(q.course || "").toUpperCase()) + ' · L' + Number(q.level || 1) + '</span>' +
+            '<span class="tag" style="margin:0">' + esc(q.difficulty || "Easy") + '</span>' +
+            '</div></div>' +
+            '<p style="margin:6px 0;font-size:13.5px;white-space:pre-wrap">' + esc(q.description || "") + '</p>' +
+            (isMcq
+              ? '<div style="font-size:12.5px;color:var(--mu);margin:4px 0">Options: ' + q.options.map((o, oi) => String.fromCharCode(65 + oi) + ') ' + esc(o)).join(' · ') + '</div>'
+              : (q.sampleInput || q.expectedOutput ? '<div style="font-size:12px;color:var(--mu);margin:4px 0">Sample In: <code>' + esc(q.sampleInput || "None") + '</code> · Sample Out: <code>' + esc(q.expectedOutput || "") + '</code></div>' : '')) +
+            (!isMcq ? '<div style="margin-top:8px"><button type="button" class="btn o gvp-xs-btn" data-cq-practice="' + esc(q.id) + '" data-cq-lang="' + esc(q.course || "c") + '">Open in Playground Editor →</button></div>' : '') +
+            '</div>';
+        }).join("") +
+        '</div></div>';
+    }
+    function wireCustomQuestionsActions() {
+      app.querySelectorAll("[data-cq-practice]").forEach(btn => {
+        btn.onclick = () => {
+          const qid = btn.dataset.cqPractice;
+          const q = (CUSTOM_QS_CACHE.items || []).find(x => x && x.id === qid);
+          const rawCourse = String(btn.dataset.cqLang || (q && q.course) || "c").toLowerCase();
+          const langMap = { c: "c", cpp: "cpp", python: "python", java: "java", sql: "sql", dbms: "sql" };
+          const targetLang = langMap[rawCourse] || "c";
+          const commentPrefix = targetLang === "python" ? "# " : (targetLang === "sql" ? "-- " : "// ");
+          if (q && typeof PRACTICE_DRAFTS !== "undefined") {
+            const hdr = commentPrefix + q.title + "\n" + commentPrefix + String(q.description || "").replace(/\n/g, "\n" + commentPrefix) + "\n\n";
+            PRACTICE_DRAFTS[targetLang] = hdr + (PRACTICE_TPLS[targetLang] || "");
+            if (typeof PRACTICE_META !== "undefined") {
+              PRACTICE_META.title = q.title || "";
+              PRACTICE_META.programKey = "";
+              PRACTICE_META.syncState = "draft";
+            }
+          }
+          openPracticeEditor(targetLang);
+        };
+      });
+    }
     function openPracticeEditor(langKey) {
       const map = { c: "c", py: "python", python: "python", java: "java", cpp: "cpp", sql: "sql", js: "javascript", javascript: "javascript", php: "php" };
       PRACTICE_LANG = map[String(langKey || "c").toLowerCase()] || "c";
@@ -9474,11 +9569,17 @@
           return { line: gcc.line || 0, msg: ln.replace(/^error:\s*/i, "").trim() };
         }).filter(d => d.msg).sort((a, b) => (a.line || 999999) - (b.line || 999999)).slice(0, 5);
         const cItemsHtml = (multiC.length ? multiC : [{ line: gcc.line || 0, msg: "Compilation or runtime error occurred." }]).map(d => {
+          const det = explainDiagDetail(d.msg + "\n" + rawErr, lang);
           return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
             (d.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + d.line + '">Jump to Line ' + d.line + ' ↗</button>' : '') +
-            '</div></div>';
+            '</div>' +
+            (det ? '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(248,113,113,.28);font-size:12px;color:var(--tx)">' +
+              '<div><span class="tag" style="margin:0 6px 0 0">' + esc(det.category || kindLabel) + '</span><span>' + esc(det.why) + '</span></div>' +
+              (det.fix ? '<div style="margin-top:4px;color:var(--mu)"><b>Example / Fix:</b> <code>' + esc(det.fix) + '</code></div>' : '') +
+              '</div>' : '') +
+            '</div>';
         }).join('');
         return '<div class="diag">' +
           '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
@@ -9496,19 +9597,22 @@
         .sort((a, b) => (a.line || 999999) - (b.line || 999999))
         .slice(0, 5);
       const locBadge = (L > 0 ? ', Line ' + L + (colNo > 0 ? ', Column ' + colNo : '') : '');
-      const itemsHtml = friendly.length
-        ? friendly.map(d => {
-          return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-            '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
-            (d.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + d.line + '">Jump to Line ' + d.line + ' ↗</button>' : '') +
-            '</div></div>';
-        }).join('')
-        : '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);font-size:13px">' +
+      const renderItemCard = (d) => {
+        const det = explainDiagDetail(d.msg + "\n" + cleanedDisplayErr, lang);
+        return '<div style="padding:8px 10px;border-radius:8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);margin-bottom:6px;font-size:13px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<div>' + (L > 0 ? '<b>Line ' + L + ':</b> ' : '') + '<b>' + esc(cleanedDisplayErr.split(/\r?\n/)[0]) + '</b></div>' +
-          (L > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + L + '">Jump to Line ' + L + ' ↗</button>' : '') +
-          '</div></div>';
+          '<div>' + (d.line > 0 ? '<b>Line ' + d.line + ':</b> ' : '') + '<b>' + esc(d.msg) + '</b></div>' +
+          (d.line > 0 ? '<button type="button" class="ws-jump-err-chip" data-jump-line="' + d.line + '">Jump to Line ' + d.line + ' ↗</button>' : '') +
+          '</div>' +
+          (det ? '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(248,113,113,.28);font-size:12px;color:var(--tx)">' +
+            '<div><span class="tag" style="margin:0 6px 0 0">' + esc(det.category || kindLabel) + '</span><span>' + esc(det.why) + '</span></div>' +
+            (det.fix ? '<div style="margin-top:4px;color:var(--mu)"><b>Example / Fix:</b> <code>' + esc(det.fix) + '</code></div>' : '') +
+            '</div>' : '') +
+          '</div>';
+      };
+      const itemsHtml = friendly.length
+        ? friendly.map(renderItemCard).join('')
+        : renderItemCard({ line: L, msg: cleanedDisplayErr.split(/\r?\n/)[0] });
       return '<div class="diag">' +
         '<div style="font-weight:700;color:var(--bad);margin-bottom:8px">' + esc(kindLabel + locBadge) + '</div>' +
         itemsHtml +
@@ -9516,12 +9620,40 @@
     }
     function explainDiagDetail(msg, lang) {
       const m = String(msg || "");
-      if (/semicolon/i.test(m)) return { why: "Statements in " + lang.toUpperCase() + " must end with a semicolon (;).", fix: "Add ';' at the end of the flagged statement." };
-      if (/closing brace '\}'/i.test(m)) return { why: "Every opening '{' block must have a matching closing '}'.", fix: "Add the missing '}' to close your block or function." };
-      if (/closing bracket '\)'/i.test(m)) return { why: "An opening '(' in a function call or condition is missing its matching ')'.", fix: "Add ')' before the semicolon or block." };
-      if (/indentation/i.test(m)) return { why: "Python uses consistent spaces/tabs to define code blocks.", fix: "Align indentation inside your function, loop, or if block." };
-      if (/Undefined variable/i.test(m)) return { why: "The identifier was used before being declared or imported.", fix: "Declare the variable (or check spelling/case) before using it." };
-      if (/Division by zero/i.test(m)) return { why: "Dividing or taking modulo by 0 is undefined at runtime.", fix: "Guard the denominator so it cannot be 0." };
+      const L = String(lang || "c").toLowerCase();
+      if (/semicolon|';'/i.test(m)) return { category: "Punctuation / Semicolon", why: "Statements in " + L.toUpperCase() + " must end with a semicolon (;).", fix: L === "sql" ? "SELECT * FROM Student;" : "printf(\"ok\");" };
+      if (/closing brace '\}'|'\}'|unclosed \{/i.test(m)) return { category: "Braces / Block Structure", why: "Every opening '{' block (function, loop, class, if/else) requires a matching '}'.", fix: "if (x > 0) { return x; }" };
+      if (/closing bracket '\)'|'\)'|bracket '\]'/i.test(m)) return { category: "Brackets / Parentheses", why: "An opening '(' or '[' is missing its matching closing bracket.", fix: "arr[0] = (a + b);" };
+      if (/unterminated|quotes|EOL while scanning string|unterminated string/i.test(m)) return { category: "Strings / Quotes & Escapes", why: "String/char literals must close with matching quotes (and escape quotes with \\\" or \\n).", fix: L === "python" ? 'msg = "hello\\n"' : 'printf("hello\\n");' };
+      if (/indentation|expected an indented block|unexpected indent|TabError/i.test(m)) return { category: "Python Indentation", why: "Python defines function, loop, and conditional blocks by consistent 4-space indentation.", fix: "if n > 0:\\n    print(n)" };
+      if (/Undefined variable|undeclared|not defined|cannot find symbol|does not exist/i.test(m)) {
+        if (/\b(?:cout|cin|endl|printf|scanf|print|input|Scanner)\b/.test(m)) {
+          return {
+            category: "Input / Output & Identifiers",
+            why: "I/O symbol or header/import is missing or misspelled.",
+            fix: L === "cpp" ? "#include <iostream> + cout << n;" : (L === "java" ? "import java.util.Scanner;" : (L === "python" ? "n = int(input())" : "#include <stdio.h> + printf(\"%d\", n);"))
+          };
+        }
+        return {
+          category: "Variables, Constants & Identifiers",
+          why: "Variable, function, or reserved keyword spelling/scope is missing before use.",
+          fix: L === "python" ? "total = 0" : (L === "java" ? "int total = 0;" : "int total = 0;")
+        };
+      }
+      if (/ZeroDivisionError|division by zero|ArithmeticException/i.test(m)) return { category: "Arithmetic & Runtime", why: "Dividing or modulo (%) by zero is undefined at runtime.", fix: "if (den != 0) ans = num / den;" };
+      if (/EOFError|EOF when reading|InputMismatchException|NoSuchElementException|NumberFormatException|invalid literal for int/i.test(m)) {
+        return { category: "Input & Type Conversion", why: "STDIN did not provide enough values or did not match int/float/str parsing.", fix: L === "python" ? "x = int(input().strip())" : (L === "java" ? "int x = sc.nextInt();" : "scanf(\"%d\", &x);") };
+      }
+      if (/TypeError|Type mismatch|incompatible types|cannot convert/i.test(m)) return { category: "Data Types & Conversion", why: "Incompatible operand/return types used (e.g., int vs float/double/bool/String/struct).", fix: L === "python" ? "int(val) + 1" : "(int)val" };
+      if (/IndexError|ArrayIndexOutOfBoundsException|KeyError|AttributeError/i.test(m)) {
+        return { category: "Collections, Arrays & Pointers", why: "Accessed an out-of-range array/list/tuple index, missing dict key, or invalid method.", fix: L === "python" ? "if idx < len(arr): arr[idx]" : "for (int i = 0; i < n; i++) arr[i]" };
+      }
+      if (L === "sql" || /no such table|no such column|syntax error|CONSTRAINT|UNIQUE|FOREIGN KEY|GROUP BY|HAVING|JOIN/i.test(m)) {
+        return { category: "SQL Query / Schema", why: "Check table/column names, SQL clause order (SELECT..FROM..WHERE..GROUP BY..HAVING..ORDER BY), JOIN ON, or constraints.", fix: "SELECT name FROM Student WHERE age >= 18 ORDER BY name;" };
+      }
+      if (/reserved|keyword|expected\s+(?:identifier|expression)|unexpected token/i.test(m)) {
+        return { category: "Syntax / Reserved Keywords", why: "A reserved keyword, operator (+ - * / == && || =), or return/comment token was placed incorrectly.", fix: "Check operators, commas, comments (// or #), and parameter types." };
+      }
       return null;
     }
     const PRACTICE_UI = {};
@@ -10074,9 +10206,205 @@
       { level: 3, title: "SQL Level 3", subtitle: "Joins & Multi-Table Queries" },
       { level: 4, title: "SQL Level 4", subtitle: "Aggregations, GROUP BY & HAVING" },
       { level: 5, title: "SQL Level 5", subtitle: "Subqueries, Views & Set Operations" },
-      { level: 6, title: "SQL Level 6", subtitle: "Window Functions & CTEs" },
-      { level: 7, title: "SQL Level 7", subtitle: "Indexing, Transactions & Query Optimization" }
+      { level: 6, title: "SQL Level 6", subtitle: "Functions, Triggers & Exception Handling" },
+      { level: 7, title: "SQL Level 7", subtitle: "Indexing, Normalization & Transactions" },
+      { level: 8, title: "SQL Level 8", subtitle: "Views & Composite Indexes" },
+      { level: 9, title: "SQL Level 9", subtitle: "String Formatting & Telemetry Expressions" }
     ];
+    const SQL_QUIZ_STATE = { scope: "all", level: 0, loading: false, attempt: null, result: null, statusData: null, err: "", curIdx: 0 };
+    async function loadSqlQuizStatus(scope = "all") {
+      SQL_QUIZ_STATE.loading = true;
+      SQL_QUIZ_STATE.err = "";
+      try {
+        const r = await authFetch("/api/sql/lab/quiz/status?scope=" + encodeURIComponent(scope), { credentials: "same-origin" });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok) {
+          SQL_QUIZ_STATE.statusData = d;
+          if (d.activeAttempt && (!SQL_QUIZ_STATE.attempt || SQL_QUIZ_STATE.attempt.attemptId !== d.activeAttempt.attemptId)) {
+            SQL_QUIZ_STATE.attempt = d.activeAttempt;
+            SQL_QUIZ_STATE.curIdx = Number(d.activeAttempt.curIdx || 0);
+          }
+        } else {
+          SQL_QUIZ_STATE.err = d.err || "Unable to load SQL Quiz status.";
+        }
+      } catch (_) {
+        SQL_QUIZ_STATE.err = "Network error loading SQL Quiz.";
+      } finally {
+        SQL_QUIZ_STATE.loading = false;
+      }
+      if (V === "sqlquiz") rSqlQuiz();
+    }
+    function rSqlQuiz() {
+      if (!U) { go("login"); return; }
+      if (!SQL_QUIZ_STATE.statusData && !SQL_QUIZ_STATE.loading) loadSqlQuizStatus(SQL_QUIZ_STATE.scope);
+      const st = SQL_QUIZ_STATE;
+      const att = st.attempt;
+      const res = st.result;
+      const hist = (st.statusData && Array.isArray(st.statusData.history)) ? st.statusData.history : [];
+
+      let bodyHtml = "";
+      if (st.err) bodyHtml += '<div class="warn" style="margin-bottom:12px">' + esc(st.err) + '</div>';
+
+      if (res) {
+        const revHtml = (res.review || []).map(rv => {
+          return '<div class="tc" style="margin-top:10px;border-left:4px solid ' + (rv.isCorrect ? 'var(--ok)' : 'var(--bad)') + '">' +
+            '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:6px"><b>Q' + rv.num + ' · ' + esc(rv.topic) + ' (Level ' + rv.level + ')</b>' +
+            '<span class="tag ' + (rv.isCorrect ? 'Completed' : 'InProgress') + '" style="margin:0">' + (rv.isCorrect ? 'Correct ✓' : 'Incorrect ✗') + '</span></div>' +
+            '<p style="margin:6px 0;font-size:13.5px">' + esc(rv.question) + '</p>' +
+            '<div style="font-size:12.5px;color:var(--mu)">Your Answer: <b style="color:' + (rv.isCorrect ? 'var(--ok)' : 'var(--bad)') + '">' + esc(rv.selectedOption || 'Not Answered') + '</b> · Correct Answer: <b style="color:var(--ok)">' + esc(rv.correctOption) + '</b></div>' +
+            (rv.explanation ? '<div style="margin-top:6px;font-size:12.5px;color:var(--tx);background:var(--c2);padding:8px 10px;border-radius:8px"><b>Explanation:</b> ' + esc(rv.explanation) + '</div>' : '') +
+            '</div>';
+        }).join("");
+        bodyHtml +=
+          '<div class="card">' +
+          '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">SQL Quiz Result</h2>' +
+          '<span class="tag ' + (res.passed ? 'Completed' : 'InProgress') + '">' + esc(res.status) + '</span></div>' +
+          '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:12px">' +
+          '<div class="tc"><b>Score</b><div style="font-size:22px;font-weight:800;color:var(--lav-tx)">' + res.score + ' / ' + res.maxScore + '</div></div>' +
+          '<div class="tc"><b>Percentage</b><div style="font-size:22px;font-weight:800">' + res.pct + '%</div></div>' +
+          '<div class="tc"><b>Correct</b><div style="font-size:22px;font-weight:800;color:var(--ok)">' + res.correctCount + '</div></div>' +
+          '<div class="tc"><b>Incorrect / Missed</b><div style="font-size:22px;font-weight:800;color:var(--bad)">' + res.incorrectCount + '</div></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+          '<button type="button" class="btn" id="sqz-retake">Restart Quiz</button>' +
+          '<button type="button" class="btn o" id="sqz-back-levels">← SQL Levels</button>' +
+          '</div>' +
+          '<h3 style="margin:18px 0 6px">Detailed Answer Review</h3>' + revHtml +
+          '</div>';
+      } else if (att && Array.isArray(att.questions) && att.questions.length) {
+        const qs = att.questions;
+        const ci = Math.max(0, Math.min(qs.length - 1, Number(st.curIdx || 0)));
+        st.curIdx = ci;
+        const cq = qs[ci];
+        const answers = att.answers || {};
+        const selIdx = answers[cq.id];
+        const answeredCnt = Object.keys(answers).filter(k => answers[k] !== null && answers[k] !== undefined).length;
+        const navPills = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + qs.map((qItem, i) => {
+          const isCur = i === ci;
+          const isAns = answers[qItem.id] !== undefined && answers[qItem.id] !== null;
+          return '<button type="button" class="btn ' + (isCur ? '' : 'o') + ' gvp-xs-btn" data-sqz-jump="' + i + '" style="' + (isAns && !isCur ? 'border-color:var(--ok);color:var(--ok)' : '') + '">Q' + (i + 1) + '</button>';
+        }).join("") + '</div>';
+        const optsHtml = (cq.options || []).map((opt, oi) => {
+          const on = selIdx === oi;
+          return '<button type="button" class="tc" data-sqz-opt="' + oi + '" style="text-align:left;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;border-color:' + (on ? 'var(--lav)' : 'var(--bd)') + ';background:' + (on ? 'var(--lav-bg)' : 'var(--c2)') + '">' +
+            '<span class="tag ' + (on ? 'Completed' : 'Unlocked') + '" style="margin:0">' + String.fromCharCode(65 + oi) + '</span>' +
+            '<span style="color:var(--tx);font-weight:' + (on ? '700' : '500') + '">' + esc(opt) + '</span>' +
+            '</button>';
+        }).join("");
+        bodyHtml +=
+          '<div class="card">' +
+          '<div class="gvp-bar-between" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
+          '<div><b>Question ' + (ci + 1) + ' of ' + qs.length + '</b> · <span class="tag Unlocked" style="margin:0">Level ' + cq.level + ' · ' + esc(cq.topic) + '</span></div>' +
+          '<span style="font-size:12.5px;color:var(--mu)">Answered: <b>' + answeredCnt + ' / ' + qs.length + '</b></span>' +
+          '</div>' +
+          navPills +
+          '<div style="font-size:15.5px;font-weight:700;margin-bottom:12px">' + esc(cq.question) + '</div>' +
+          '<div style="display:grid;gap:8px">' + optsHtml + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px">' +
+          '<div style="display:flex;gap:8px"><button type="button" class="btn o" id="sqz-prev"' + (ci === 0 ? ' disabled' : '') + '>← Previous</button>' +
+          '<button type="button" class="btn o" id="sqz-next"' + (ci >= qs.length - 1 ? ' disabled' : '') + '>Next →</button></div>' +
+          '<div style="display:flex;gap:8px"><button type="button" class="btn o" id="sqz-restart">Restart</button>' +
+          '<button type="button" class="btn" id="sqz-submit">Submit Quiz (' + answeredCnt + '/' + qs.length + ')</button></div>' +
+          '</div></div>';
+      } else {
+        const hasSavedHist = hist.length > 0;
+        bodyHtml +=
+          '<div class="card">' +
+          '<h2 style="margin:0 0 6px">SQL &amp; DBMS Concept Quiz</h2>' +
+          '<p style="color:var(--mu);margin:0 0 14px">Test your knowledge across DDL, DML, DQL, Constraints, Aggregations, Joins, Subqueries, Triggers, and Normalization (1NF–3NF). Server-side graded with explanations.</p>' +
+          '<div class="pln-row">' +
+          '<select id="sqz-lv-sel" aria-label="Quiz Scope">' +
+          '<option value="0"' + (st.level === 0 ? ' selected' : '') + '>Comprehensive SQL &amp; DBMS Quiz (All Levels)</option>' +
+          [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '<option value="' + n + '"' + (st.level === n ? ' selected' : '') + '>SQL Level ' + n + ' Focused Quiz</option>').join("") +
+          '</select>' +
+          '<button type="button" class="btn" id="sqz-start">Start SQL Quiz →</button>' +
+          '</div>' +
+          (hasSavedHist ? '<h3 style="margin:18px 0 8px">Saved Quiz Results</h3><div style="display:grid;gap:8px">' + hist.slice(0, 6).map(h =>
+            '<div class="tc" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">' +
+            '<span><b>' + esc(h.level ? ('SQL Level ' + h.level) : 'All SQL Levels') + '</b> · ' + h.score + '/' + h.maxScore + ' (' + h.pct + '%)</span>' +
+            '<span class="tag ' + (h.passed ? 'Completed' : 'InProgress') + '">' + esc(h.status) + '</span></div>'
+          ).join("") + '</div>' : '') +
+          '</div>';
+      }
+
+      app.innerHTML = topbar('<span>SQL QUIZ &amp; CONCEPT REVIEW</span>') +
+        '<div class="wrap gvp-fade-in">' +
+        '<div class="apt-head"><button type="button" class="btn o" id="sqz-back">← SQL Levels</button></div>' +
+        bodyHtml +
+        '</div>' + foot;
+      wireTop();
+
+      if ($("sqz-back")) $("sqz-back").onclick = () => go("sqllevels");
+      if ($("sqz-back-levels")) $("sqz-back-levels").onclick = () => { SQL_QUIZ_STATE.result = null; go("sqllevels"); };
+      const launchQuiz = async (restart) => {
+        const lvVal = $("sqz-lv-sel") ? Number($("sqz-lv-sel").value || 0) : Number(SQL_QUIZ_STATE.level || 0);
+        SQL_QUIZ_STATE.level = lvVal;
+        SQL_QUIZ_STATE.scope = (lvVal >= 1 && lvVal <= 9) ? ("level" + lvVal) : "all";
+        SQL_QUIZ_STATE.result = null;
+        const r = await authFetch("/api/sql/lab/quiz/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ level: lvVal, restart: !!restart })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok && d.attempt) {
+          SQL_QUIZ_STATE.attempt = d.attempt;
+          SQL_QUIZ_STATE.curIdx = Number(d.attempt.curIdx || 0);
+          if (window.GvpSound) GvpSound.play("open");
+        } else {
+          SQL_QUIZ_STATE.err = (d && d.err) || "Unable to start SQL Quiz.";
+        }
+        rSqlQuiz();
+      };
+      if ($("sqz-start")) $("sqz-start").onclick = () => launchQuiz(false);
+      if ($("sqz-retake")) $("sqz-retake").onclick = () => launchQuiz(true);
+      if ($("sqz-restart")) $("sqz-restart").onclick = () => launchQuiz(true);
+      app.querySelectorAll("[data-sqz-jump]").forEach(b => b.onclick = () => {
+        SQL_QUIZ_STATE.curIdx = Number(b.dataset.sqzJump || 0);
+        rSqlQuiz();
+      });
+      if ($("sqz-prev")) $("sqz-prev").onclick = () => {
+        if (SQL_QUIZ_STATE.curIdx > 0) { SQL_QUIZ_STATE.curIdx--; rSqlQuiz(); }
+      };
+      if ($("sqz-next")) $("sqz-next").onclick = () => {
+        if (att && SQL_QUIZ_STATE.curIdx < att.questions.length - 1) { SQL_QUIZ_STATE.curIdx++; rSqlQuiz(); }
+      };
+      app.querySelectorAll("[data-sqz-opt]").forEach(b => b.onclick = async () => {
+        if (!att || !att.questions || !att.questions[st.curIdx]) return;
+        const qId = att.questions[st.curIdx].id;
+        const optIdx = Number(b.dataset.sqzOpt);
+        att.answers = att.answers || {};
+        att.answers[qId] = optIdx;
+        if (window.GvpSound) GvpSound.play("click");
+        rSqlQuiz();
+        try {
+          await authFetch("/api/sql/lab/quiz/answer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scope: att.scope, attemptId: att.attemptId, qId, selectedIndex: optIdx, curIdx: st.curIdx })
+          });
+        } catch (_) { }
+      });
+      if ($("sqz-submit")) $("sqz-submit").onclick = async () => {
+        if (!att) return;
+        $("sqz-submit").disabled = true;
+        const r = await authFetch("/api/sql/lab/quiz/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scope: att.scope, attemptId: att.attemptId, answers: att.answers || {} })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok && d.result) {
+          SQL_QUIZ_STATE.attempt = null;
+          SQL_QUIZ_STATE.result = d.result;
+          if (SQL_QUIZ_STATE.statusData) SQL_QUIZ_STATE.statusData.history = d.history || [];
+          if (window.GvpSound) GvpSound.play(d.result.passed ? "pass" : "run");
+        } else {
+          SQL_QUIZ_STATE.err = (d && d.err) || "Failed to submit SQL Quiz.";
+        }
+        rSqlQuiz();
+      };
+    }
     function rSqlLevels() {
       if (!SQL_LAB_STATE.loaded && !SQL_LAB_STATE.loading) loadSqlLabLevel1(true);
       const d = SQL_LAB_STATE.data;
@@ -10095,24 +10423,38 @@
             '<div class="gvp-img-wrap"><img src="assets/images/cat-sql.svg" alt="' + esc(lv.title) + '" loading="lazy"></div>' +
             '<div class="gvp-bar-between"><h2 style="margin:0">' + esc(lv.title) + '</h2><span class="tag ' + (prog.passed ? 'Completed' : 'Unlocked') + '">' + (prog.passed ? 'Completed ✓' : prog.passedCount + ' / ' + (prog.totalQuestions || 0) + ' Solved') + '</span></div>' +
             '<p style="margin:6px 0 12px">' + esc(lv.subtitle || lv.topic || 'DDL, DML & DQL Query Practice') + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
             '<button type="button" class="btn" data-sql-open-lv="' + Number(lv.level || 1) + '">' + (prog.passedCount > 0 ? 'Continue Level ' + Number(lv.level || 1) : 'Open SQL Level ' + Number(lv.level || 1)) + '</button>' +
+            '<button type="button" class="btn o" data-sql-quiz-lv="' + Number(lv.level || 1) + '">Quiz</button>' +
+            '</div>' +
             '</div>';
         }).join("");
       app.innerHTML = topbar('<span>SQL / DATABASE PROGRAMMING</span>') +
         '<div class="wrap gvp-fade-in">' +
         '<div class="apt-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
         '<button type="button" class="btn o" id="sql-lv-home">← Home</button>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn" id="sql-lv-quiz">Open SQL Quiz</button>' +
         '<button type="button" class="btn o" id="sql-lv-prac">SQL Practice Sandbox</button>' +
         '</div>' +
+        '</div>' +
         '<h2>SQL Learning – 9 Levels × Open Sets</h2>' +
-        '<p style="color:var(--mu);margin:4px 0 14px">All 7 SQL levels and 3 sets per level are unlocked. Select any level to solve real interactive SQL scenarios.</p>' +
+        '<p style="color:var(--mu);margin:4px 0 14px">All 9 SQL levels and open practice sets are unlocked. Take interactive SQL Labs, SQL Tests, or the SQL Quiz anytime.</p>' +
         (SQL_LAB_STATE.err ? '<div class="warn" style="margin-bottom:12px">' + esc(SQL_LAB_STATE.err) + '</div>' : '') +
         '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(275px,1fr))">' +
         cardsHtml +
-        '</div></div>' + foot;
+        '</div>' + renderCustomQuestionsBoxHtml(['sql', 'dbms'], 'Imported SQL &amp; DBMS Practice Questions') + '</div>' + foot;
       wireTop();
+      wireCustomQuestionsActions();
       if ($("sql-lv-home")) $("sql-lv-home").onclick = () => go("home");
       if ($("sql-lv-prac")) $("sql-lv-prac").onclick = () => openPracticeEditor("sql");
+      if ($("sql-lv-quiz")) $("sql-lv-quiz").onclick = () => {
+        SQL_QUIZ_STATE.level = 0; SQL_QUIZ_STATE.scope = "all"; SQL_QUIZ_STATE.result = null; SQL_QUIZ_STATE.statusData = null; go("sqlquiz");
+      };
+      app.querySelectorAll("[data-sql-quiz-lv]").forEach(b => b.onclick = () => {
+        const lv = Number(b.dataset.sqlQuizLv || 1);
+        SQL_QUIZ_STATE.level = lv; SQL_QUIZ_STATE.scope = "level" + lv; SQL_QUIZ_STATE.result = null; SQL_QUIZ_STATE.statusData = null; go("sqlquiz");
+      });
       app.querySelectorAll("[data-sql-open-lv]").forEach(b => b.onclick = () => {
         SQL_LAB_STATE.curLevel = Number(b.dataset.sqlOpenLv || 1);
         go("sqlsets");
@@ -10558,8 +10900,10 @@
         '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching ' + esc(niceName) + ' questions found.</p></div>' +
         renderCourseVideoBox(lg.video, lg.key) +
         roadmapHtml +
+        renderCustomQuestionsBoxHtml([lg.lang], 'Imported ' + niceName + ' Questions') +
         '</div>' + foot;
       wireTop();
+      wireCustomQuestionsActions();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-lang-practice")) $("open-lang-practice").onclick = () => openPracticeEditor(lg.lang);
@@ -10666,8 +11010,10 @@
         '<div id="ws-prog-empty" class="card" style="display:none;margin-bottom:12px"><p style="margin:0;color:var(--mu)">No matching C questions found.</p></div>' +
         renderCourseVideoBox(cVideo, "c") +
         roadmapHtml +
+        renderCustomQuestionsBoxHtml(['c'], 'Imported C Programming Questions') +
         '</div>' + foot;
       wireTop();
+      wireCustomQuestionsActions();
       wireCourseVideoBoxes();
       $("bk").onclick = () => go("home");
       if ($("open-c-practice")) $("open-c-practice").onclick = () => openPracticeEditor("c");
@@ -12068,11 +12414,11 @@
       app.innerHTML =
         '<div class="adm-lock-bg">' +
         '<div class="adm-lock-card">' +
-        '<div class="ws-adm-ring-wrap" aria-hidden="true">' +
+        '<div class="ws-adm-ring-wrap" id="ws-adm-ring-wrap" aria-hidden="true">' +
         '<div class="ws-adm-orbit"><span></span><span></span></div>' +
         '<div class="ws-adm-ring-outer"></div>' +
         '<div class="ws-adm-ring-inner"></div>' +
-        '<div class="ws-adm-ring-core"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
+        '<div class="ws-adm-ring-core"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path class="ws-adm-shackle" d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
         '</div>' +
         '<div class="adm-lock-eyebrow">Protected Administrator Portal</div>' +
         '<h1 class="adm-lock-title">Admin Settings</h1>' +
@@ -12093,6 +12439,7 @@
         '</div>';
 
       applyTheme(getTheme());
+      if (window.GvpUiPrefs && typeof GvpUiPrefs.apply === "function") GvpUiPrefs.apply();
       $("admlock-tg").onclick = () => {
         const inp = $("admlock-pw");
         inp.type = inp.type === "password" ? "text" : "password";
@@ -12101,7 +12448,13 @@
       if ($("admlock-contact")) $("admlock-contact").onclick = () => go(U ? "contact" : "login");
       const submitLock = async () => {
         const pw = $("admlock-pw").value;
-        if (!pw) { $("admlock-err").textContent = "Enter the admin lock password."; return; }
+        const cardEl = document.querySelector(".adm-lock-card");
+        const ringEl = $("ws-adm-ring-wrap");
+        if (!pw) {
+          $("admlock-err").textContent = "Enter the admin lock password.";
+          if (window.GvpAnim && cardEl) GvpAnim.shake(cardEl);
+          return;
+        }
         $("admlock-go").disabled = true;
         $("admlock-err").textContent = "";
         try {
@@ -12112,9 +12465,11 @@
             body: JSON.stringify({ password: pw })
           });
           const d = await r.json().catch(() => ({}));
-          $("admlock-go").disabled = false;
           if (!r.ok || !d.token) {
+            $("admlock-go").disabled = false;
             $("admlock-err").textContent = d.message || "Incorrect Admin Password.";
+            if (window.GvpSound) GvpSound.play("error");
+            if (window.GvpAnim && cardEl) GvpAnim.shake(cardEl);
             return;
           }
           portalAdminToken = d.token;
@@ -12124,10 +12479,14 @@
           ADM_STATE.setMsg = "";
           ADM_STATE.pwMsg = "";
           ADM_STATE.pwErr = "";
-          go("adminpanel");
+          if (ringEl) ringEl.classList.add("is-unlocking");
+          $("admlock-go").textContent = "Unlocked ✓";
+          if (window.GvpSound) GvpSound.play("pass");
+          setTimeout(() => go("adminpanel"), (window.GvpUiPrefs && GvpUiPrefs.isReducedMotion()) ? 40 : 340);
         } catch (_) {
           $("admlock-go").disabled = false;
           $("admlock-err").textContent = "Unable to reach WS Portal server (run npm start).";
+          if (window.GvpAnim && cardEl) GvpAnim.shake(cardEl);
         }
       };
       $("admlock-go").onclick = submitLock;
@@ -13574,9 +13933,11 @@
         ((window.GvpWsFeaturesUI && typeof GvpWsFeaturesUI.renderLinuxTerminalHtml === "function") ? GvpWsFeaturesUI.renderLinuxTerminalHtml(esc) : '') +
         tamilLinHtml +
         extraLinHtml +
+        renderCustomQuestionsBoxHtml(['linux'], 'Imported Linux Practice Questions') +
         '</div>' + foot;
 
       wireTop();
+      wireCustomQuestionsActions();
       wireCourseVideoBoxes();
       $("lin-back").onclick = () => go("home");
       app.querySelectorAll("[data-lin-play]").forEach(btn => btn.onclick = () => {
@@ -14211,8 +14572,9 @@
             '<button type="button" class="btn' + (prog.unlocked ? '' : ' o') + '" style="width:100%" data-lv="' + esc(lv.code) + '"' + (prog.prereqLocked ? ' disabled' : '') + '>' + esc(btnLbl) + '</button></div>' +
             '</div>';
         }).join("") +
-        '</div></div>' + foot;
+        '</div>' + renderCustomQuestionsBoxHtml(['aptitude'], 'Imported Aptitude Practice Questions') + '</div>' + foot;
       wireTop();
+      wireCustomQuestionsActions();
       $("bk").onclick = () => go("home");
       $("apt-all-btn").onclick = () => go("aptall");
       if ($("apt-next-step")) {

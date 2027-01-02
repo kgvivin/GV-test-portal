@@ -1385,7 +1385,7 @@ const SQL_L9 = [
     sampleTables: 'id | sensor_name',
     expectedDesc: 'id | sensor_code',
     tpl: 'SELECT id, LOWER(SUBSTR(sensor_name, 1, 4)) || LENGTH(sensor_name) AS sensor_code\nFROM sensor_readings\nORDER BY id ASC;\n',
-    mode: 'query', ordered: true,
+    mode: 'select', ordered: true,
     datasets: [
       "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'ThermalAlpha'),(2,'Humidity'),(3,'Gas');",
       "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, sensor_name TEXT); INSERT INTO sensor_readings VALUES (1,'Pressure'),(2,'Light');",

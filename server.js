@@ -460,7 +460,7 @@ async function requestHandler(req, res) {
       reqUrl.pathname === '/api/questions/custom' ||
       reqUrl.pathname === '/api/admin/questions' ||
       reqUrl.pathname === '/api/admin/questions/delete' ||
-      reqUrl.pathname === '/api/admin/pdf-import'
+      reqUrl.pathname.startsWith('/api/admin/pdf-import')
     ) {
       if (req.method === 'POST' && reqUrl.pathname === '/api/feedback') {
         if (!checkRateLimit(req, 'feedback', 10, 60000)) {
@@ -504,8 +504,8 @@ async function requestHandler(req, res) {
       'central-db.js', 'portal-backend.js', 'portal-store.json', 'auth-backend.js', 'auth-store.json',
       'notifications-backend.js', 'study-backend.js', 'dsa-backend.js', 'teacher-backend.js',
       'planner-backend.js', 'planner-store.json', 'apt-mcq-backend.js', 'apt-mcq-store.json',
-      'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js', 'sql-lab-level1.js',
-      'code-library-backend.js', 'progress-analytics-backend.js', 'ws-features-backend.js', 'question-bank.js',
+      'apt-level-mcq.js', 'apt-level-mcq-a.js', 'apt-level-mcq-b.js', 'sql-backend.js', 'sql-questions.js', 'sql-lab-level1.js', 'sql-quiz-backend.js',
+      'code-library-backend.js', 'progress-analytics-backend.js', 'ws-features-backend.js', 'smart-pdf-extractor.js', 'question-bank.js',
       'lang-runner.js', 'lang-worker.js', 'lang-java.js', 'server.js'
     ]);
     if (
